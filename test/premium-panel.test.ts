@@ -98,6 +98,9 @@ describe("judgePremiumPanel", () => {
     const calls = mockClaude.mock.calls.map(([c]) => c as ClaudeJsonCall);
     expect(calls.map((c) => c.model)).toEqual(["claude-sonnet-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
     expect(calls.map((c) => c.effort)).toEqual(["medium", "medium", "medium"]);
+    // One Sonnet seat writes the cache and the Haiku seat its own; the second Sonnet seat does not.
+    expect(calls.map((c) => c.cache !== false)).toEqual([true, false, true]);
+    expect(calls[1].system).toBe(calls[0].system);
     expect(calls.map((c) => (c.systemTail ?? "").includes(B_FIRST))).toEqual([false, true, false]);
     for (const c of calls) {
       expect(c.system.endsWith(`\n\n${PREMIUM_JUDGE_NOTE}`)).toBe(true);

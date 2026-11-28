@@ -559,6 +559,26 @@ describe("prompt caching", () => {
     expect(JSON.stringify(sent).match(/cache_control/g)).toHaveLength(1);
   });
 
+  it("cache: false sends the same blocks without the mark", async () => {
+    await claudeJson({ ...CALL, system: LONG, systemTail: "T" });
+    await claudeJson({ ...CALL, system: LONG, systemTail: "T", cache: false });
+    const marked = body(0).system as Record<string, unknown>[];
+    const plain = body(1).system as Record<string, unknown>[];
+    expect(plain).toEqual([{ type: "text", text: LONG }, { type: "text", text: "T" }]);
+    expect(JSON.stringify(plain)).not.toContain("cache_control");
+    expect(marked.map((b) => b.text)).toEqual(plain.map((b) => b.text));
+  });
+
+  it("logs the whole prompt in total, cached parts included", async () => {
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    create.mockResolvedValueOnce(
+      message({ usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 2000, cache_creation_input_tokens: 300 } }),
+    );
+    await claudeJson(CALL);
+    expect(String(log.mock.calls[0][0])).toContain("total=2410 cache_read=2000 cache_write=300");
+  });
+
   it("leaves a short prompt a plain string without a mark", async () => {
     await claudeJson(CALL);
     expect(body().system).toBe("sys");

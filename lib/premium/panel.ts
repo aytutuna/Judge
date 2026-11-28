@@ -94,6 +94,8 @@ export async function judgePremiumPanel(
         ...order(seat, i),
         model: seat.model,
         effort: seat.effort,
+        // One seat per model writes the cache; the rest share its prefix.
+        ...(seats.findIndex((s) => s.model === seat.model) < i ? { cache: false } : {}),
       }).catch((e: unknown): JudgeRun => ({
         ok: false,
         blocked: false,

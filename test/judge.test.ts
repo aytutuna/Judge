@@ -104,7 +104,7 @@ describe("free judge requests stay byte-identical", () => {
     const calls = mockClaude.mock.calls.map(([c]) => c as ClaudeJsonCall);
     expect(calls).toHaveLength(6);
     for (const c of calls) {
-      expect(Object.keys(c).filter((k) => k !== "systemTail")).toEqual(["system", "user", "schema", "timeoutMs"]);
+      expect(Object.keys(c).filter((k) => k !== "systemTail" && k !== "cache")).toEqual(["system", "user", "schema", "timeoutMs"]);
       expect(c.system).not.toContain(PREMIUM_JUDGE_NOTE);
       expect(c.user).not.toContain("FACT-CHECK");
       expect(c.system).toContain(
@@ -115,12 +115,30 @@ describe("free judge requests stay byte-identical", () => {
     // The fence rule and the fences are the one intended change to these
     // requests; with them taken off, the rest is byte for byte what it was.
     const bare = calls.map((c) => ({
-      ...c,
+      ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "cache")),
       system: c.system.replace(`${FENCE_RULE}\n\n`, ""),
       user: plainUser(c.user),
     }));
     expect(createHash("sha256").update(JSON.stringify(bare)).digest("hex")).toBe(FREE_REQUESTS_SHA256);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("a burst of parallel runs writes the cache once", () => {
+  const marked = () => mockClaude.mock.calls.filter(([c]) => (c as ClaudeJsonCall).cache !== false).length;
+
+  it("marks one of the three free runs, with the same prompt on all", async () => {
+    mockClaude.mockResolvedValue({ ok: false, blocked: false, error: "x" });
+    await judgeSelfConsistent("Party A says x.", "en");
+    expect(mockClaude).toHaveBeenCalledTimes(3);
+    expect(marked()).toBe(1);
+    expect(new Set(mockClaude.mock.calls.map(([c]) => (c as ClaudeJsonCall).system)).size).toBe(1);
+  });
+
+  it("marks one of the extra runs", async () => {
+    mockClaude.mockResolvedValue({ ok: false, blocked: false, error: "x" });
+    await judgeExtra(3, "Party A says x.", "en");
+    expect(marked()).toBe(1);
   });
 });
 

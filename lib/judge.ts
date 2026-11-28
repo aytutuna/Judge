@@ -247,6 +247,8 @@ export type JudgeOptions = {
   /** Which judge seat this is; with `parties`, it sets the reading order
    * (instead of `analyzeBFirst`). */
   seat?: number;
+  /** False leaves the cache mark off this run (see ClaudeJsonCall.cache). */
+  cache?: boolean;
 };
 
 /** The sides when the run is a three- or four-sided one. */
@@ -289,6 +291,7 @@ export async function judgeOnce(
   const res = await claudeJson<unknown>({
     system: `${FENCE_RULE}\n\n${notes ? `${system}\n\n${notes}` : system}`,
     ...(seatNote ? { systemTail: seatNote } : {}),
+    ...(opts.cache === false ? { cache: false } : {}),
     user: opts.context
       ? `${body}\n\n${fencedMaterial(fence, opts.context)}`
       : body,
@@ -339,7 +342,7 @@ export async function judgeSelfConsistent(
   const n = Math.min(3, Math.max(1, Number(process.env.JUDGE_RUNS) || 3));
   const configs = [{}, { analyzeBFirst: true }, {}].slice(0, n);
   return Promise.all(
-    configs.map((config) => judgeOnce(anonymizedArgument, { ...config, lang, ...extra })),
+    configs.map((config, i) => judgeOnce(anonymizedArgument, { ...config, lang, ...extra, ...(i > 0 ? { cache: false } : {}) })),
   );
 }
 
@@ -369,12 +372,13 @@ export async function judgeExtra(
     manySides(extra) ? { seat: i + 1 } : { analyzeBFirst: i % 2 === 0 },
   );
   return Promise.all(
-    configs.map((config) =>
+    configs.map((config, i) =>
       judgeOnce(anonymizedArgument, {
         ...config,
         lang,
         timeoutMs: EXTRA_RUN_TIMEOUT_MS,
         ...extra,
+        ...(i > 0 ? { cache: false } : {}),
       }),
     ),
   );

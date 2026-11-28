@@ -121,11 +121,11 @@ const MIN_CACHE_CHARS = 2600;
  * requests that should share a cache entry (a seat's reading order, the
  * teen note); it follows the cached part. A prompt too short to cache stays
  * a plain string. */
-function systemParam(system: string, tail?: string): string | Anthropic.TextBlockParam[] {
+function systemParam(system: string, tail?: string, mark = true): string | Anthropic.TextBlockParam[] {
   const extra = [tail, childSafetyOn() ? CHILD_SAFETY_PROMPT : ""].filter(Boolean).join("\n\n");
   if (system.length < MIN_CACHE_CHARS) return extra ? `${system}\n\n${extra}` : system;
   const blocks: Anthropic.TextBlockParam[] = [
-    { type: "text", text: system, cache_control: { type: "ephemeral" } },
+    mark ? { type: "text", text: system, cache_control: { type: "ephemeral" } } : { type: "text", text: system },
   ];
   if (extra) blocks.push({ type: "text", text: extra });
   return blocks;
@@ -155,6 +155,10 @@ export type ClaudeJsonCall = {
   /** Appended after `system`, outside the cached part: what differs
    * between requests that share `system`. */
   systemTail?: string;
+  /** False sends the same request without the cache mark. Of several calls
+   * started together with one system prompt, only one should write the
+   * cache: none of them can read what the others write. */
+  cache?: boolean;
   /** Compact schema (see toClaudeSchema): JSON Schema plus `nullable: true`. */
   schema: Record<string, unknown>;
   /** Thinking depth and token spend. Defaults to JUDGE_EFFORT, else "medium".
@@ -324,7 +328,7 @@ export async function claudeJson<T>(
       {
         model: call.model ?? JUDGE_MODEL,
         max_tokens: MAX_TOKENS,
-        system: systemParam(call.system, call.systemTail),
+        system: systemParam(call.system, call.systemTail, call.cache !== false),
         messages: [{ role: "user", content: userContent(call) }],
         output_config: {
           format: { type: "json_schema", schema: toClaudeSchema(call.schema) },
@@ -340,7 +344,7 @@ export async function claudeJson<T>(
   const u = message.usage;
   const cache = cacheCounts(u);
   console.log(
-    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens} cache_read=${cache.cacheRead} cache_write=${cache.cacheWrite}`,
+    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens + cache.cacheRead + cache.cacheWrite} cache_read=${cache.cacheRead} cache_write=${cache.cacheWrite}`,
   );
   meter(call.model ?? JUDGE_MODEL, { input: u.input_tokens, output: u.output_tokens, searches: 0, ...cache });
 
@@ -410,7 +414,7 @@ export async function claudeSearchJson<T>(
       {
         model,
         max_tokens: MAX_TOKENS,
-        system: systemParam(call.system, call.systemTail),
+        system: systemParam(call.system, call.systemTail, call.cache !== false),
         messages: [{ role: "user", content: call.user }],
         tools: [{ type: WEB_SEARCH_TOOL, name: "web_search", max_uses: call.maxSearches }],
         output_config: {
@@ -438,7 +442,7 @@ export async function claudeSearchJson<T>(
   const searches = Math.max(u.server_tool_use?.web_search_requests ?? 0, searchCalls);
   const cache = cacheCounts(u);
   console.log(
-    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens} cache_read=${cache.cacheRead} cache_write=${cache.cacheWrite} searches=${searches} results=${results.size}`,
+    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens + cache.cacheRead + cache.cacheWrite} cache_read=${cache.cacheRead} cache_write=${cache.cacheWrite} searches=${searches} results=${results.size}`,
   );
   meter(model, { input: u.input_tokens, output: u.output_tokens, searches, ...cache });
 
