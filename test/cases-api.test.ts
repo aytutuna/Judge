@@ -1180,6 +1180,26 @@ describe("appeals", () => {
     expect(view.appeals[0]).not.toHaveProperty("reason");
   });
 
+  it("side B's support reason goes only to the account that holds the seat", async () => {
+    const r = await owner(2);
+    const { o, id, token } = await judgedCase(3, r);
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true, cantJudge: "support" }));
+    expect((await respondentAppeal(token, r)).status).toBe(202);
+    await drain();
+
+    const mine = await getRespondent(token, r);
+    expect(mine.view!.appeals[0]).toMatchObject({ party: "b", status: "failed", error: "refused", reason: "support" });
+    // A link alone proves nothing: signed out, a stranger, and the owner opening the link.
+    const stranger = await owner(1);
+    for (const user of [undefined, stranger, o]) {
+      const seen = await getRespondent(token, user);
+      expect(seen.view!.appeals[0]).toMatchObject({ party: "b", status: "failed", error: "refused" });
+      expect(seen.view!.appeals[0]).not.toHaveProperty("reason");
+    }
+    // The owner's own view of the case shows no reason on side B's appeal either.
+    expect((await getOwner(o, id)).appeals[0]).not.toHaveProperty("reason");
+  });
+
   it("an appeal answers the latest verdict even if another appeal was judged while it was being anonymized", async () => {
     const r = await owner(2);
     const { o, id, token } = await judgedCase(3, r);
