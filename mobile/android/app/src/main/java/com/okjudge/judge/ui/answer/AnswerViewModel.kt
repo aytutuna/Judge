@@ -191,10 +191,12 @@ class AnswerViewModel(
                 is ApiResult.Err -> {
                     val e = res.error
                     val code = (e as? UiError.Api)?.code
-                    if (code == "seat_moved" && open(keepForm = true) == null) {
+                    // The side moved: a new seat keeps the text; if none can be taken, the reason for that is shown.
+                    val reopened = if (code == "seat_moved") open(keepForm = true) else e
+                    if (code == "seat_moved" && reopened == null) {
                         _state.update { it.copy(sending = false, moved = true) }
                     } else {
-                        _state.update { it.copy(sending = false, error = e) }
+                        _state.update { it.copy(sending = false, error = reopened ?: e) }
                         if (code == "evidence_invalid") evidence.invalidateTokens()
                     }
                 }

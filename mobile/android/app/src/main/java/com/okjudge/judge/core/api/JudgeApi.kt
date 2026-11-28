@@ -374,6 +374,13 @@ class JudgeApi(
         return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
     }
 
+    /** PATCH /api/v1/respond/{token}/display: the answering side's name on the share pages ([displayName] null resets it). */
+    suspend fun respondDisplay(token: String, displayName: String?): ApiResult<CaseView> {
+        val body = buildJsonObject { put("displayName", displayName) }.toString()
+        val req = request(respondUrl(token, "display")).patch(body.toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(CaseResponse.serializer(), text).case }
+    }
+
     /** POST /api/v1/respond/{token}/removal: the answering side is blanked. */
     suspend fun respondRemoval(token: String): ApiResult<CaseRemovalResponse> {
         val body = buildJsonObject { put("confirm", "remove") }.toString()

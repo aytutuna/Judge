@@ -238,6 +238,19 @@ class AnswerViewModelTest {
     }
 
     @Test
+    fun submit_whenTheSeatMoved_andNoNewOneCanBeTaken_showsWhyNotTheMove() = runBlocking {
+        val vm = seatedVm()
+        routes.on(post, Routes.json(409, """{"error":"moved","code":"seat_moved"}"""))
+        routes.on(open, Routes.json(409, """{"error":"closed","code":"case_closed"}"""))
+        vm.onText(text)
+        vm.submit(null)
+        val s = vm.until { it.error != null }
+        assertEquals("case_closed", (s.error as UiError.Api).code)
+        assertFalse(s.moved)
+        assertEquals(text, s.text)
+    }
+
+    @Test
     fun submit_whenTheCaseClosedMeanwhile_showsTheError() = runBlocking {
         val vm = seatedVm()
         routes.on(post, Routes.json(409, """{"error":"closed","code":"case_closed"}"""))

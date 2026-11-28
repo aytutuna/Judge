@@ -273,7 +273,8 @@ class CaseViewModel(
 
     fun saveDisplayName() {
         val s = _state.value
-        val value = (s.typedName ?: s.view?.display?.a ?: "").trim()
+        val mine = s.view?.let { v -> v.yourSide?.let { v.display.name(it) } }
+        val value = (s.typedName ?: mine ?: "").trim()
         patchDisplay(setName = true, name = value.ifEmpty { null }, visible = null)
     }
 
@@ -283,7 +284,7 @@ class CaseViewModel(
         if (_state.value.namesBusy) return
         _state.update { it.copy(namesBusy = true, namesError = null, namesSaved = false) }
         viewModelScope.launch {
-            val res = api.patchCaseDisplay(caseId, setName, name, visible)
+            val res = if (invite != null) api.respondDisplay(invite, name) else api.patchCaseDisplay(caseId, setName, name, visible)
             when (res) {
                 is ApiResult.Ok -> {
                     _state.update { it.copy(namesBusy = false, typedName = null, namesSaved = true) }
