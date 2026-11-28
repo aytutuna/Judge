@@ -789,7 +789,7 @@ final class CaseTests: XCTestCase {
         }
         let rating = RatingModel(api: api())
         await rating.load(id: current)
-        XCTAssertEqual(StubURLProtocol.requests.last?.url?.path, "/api/v1/verdicts/(current)")
+        XCTAssertEqual(StubURLProtocol.requests.last?.url?.path, "/api/v1/verdicts/\(current)")
         XCTAssertTrue(rating.shows(signedIn: true))
         XCTAssertEqual(rating.rating, .down)
     }
