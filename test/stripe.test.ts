@@ -36,7 +36,8 @@ const sec = (ms: number) => Math.floor(ms / 1000);
 beforeEach(() => {
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", SECRET);
-  vi.stubEnv("ALLOW_SANDBOX_PURCHASES", "");
+  vi.stubEnv("ALLOW_SANDBOX_PURCHASES", "1");
+  vi.stubEnv("STRIPE_TEST_GRANTS", "1");
   vi.stubEnv("STRIPE_TAX_ENABLED", "");
   vi.stubEnv("CLOUDFLARE_PROXY", "1");
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -222,6 +223,20 @@ describe("switched off", () => {
     expect(stripe.calls).toHaveLength(0);
   });
 
+  it("a test key without STRIPE_TEST_GRANTS=1 is off: no webCheckout, checkout and webhook refused", async () => {
+    vi.stubEnv("STRIPE_TEST_GRANTS", "");
+    const stripe = fakeStripe();
+    const { token } = await newUser();
+    const co = await checkout(new Request("http://localhost:3600/api/v1/billing/checkout", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: '{"product":"pack_1"}' }));
+    expect(co.status).toBe(503);
+    expect((await send(evt("invoice.paid", "in_x"))).status).toBe(503);
+    const body = (await getConfig(new Request("http://localhost:3600/api/v1/config")).json()) as { pricing: { webCheckout: boolean } };
+    expect(body.pricing.webCheckout).toBe(false);
+    expect(stripe.calls).toHaveLength(0);
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_dummy");
+    expect(((await getConfig(new Request("http://localhost:3600/api/v1/config")).json()) as { pricing: { webCheckout: boolean } }).pricing.webCheckout).toBe(true);
+  });
+
   it("needs the webhook secret too", async () => {
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "");
     expect((await send(evt("invoice.paid", "in_x"))).status).toBe(503);
@@ -270,13 +285,15 @@ describe("credit packs", () => {
     expect(await credits(user.id)).toBe(1);
   });
 
-  it("test-mode payments count only while sandbox purchases are allowed, and are marked", async () => {
+  it("test-mode payments count only with STRIPE_TEST_GRANTS=1, not ALLOW_SANDBOX_PURCHASES, and are marked", async () => {
+    vi.stubEnv("STRIPE_TEST_GRANTS", "");
     const { user } = await newUser();
     const session = packSession(user.id, { livemode: false });
     fakeStripe({ [`GET /v1/checkout/sessions/${session.id}`]: session });
     expect((await send(evt("checkout.session.completed", session.id))).json).toMatchObject({ ignored: true, reason: "sandbox" });
     expect(await credits(user.id)).toBe(0);
-    vi.stubEnv("ALLOW_SANDBOX_PURCHASES", "1");
+    vi.stubEnv("STRIPE_TEST_GRANTS", "1");
+    vi.stubEnv("ALLOW_SANDBOX_PURCHASES", "");
     expect((await send(evt("checkout.session.completed", session.id))).json).toMatchObject({ applied: true });
     expect(await credits(user.id)).toBe(10);
     const rows = await query("SELECT environment FROM entitlement_grants WHERE user_id = ? AND source = 'web'", [user.id]);

@@ -207,6 +207,7 @@ after sign-in.
 | `STRIPE_SECRET_KEY` | *(empty)* | Stripe secret key (test or live). With `STRIPE_WEBHOOK_SECRET`, switches on web checkout; either unset = checkout, portal and the webhook answer `503 not_configured` and `pricing.webCheckout` is false |
 | `STRIPE_WEBHOOK_SECRET` | *(empty)* | Signing secret of the Stripe webhook endpoint for `POST /api/v1/webhooks/stripe` |
 | `STRIPE_PRICE_KEY_PREFIX` | `judge` | Prefix of the Price lookup keys, see *Web payments* |
+| `STRIPE_TEST_GRANTS` | *(empty)* | `1` = a test-mode key may sell and grant (staging only); with a `sk_test_` key and this unset, web checkout is off |
 | `STRIPE_TAX_ENABLED` | *(empty)* | `1` = checkout sends `automatic_tax` (Stripe Tax must be set up) |
 | `ANALYTICS_ENABLED` | `1` | `0` = `GET /api/v1/config` reports `features.analytics: false`, so the apps stop sending usage events, and `POST /api/v1/events` stores nothing (it also stores nothing for an account under 18). The sign-in device check (`many_accounts_per_device`) is a separate anti-abuse feature and keeps running with the switch off |
 | `ALLOW_SANDBOX_PURCHASES` | *(empty)* | `1` = also apply RevenueCat events with `environment: SANDBOX` (TestFlight, Play test tracks, App Review). They count like real ones, with `environment = 'sandbox'` on their ledger rows. On until App Review approves the app, then unset |
@@ -809,8 +810,10 @@ purchases there.
 The website sells the same three products through Stripe Checkout and
 grants them into the same ledger as the stores (source `web`). Everything is
 off unless `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set; the
-pricing page then keeps its "Coming soon" buttons. Test-mode objects count
-only while `ALLOW_SANDBOX_PURCHASES=1` and are marked sandbox in the ledger.
+pricing page then keeps its "Coming soon" buttons. Test mode is for staging:
+with a test key (`sk_test_`) everything stays off unless `STRIPE_TEST_GRANTS=1`,
+and test-mode objects are granted only with that flag (marked sandbox in the
+ledger). `ALLOW_SANDBOX_PURCHASES` is for the stores only.
 
 1. **Prices** (Stripe dashboard): two Prices per product with these lookup
    keys: `judge_pack_1_inclusive`, `judge_pack_1_exclusive`,

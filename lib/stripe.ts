@@ -18,9 +18,21 @@ export function stripeWebhookSecret(env: Env = process.env): string | null {
   return env.STRIPE_WEBHOOK_SECRET?.trim() || null;
 }
 
-/** Web checkout is on only when both secrets are set. */
+/** Test-mode payments grant only with STRIPE_TEST_GRANTS=1 (staging). */
+export function stripeTestGrants(env: Env = process.env): boolean {
+  return env.STRIPE_TEST_GRANTS?.trim() === "1";
+}
+
+/** A test-mode key (sk_test_, rk_test_). */
+export function stripeKeyIsTest(env: Env = process.env): boolean {
+  return /^[sr]k_test_/.test(stripeSecretKey(env) ?? "");
+}
+
+/** Web checkout is on only when both secrets are set, and a test key also
+ * needs STRIPE_TEST_GRANTS=1 so production never sells in test mode. */
 export function stripeEnabled(env: Env = process.env): boolean {
-  return stripeSecretKey(env) !== null && stripeWebhookSecret(env) !== null;
+  if (stripeSecretKey(env) === null || stripeWebhookSecret(env) === null) return false;
+  return !stripeKeyIsTest(env) || stripeTestGrants(env);
 }
 
 /** Stripe Tax is set up in the dashboard: STRIPE_TAX_ENABLED=1. */

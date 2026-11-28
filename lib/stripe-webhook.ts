@@ -13,10 +13,9 @@ import {
   type GrantResult,
 } from "./entitlements";
 import { STORE_PRODUCTS } from "./pricing";
-import { sandboxPurchasesAllowed } from "./revenuecat";
 import { signal } from "./signals";
 import { saveCustomer, userOfCustomer } from "./stripe-billing";
-import { stripeRequest, type Param } from "./stripe";
+import { stripeRequest, stripeTestGrants, type Param } from "./stripe";
 
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -52,8 +51,8 @@ const productOf = (metadata: unknown): string | null => {
   return id && Object.hasOwn(STORE_PRODUCTS, id) ? id : null;
 };
 
-/** Test-mode objects count only while sandbox purchases are allowed. */
-const refusedSandbox = (o: Raw): boolean => o.livemode === false && !sandboxPurchasesAllowed();
+/** Test-mode objects count only with STRIPE_TEST_GRANTS=1. */
+const refusedSandbox = (o: Raw): boolean => o.livemode === false && !stripeTestGrants();
 const sandboxFlag = (o: Raw): { sandbox?: true } => (o.livemode === false ? { sandbox: true } : {});
 
 function subscriptionIdOfInvoice(inv: Raw): string | null {
