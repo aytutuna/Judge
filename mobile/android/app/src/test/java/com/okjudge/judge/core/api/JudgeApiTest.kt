@@ -311,6 +311,23 @@ class JudgeApiTest {
         assertTrue("an older server has no list", !(api().config() as ApiResult.Ok).value.features.history)
     }
 
+    @Test
+    fun aLate401_onAnInviteRequestOfTheOldSession_doesNotEndTheNewOne() = runBlocking {
+        val tokens = MemoryTokenStore("old")
+        var signedOut = 0
+        // The answer comes back after the person signed in again: its 401 belongs to the old token.
+        server.dispatcher = object : mockwebserver3.Dispatcher() {
+            override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
+                tokens.set("new")
+                return json(401, """{"error":"Sign in","code":"signin_required"}""")
+            }
+        }
+        val res = api(tokens, onSignedOut = { signedOut++ }).respondOpen("Xk3pQ9vLm2Rt7YbN4cWd0A")
+        assertTrue(res is ApiResult.Err)
+        assertEquals("new", tokens.get())
+        assertEquals(0, signedOut)
+    }
+
     private class FixedTokens(private val token: String) : TokenStore {
         override fun get(): String = token
         override fun set(token: String) {}

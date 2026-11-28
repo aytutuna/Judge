@@ -317,6 +317,42 @@ class ScreenshotsTest {
         }
     }
 
+    private fun answerShot(name: String, state: com.okjudge.judge.ui.answer.AnswerUiState, signedIn: Boolean = true, tall: Boolean = false) =
+        capture(name, tall = tall) {
+            Themed(AppLang.EN) {
+                com.okjudge.judge.ui.answer.AnswerScreen(
+                    state, signedIn, userName = "Ada", suggestedName = "Ada", canAnswer = true, evidenceOn = true,
+                    actions = com.okjudge.judge.ui.answer.AnswerActions(onBack = {}),
+                )
+            }
+        }
+
+    private fun inviteState(vararg over: Pair<String, kotlinx.serialization.json.JsonElement>, seated: Boolean = false) =
+        com.okjudge.judge.ui.answer.AnswerUiState(
+            load = com.okjudge.judge.ui.answer.InviteLoad.READY,
+            view = com.okjudge.judge.ui.answer.InviteViews.view(*over),
+            seated = seated,
+        )
+
+    @Test
+    fun answer_signedOut_en() = answerShot("answer_signed_out_en", inviteState(), signedIn = false)
+
+    @Test
+    fun answer_seat_en() = answerShot("answer_seat_en", inviteState())
+
+    @Test
+    fun answer_form_en() = answerShot(
+        "answer_form_en",
+        inviteState(seated = true).copy(text = UiTestSupport.s(AppLang.EN).exampleHotdogText),
+        tall = true,
+    )
+
+    @Test
+    fun answer_closed_en() = answerShot(
+        "answer_closed_en",
+        com.okjudge.judge.ui.answer.AnswerUiState(load = com.okjudge.judge.ui.answer.InviteLoad.CLOSED),
+    )
+
     @Test
     fun account_page_en() = capture("account_page_en") {
         val me = MeResponse(user = Viewer(id = "u1", email = "ada@example.com", name = "Ada"))

@@ -340,7 +340,7 @@ private fun CaseScreenBody(
                 )
                 val canRemove = view.status != CaseStatus.JUDGING && !view.appealJudging && view.removed == null
                 if (canRemove) {
-                    TextAction(s.caseRemove, { confirm = Confirm.REMOVE }, Modifier.testTag(CaseTags.REMOVE), color = Palette.danger)
+                    TextAction(if (view.role == "respondent") s.respondRemove else s.caseRemove, { confirm = Confirm.REMOVE }, Modifier.testTag(CaseTags.REMOVE), color = Palette.danger)
                 }
             }
         }
@@ -377,7 +377,9 @@ private fun CaseScreenBody(
             )
             Confirm.JUDGE_ANSWERED -> Triple(s.caseJudgeAnswered, s.caseJudgeAnsweredConfirm, if (expired) s.caseJudgeExpiredYes else s.caseJudgeNowYes)
             Confirm.RESET -> Triple(s.caseInviteReset, s.caseInviteResetConfirm, s.caseInviteResetYes)
-            Confirm.REMOVE -> Triple(s.caseRemove, s.caseRemoveConfirm, s.caseRemoveYes)
+            Confirm.REMOVE ->
+                if (view.role == "respondent") Triple(s.respondRemove, s.respondRemoveConfirm, s.caseRemoveYes)
+                else Triple(s.caseRemove, s.caseRemoveConfirm, s.caseRemoveYes)
         }
         AlertDialog(
             onDismissRequest = { confirm = null },
@@ -472,12 +474,12 @@ private fun Banner(text: String) {
 }
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier, color: Color = Palette.ink2) {
+internal fun Note(text: String, modifier: Modifier = Modifier, color: Color = Palette.ink2) {
     Text(text, style = JudgeType.body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = color), modifier = modifier)
 }
 
 @Composable
-private fun ErrorLine(error: UiError?, onPricing: () -> Unit) {
+internal fun ErrorLine(error: UiError?, onPricing: () -> Unit) {
     if (error == null) return
     val s = LocalStrings.current
     val lang = LocalLang.current
@@ -577,7 +579,10 @@ private fun Body(
                 VerdictHistory(view, state.names, reducedMotion)
             }
         }
-        CaseStatus.FAILED -> {
+        CaseStatus.FAILED -> if (view.role == "respondent") {
+            // Only the person who invited can try again.
+            Banner(s.respondFailed)
+        } else {
             Banner(
                 when {
                     view.lastError == "quota" -> s.errorQuota
@@ -588,7 +593,9 @@ private fun Body(
             ErrorLine(state.actionError, actions.onPricing)
             PrimaryButton(s.caseRetry, !state.busy, actions.onRetry, Modifier.fillMaxWidth().testTag(CaseTags.RETRY))
         }
-        CaseStatus.EXPIRED -> {
+        CaseStatus.EXPIRED -> if (view.role == "respondent") {
+            Banner(s.respondExpired)
+        } else {
             Banner(if (view.premium) s.caseExpiredBody else s.caseExpiredBodyFree)
             ErrorLine(state.actionError, actions.onPricing)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -962,7 +969,7 @@ fun AppealPanel(
     }
 }
 
-private val AppealText: TextStyle
+internal val AppealText: TextStyle
     @Composable
     @ReadOnlyComposable
     get() = JudgeType.body.copy(fontSize = 15.sp, lineHeight = (15 * 1.5).sp)
