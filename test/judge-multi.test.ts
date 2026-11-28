@@ -9,7 +9,7 @@ vi.mock("../lib/premium/factcheck", async (orig) => ({
 
 import { claudeJson, type ClaudeJsonCall } from "../lib/claude";
 import { JUDGE_SCHEMA, judgeExtra, judgeOnce, PREMIUM_JUDGE_NOTE, TWO_SIDED_JUDGE_NOTE } from "../lib/judge";
-import { multiAccountsNote, multiAppealNote, multiSchema, multiSystemPrompt, parseMultiRun } from "../lib/judge-multi";
+import { multiAccountsNote, multiAppealNote, multiProcessNote, multiSchema, multiSystemPrompt, parseMultiRun } from "../lib/judge-multi";
 import { composeSides, legacyRun, legacyVerdict, partiesFor, readingOrder, winnerOf } from "../lib/multi";
 import { factCheckSystem, FACTCHECK_SYSTEM, runFactCheck } from "../lib/premium/factcheck";
 import { judgePremiumPanel } from "../lib/premium/panel";
@@ -125,34 +125,38 @@ describe("multiSchema", () => {
 
 describe("multiSystemPrompt", () => {
   it("names every side and the allowed answers", () => {
-    const p = multiSystemPrompt(P4, 0, "en");
+    const p = multiSystemPrompt(P4, "en");
     expect(p).toContain("among 4 parties: Party A, Party B, Party C and Party D");
     expect(p).toContain('"a", "b", "c", "d"');
     expect(p).toContain('"too_close"');
   });
 
   it("asks every others line to begin with its side's label", () => {
-    expect(multiSystemPrompt(P3, 0, "en")).toContain("must begin with that side's label (\"Party C\"");
+    expect(multiSystemPrompt(P3, "en")).toContain("must begin with that side's label (\"Party C\"");
   });
 
   it("has no B-first note and no two-party wording", () => {
-    const p = multiSystemPrompt(P3, 1, "en");
+    const p = multiSystemPrompt(P3, "en");
     expect(p).not.toContain("Party B's case fully before");
     expect(p).not.toContain("between two parties");
   });
 
   it("seat 0 reads in order with no process note; later seats name their order", () => {
-    expect(multiSystemPrompt(P3, 0, "en")).not.toContain("PROCESS NOTE");
-    expect(multiSystemPrompt(P3, 1, "en")).toContain("in this order: Party B, Party C, Party A");
-    expect(multiSystemPrompt(P3, 3, "en")).not.toContain("PROCESS NOTE");
+    expect(multiProcessNote(P3, 0)).toBe("");
+    expect(multiProcessNote(P3, 1)).toContain("in this order: Party B, Party C, Party A");
+    expect(multiProcessNote(P3, 3)).toBe("");
+  });
+
+  it("keeps the order note out of the system prompt, which every seat shares", () => {
+    expect(multiSystemPrompt(P3, "en")).not.toContain("PROCESS NOTE");
   });
 
   it("asks for one line per non-winner and none for too_close", () => {
-    expect(multiSystemPrompt(P3, 0, "en")).toContain("An empty array when the verdict is \"too_close\"");
+    expect(multiSystemPrompt(P3, "en")).toContain("An empty array when the verdict is \"too_close\"");
   });
 
   it("writes in the asked language and keeps the enums English", () => {
-    const p = multiSystemPrompt(P3, 0, "tr");
+    const p = multiSystemPrompt(P3, "tr");
     expect(p).toContain("LANGUAGE: Write every free-text output field");
     expect(p).toContain("Taraf");
     expect(p).toContain("Keep all JSON enum values exactly as specified");
@@ -190,7 +194,7 @@ describe("judgeOnce with several sides", () => {
     const res = await judgeOnce("DOC", { parties: P3, seat: 1, lang: "en" });
     expect(res.ok && (res.data as { verdict: string }).verdict).toBe("c");
     expect(call().schema).toEqual(multiSchema(P3, false));
-    expect(call().system).toContain("in this order: Party B, Party C, Party A");
+    expect(call().systemTail).toContain("in this order: Party B, Party C, Party A");
     expect(plainUser(call().user)).toBe("THE ARGUMENT:\n\nDOC");
   });
 
@@ -227,8 +231,8 @@ describe("judgeExtra and the panel with several sides", () => {
   it("extra runs rotate the reading order instead of B-first", async () => {
     mockClaude.mockResolvedValue({ ok: true, data: runJson("c") } as never);
     await judgeExtra(2, "DOC", "en", { parties: P3 });
-    expect(call(0).system).toContain("in this order: Party B, Party C, Party A");
-    expect(call(1).system).toContain("in this order: Party C, Party A, Party B");
+    expect(call(0).systemTail).toContain("in this order: Party B, Party C, Party A");
+    expect(call(1).systemTail).toContain("in this order: Party C, Party A, Party B");
   });
 
   it("each seat gets its own reading order", async () => {
@@ -239,10 +243,11 @@ describe("judgeExtra and the panel with several sides", () => {
       { model: "claude-haiku-5-5", analyzeBFirst: false, effort: "medium" as const },
     ];
     await judgePremiumPanel("DOC", "en", null, seats, { parties: P3 });
-    const systems = [0, 1, 2].map((i) => call(i).system);
-    expect(systems[0]).not.toContain("PROCESS NOTE");
-    expect(systems[1]).toContain("in this order: Party B, Party C, Party A");
-    expect(systems[2]).toContain("in this order: Party C, Party A, Party B");
+    const tails = [0, 1, 2].map((i) => call(i).systemTail);
+    expect(tails[0]).toBeUndefined();
+    expect(tails[1]).toContain("in this order: Party B, Party C, Party A");
+    expect(tails[2]).toContain("in this order: Party C, Party A, Party B");
+    expect(new Set([0, 1, 2].map((i) => call(i).system)).size).toBe(1);
   });
 });
 

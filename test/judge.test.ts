@@ -61,7 +61,7 @@ describe("judgeExtra", () => {
     expect(runs.every((r) => r.ok)).toBe(true);
 
     const calls = mockClaude.mock.calls.map(([call]) => call as ClaudeJsonCall);
-    expect(calls.map((c) => c.system.includes(B_FIRST))).toEqual([true, false, true, false]);
+    expect(calls.map((c) => (c.systemTail ?? "").includes(B_FIRST))).toEqual([true, false, true, false]);
     for (const c of calls) {
       expect(c.timeoutMs).toBe(EXTRA_RUN_TIMEOUT_MS);
       expect(c.system).toContain("LANGUAGE:");
@@ -89,10 +89,11 @@ describe("judgeExtra", () => {
 });
 
 describe("free judge requests stay byte-identical", () => {
-  // SHA-256 of the six claudeJson call objects below, taken from the code
-  // before the premium options existed. A change here means the FREE judge
-  // request changed: only update it for an intentional free-prompt change.
-  const FREE_REQUESTS_SHA256 = "595f22003a2c3c48452771062866f3f50ae10ac703edad48a75045f08078d8a4";
+  // SHA-256 of the six claudeJson call objects below. A change here means
+  // the FREE judge request changed: only update it for an intentional
+  // free-prompt change. Last changed when the B-first process note moved out
+  // of the system prompt into systemTail, so every seat shares one prompt.
+  const FREE_REQUESTS_SHA256 = "cbb2cc3d4f81d964c2e26d7c34844b53e85d6c3914edd9b8aa5239ac2b2307b2";
 
   it("sends exactly the pre-premium requests (no model, effort, context or note)", async () => {
     vi.stubEnv("JUDGE_RUNS", "");
@@ -103,7 +104,7 @@ describe("free judge requests stay byte-identical", () => {
     const calls = mockClaude.mock.calls.map(([c]) => c as ClaudeJsonCall);
     expect(calls).toHaveLength(6);
     for (const c of calls) {
-      expect(Object.keys(c)).toEqual(["system", "user", "schema", "timeoutMs"]);
+      expect(Object.keys(c).filter((k) => k !== "systemTail")).toEqual(["system", "user", "schema", "timeoutMs"]);
       expect(c.system).not.toContain(PREMIUM_JUDGE_NOTE);
       expect(c.user).not.toContain("FACT-CHECK");
       expect(c.system).toContain(
@@ -123,6 +124,18 @@ describe("free judge requests stay byte-identical", () => {
   });
 });
 
+describe("seats share one system prompt", () => {
+  it("B-first and in-order seats differ only in the tail", async () => {
+    mockClaude.mockResolvedValue({ ok: false, blocked: false, error: "x" });
+    await judgeOnce("text", { analyzeBFirst: true, premium: true, lang: "tr" });
+    await judgeOnce("text", { analyzeBFirst: false, premium: true, lang: "tr" });
+    const [a, b] = mockClaude.mock.calls.map(([c]) => c as ClaudeJsonCall);
+    expect(a.system).toBe(b.system);
+    expect(a.systemTail).toContain(B_FIRST);
+    expect(b.systemTail).toBeUndefined();
+  });
+});
+
 describe("judgeOnce premium options", () => {
   it("adds model, effort, the context after the argument and the premium note", async () => {
     mockClaude.mockResolvedValue({ ok: true, data: RUN });
@@ -139,7 +152,7 @@ describe("judgeOnce premium options", () => {
     expect(call.effort).toBe("medium");
     expect(plainUser(call.user)).toBe("THE ARGUMENT:\n\nParty A says x.\n\nFACT-CHECK (...):\n1. [supported] x - y (sources: a.org)");
     expect(call.system.endsWith(`\n\n${PREMIUM_JUDGE_NOTE}`)).toBe(true);
-    expect(call.system).toContain(B_FIRST);
+    expect(call.systemTail).toContain(B_FIRST);
   });
 
   it("judgeExtra passes premium context and note to every extra run", async () => {

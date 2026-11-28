@@ -6,6 +6,7 @@ import { LANGS } from "./langs";
 import {
   multiAccountsNote,
   multiSchema,
+  multiProcessNote,
   multiSystemPrompt,
   parseMultiRun,
   type MultiRunOutput,
@@ -148,7 +149,7 @@ function languageBlock(lang: Lang): string {
 LANGUAGE: Write every free-text output field (headline, why, crux, claims, bedrock premises, split points, conditional branches, facts_relied_on, losing_side_best_point, leaning_reason) in ${LANGS[lang].name}, following the VOICE rules below.${voice ? ` ${voice}` : ""} Keep all JSON enum values exactly as specified in the schema (English identifiers). headline stays at most 10 words.`;
 }
 
-function systemPrompt(analyzeBFirst: boolean, lang: Lang): string {
+function systemPrompt(lang: Lang): string {
   return `You are Verdict, an impartial adjudicator of arguments between two parties.
 
 METHOD — follow these steps in order:
@@ -180,10 +181,12 @@ OUTPUT RULES:
 - split_points only for "split" verdicts, otherwise null. conditional only for "conditional" verdicts, otherwise null.
 - losing_side_best_point: the single strongest point of whichever side fares worse (for "conditional"/"dissolved", the best point that survives on the less-favored framing).
 - facts_relied_on: empty array if the verdict rests on no contested facts.
-${analyzeBFirst ? "\nPROCESS NOTE: analyze Party B's case fully before Party A's, to guard against order bias." : ""}${languageBlock(lang)}
+${languageBlock(lang)}
 
 ${humanStyle(lang)}`;
 }
+
+const B_FIRST_NOTE = "PROCESS NOTE: analyze Party B's case fully before Party A's, to guard against order bias.";
 
 export type JudgeRun =
   | { ok: true; data: JudgeRunOutput | MultiRunOutput }
@@ -274,14 +277,18 @@ export async function judgeOnce(
   await loadLocales();
   const many = manySides(opts);
   const system = many
-    ? multiSystemPrompt(many, opts.seat ?? 0, opts.lang ?? "en")
-    : systemPrompt(opts.analyzeBFirst ?? false, opts.lang ?? "en");
+    ? multiSystemPrompt(many, opts.lang ?? "en")
+    : systemPrompt(opts.lang ?? "en");
+  // The seat's order note goes after the shared prompt, so the cached
+  // prefix is the same for every seat.
+  const seatNote = many ? multiProcessNote(many, opts.seat ?? 0) : opts.analyzeBFirst ? B_FIRST_NOTE : "";
   const notes = extraNotes(opts);
   const heading = opts.twoSided ? "THE CASE" : "THE ARGUMENT";
   const fence = newFenceId();
   const body = `${fenceHeader(fence)}\n\n${heading}:\n\n${fencedInput(fence, anonymizedArgument, opts.parts)}`;
   const res = await claudeJson<unknown>({
     system: `${FENCE_RULE}\n\n${notes ? `${system}\n\n${notes}` : system}`,
+    ...(seatNote ? { systemTail: seatNote } : {}),
     user: opts.context
       ? `${body}\n\n${fencedMaterial(fence, opts.context)}`
       : body,
