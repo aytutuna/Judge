@@ -127,6 +127,8 @@ final class HomeModel {
     /// The account an expired session left the form and pending request
     /// to (.some(nil): never named).
     private static let stashKey = "formStash"
+    /// The form a request picked up from the stash was resumed with.
+    @ObservationIgnored private var fixedForm: FormText?
 
     /// The text was dropped for another account: the saved drafts must be
     /// blanked before anything is restored from them.
@@ -613,6 +615,7 @@ final class HomeModel {
         )
         // A request picked up from a stash keeps its saved key: the form's
         // own would drop the accepted id and ask again.
+        if pending?.key.fixed != nil, formText != fixedForm { dropFixedRequest() }
         let key = pending.flatMap { $0.key.fixed != nil && Date.now.timeIntervalSince($0.since) < Self.resumeWindow ? $0.key : nil } ?? input.requestKey
         let saved = loadSaved().flatMap { $0.request == key.digest ? $0 : nil }
         if pending?.key != key, let id = saved?.accepted {
@@ -966,6 +969,7 @@ final class HomeModel {
         let key = RequestKey(text: argument, lang: app.lang, fixed: saved.request)
         pending = PendingVerdict(accepted: VerdictAccepted(id: id, nameMap: [], replayed: true), key: key, since: saved.since, idempotencyKey: saved.key)
         heldVenue = (key, saved.venue)
+        fixedForm = formText
         persist()
         error = nil
         arrived = nil
@@ -990,6 +994,14 @@ final class HomeModel {
         draftsStale = true
     }
 
+    /// The saved key belongs to the text it was resumed with; any other
+    /// case is a fresh request.
+    private func dropFixedRequest() {
+        guard pending?.key.fixed != nil else { return }
+        fixedForm = nil
+        clearRequest()
+    }
+
     private func clearRequest() {
         pending = nil
         heldVenue = nil
@@ -1003,6 +1015,7 @@ final class HomeModel {
     }
 
     private func clearForm() {
+        dropFixedRequest()
         argument = ""
         removeTheirSide()
         mode = .now

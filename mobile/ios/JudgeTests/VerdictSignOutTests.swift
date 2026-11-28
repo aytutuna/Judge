@@ -386,8 +386,7 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
-    func testARetryAfterAFailedResumeAsksNothingNew() async throws {
-        let container = HistoryContainer.inMemory()
+    private func failedResume(_ container: ModelContainer) async throws -> (AppModel, StubRouter) {
         let router = try routes(poll: "judging")
         router.on("POST", "/api/auth/email-otp/send-verification-otp", try PremiumFixtures.json(200, ["success": true]))
         router.on("POST", "/api/auth/sign-in/email-otp", try PremiumFixtures.json(200, [
@@ -406,12 +405,41 @@ final class VerdictSignOutTests: XCTestCase {
         app.account.code = "123456"
         await app.account.verifyCode()
         try await PremiumFixtures.waitUntil("the failed resume") { app.home.error != nil && !app.home.isJudging }
-
         router.on("GET", Self.pollPath, try poll("ready"))
+        return (app, router)
+    }
+
+    @MainActor
+    func testARetryAfterAFailedResumeAsksNothingNew() async throws {
+        let container = HistoryContainer.inMemory()
+        let (app, router) = try await failedResume(container)
         app.home.submit(app: app)
         try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
         XCTAssertEqual(router.count("POST", Self.verdictPath), 1)
         XCTAssertEqual(router.count("POST", Self.clarifyPath), 1)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testEditingTheTextAfterAFailedResumeAsksAFreshVerdict() async throws {
+        let container = HistoryContainer.inMemory()
+        let (app, router) = try await failedResume(container)
+        app.home.argument += " And one more thing about the bun."
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the clarify step") { router.count("POST", Self.clarifyPath) == 2 }
+        try await PremiumFixtures.waitUntil("the new post") { router.count("POST", Self.verdictPath) == 2 }
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testANewCaseAfterAFailedResumeAsksAFreshVerdict() async throws {
+        let container = HistoryContainer.inMemory()
+        let (app, router) = try await failedResume(container)
+        app.home.judgeAnother()
+        app.home.argument = "A different dispute about whose turn it is to do the dishes tonight."
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the clarify step") { router.count("POST", Self.clarifyPath) == 2 }
+        try await PremiumFixtures.waitUntil("the new post") { router.count("POST", Self.verdictPath) == 2 }
         withExtendedLifetime(container) {}
     }
 
