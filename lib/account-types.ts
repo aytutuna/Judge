@@ -117,6 +117,8 @@ export type PricingInfo = {
   currency: "USD";
   /** PURCHASES_ENABLED=1 on the server; false = buy buttons say "Coming soon". */
   purchasesEnabled: boolean;
+  /** The website sells through Stripe Checkout (POST /api/v1/billing/checkout). Absent on older servers. */
+  webCheckout?: boolean;
   packs: PricingPack[];
   monthly: PricingPlan;
 };

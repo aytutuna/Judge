@@ -266,7 +266,7 @@ struct AccountView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Brand.ivory.ignoresSafeArea())
-        .sheet(item: $exported) { file in
+        .sheet(item: $exported, onDismiss: { app.removeExport() }) { file in
             ActivityView(items: [file.url])
                 .presentationDetents([.medium, .large])
         }
@@ -284,7 +284,7 @@ struct AccountView: View {
         exportFailed = false
         defer { exporting = false }
         do {
-            exported = ExportedFile(url: try await app.api.exportData())
+            if let url = try await app.exportData() { exported = ExportedFile(url: url) }
         } catch {
             exportFailed = true
         }

@@ -14,6 +14,7 @@ import { langDir, langTag } from "./langs";
 export const PRICING: PricingInfo & { packs: readonly PricingPack[] } = {
   currency: "USD",
   purchasesEnabled: false,
+  webCheckout: false,
   packs: [
     { id: "pack_1", credits: 1, priceUsd: 1 },
     { id: "pack_10", credits: 10, priceUsd: 7.5 },

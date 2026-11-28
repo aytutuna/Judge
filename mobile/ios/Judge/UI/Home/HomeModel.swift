@@ -107,7 +107,7 @@ final class HomeModel {
     }
 
     /// A third or fourth side written on this phone.
-    struct ExtraSide: Equatable {
+    struct ExtraSide: Equatable, Codable {
         var text = ""
         var name: String?
     }
@@ -124,6 +124,17 @@ final class HomeModel {
     @ObservationIgnored private var arrivedID: String?
     @ObservationIgnored private var request: Task<Void, Never>?
     @ObservationIgnored private var unblock: Task<Void, Never>?
+    /// The account an expired session left the form and pending request
+    /// to (.some(nil): never named).
+    private static let stashKey = "formStash"
+    /// The form a request picked up from the stash was resumed with.
+    @ObservationIgnored private var fixedForm: FormText?
+
+    /// The text was dropped for another account: the saved drafts must be
+    /// blanked before anything is restored from them.
+    private(set) var draftsStale = false
+
+    func draftsBlanked() { draftsStale = false }
     @ObservationIgnored private var pending: PendingVerdict?
     /// What a request judges, fixed when it was submitted.
     @ObservationIgnored private var premiumInput: PremiumInput?
@@ -160,8 +171,10 @@ final class HomeModel {
         let lang: AppLang
         /// The evidence tokens.
         var extra = ""
+        /// A request picked up from what was saved: its digest as saved.
+        var fixed: String?
 
-        var digest: String { IdempotencyKeys.digest([text, lang.rawValue, extra].joined(separator: "\n")) }
+        var digest: String { fixed ?? IdempotencyKeys.digest([text, lang.rawValue, extra].joined(separator: "\n")) }
     }
 
     /// The pending premium request as kept in UserDefaults, so a resubmit
@@ -243,10 +256,11 @@ final class HomeModel {
     /// for; the server settles every verdict within about 10 minutes.
     static let resumeWindow: TimeInterval = 15 * 60
 
-    init(defaults: UserDefaults? = nil) {
+    init(defaults: UserDefaults? = nil, now: Date = .now) {
         self.defaults = defaults
         evidence = EvidenceModel(max: Self.maxEvidence)
         otherEvidence = (1..<Self.maxSides).map { _ in EvidenceModel(max: Self.maxEvidence) }
+        _ = loadStash(now: now)
     }
 
     /// The pickers of all four boxes, A first.
@@ -599,7 +613,10 @@ final class HomeModel {
             otherEvidence: otherTokens(app),
             sides: typedSides(app)
         )
-        let key = input.requestKey
+        // A request picked up from a stash keeps its saved key: the form's
+        // own would drop the accepted id and ask again.
+        if pending?.key.fixed != nil, formText != fixedForm { dropFixedRequest() }
+        let key = pending.flatMap { $0.key.fixed != nil && Date.now.timeIntervalSince($0.since) < Self.resumeWindow ? $0.key : nil } ?? input.requestKey
         let saved = loadSaved().flatMap { $0.request == key.digest ? $0 : nil }
         if pending?.key != key, let id = saved?.accepted {
             pending = PendingVerdict(
@@ -824,7 +841,9 @@ final class HomeModel {
         sessions[session.id] = session
         heldVenue = nil
         persist()
-        try? history.save(session)
+        // Signed in but not yet named by /me: no owner to write, and the
+        // account's list brings the verdict back.
+        if account?.isSignedIn != true || history.account != nil { try? history.save(session) }
         arrivedID = session.id
         arrived = Names.personalizeResult(payload.result.result, nameMap: payload.nameMap, selfLang: session.sourceLang)
     }
@@ -858,6 +877,137 @@ final class HomeModel {
         acceptedAt = nil
     }
 
+    /// What an expired session left behind, kept for the account that wrote
+    /// it: the empty form on screen belongs to whoever is at the phone now.
+    private struct Stash: Codable {
+        var owner: String?
+        var argument: String
+        var otherSide: String
+        var otherName: String?
+        var caseName: String?
+        var theirsOpen: Bool
+        var more: [ExtraSide]
+        var request: Data?
+        var at: Date
+    }
+
+    private static let stashLifetime: TimeInterval = 24 * 60 * 60
+
+    private func loadStash(now: Date) -> Stash? {
+        guard let defaults, let data = defaults.data(forKey: Self.stashKey) else { return nil }
+        defaults.removeObject(forKey: Self.stashKey)
+        guard let stash = try? JSONDecoder().decode(Stash.self, from: data), now.timeIntervalSince(stash.at) < Self.stashLifetime else { return nil }
+        defaults.set(data, forKey: Self.stashKey)
+        return stash
+    }
+
+    /// The account left (signed out, deleted or expired): nothing it was
+    /// shown stays up for whoever comes next. Expired, the form and the
+    /// pending request are set aside for the same account to get back.
+    func accountLeft(byUser: Bool, id: String? = nil, now: Date = .now) {
+        // A stash with an owner is not replaced by one nobody can claim; the
+        // unnamed form just goes.
+        let keepsStash = !byUser && id == nil && loadStash(now: now)?.owner != nil
+        cancel()
+        unblock?.cancel()
+        unblock = nil
+        blockedUntil = nil
+        error = nil
+        clarify = nil
+        sessions = [:]
+        path.removeAll { if case .verdict = $0 { return true } else { return false } }
+        if byUser {
+            defaults?.removeObject(forKey: Self.stashKey)
+        } else if !keepsStash, let defaults, !isBlank || defaults.data(forKey: Self.savedKey) != nil {
+            let stash = Stash(
+                owner: id, argument: argument, otherSide: otherSide, otherName: otherName, caseName: caseName,
+                theirsOpen: theirsOpen, more: more, request: defaults.data(forKey: Self.savedKey), at: now
+            )
+            defaults.set(try? JSONEncoder().encode(stash), forKey: Self.stashKey)
+        }
+        clearRequest()
+        dropForm()
+    }
+
+    /// /me named an account: the stash goes back to its own account if the
+    /// form is still empty, and is discarded for anyone else.
+    /// Only the text depends on the form still being empty; the paid
+    /// request is the account's either way (a form typed since gets it back
+    /// through the server's list). True when the stash was put back into an
+    /// empty form, so the form is the case to resume.
+    @discardableResult
+    func accountKnown(_ id: String, now: Date = .now) -> Bool {
+        guard let defaults, let stash = loadStash(now: now) else { return false }
+        defaults.removeObject(forKey: Self.stashKey)
+        guard stash.owner == id else { return false }
+        let blank = isBlank
+        if blank {
+            argument = stash.argument
+            otherSide = stash.otherSide
+            otherName = stash.otherName
+            caseName = stash.caseName
+            theirsOpen = stash.theirsOpen
+            more = stash.more
+        }
+        guard let request = stash.request else { return false }
+        defaults.set(request, forKey: Self.savedKey)
+        return blank
+    }
+
+    /// The saved drafts must not be restored: a stash holds the text now,
+    /// or the drop has not reached them yet.
+    var blanksDrafts: Bool { draftsStale || defaults?.data(forKey: Self.stashKey) != nil }
+
+    /// A verdict the server accepted is waited for directly, whatever the
+    /// form says now: its digest changes with the evidence tokens, and a
+    /// matching resubmit would charge again.
+    func resumeSaved(app: AppModel) {
+        guard !isJudging, let saved = loadSaved(), let id = saved.accepted,
+              Date.now.timeIntervalSince(saved.since) < Self.resumeWindow
+        else { return }
+        account = app.account
+        let key = RequestKey(text: argument, lang: app.lang, fixed: saved.request)
+        pending = PendingVerdict(accepted: VerdictAccepted(id: id, nameMap: [], replayed: true), key: key, since: saved.since, idempotencyKey: saved.key)
+        heldVenue = (key, saved.venue)
+        fixedForm = formText
+        persist()
+        error = nil
+        arrived = nil
+        arrivedID = nil
+        acceptedAt = nil
+        clarify = nil
+        judgingVenue = saved.venue
+        judgedSides = Self.sides(mine: argument, theirs: otherSide, myName: shownCaseName(app), theirName: otherName ?? "", more: more)
+        let api = app.api
+        let history = app.history
+        isJudging = true
+        request = Task { [weak self] in
+            await self?.judge(.resume(VerdictAccepted(id: id, nameMap: [], replayed: true), idempotencyKey: saved.key), requestKey: key, api: api, history: history)
+        }
+    }
+
+    /// The form of an account that is gone, names included.
+    private func dropForm() {
+        clearForm()
+        caseName = nil
+        exampleForm = nil
+        draftsStale = true
+    }
+
+    /// The saved key belongs to the text it was resumed with; any other
+    /// case is a fresh request.
+    private func dropFixedRequest() {
+        guard pending?.key.fixed != nil else { return }
+        fixedForm = nil
+        clearRequest()
+    }
+
+    private func clearRequest() {
+        pending = nil
+        heldVenue = nil
+        persist()
+    }
+
     /// "Clear" and "Start a new case": back to an empty form.
     func judgeAnother() {
         clearForm()
@@ -865,6 +1015,7 @@ final class HomeModel {
     }
 
     private func clearForm() {
+        dropFixedRequest()
         argument = ""
         removeTheirSide()
         mode = .now

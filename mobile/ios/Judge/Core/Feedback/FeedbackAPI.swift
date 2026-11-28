@@ -43,6 +43,9 @@ extension JudgeAPI {
         guard (try? WireDecoding.topLevelObject(data))?["agreed"] as? Bool == true else { throw APIError.malformed }
     }
 
+    /// Where exports are written; cleared at launch.
+    static var exportRoot: URL { FileManager.default.temporaryDirectory.appending(path: "judge-export") }
+
     /// GET /api/v1/me/export, saved as a .json file in the temporary folder.
     func exportData() async throws -> URL {
         let request = makeRequest(url: endpoint("me").appending(path: "export"), method: "GET", timeout: 60)
@@ -50,7 +53,7 @@ extension JudgeAPI {
         let disposition = response.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         var name = "judge-data.json"
         if let found = disposition.firstMatch(of: /filename="([\w.-]+)"/) { name = String(found.1) }
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let folder = Self.exportRoot.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: name)
         try data.write(to: file)

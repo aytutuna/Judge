@@ -215,6 +215,9 @@ final class AccountModel {
     /// Told whenever the session ends: `true` when the user signed out or
     /// deleted the account (data kept for this account goes too), `false`
     /// when the server ended it.
+    /// Whether the session being ended was still signed in: a 401 that comes
+    /// late, after sign-out, ends nothing.
+    @ObservationIgnored private(set) var endedWhileSignedIn = false
     @ObservationIgnored var onSessionEnded: (@MainActor (_ byUser: Bool) -> Void)?
 
     /// Told the signed-in user's id whenever a sign-in or /me brings it
@@ -1138,6 +1141,7 @@ final class AccountModel {
     }
 
     private func clearSession(byUser: Bool = false) {
+        endedWhileSignedIn = isSignedIn
         api.tokenStore.clear()
         defaults.removeObject(forKey: Self.signedInAtKey)
         deletePassword = ""

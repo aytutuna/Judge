@@ -12,6 +12,7 @@ export type Signal =
   | "webhook_bad_secret"
   | "webhook_apply_failed"
   | "purchase_unmatched"
+  | "stripe_cancel_pending"
   | "entitlement_refused"
   | "provider_rate"
   | "provider_down"
