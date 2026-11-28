@@ -107,7 +107,7 @@ final class HomeModel {
     }
 
     /// A third or fourth side written on this phone.
-    struct ExtraSide: Equatable {
+    struct ExtraSide: Equatable, Codable {
         var text = ""
         var name: String?
     }
@@ -126,21 +126,13 @@ final class HomeModel {
     @ObservationIgnored private var unblock: Task<Void, Never>?
     /// The account an expired session left the form and pending request
     /// to (.some(nil): never named).
-    @ObservationIgnored private var keptFor: String?? {
-        didSet {
-            holdsDraft = keptFor != nil
-            if let keptFor { defaults?.set(keptFor ?? "", forKey: Self.ownerKey) } else { defaults?.removeObject(forKey: Self.ownerKey) }
-        }
-    }
-    /// A session ended without the user leaving: the form text and the
-    /// pending verdict wait until /me shows whose they are.
-    private(set) var holdsDraft = false
+    private static let stashKey = "formStash"
+
     /// The text was dropped for another account: the saved drafts must be
     /// blanked before anything is restored from them.
     private(set) var draftsStale = false
 
     func draftsBlanked() { draftsStale = false }
-    private static let ownerKey = "pendingVerdictOwner"
     @ObservationIgnored private var pending: PendingVerdict?
     /// What a request judges, fixed when it was submitted.
     @ObservationIgnored private var premiumInput: PremiumInput?
@@ -198,7 +190,7 @@ final class HomeModel {
     private static let savedLifetime: TimeInterval = 30 * 60
 
     private func loadSaved() -> SavedRequest? {
-        guard !holdsDraft, let defaults, let data = defaults.data(forKey: Self.savedKey) else { return nil }
+        guard let defaults, let data = defaults.data(forKey: Self.savedKey) else { return nil }
         guard let saved = try? JSONDecoder().decode(SavedRequest.self, from: data),
               Date.now.timeIntervalSince(saved.since) < Self.savedLifetime
         else {
@@ -262,10 +254,6 @@ final class HomeModel {
 
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
-        if let owner = defaults?.string(forKey: Self.ownerKey) {
-            keptFor = .some(owner.isEmpty ? nil : owner)
-            holdsDraft = true
-        }
         evidence = EvidenceModel(max: Self.maxEvidence)
         otherEvidence = (1..<Self.maxSides).map { _ in EvidenceModel(max: Self.maxEvidence) }
     }
@@ -881,9 +869,22 @@ final class HomeModel {
         acceptedAt = nil
     }
 
+    /// What an expired session left behind, kept for the account that wrote
+    /// it: the empty form on screen belongs to whoever is at the phone now.
+    private struct Stash: Codable {
+        var owner: String?
+        var argument: String
+        var otherSide: String
+        var otherName: String?
+        var caseName: String?
+        var theirsOpen: Bool
+        var more: [ExtraSide]
+        var request: Data?
+    }
+
     /// The account left (signed out, deleted or expired): nothing it was
-    /// shown stays up for whoever comes next. The form text stays, so a
-    /// request cut off by an expired session can go out again after sign-in.
+    /// shown stays up for whoever comes next. Expired, the form and the
+    /// pending request are set aside for the same account to get back.
     func accountLeft(byUser: Bool, id: String? = nil) {
         cancel()
         unblock?.cancel()
@@ -894,22 +895,31 @@ final class HomeModel {
         sessions = [:]
         path.removeAll { if case .verdict = $0 { return true } else { return false } }
         if byUser {
-            keptFor = nil
-            clearRequest()
-            dropForm()
-        } else {
-            if keptFor == nil || id != nil { keptFor = .some(id) }
+            defaults?.removeObject(forKey: Self.stashKey)
+        } else if let defaults, !isBlank || defaults.data(forKey: Self.savedKey) != nil {
+            let stash = Stash(
+                owner: id, argument: argument, otherSide: otherSide, otherName: otherName, caseName: caseName,
+                theirsOpen: theirsOpen, more: more, request: defaults.data(forKey: Self.savedKey)
+            )
+            defaults.set(try? JSONEncoder().encode(stash), forKey: Self.stashKey)
         }
-    }
-
-    /// /me named an account: what an expired session left in the form and
-    /// the pending request is that account's, so anyone else starts clean.
-    func accountKnown(_ id: String) {
-        guard let owner = keptFor else { return }
-        keptFor = nil
-        guard owner != id else { return }
         clearRequest()
         dropForm()
+    }
+
+    /// /me named an account: the stash goes back to its own account if the
+    /// form is still empty, and is discarded for anyone else.
+    func accountKnown(_ id: String) {
+        guard let defaults, let data = defaults.data(forKey: Self.stashKey) else { return }
+        defaults.removeObject(forKey: Self.stashKey)
+        guard let stash = try? JSONDecoder().decode(Stash.self, from: data), stash.owner == id, isBlank else { return }
+        argument = stash.argument
+        otherSide = stash.otherSide
+        otherName = stash.otherName
+        caseName = stash.caseName
+        theirsOpen = stash.theirsOpen
+        more = stash.more
+        if let request = stash.request { defaults.set(request, forKey: Self.savedKey) }
     }
 
     /// The form of an account that is gone, names included.

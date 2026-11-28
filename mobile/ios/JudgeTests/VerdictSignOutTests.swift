@@ -113,7 +113,27 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
-    func testAnotherAccountAfterAnExpiredSessionStartsClean() async throws {
+    func testAnExpiredSessionShowsAnEmptyFormAndTheSamePersonGetsItBack() async throws {
+        let container = HistoryContainer.inMemory()
+        _ = try routes(poll: "judging")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        let text = app.home.argument
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
+
+        app.account.sessionExpired()
+        XCTAssertEqual(app.home.argument, "", "an empty, normal form")
+        XCTAssertFalse(app.home.hasSavedVerdict, "the pending verdict is set aside with the text")
+
+        app.account.onUserKnown?("usr_a")
+        XCTAssertEqual(app.home.argument, text)
+        XCTAssertTrue(app.home.hasSavedVerdict, "the pending verdict follows the stash")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAnotherAccountNeverSeesTheStashAndKeepsItsOwnTyping() async throws {
         let container = HistoryContainer.inMemory()
         _ = try routes(poll: "judging")
         let app = try PremiumFixtures.app(container: container)
@@ -121,23 +141,26 @@ final class VerdictSignOutTests: XCTestCase {
         app.home.submit(app: app)
         try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
         app.account.sessionExpired()
-        XCTAssertFalse(app.home.argument.isEmpty, "the same person can send it again")
-        XCTAssertFalse(app.home.hasSavedVerdict, "held until /me names the account")
 
+        app.home.argument = "B's own text"
         app.account.onUserKnown?("usr_b")
-        XCTAssertEqual(app.home.argument, "")
+        XCTAssertEqual(app.home.argument, "B's own text")
         XCTAssertFalse(app.home.hasSavedVerdict, "B cannot resume A's accepted verdict")
+
+        app.account.onUserKnown?("usr_a")
+        XCTAssertEqual(app.home.argument, "B's own text", "the stash was discarded")
         withExtendedLifetime(container) {}
     }
 
     @MainActor
-    func testTheSameAccountKeepsItsFormAfterAnExpiredSession() throws {
+    func testTheSamePersonKeepsWhatTheyTypedBeforeTheCheck() throws {
         let container = HistoryContainer.inMemory()
         let app = try PremiumFixtures.app(container: container)
         app.account.onUserKnown?("usr_a")
         app.account.sessionExpired()
+        app.home.argument = "typed after the expiry"
         app.account.onUserKnown?("usr_a")
-        XCTAssertFalse(app.home.argument.isEmpty)
+        XCTAssertEqual(app.home.argument, "typed after the expiry")
         withExtendedLifetime(container) {}
     }
 
@@ -146,9 +169,20 @@ final class VerdictSignOutTests: XCTestCase {
         let container = HistoryContainer.inMemory()
         let app = try PremiumFixtures.app(container: container)
         app.account.sessionExpired()
+        XCTAssertEqual(app.home.argument, "")
         app.account.onUserKnown?("usr_b")
         XCTAssertEqual(app.home.argument, "")
         withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testSigningOutDiscardsTheStash() throws {
+        let home = HomeModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)")))
+        home.argument = "A's text"
+        home.accountLeft(byUser: false, id: "usr_a")
+        home.accountLeft(byUser: true)
+        home.accountKnown("usr_a")
+        XCTAssertEqual(home.argument, "")
     }
 
     @MainActor
@@ -185,40 +219,48 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
-    func testARelaunchAfterAnExpiredSessionHoldsTheDraftUntilTheAccountIsKnown() throws {
+    func testARelaunchGivesTheSamePersonTheirFormBack() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
         let first = HomeModel(defaults: defaults)
+        first.argument = "A's text"
+        first.otherSide = "Sam's side"
+        first.theirsOpen = true
+        first.caseName = "Pat"
         first.accountLeft(byUser: false, id: "usr_a")
-        XCTAssertTrue(first.holdsDraft)
+        XCTAssertEqual(first.argument, "")
 
-        let same = HomeModel(defaults: defaults)
-        XCTAssertTrue(same.holdsDraft, "nothing shows before the account is known")
-        same.accountKnown("usr_a")
-        XCTAssertFalse(same.holdsDraft)
-        XCTAssertFalse(same.draftsStale)
-
-        let other = HomeModel(defaults: defaults)
-        XCTAssertFalse(other.holdsDraft, "the check passed once and is not repeated")
-        other.accountLeft(byUser: false, id: "usr_a")
-        let another = HomeModel(defaults: defaults)
-        another.argument = "A's text"
-        another.caseName = "Pat"
-        another.accountKnown("usr_b")
-        XCTAssertNil(another.caseName)
-        XCTAssertEqual(another.argument, "")
-        XCTAssertTrue(another.draftsStale, "the saved drafts are blanked before anything is restored")
-        XCTAssertFalse(HomeModel(defaults: defaults).holdsDraft)
+        let second = HomeModel(defaults: defaults)
+        XCTAssertEqual(second.argument, "", "nothing shows before the account is known")
+        second.accountKnown("usr_a")
+        XCTAssertEqual(second.argument, "A's text")
+        XCTAssertEqual(second.otherSide, "Sam's side")
+        XCTAssertTrue(second.theirsOpen)
+        XCTAssertEqual(second.caseName, "Pat")
+        XCTAssertEqual(HomeModel(defaults: defaults).argument, "", "restored once")
     }
 
     @MainActor
-    func testARelaunchAfterAnAccountThatWasNeverNamedClearsOnTheNextSignIn() throws {
+    func testARelaunchGivesAnotherPersonNothing() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
-        HomeModel(defaults: defaults).accountLeft(byUser: false, id: nil)
-        let next = HomeModel(defaults: defaults)
-        XCTAssertTrue(next.holdsDraft)
-        next.accountKnown("usr_b")
-        XCTAssertTrue(next.draftsStale)
-        XCTAssertFalse(next.holdsDraft)
+        let first = HomeModel(defaults: defaults)
+        first.argument = "A's text"
+        first.accountLeft(byUser: false, id: "usr_a")
+
+        let second = HomeModel(defaults: defaults)
+        second.accountKnown("usr_b")
+        XCTAssertEqual(second.argument, "")
+        XCTAssertNil(second.caseName)
+        let third = HomeModel(defaults: defaults)
+        third.accountKnown("usr_a")
+        XCTAssertEqual(third.argument, "", "discarded for good")
+    }
+
+    @MainActor
+    func testTheDraftsAreBlankedBeforeAnythingIsRestored() throws {
+        let home = HomeModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)")))
+        home.argument = "A's text"
+        home.accountLeft(byUser: false, id: "usr_a")
+        XCTAssertTrue(home.draftsStale)
     }
 
     @MainActor

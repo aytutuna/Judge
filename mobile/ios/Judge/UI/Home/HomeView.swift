@@ -55,7 +55,7 @@ struct HomeView: View {
     private static let linkType = TypeStyle(face: .inter, weight: 600, size: 13, lineHeight: 1.2, textStyle: .footnote, maxScale: 1.8)
 
     private func restoreDraft() {
-        guard app.persistsDraft, !app.home.holdsDraft else { return }
+        guard app.persistsDraft else { return }
         if app.home.draftsStale {
             draft = ""
             draftOther = ""
@@ -153,9 +153,6 @@ struct HomeView: View {
         }
         .onTabAppear { app.analytics.track("screen_view", ["screen": "home"]) }
         .onAppear(perform: restoreDraft)
-        .onChange(of: home.holdsDraft) { _, held in
-            if !held { restoreDraft() }
-        }
         .onChange(of: home.draftsStale, restoreDraft)
         .onChange(of: home.argument) { old, value in
             if old.isEmpty, !value.isEmpty { app.analytics.track("case_started") }
