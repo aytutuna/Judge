@@ -202,6 +202,8 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
 
     /** Keeps the Verdicts cache with the session: signing out (or deleting the account) takes the account's rows off the phone. */
     fun start() {
+        // A put-aside draft older than a day is gone, like any draft; its owner marker goes with it.
+        if (draftOwner.contains(STASH_OWNER) && stash.load() == null) draftOwner.edit().remove(STASH_OWNER).apply()
         account.onEndedByUser = {
             agreement.cancel()
             history.forgetAccounts()

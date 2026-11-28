@@ -277,4 +277,46 @@ class AppContainerWiringTest {
         await { runBlocking { container.history.observeAll().first() }.isNotEmpty() }
         assertEquals("a", container.history.observeAll().first().single().ownerUserId)
     }
+
+    private fun ageTheStash(hours: Long) {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        context.getSharedPreferences("draft_stash", Context.MODE_PRIVATE).edit()
+            .putLong("saved_at", System.currentTimeMillis() - hours * 60 * 60 * 1000).commit()
+    }
+
+    @Test
+    fun aPutAsideDraftOlderThanADay_isNotBroughtBack() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        expire(container)
+        ageTheStash(25)
+        signIn(container, "a")
+        assertNull(container.drafts.load())
+    }
+
+    @Test
+    fun aPutAsideDraftWithinADay_isBroughtBack() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        expire(container)
+        ageTheStash(23)
+        signIn(container, "a")
+        assertEquals("A's side", container.drafts.load()?.argument)
+    }
+
+    @Test
+    fun atLaunch_aStalePutAsideDraftLosesItsOwnerMarker() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        expire(container)
+        ageTheStash(25)
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val owner = context.getSharedPreferences("draft_owner", Context.MODE_PRIVATE)
+        assertTrue(owner.contains("stash_owner"))
+        container().start()
+        assertFalse(owner.contains("stash_owner"))
+    }
 }
