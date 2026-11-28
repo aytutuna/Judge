@@ -104,7 +104,8 @@ enum PremiumFixtures {
 
     /// A signed-in app on a server with Premium, cases and evidence on.
     @MainActor
-    static func app(container: ModelContainer, me: String = "credits7", token: String? = "s3ss10n") throws -> AppModel {
+    /// `named: false` is a session /me has not named yet.
+    static func app(container: ModelContainer, me: String = "credits7", token: String? = "s3ss10n", named: Bool = true) throws -> AppModel {
         let config = AppConfig(apiBaseURL: AppConfig.production, shareBaseURL: AppConfig.production, version: "1", build: "1")
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
         let api = JudgeAPI(
@@ -116,6 +117,7 @@ enum PremiumFixtures {
         )
         let app = AppModel(config: config, container: container, defaults: defaults, persistsDraft: false, api: api, caseNames: MemoryCaseNamesStore())
         app.account.preload(config: try self.config("full"), info: token == nil ? nil : try self.me(me))
+        if token != nil, named { app.account.onUserKnown?("usr_alex001") }
         app.home.argument = "My friend Sam says a hot dog is a sandwich. I say it is not."
         app.home.inProgressInterval = .milliseconds(10)
         return app
