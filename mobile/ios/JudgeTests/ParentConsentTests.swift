@@ -262,18 +262,79 @@ final class ParentConsentTests: XCTestCase {
         XCTAssertNil(account.parent.error, "the request moved, the old reason no longer fits")
     }
 
+    private func held(_ status: Int, _ json: Any, until gate: StubURLProtocol.Gate) throws -> StubURLProtocol.Reply {
+        var reply = try PremiumFixtures.json(status, json)
+        reply.gate = gate
+        return reply
+    }
+
     @MainActor
-    func testAReadThatBeganBeforeASendIsDropped() async throws {
+    func testALateReadDoesNotOverwriteTheAnswerOfASend() async throws {
         router.on("GET", "/api/v1/me", try me(state(parent: "pending")))
-        router.on("GET", "/api/v1/me/parent", try PremiumFixtures.json(200, parentJSON(resends: 3)))
+        let gate = StubURLProtocol.Gate()
+        router.on("GET", "/api/v1/me/parent", try held(200, parentJSON(resends: 3), until: gate))
         router.on("POST", "/api/v1/me/parent/resend", try PremiumFixtures.json(200, parentJSON(resends: 2)))
         let (account, _) = makeAccount()
         await account.refresh()
         let reading = Task { await account.parent.load() }
-        await Task.yield()
+        try await PremiumFixtures.waitUntil("the read to go out") { self.router.count("GET", "/api/v1/me/parent") == 1 }
         await account.parent.resend()
+        gate.open()
         await reading.value
         XCTAssertEqual(account.parent.view?.resendsLeft, 2)
+    }
+
+    @MainActor
+    func testALateReadDoesNotWipeTheErrorOfAFailedSend() async throws {
+        router.on("GET", "/api/v1/me", try me(state(parent: "pending")))
+        router.on("GET", "/api/v1/me/parent", try PremiumFixtures.json(200, parentJSON(resends: 3)))
+        router.on("POST", "/api/v1/me/parent", try PremiumFixtures.json(400, ["error": "x", "code": "parent_email"]))
+        let (account, _) = makeAccount()
+        await account.refresh()
+        await account.parent.load()
+        let gate = StubURLProtocol.Gate()
+        router.on("GET", "/api/v1/me/parent", try held(200, parentJSON(resends: 1), until: gate))
+        let reading = Task { await account.parent.load() }
+        try await PremiumFixtures.waitUntil("the read to go out") { self.router.count("GET", "/api/v1/me/parent") == 2 }
+        account.parent.email = "me@example.com"
+        await account.parent.send()
+        gate.open()
+        await reading.value
+        XCTAssertEqual(account.parent.error?.code, "parent_email")
+        XCTAssertEqual(account.parent.view?.resendsLeft, 3)
+    }
+
+    @MainActor
+    func testASecondSendWaitsOutTheReloadOfTheFirst() async throws {
+        router.on("GET", "/api/v1/me", try me(state(parent: "pending")))
+        let gate = StubURLProtocol.Gate()
+        router.on("GET", "/api/v1/me/parent", try held(200, parentJSON(changes: 1), until: gate))
+        router.on("POST", "/api/v1/me/parent", try PremiumFixtures.json(409, ["error": "x", "code": "parent_limit"]))
+        let (account, _) = makeAccount()
+        await account.refresh()
+        account.parent.email = "mum@example.com"
+        let first = Task { await account.parent.send() }
+        try await PremiumFixtures.waitUntil("the reload to go out") { self.router.count("GET", "/api/v1/me/parent") == 1 }
+        XCTAssertTrue(account.parent.posting)
+        await account.parent.send()
+        await account.parent.resend()
+        XCTAssertEqual(router.count("POST", "/api/v1/me/parent"), 1)
+        XCTAssertEqual(router.count("POST", "/api/v1/me/parent/resend"), 0)
+        gate.open()
+        await first.value
+        XCTAssertFalse(account.parent.posting)
+        XCTAssertEqual(account.parent.error?.code, "parent_limit")
+    }
+
+    @MainActor
+    func testAnExpiredSessionOnTheReadSignsOut() async throws {
+        router.on("GET", "/api/v1/me", try me(state(parent: "pending")))
+        router.on("GET", "/api/v1/me/parent", try PremiumFixtures.json(401, ["error": "x", "code": "signin_required"]))
+        let (account, _) = makeAccount()
+        await account.refresh()
+        await account.parent.load()
+        XCTAssertFalse(account.isSignedIn)
+        XCTAssertNil(account.parent.loadError)
     }
 
     @MainActor
