@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -399,6 +401,25 @@ class AccountTest {
         assertNull(tokens.get())
         assertNull(store().get())
         assertEquals(Account.Notice.SIGNED_OUT, account.nextNotice())
+    }
+
+    @Test
+    fun aLateSignOut_leavesASessionThatBeganDuringTheCallAlone() = runBlocking {
+        routes.on(SIGN_OUT, json(200, """{"success":true}""").newBuilder().headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build())
+        val tokens = store().apply { set("session-old") }
+        val account = account(tokens)
+        var left = 0
+        var ended = 0
+        account.onLeaving = { left++ }
+        account.onEndedByUser = { ended++ }
+        val out = scope.launch { account.signOut() }
+        while (routes.requestsTo(SIGN_OUT).isEmpty()) delay(10)
+        tokens.set("session-new")
+        out.join()
+        assertEquals("session-new", tokens.get())
+        assertEquals(0, left)
+        assertEquals(0, ended)
+        assertFalse(account.working.value)
     }
 
     @Test

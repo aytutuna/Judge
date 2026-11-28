@@ -560,10 +560,12 @@ class Account(
     /** Ends the session on the server when it can, and on the phone always. */
     suspend fun signOut() {
         if (!_working.compareAndSet(expect = false, update = true)) return
+        val asked = tokens.get()
         try {
             api.signOut()
         } finally {
-            withContext(NonCancellable) { endLocally(Notice.SIGNED_OUT) }
+            // A session that began while the call was out is a newer one; the one signed out is already gone.
+            withContext(NonCancellable) { if (tokens.get() == asked) endLocally(Notice.SIGNED_OUT) }
             _working.value = false
         }
     }
