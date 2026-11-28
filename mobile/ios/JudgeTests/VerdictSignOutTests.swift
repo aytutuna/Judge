@@ -119,7 +119,7 @@ final class VerdictSignOutTests: XCTestCase {
         try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
         app.account.sessionExpired()
         XCTAssertFalse(app.home.argument.isEmpty, "the same person can send it again")
-        XCTAssertTrue(app.home.hasSavedVerdict)
+        XCTAssertFalse(app.home.hasSavedVerdict, "held until /me names the account")
 
         app.account.onUserKnown?("usr_b")
         XCTAssertEqual(app.home.argument, "")
