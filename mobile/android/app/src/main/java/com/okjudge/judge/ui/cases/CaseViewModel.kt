@@ -18,9 +18,11 @@ import com.okjudge.judge.core.model.CaseStatus
 import com.okjudge.judge.core.model.CaseView
 import com.okjudge.judge.core.model.Entitlement
 import com.okjudge.judge.core.model.NameMapping
+import com.okjudge.judge.core.model.Rating
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.core.model.WriteSideRequest
 import com.okjudge.judge.ui.home.MAX_EVIDENCE_PER_SIDE
+import com.okjudge.judge.ui.verdict.RatingState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +65,9 @@ data class CaseUiState(
     val namesError: NamesError? = null,
     val namesSaved: Boolean = false,
     val typedName: String? = null,
+    /** "Fair verdict?" for the case's current verdict. */
+    val rating: Rating? = null,
+    val canRate: Boolean = false,
 ) {
     /** Party A's names: the server's copy, else this phone's (owner view only). */
     val names: List<NameMapping>
@@ -132,8 +137,10 @@ class CaseViewModel(
 
     val sideEvidence = EvidenceController(viewModelScope, MAX_EVIDENCE_PER_SIDE) { api.uploadEvidence(it) }
 
-    val state: StateFlow<CaseUiState> = combine(_state, evidence.state, sideEvidence.state) { s, ev, side ->
-        s.copy(appealEvidence = ev, sideEvidence = side)
+    private val ratings = RatingState(api, viewModelScope)
+
+    val state: StateFlow<CaseUiState> = combine(_state, evidence.state, sideEvidence.state, ratings.rating, ratings.canRate) { s, ev, side, rating, canRate ->
+        s.copy(appealEvidence = ev, sideEvidence = side, rating = rating, canRate = canRate)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, _state.value)
 
     private var failures = 0
@@ -145,6 +152,10 @@ class CaseViewModel(
     init {
         if (first != null) show(first) else viewModelScope.launch { refresh() }
     }
+
+    fun loadRating(verdictId: String) = ratings.load(verdictId)
+
+    fun rate(tapped: Rating) = ratings.rate(tapped)
 
     /** GET the case again (also "Try again" after a failed load). */
     fun reload() {

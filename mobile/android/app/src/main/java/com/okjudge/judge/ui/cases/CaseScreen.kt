@@ -84,6 +84,7 @@ import com.okjudge.judge.core.model.CaseVerdictView
 import com.okjudge.judge.core.model.CaseView
 import com.okjudge.judge.core.model.LiveState
 import com.okjudge.judge.core.model.NameMapping
+import com.okjudge.judge.core.model.Rating
 import com.okjudge.judge.core.model.Side
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
@@ -111,7 +112,9 @@ import com.okjudge.judge.ui.theme.LocalSides
 import com.okjudge.judge.ui.theme.Palette
 import com.okjudge.judge.ui.theme.Sides
 import com.okjudge.judge.ui.verdict.CardActions
+import com.okjudge.judge.ui.verdict.RatingRow
 import com.okjudge.judge.ui.verdict.RulingSummary
+import com.okjudge.judge.ui.verdict.showsRating
 import com.okjudge.judge.ui.verdict.ShareActions
 import com.okjudge.judge.ui.verdict.TranslationStatus
 import com.okjudge.judge.ui.verdict.TranslationView
@@ -180,6 +183,8 @@ data class CaseActions(
     val onNamesVisible: (Boolean) -> Unit = {},
     val onShareVerdict: ((id: String, headline: String) -> Unit)? = null,
     val onCopyVerdict: ((id: String) -> Unit)? = null,
+    val onLoadRating: (verdictId: String) -> Unit = {},
+    val onRate: (Rating) -> Unit = {},
 )
 
 private enum class Confirm { JUDGE_NOW, JUDGE_ANSWERED, RESET, REMOVE }
@@ -575,6 +580,11 @@ private fun Body(
                     reducedMotion = reducedMotion,
                     modifier = Modifier.testTag(CaseTags.VERDICT),
                 )
+                if (view.removed == null) {
+                    // The case's current verdict, an appeal round's included; the viewer is always signed in here.
+                    LaunchedEffect(current.id) { actions.onLoadRating(current.id) }
+                    if (showsRating(signedOut = false, canRate = state.canRate)) RatingRow(state.rating, actions.onRate)
+                }
                 AppealNote(CaseLogic.appealArea(view))
                 VerdictHistory(view, state.names, reducedMotion)
             }
