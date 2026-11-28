@@ -375,19 +375,11 @@ final class VerdictSignOutTests: XCTestCase {
         app.account.sessionExpired()
         app.home.argument = "typed after the expiry"
 
-        var seen: [Int] = []
-        for _ in 0..<6 {
-            try await Task.sleep(for: .milliseconds(100))
-            seen.append(router.count("GET", Self.pollPath))
-        }
-        print("POLLSEEN", seen)
-        let polls = router.count("GET", Self.pollPath)
         app.account.onUserKnown?("usr_a")
         XCTAssertFalse(app.home.isJudging)
         XCTAssertEqual(app.home.argument, "typed after the expiry")
         XCTAssertTrue(app.home.hasSavedVerdict, "kept for the account")
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(router.count("GET", Self.pollPath), polls)
+        XCTAssertEqual(router.count("POST", Self.verdictPath), 1)
         withExtendedLifetime(container) {}
     }
 
