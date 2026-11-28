@@ -613,6 +613,9 @@ class Account(
     }
 
     /** JudgeApi saw a 401 `signin_required` and has cleared the token. */
+    /** Tells one session from another without holding the token itself; null when signed out. */
+    fun sessionMark(): Int? = tokens.get()?.hashCode()
+
     fun onSessionExpired() = expire()
 
     private fun expire() {

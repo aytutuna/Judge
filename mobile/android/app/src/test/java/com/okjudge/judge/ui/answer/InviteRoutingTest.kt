@@ -296,10 +296,50 @@ class InviteRoutingTest {
         await { stack.none { it is InviteKey } && stack.any { it is SignInKey } }
         await { !container.account.working.value && container.historyUser.value == null }
         signIn("b")
-        closeSignInScreen()
         await { stack.any { it is InviteKey } }
         assertEquals(TOKEN, invites().single().token)
+        assertTrue(stack.none { it is SignInKey })
         assertTrue(routes.requestsTo(open).isEmpty())
+    }
+
+    @Test
+    fun notYou_signingBackInAsTheSameAccount_pushesNothing_andLeavesNothingBehind() {
+        signIn("a")
+        openWithInviteLink()
+        awaitText(en.respondAnswerAs("Ada"))
+        compose.onNodeWithTag(AnswerTags.SWITCH).performClick()
+        await { stack.any { it is SignInKey } }
+        await { !container.account.working.value && container.historyUser.value == null }
+        signIn("a")
+        closeSignInScreen()
+        settle()
+        assertTrue(stack.none { it is InviteKey })
+        // A later sign-out or expiry opens no sign-in page and no old invite.
+        container.appScope.launch { container.account.signOut() }
+        await { !container.account.working.value && container.historyUser.value == null }
+        settle()
+        assertTrue(stack.none { it is InviteKey || it is SignInKey })
+        signIn("b")
+        settle()
+        assertTrue(stack.none { it is InviteKey || it is SignInKey })
+    }
+
+    @Test
+    fun notYou_tappedBeforeMeNamesTheAccount_stillEndsOnSignIn_andReturnsForAnotherAccount() {
+        routes.on(Routes.VERIFY_CODE, Routes.grant("session-a", "a@example.com"))
+        // /me answers late: the account is signed in but not named yet when the person taps.
+        routes.always(Routes.ME, me("a").newBuilder().headersDelay(3, java.util.concurrent.TimeUnit.SECONDS).build())
+        container.appScope.launch { container.account.verifyCode("a@example.com", "123456") }
+        await { container.account.state.value is com.okjudge.judge.core.auth.Account.State.SignedIn }
+        openWithInviteLink()
+        awaitText(en.respondAnswerAs(""))
+        compose.onNodeWithTag(AnswerTags.SWITCH).performClick()
+        await { stack.any { it is SignInKey } }
+        await { !container.account.working.value }
+        signIn("b")
+        await { stack.any { it is InviteKey } }
+        assertEquals(TOKEN, invites().single().token)
+        assertTrue(stack.none { it is SignInKey })
     }
 
     @Test
@@ -349,7 +389,6 @@ class InviteRoutingTest {
         await { !container.account.working.value && container.historyUser.value == null }
         routes.always(Routes.SIGN_OUT, Routes.json(200, "{}"))
         signIn("b")
-        closeSignInScreen()
         await { stack.any { it is InviteKey } }
         assertEquals(TOKEN, invites().single().token)
     }
