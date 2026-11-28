@@ -8,6 +8,32 @@ final class StubURLProtocol: URLProtocol {
         var headers: [String: String] = ["Content-Type": "application/json"]
         var body = Data()
         var error: URLError?
+        /// Holds the answer back until the gate opens.
+        var gate: Gate?
+    }
+
+    /// Lets a test decide when a stubbed answer arrives.
+    final class Gate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var opened = false
+        private var waiting: [() -> Void] = []
+
+        func open() {
+            let run = lock.withLock { () -> [() -> Void] in
+                opened = true
+                defer { waiting = [] }
+                return waiting
+            }
+            run.forEach { $0() }
+        }
+
+        func whenOpen(_ action: @escaping () -> Void) {
+            let now = lock.withLock { () -> Bool in
+                if !opened { waiting.append(action) }
+                return opened
+            }
+            if now { action() }
+        }
     }
 
     private static let lock = NSLock()
@@ -38,6 +64,14 @@ final class StubURLProtocol: URLProtocol {
         }
         Self.record(recorded)
         let reply = Self.handler?(recorded) ?? Reply(error: URLError(.unknown))
+        if let gate = reply.gate {
+            gate.whenOpen { [self] in answer(reply) }
+        } else {
+            answer(reply)
+        }
+    }
+
+    private func answer(_ reply: Reply) {
         if let error = reply.error {
             client?.urlProtocol(self, didFailWithError: error)
             return
