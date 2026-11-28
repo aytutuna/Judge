@@ -254,9 +254,9 @@ final class HomeModel {
 
     init(defaults: UserDefaults? = nil, now: Date = .now) {
         self.defaults = defaults
-        _ = loadStash(now: now)
         evidence = EvidenceModel(max: Self.maxEvidence)
         otherEvidence = (1..<Self.maxSides).map { _ in EvidenceModel(max: Self.maxEvidence) }
+        _ = loadStash(now: now)
     }
 
     /// The pickers of all four boxes, A first.
