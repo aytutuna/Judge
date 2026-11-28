@@ -19,6 +19,9 @@ data class ConsentResponse(val state: String? = null, val ask: Boolean = false, 
 /** [ask]: the server wants the "Help improve Judge" card shown now; [sensitiveAgreed]: the private details tick is on file. */
 data class ConsentStatus(val state: ConsentState, val ask: Boolean, val sensitiveAgreed: Boolean)
 
+/** The viewer's rating of a verdict and whether they may rate it (the writer and the case's sides). */
+data class RatingInfo(val rating: Rating?, val canRate: Boolean)
+
 /** The viewer's "Fair verdict?" answer, kept with the verdict. */
 enum class Rating(val wire: String) {
     UP("up"),

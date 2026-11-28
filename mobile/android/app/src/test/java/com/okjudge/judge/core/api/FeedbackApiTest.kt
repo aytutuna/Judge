@@ -4,6 +4,7 @@ import com.okjudge.judge.core.model.ConsentState
 import com.okjudge.judge.core.model.ConsentStatus
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.model.Rating
+import com.okjudge.judge.core.model.RatingInfo
 import com.okjudge.judge.core.feedback.DataExport
 import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.CoroutineScope
@@ -112,10 +113,35 @@ class FeedbackApiTest {
 
     @Test
     fun rating_isReadFromTheVerdict_andNullWhenAbsent() = runBlocking {
-        server.enqueue(ok("""{"id":"a","rating":"down"}"""))
+        server.enqueue(ok("""{"id":"a","rating":"down","canRate":true}"""))
         server.enqueue(ok("""{"id":"a"}"""))
-        assertEquals(ApiResult.Ok(Rating.DOWN), api().rating("a"))
-        assertEquals(ApiResult.Ok(null), api().rating("a"))
+        assertEquals(ApiResult.Ok(RatingInfo(Rating.DOWN, true)), api().rating("a"))
+        assertEquals(ApiResult.Ok(RatingInfo(null, false)), api().rating("a"))
+    }
+
+    @Test
+    fun rating_canRateIsFalseUnlessTheServerSaysTrue() = runBlocking {
+        server.enqueue(ok("""{"id":"a","canRate":false}"""))
+        server.enqueue(ok("""{"id":"a","canRate":"yes"}"""))
+        assertEquals(ApiResult.Ok(RatingInfo(null, false)), api().rating("a"))
+        assertEquals(ApiResult.Ok(RatingInfo(null, false)), api().rating("a"))
+    }
+
+    @Test
+    fun setRating_aNonPartyIsRefusedWith403NotParty() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(403).addHeader("Content-Type", "application/json").body("""{"error":"x","code":"not_party"}""").build())
+        val res = api().setRating("a", Rating.UP) as ApiResult.Err
+        assertEquals("not_party", (res.error as UiError.Api).code)
+    }
+
+    @Test
+    fun setRating_a401EndsTheSession() = runBlocking {
+        val tokens = MemoryTokenStore("tok")
+        var out = false
+        server.enqueue(MockResponse.Builder().code(401).addHeader("Content-Type", "application/json").body("""{"error":"x","code":"signin_required"}""").build())
+        JudgeApi(server.url("/").toString(), OkHttpClient(), "ua", tokens, { out = true }).setRating("a", Rating.UP)
+        assertNull(tokens.get())
+        assertEquals(true, out)
     }
 
     @Test

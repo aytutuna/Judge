@@ -185,7 +185,7 @@ class VerdictViewModelTest {
     @Test
     fun rate_tapsSetAndClear_andARefusalPutsItBack() = runBlocking {
         val vm = vm()
-        server.enqueue(json("""{"id":"x","rating":"up"}"""))
+        server.enqueue(json("""{"id":"x","rating":"up","canRate":true}"""))
         vm.loadRating("x")
         assertEquals(Rating.UP, withTimeout(10_000) { vm.rating.first { it != null } })
         server.enqueue(json("""{"rating":null}"""))
@@ -197,5 +197,53 @@ class VerdictViewModelTest {
         vm.rate(Rating.DOWN)
         assertEquals(Rating.DOWN, vm.rating.value)
         assertEquals(null, withTimeout(10_000) { vm.rating.first { it == null } })
+    }
+
+    @Test
+    fun canRate_followsTheServer_andAFailedReadHidesTheRow() = runBlocking<Unit> {
+        val vm = vm()
+        server.enqueue(json("""{"id":"x","canRate":true}"""))
+        vm.loadRating("x")
+        withTimeout(10_000) { vm.canRate.first { it } }
+        server.enqueue(json("""{"id":"x","canRate":false}"""))
+        vm.loadRating("x")
+        withTimeout(10_000) { vm.canRate.first { !it } }
+        server.enqueue(json("""{"id":"x","canRate":true}"""))
+        vm.loadRating("x")
+        withTimeout(10_000) { vm.canRate.first { it } }
+        server.enqueue(MockResponse.Builder().code(503).body("{}").build())
+        vm.loadRating("x")
+        withTimeout(10_000) { vm.canRate.first { !it } }
+    }
+
+    @Test
+    fun rate_a403NotPartyHidesTheRow() = runBlocking<Unit> {
+        val vm = vm()
+        server.enqueue(json("""{"id":"x","rating":null,"canRate":true}"""))
+        vm.loadRating("x")
+        withTimeout(10_000) { vm.canRate.first { it } }
+        server.enqueue(MockResponse.Builder().code(403).addHeader("Content-Type", "application/json").body("""{"error":"x","code":"not_party"}""").build())
+        vm.rate(Rating.UP)
+        withTimeout(10_000) { vm.canRate.first { !it } }
+        assertEquals(null, vm.rating.value)
+    }
+
+    @Test
+    fun rate_a401PutsTheThumbBack() = runBlocking<Unit> {
+        val vm = vm()
+        server.enqueue(json("""{"id":"x","rating":"down","canRate":true}"""))
+        vm.loadRating("x")
+        withTimeout(10_000) { vm.rating.first { it != null } }
+        server.enqueue(MockResponse.Builder().code(401).addHeader("Content-Type", "application/json").body("""{"error":"x","code":"signin_required"}""").build())
+        vm.rate(Rating.UP)
+        assertEquals(Rating.DOWN, withTimeout(10_000) { vm.rating.first { it == Rating.DOWN } })
+        assertEquals(true, vm.canRate.value)
+    }
+
+    @Test
+    fun showsRating_signedOutAlways_signedInOnlyWithCanRate() {
+        assertEquals(true, showsRating(signedOut = true, canRate = false))
+        assertEquals(true, showsRating(signedOut = false, canRate = true))
+        assertEquals(false, showsRating(signedOut = false, canRate = false))
     }
 }

@@ -163,14 +163,28 @@ class VerdictViewModel(
     /** The signed-in viewer's answer to "Fair verdict?" for [ratedId], the latest round. */
     val rating: StateFlow<Rating?> = _rating
 
+    private val _canRate = MutableStateFlow(false)
+
+    /** Whether the signed-in viewer may rate [ratedId]: its writer or one of the case's sides. */
+    val canRate: StateFlow<Boolean> = _canRate
+
     private var ratedId: String? = null
 
     fun loadRating(rulingId: String) {
-        if (ratedId != rulingId) _rating.value = null
+        if (ratedId != rulingId) {
+            _rating.value = null
+            _canRate.value = false
+        }
         ratedId = rulingId
         viewModelScope.launch {
             val res = api.rating(rulingId)
-            if (res is ApiResult.Ok && ratedId == rulingId) _rating.value = res.value
+            if (ratedId != rulingId) return@launch
+            if (res is ApiResult.Ok) {
+                _rating.value = res.value.rating
+                _canRate.value = res.value.canRate
+            } else {
+                _canRate.value = false
+            }
         }
     }
 
@@ -203,7 +217,14 @@ class VerdictViewModel(
         val next = if (before == tapped) null else tapped
         _rating.value = next
         viewModelScope.launch {
-            if (api.setRating(rulingId, next) is ApiResult.Err && ratedId == rulingId && _rating.value == next) _rating.value = before
+            val res = api.setRating(rulingId, next)
+            if (res !is ApiResult.Err || ratedId != rulingId) return@launch
+            if ((res.error as? UiError.Api)?.code == "not_party") {
+                _canRate.value = false
+                _rating.value = null
+            } else if (_rating.value == next) {
+                _rating.value = before
+            }
         }
     }
 

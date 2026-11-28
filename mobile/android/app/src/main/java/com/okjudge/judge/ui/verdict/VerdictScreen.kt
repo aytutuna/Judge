@@ -86,6 +86,7 @@ fun VerdictRoute(
     LaunchedEffect(lang) { viewModel.onUiLang(lang) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val rating by viewModel.rating.collectAsStateWithLifecycle()
+    val canRate by viewModel.canRate.collectAsStateWithLifecycle()
     val written by viewModel.written.collectAsStateWithLifecycle()
     LaunchedEffect(id, signedOut) { viewModel.loadWritten(signedOut) }
     val appealState = appeal?.let { it.state.collectAsStateWithLifecycle().value }
@@ -191,7 +192,7 @@ fun VerdictRoute(
                 }
                 // The row waits for the consent card and takes its place once it is answered.
                 AnimatedVisibility(
-                    visible = !askConsent,
+                    visible = !askConsent && showsRating(signedOut, canRate),
                     enter = fadeIn(tween(280, easing = FastOutSlowInEasing)) + expandVertically(tween(280, easing = FastOutSlowInEasing)),
                     exit = fadeOut(tween(280, easing = FastOutSlowInEasing)) + shrinkVertically(tween(280, easing = FastOutSlowInEasing)),
                 ) {
