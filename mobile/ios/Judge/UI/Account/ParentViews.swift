@@ -34,6 +34,11 @@ extension AgeGateView {
                 L10n.ageParentRevokedTitle(lang),
                 lead: Text(deleteDate.map { L10n.ageParentRevoked(lang, date: $0) } ?? "")
             )
+            if parent.loadFailed {
+                ErrorBanner(message: L10n.errorFallback(lang), retryTitle: L10n.appRetry(lang)) {
+                    Task { await parent.load() }
+                }
+            }
             emailForm(lang, parent: parent, deleteDate: nil)
             signOutAndDelete(lang, account: account)
         case .loading:

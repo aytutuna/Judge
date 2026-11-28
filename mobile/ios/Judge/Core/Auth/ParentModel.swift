@@ -69,12 +69,14 @@ final class ParentModel {
     private(set) var loadError: APIError?
     var loadFailed: Bool { loadError != nil }
 
-    func load() async {
+    /// `afterAction`: the read an action makes itself once it failed, while
+    /// it still holds `posting`.
+    func load(afterAction: Bool = false) async {
         let started = version
         let mark = changes
         do {
             let fresh = try await api.parentView()
-            guard started == version, mark == changes, !posting else { return }
+            guard started == version, mark == changes, !posting || afterAction else { return }
             loadError = nil
             // An action's error stays while the request is as it was shown.
             if view != fresh { error = nil }
@@ -82,7 +84,7 @@ final class ParentModel {
             // No changes left: the form would only meet a refusal.
             if !fresh.canChange { changing = false }
         } catch let failure as APIError {
-            guard started == version, mark == changes, !posting else { return }
+            guard started == version, mark == changes, !posting || afterAction else { return }
             if failure.code == "signin_required" {
                 onSessionExpired?()
             } else if view == nil {
@@ -137,7 +139,6 @@ final class ParentModel {
             let fresh = try await call(api)
             guard started == version else { return }
             changes += 1
-            posting = false
             view = fresh
             email = ""
             changing = false
@@ -148,13 +149,13 @@ final class ParentModel {
                 onSessionExpired?()
                 return
             }
+            changes += 1
             error = failure
             // The request moved on under us: show where it stands now, with
             // the reason kept unless something newer happened meanwhile.
             if ["parent_conflict", "parent_declined", "parent_limit"].contains(failure.code) {
-                posting = false
                 let mark = changes
-                await load()
+                await load(afterAction: true)
                 if started == version, mark == changes { error = failure }
                 await onChanged?()
             }
