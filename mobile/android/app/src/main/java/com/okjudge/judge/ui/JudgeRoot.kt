@@ -198,6 +198,8 @@ fun JudgeRoot(
                 var linkAfterSignIn by rememberSaveable { mutableStateOf(false) }
                 // The invite to come back to after "Not you? Switch account" and a new sign-in.
                 var inviteAfterSignIn by rememberSaveable { mutableStateOf<String?>(null) }
+                // The account that was signed in when it was set: the invite comes back only for another one.
+                var inviteLeavingUser by rememberSaveable { mutableStateOf<String?>(null) }
                 val context = LocalContext.current
                 val account = container.account
                 val snackbar = remember { SnackbarHostState() }
@@ -257,25 +259,20 @@ fun JudgeRoot(
                 // Leaving for good (sign-out, deletion) forgets where the person was; an expired session brings them back.
                 LaunchedEffect(container) { container.accountEnded.collect { reopen = null } }
                 val signedInUser by container.historyUser.collectAsStateWithLifecycle()
-                LaunchedEffect(inviteAfterSignIn) {
-                    if (inviteAfterSignIn == null) return@LaunchedEffect
-                    // A sign-in screen that closes with nobody signed in drops the invite it was to return to.
-                    snapshotFlow { backStack.any { it is SignInKey } }.first { it }
-                    snapshotFlow { backStack.none { it is SignInKey } }.first { it }
-                    if (account.state.value is Account.State.SignedOut) inviteAfterSignIn = null
-                }
                 LaunchedEffect(signedInUser) {
                     val invite = inviteAfterSignIn
-                    if (invite != null && signedInUser != null) {
+                    // Still the account that is leaving (a sign-out in flight): not yet.
+                    if (invite != null && signedInUser != null && signedInUser != inviteLeavingUser) {
                         snapshotFlow { backStack.none { it is SignInKey } }.first { it }
                         inviteAfterSignIn = null
+                        inviteLeavingUser = null
                         backStack.add(InviteKey(invite))
                         return@LaunchedEffect
                     }
                     val back = reopen ?: return@LaunchedEffect
                     if (signedInUser == null) return@LaunchedEffect
-                    // The server decides who may open a case; a saved verdict is only on the phone of the account that had it.
-                    if (back.key is VerdictKey && back.user != signedInUser) {
+                    // The server decides who may open a case; a saved verdict is only on the phone of the account that had it, and an invite answers for one account.
+                    if ((back.key is VerdictKey || back.key is InviteKey) && back.user != signedInUser) {
                         reopen = null
                         return@LaunchedEffect
                     }
@@ -292,6 +289,21 @@ fun JudgeRoot(
                 val site = container.config.shareBaseUrl.trimEnd('/')
                 val ageGate by account.ageGate.collectAsStateWithLifecycle()
                 val accountNow by account.state.collectAsStateWithLifecycle()
+                // The sign-in page after "Not you?" is opened from here, not from the tap: the screen may have been recreated while the sign-out ran.
+                LaunchedEffect(inviteAfterSignIn, accountNow is Account.State.SignedOut) {
+                    if (inviteAfterSignIn != null && accountNow is Account.State.SignedOut && backStack.none { it is SignInKey }) {
+                        backStack.add(SignInKey(thenVerdict = false))
+                    }
+                }
+                val signInOpen = backStack.any { it is SignInKey }
+                LaunchedEffect(signInOpen) {
+                    // A sign-in screen that closes with nobody signed in drops what it was to bring back, so that
+                    // a later sign-in by someone else does not open it.
+                    if (!signInOpen && backStack.none { it is SignInKey } && account.state.value is Account.State.SignedOut) {
+                        reopen = null
+                        inviteAfterSignIn = null
+                    }
+                }
                 val phoneAge by account.platformAge.collectAsStateWithLifecycle()
                 val agePosting by account.agePosting.collectAsStateWithLifecycle()
                 val ageChecking by account.ageChecking.collectAsStateWithLifecycle()
@@ -820,10 +832,8 @@ fun JudgeRoot(
                                                 onAnswer = vm::answer,
                                                 onSwitch = {
                                                     inviteAfterSignIn = key.token
-                                                    container.appScope.launch {
-                                                        account.signOut()
-                                                        if (backStack.none { it is SignInKey }) backStack.add(SignInKey(thenVerdict = false))
-                                                    }
+                                                    inviteLeavingUser = signedInUser
+                                                    container.appScope.launch { account.signOut() }
                                                 },
                                                 onText = vm::onText,
                                                 onName = vm::onName,

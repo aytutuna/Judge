@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -79,11 +81,20 @@ class InviteRoutingTest {
     private fun await(cond: () -> Boolean) {
         val end = System.currentTimeMillis() + 30_000
         while (!cond()) {
-            check(System.currentTimeMillis() < end) { "timed out" }
+            check(System.currentTimeMillis() < end) { "timed out, stack=$stack user=${container.historyUser.value} state=${container.account.state.value}" }
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             shadowOf(Looper.getMainLooper()).idle()
             compose.waitForIdle()
             Thread.sleep(10)
         }
+    }
+
+    /** Lets effects that watch the back stack and the account run before the next step. */
+    private fun settle() = repeat(10) {
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        Thread.sleep(20)
     }
 
     private fun awaitText(text: String) = await {
@@ -114,6 +125,8 @@ class InviteRoutingTest {
     /** What the sign-in screen does by itself once the sign-in is done; here the sign-in goes through the API. */
     private fun closeSignInScreen() {
         await { stack.any { it is SignInKey } }
+        // The screen is drawn for a moment before it closes, as it is on a phone.
+        settle()
         (stack as MutableList<NavKey>).removeAll { it is SignInKey }
     }
 
@@ -211,16 +224,67 @@ class InviteRoutingTest {
     }
 
     @Test
-    fun anExpiredSession_popsTheInvite_andItOpensAgainAfterSignIn() {
+    fun anExpiredSession_popsTheInvite_andItOpensAgainForTheSameAccount() {
         signIn("a")
         openWithInviteLink()
         container.account.onSessionExpired()
         await { stack.none { it is InviteKey } }
+        await { stack.any { it is SignInKey } }
+        signIn("a")
         closeSignInScreen()
-        signIn("b")
         await { stack.any { it is InviteKey } }
         assertEquals(TOKEN, invites().single().token)
         assertTrue(stack.none { it is CaseKey })
+    }
+
+    @Test
+    fun aHalfTypedSide_doesNotSurviveAnExpiry_theInviteComesBackEmpty() {
+        signIn("a")
+        openWithInviteLink()
+        awaitText(en.respondAnswerAs("Ada"))
+        compose.onNodeWithTag(AnswerTags.ANSWER_AS).performClick()
+        awaitTag(AnswerTags.TEXT)
+        compose.onNodeWithTag(AnswerTags.TEXT).performTextInput(text)
+        container.account.onSessionExpired()
+        await { stack.none { it is InviteKey } }
+        await { stack.any { it is SignInKey } }
+        signIn("a")
+        closeSignInScreen()
+        await { stack.any { it is InviteKey } }
+        awaitText(en.respondAnswerAs("Ada"))
+        compose.onNodeWithTag(AnswerTags.ANSWER_AS).performClick()
+        awaitTag(AnswerTags.TEXT)
+        compose.onNodeWithText(text).assertDoesNotExist()
+        compose.onNodeWithText(en.respondPlaceholder).assertExists()
+    }
+
+    @Test
+    fun anExpiredSession_doesNotOpenTheInviteForAnotherAccount() {
+        signIn("a")
+        openWithInviteLink()
+        container.account.onSessionExpired()
+        await { stack.none { it is InviteKey } }
+        await { stack.any { it is SignInKey } }
+        signIn("b")
+        closeSignInScreen()
+        settle()
+        assertTrue(stack.none { it is InviteKey })
+    }
+
+    @Test
+    fun anExpiredSession_forgetsTheScreen_whenTheSignInClosesWithNobody() {
+        signIn("a")
+        openWithInviteLink()
+        container.account.onSessionExpired()
+        routes.always(Routes.ME, Routes.signedOutMe)
+        await { stack.none { it is InviteKey } }
+        await { stack.any { it is SignInKey } }
+        await { container.historyUser.value == null }
+        closeSignInScreen()
+        settle()
+        signIn("a")
+        settle()
+        assertTrue(stack.none { it is InviteKey })
     }
 
     @Test
@@ -252,5 +316,41 @@ class InviteRoutingTest {
         signIn("b")
         compose.waitForIdle()
         assertTrue(stack.none { it is InviteKey })
+    }
+
+    @Test
+    fun notYou_survivesARecreationWhileTheSignOutIsInFlight() {
+        signIn("a")
+        routes.always(Routes.SIGN_OUT, Routes.json(200, "{}").newBuilder().headersDelay(1, java.util.concurrent.TimeUnit.SECONDS).build())
+        val uri = MutableStateFlow<Uri?>(Uri.parse("https://okjudge.com/r/$TOKEN"))
+        // A recreation: the saved values go to a new registry and the whole app is composed again.
+        var saved: Map<String, List<Any?>>? = null
+        var registry: androidx.compose.runtime.saveable.SaveableStateRegistry? = null
+        var generation by androidx.compose.runtime.mutableIntStateOf(0)
+        var alive by androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent {
+            val current = androidx.compose.runtime.remember(generation) {
+                androidx.compose.runtime.saveable.SaveableStateRegistry(saved) { true }.also { registry = it }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides current) {
+                if (alive) JudgeRoot(container, uri, onLinkHandled = { uri.value = null }, stackProbe = { stack = it })
+            }
+        }
+        await { stack.any { it is InviteKey } }
+        awaitText(en.respondAnswerAs("Ada"))
+        compose.onNodeWithTag(AnswerTags.SWITCH).performClick()
+        saved = registry!!.performSave()
+        alive = false
+        compose.waitForIdle()
+        generation++
+        alive = true
+        compose.waitForIdle()
+        await { stack.none { it is InviteKey } && stack.any { it is SignInKey } }
+        await { !container.account.working.value && container.historyUser.value == null }
+        routes.always(Routes.SIGN_OUT, Routes.json(200, "{}"))
+        signIn("b")
+        closeSignInScreen()
+        await { stack.any { it is InviteKey } }
+        assertEquals(TOKEN, invites().single().token)
     }
 }

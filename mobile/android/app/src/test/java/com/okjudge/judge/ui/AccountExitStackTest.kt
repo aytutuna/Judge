@@ -111,8 +111,8 @@ class AccountExitStackTest {
         openWithCaseLink()
         container.account.onSessionExpired()
         await { stack.none { it is CaseKey } }
-        closeSignInScreen()
         signIn("b")
+        closeSignInScreen()
         await { stack.any { it is CaseKey } }
         assertEquals("abc", stack.filterIsInstance<CaseKey>().single().id)
     }
@@ -125,8 +125,8 @@ class AccountExitStackTest {
         compose.waitForIdle()
         container.account.onSessionExpired()
         await { stack.none { it is VerdictKey } }
-        closeSignInScreen()
         signIn("b")
+        closeSignInScreen()
         compose.waitForIdle()
         assertTrue(stack.none { it is VerdictKey })
     }
@@ -139,8 +139,8 @@ class AccountExitStackTest {
         compose.waitForIdle()
         container.account.onSessionExpired()
         await { stack.none { it is VerdictKey } }
-        closeSignInScreen()
         signIn("a")
+        closeSignInScreen()
         await { stack.any { it is VerdictKey } }
     }
 }
