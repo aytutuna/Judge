@@ -158,6 +158,7 @@ export function SettingsView() {
       <SignOutRow />
 
       <p className={styles.footNote}>{t(lang, "footer.note")}</p>
+      <p className={styles.footNote}>© 2026 Alazy Inc.</p>
     </PageShell>
   );
 }
