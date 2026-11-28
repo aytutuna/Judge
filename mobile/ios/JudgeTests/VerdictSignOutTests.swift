@@ -397,7 +397,7 @@ final class VerdictSignOutTests: XCTestCase {
 
         router.on("GET", Self.pollPath, try PremiumFixtures.json(503, ["error": "x", "code": "unavailable"]))
         app.account.onUserKnown?("usr_a")
-        try await PremiumFixtures.waitUntil("the failed resume") { app.home.error != nil }
+        try await PremiumFixtures.waitUntil("the failed resume") { app.home.error != nil && !app.home.isJudging }
 
         router.on("GET", Self.pollPath, try poll("ready"))
         app.home.submit(app: app)
