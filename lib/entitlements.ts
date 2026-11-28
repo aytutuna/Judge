@@ -115,6 +115,17 @@ const SCHEMA = [
     age_blocked_at  TEXT,
     age_block_final TEXT
   )`,
+  // Web payments (lib/stripe-billing.ts): the buyer's Stripe customer, and the
+  // webhook events already handled.
+  `CREATE TABLE IF NOT EXISTS stripe_customers (
+    user_id      TEXT PRIMARY KEY,
+    customer_id  TEXT NOT NULL UNIQUE,
+    created_at   TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS stripe_events (
+    event_id    TEXT PRIMARY KEY,
+    created_at  TEXT NOT NULL
+  )`,
 ];
 
 const globalForEntitlements = globalThis as unknown as {
@@ -1293,6 +1304,7 @@ export async function deleteUserEntitlements(userId: string): Promise<void> {
     { sql: "DELETE FROM subscriptions WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM entitlement_grants WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM entitlement_accounts WHERE user_id = ?", args: [userId] },
+    { sql: "DELETE FROM stripe_customers WHERE user_id = ?", args: [userId] },
     // A deleted account does not hand its device's day back.
     { sql: "UPDATE free_device_claims SET user_id = '' WHERE user_id = ?", args: [userId] },
   ]);
