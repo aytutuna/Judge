@@ -226,17 +226,18 @@ final class VerdictSignOutTests: XCTestCase {
         let container = HistoryContainer.inMemory()
         let router = try routes(poll: "ready")
         let app = try PremiumFixtures.app(container: container)
-        let entered = DispatchSemaphore(value: 0)
+        let reached = NSLock()
+        nonisolated(unsafe) var hit = false
         let release = DispatchSemaphore(value: 0)
         let reply = try PremiumFixtures.json(200, ["verdicts": []])
         StubURLProtocol.handler = { request in
             guard request.url?.path == "/api/v1/me/export" else { return router.reply(to: request) }
-            entered.signal()
+            reached.withLock { hit = true }
             release.wait()
             return reply
         }
         let export = Task { try await app.exportData() }
-        try await PremiumFixtures.waitUntil("the export request") { entered.wait(timeout: .now()) == .success }
+        try await PremiumFixtures.waitUntil("the export request") { reached.withLock { hit } }
 
         await app.account.signOut()
         release.signal()
