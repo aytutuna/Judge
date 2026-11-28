@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Entitlement, PricingInfo } from "@/lib/account-types";
+import { apiFetch } from "@/lib/api-fetch";
 import { t, tWithDate, type Key, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/lang";
 import { langTag } from "@/lib/langs";
@@ -62,6 +63,13 @@ export type PricingTableProps = {
   features?: { cases: boolean; evidence: boolean } | null;
   /** The page heading, which sits below the prices. */
   intro?: ReactNode;
+  /** Starts a web checkout for a product id; the buy buttons work only with it and `pricing.webCheckout`. */
+  onBuy?: (productId: string) => void;
+  /** The product whose checkout is being opened. */
+  buying?: string | null;
+  /** Opens Stripe's page for the web plan. */
+  onManage?: () => void;
+  checkoutFailed?: boolean;
 };
 
 /** The packs and the monthly plan first, then the page heading and what a
@@ -76,17 +84,34 @@ export function PricingTable({
   entitlement,
   features = null,
   intro,
+  onBuy,
+  buying = null,
+  onManage,
+  checkoutFailed = false,
 }: PricingTableProps) {
-  const buy = (label: string) => (
-    // TODO: wire buy_tapped when purchases open.
-    <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled>
-      {pricing.purchasesEnabled ? label : t(lang, "pricing.comingSoon")}
-    </button>
-  );
-
   const sub = entitlement?.subscription ?? null;
+  const web = pricing.webCheckout === true && onBuy !== undefined;
+  const buy = (label: string, id: string) =>
+    web && !signedIn ? (
+      <Link href="/signin?next=%2Fpricing" className={`${styles.btn} ${styles.secondary}`}>
+        {label}
+      </Link>
+    ) : web ? (
+      <button
+        type="button"
+        className={`${styles.btn} ${styles.secondary}`}
+        disabled={buying !== null || (id === "monthly" && sub?.source === "web")}
+        onClick={() => onBuy(id)}
+      >
+        {label}
+      </button>
+    ) : (
+      <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled>
+        {pricing.purchasesEnabled ? label : t(lang, "pricing.comingSoon")}
+      </button>
+    );
   // Once the button carries the price, a second copy beside the name is noise.
-  const showPrice = !pricing.purchasesEnabled;
+  const showPrice = !pricing.purchasesEnabled && !web;
 
   return (
     <>
@@ -101,7 +126,7 @@ export function PricingTable({
                 </p>
               )}
               {showPrice ? <span className={styles.offerPrice}>{formatPrice(p.priceUsd, lang)}</span> : null}
-              {buy(formatPrice(p.priceUsd, lang))}
+              {buy(formatPrice(p.priceUsd, lang), p.id)}
             </li>
           ))}
           <li className={styles.offer}>
@@ -110,9 +135,14 @@ export function PricingTable({
             </p>
             <p className={styles.offerMeta}>{t(lang, "pricing.monthly.renews")}</p>
             {showPrice ? <span className={styles.offerPrice}>{formatPrice(pricing.monthly.priceUsd, lang)}</span> : null}
-            {buy(formatPrice(pricing.monthly.priceUsd, lang))}
+            {buy(formatPrice(pricing.monthly.priceUsd, lang), pricing.monthly.id)}
           </li>
         </ul>
+        {checkoutFailed ? (
+          <p className={styles.error} role="alert">
+            {t(lang, "unavailable.body")}
+          </p>
+        ) : null}
       </section>
       {intro}
       {signedIn && entitlement ? (
@@ -124,6 +154,11 @@ export function PricingTable({
             <span>
               {tWithDate(lang, sub.willRenew ? "account.subscriptionRenews" : "account.subscriptionUntil", sub.periodEnd)}
             </span>
+          ) : null}
+          {sub?.source === "web" && onManage ? (
+            <button type="button" className={`${styles.btn} ${styles.secondary}`} onClick={onManage}>
+              {t(lang, "settings.manageSubscription")}
+            </button>
           ) : null}
         </p>
       ) : null}
@@ -167,6 +202,30 @@ export function PricingView() {
   const signedIn = Boolean(me?.user);
   // Only promise the free first verdict once we know nobody is signed in.
   const member = signedIn || !known;
+  const [buying, setBuying] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  // Both calls answer { url } for Stripe's own page, which takes over the tab.
+  const go = async (path: string, body?: unknown) => {
+    setFailed(false);
+    try {
+      const res = await apiFetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const url = res.ok ? ((await res.json()) as { url?: unknown }).url : null;
+      if (typeof url !== "string") throw new Error("no url");
+      window.location.assign(url);
+    } catch {
+      setFailed(true);
+      setBuying(null);
+    }
+  };
+  const onBuy = (productId: string) => {
+    setBuying(productId);
+    void go("/api/v1/billing/checkout", { product: productId });
+  };
   return (
     <PageShell lang={lang} wide>
       <PricingTable
@@ -177,6 +236,10 @@ export function PricingView() {
         signInOffered={signInOffered(config)}
         entitlement={me?.entitlement ?? null}
         features={config?.features ?? null}
+        onBuy={onBuy}
+        buying={buying}
+        onManage={() => void go("/api/v1/billing/portal")}
+        checkoutFailed={failed}
         intro={
           <PageIntro
             kicker={t(lang, "nav.pricing")}

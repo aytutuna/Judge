@@ -129,3 +129,37 @@ describe("PricingTable", () => {
     expect(html).not.toContain("/signin");
   });
 });
+
+describe("PricingTable: web checkout", () => {
+  const web: PricingInfo = { ...pricing, webCheckout: true };
+  const onBuy = () => {};
+
+  it("signed in: the buy buttons carry the price and work", () => {
+    const html = render({ pricing: web, signedIn: true, onBuy });
+    expect(html).not.toContain("disabled");
+    expect(html).toContain(formatPrice(PRICING.monthly.priceUsd, "en"));
+    expect(html).not.toContain(t("en", "pricing.comingSoon"));
+  });
+
+  it("signed out: the buttons lead to sign in", () => {
+    const html = render({ pricing: web, onBuy });
+    expect(count(html, 'href="/signin?next=%2Fpricing"')).toBeGreaterThanOrEqual(3);
+  });
+
+  it("off: still Coming soon, whatever the handler", () => {
+    const html = render({ pricing, signedIn: true, onBuy });
+    expect(count(html, t("en", "pricing.comingSoon"))).toBe(3);
+  });
+
+  it("a web plan gets Manage subscription and no second monthly purchase", () => {
+    const entitlement = {
+      canUsePremium: true, blockedReason: null, credits: 0, resetsAt: null,
+      subscription: { source: "web" as const, productId: "monthly", periodStart: "2026-11-01T00:00:00Z", periodEnd: "2026-12-01T00:00:00Z", willRenew: true, used: 0, cap: 35 },
+    };
+    const html = render({ pricing: web, signedIn: true, onBuy, onManage: () => {}, entitlement });
+    expect(html).toContain(t("en", "settings.manageSubscription"));
+    expect(count(html, "disabled")).toBe(1);
+    const store = render({ pricing: web, signedIn: true, onBuy, onManage: () => {}, entitlement: { ...entitlement, subscription: { ...entitlement.subscription, source: "app_store" as const } } });
+    expect(store).not.toContain(t("en", "settings.manageSubscription"));
+  });
+});
