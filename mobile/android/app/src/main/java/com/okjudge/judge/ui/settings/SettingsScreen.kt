@@ -51,7 +51,10 @@ import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
+const val PUBLISHER_LINE = "© 2026 Alazy Inc."
+
 object SettingsTags {
+    const val PUBLISHER = "settings.publisher"
     const val SIGN_IN = "settings.signIn"
     const val SIGN_OUT = "settings.signOut"
     const val DELETE = "settings.delete"
@@ -177,6 +180,7 @@ fun SettingsScreen(
             Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Text(s.footerNote, style = JudgeType.footnote, textAlign = TextAlign.Start)
                 Text(s.appSettingsVersion(versionName), style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp))
+                Text(PUBLISHER_LINE, style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp).testTag(SettingsTags.PUBLISHER))
             }
         }
     }

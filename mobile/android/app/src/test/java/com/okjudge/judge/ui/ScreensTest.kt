@@ -801,6 +801,12 @@ class ScreensTest {
     }
 
     @Test
+    fun settings_namesThePublisher() {
+        compose.setContent { Themed(AppLang.EN) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com") } }
+        compose.onNodeWithTag(SettingsTags.PUBLISHER).performScrollTo().assertTextEquals("© 2026 Alazy Inc.")
+    }
+
+    @Test
     fun settings_hasNoGamifyRow() {
         compose.setContent { Themed(AppLang.EN) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com") } }
         compose.onNodeWithText(UiTestSupport.s(AppLang.EN).shellGamify).assertDoesNotExist()

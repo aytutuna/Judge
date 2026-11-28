@@ -190,6 +190,12 @@ describe("Settings", () => {
     await screen.findByText(t("en", "account.signedInAs", { email: user.email }));
     expect(screen.queryByRole("heading", { name: t("en", "settings.passwordChange") })).toBeNull();
   });
+
+  it("names the publisher", async () => {
+    await refreshViewer();
+    render(<SettingsView />);
+    expect(await screen.findByText("© 2026 Alazy Inc.")).toBeTruthy();
+  });
 });
 
 function fillBrowser(): void {
