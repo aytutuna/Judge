@@ -71,6 +71,17 @@ export async function saveCustomer(userId: string, customerId: string, live: boo
   ]);
 }
 
+/** True when the account already holds a different active web plan. */
+export async function hasOtherWebPlan(userId: string, subId: string): Promise<boolean> {
+  await ensureEntitlementTables();
+  const rs = await (await getDb()).execute({
+    sql: `SELECT 1 FROM subscriptions WHERE user_id = ? AND source = 'web' AND status = 'active'
+            AND period_end > ? AND original_transaction_id <> ?`,
+    args: [userId, new Date().toISOString(), subId],
+  });
+  return rs.rows.length > 0;
+}
+
 export async function eventHandled(eventId: string): Promise<boolean> {
   await ensureEntitlementTables();
   const rs = await (await getDb()).execute({ sql: "SELECT 1 FROM stripe_events WHERE event_id = ?", args: [eventId] });

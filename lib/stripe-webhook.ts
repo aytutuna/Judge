@@ -14,8 +14,8 @@ import {
 } from "./entitlements";
 import { STORE_PRODUCTS } from "./pricing";
 import { signal } from "./signals";
-import { saveCustomer, userOfCustomer } from "./stripe-billing";
-import { stripeRequest, stripeTestGrants, type Param } from "./stripe";
+import { hasOtherWebPlan, saveCustomer, userOfCustomer } from "./stripe-billing";
+import { StripeError, stripeRequest, stripeTestGrants, type Param } from "./stripe";
 
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -38,13 +38,20 @@ const isoOf = (s: unknown): string | null =>
   typeof s === "number" && Number.isFinite(s) && s > 0 ? new Date(s * 1000).toISOString() : null;
 
 /** The account behind a plan or a payment: the id we put in the metadata
- * while the account exists, else the customer's record. */
-async function accountOf(metadata: unknown, customer: unknown): Promise<string | null> {
+ * while the account exists, else the customer's record. `named` says an id
+ * was found at all: named but not existing means the account is gone, while
+ * nothing named means the payment may have beaten our own records. */
+async function accountOf(metadata: unknown, customer: unknown): Promise<{ id: string | null; named: boolean }> {
   const fromMeta = isObject(metadata) ? str(metadata.user_id) : null;
   const customerId = idOf(customer);
   const candidates = [fromMeta, customerId ? await userOfCustomer(customerId) : null].filter((x): x is string => x !== null);
-  return candidates.length ? findExistingUserId(candidates) : null;
+  return { id: candidates.length ? await findExistingUserId(candidates) : null, named: candidates.length > 0 };
 }
+
+const cancelSubscription = (subId: string) =>
+  stripeRequest("DELETE", `/v1/subscriptions/${encodeURIComponent(subId)}`).catch((e: unknown) => {
+    if (!(e instanceof StripeError && e.code === "resource_missing")) throw e;
+  });
 
 const productOf = (metadata: unknown): string | null => {
   const id = isObject(metadata) ? str(metadata.product_id) : null;
@@ -90,12 +97,36 @@ async function grantFromInvoice(invoiceId: string, source: string): Promise<Stri
   }
   if (!start || !end || end <= start) return ignored("missing_fields");
 
-  const userId = await accountOf(sub.metadata, sub.customer);
+  const status = String(sub.status);
+  // An invoice.paid that arrives after the plan was deleted must not reopen it.
+  if (status === "canceled" || status === "incomplete_expired") return ignored("subscription_canceled");
+
+  const account = await accountOf(sub.metadata, sub.customer);
+  const userId = account.id;
   if (!userId) {
-    // A renewal for an account that was deleted keeps nothing to grant.
-    if (inv.billing_reason === "subscription_cycle") return ignored("unknown_user_renewal");
+    if (account.named) {
+      // Our own checkout named an account that no longer exists: stop billing it.
+      await cancelSubscription(subId);
+      signal("purchase_unmatched", `source=${source} product=${productId} store=stripe account=gone sub=${subId}`);
+      return ignored("account_gone");
+    }
     signal("purchase_unmatched", `source=${source} product=${productId} store=stripe`);
     return { kind: "unmatched" };
+  }
+  if (await hasOtherWebPlan(userId, subId)) {
+    // A second web plan for an account that has one: refund it and cancel it.
+    const payments = await get("/v1/invoice_payments", { invoice: invoiceId, limit: 1 });
+    const first = Array.isArray(payments.data) ? payments.data[0] : null;
+    const payment = isObject(first) && isObject(first.payment) ? first.payment : null;
+    const intent = payment ? idOf(payment.payment_intent) : null;
+    if (intent) {
+      await stripeRequest("POST", "/v1/refunds", { payment_intent: intent }, { idempotencyKey: `dup-plan-${invoiceId}` }).catch((e: unknown) => {
+        if (!(e instanceof StripeError && e.code === "charge_already_refunded")) throw e;
+      });
+    }
+    await cancelSubscription(subId);
+    signal("purchase_unmatched", `source=${source} product=${productId} store=stripe duplicate_plan sub=${subId}`);
+    return ignored("duplicate_plan");
   }
   const customerId = idOf(sub.customer);
   if (customerId) await saveCustomer(userId, customerId, inv.livemode !== false);
@@ -123,8 +154,9 @@ async function onCheckoutCompleted(sessionId: string): Promise<StripeOutcome> {
   if (!userId || !productId) return ignored("missing_fields");
   const known = await findExistingUserId([userId]);
   if (!known) {
-    signal("purchase_unmatched", `source=checkout product=${productId} store=stripe`);
-    return { kind: "unmatched" };
+    // The id is the one our checkout stamped, so the account was deleted since.
+    signal("purchase_unmatched", `source=checkout product=${productId} store=stripe account=gone session=${sessionId}`);
+    return ignored("account_gone");
   }
   const customerId = idOf(s.customer);
   if (customerId) await saveCustomer(known, customerId, s.livemode !== false);

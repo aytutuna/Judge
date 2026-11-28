@@ -326,14 +326,11 @@ describe("credit packs", () => {
     expect(rows).toEqual([{ environment: "sandbox" }]);
   });
 
-  it("a payment for no account alerts and answers 503 so Stripe retries", async () => {
+  it("a payment stamped with an account that is gone is alerted and acknowledged", async () => {
     const session = packSession("nobody-here");
     fakeStripe({ [`GET /v1/checkout/sessions/${session.id}`]: session });
-    const e = evt("checkout.session.completed", session.id);
-    expect((await send(e)).status).toBe(503);
+    expect((await send(evt("checkout.session.completed", session.id))).json).toMatchObject({ ignored: true, reason: "account_gone" });
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("[signal:purchase_unmatched]"));
-    // Not marked as handled: the retry is looked at again.
-    expect((await send(e)).status).toBe(503);
   });
 
   it("a full refund takes unused credits back to 0 and used verdicts stay used", async () => {
@@ -423,14 +420,56 @@ describe("monthly plan", () => {
     expect((await ent.getEntitlement(user.id)).subscription?.source).toBe("web");
   });
 
-  it("a first invoice for no account alerts; a renewal for a deleted one is ignored", async () => {
-    const p = plan("gone-user");
+  it("an invoice that names no account yet alerts and answers 503 so Stripe retries", async () => {
+    const p = plan("", { sub: { customer: "cus_unknown" } });
     fakeStripe(p.objects);
-    expect((await send(evt("invoice.paid", p.invoiceId))).status).toBe(503);
+    const e = evt("invoice.paid", p.invoiceId);
+    expect((await send(e)).status).toBe(503);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("[signal:purchase_unmatched]"));
-    const renewal = plan("gone-user", { invoice: { billing_reason: "subscription_cycle" } });
-    fakeStripe(renewal.objects);
-    expect((await send(evt("invoice.paid", renewal.invoiceId))).json).toMatchObject({ ignored: true, reason: "unknown_user_renewal" });
+    expect((await send(e)).status).toBe(503);
+  });
+
+  it("a first payment or a renewal for an account that is gone cancels the plan in Stripe and alerts", async () => {
+    for (const reason of ["subscription_create", "subscription_cycle"]) {
+      const p = plan("gone-user", { invoice: { billing_reason: reason } });
+      const stripe = fakeStripe({ ...p.objects, [`DELETE /v1/subscriptions/${p.subId}`]: { id: p.subId, status: "canceled" } });
+      expect((await send(evt("invoice.paid", p.invoiceId))).json, reason).toMatchObject({ ignored: true, reason: "account_gone" });
+      expect(stripe.calls.some((c) => c.method === "DELETE" && c.path === `/v1/subscriptions/${p.subId}`), reason).toBe(true);
+    }
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("account=gone"));
+  });
+
+  it("a late invoice.paid for a deleted plan does not reopen it", async () => {
+    const { user } = await newUser();
+    const p = plan(user.id, { sub: { status: "canceled", ended_at: sec(Date.now() - 1000) } });
+    fakeStripe(p.objects);
+    expect((await send(evt("invoice.paid", p.invoiceId))).json).toMatchObject({ ignored: true, reason: "subscription_canceled" });
+    expect((await ent.getEntitlement(user.id)).subscription).toBeNull();
+  });
+
+  it("a second web plan for an account that has one is refunded and cancelled at once", async () => {
+    const { user } = await newUser();
+    const first = plan(user.id);
+    fakeStripe(first.objects);
+    await send(evt("invoice.paid", first.invoiceId));
+    const second = plan(user.id);
+    const stripe = fakeStripe({
+      ...second.objects,
+      "GET /v1/invoice_payments": { data: [{ payment: { type: "payment_intent", payment_intent: "pi_dup" } }] },
+      "POST /v1/refunds": { id: "re_1" },
+      [`DELETE /v1/subscriptions/${second.subId}`]: { id: second.subId },
+    });
+    expect((await send(evt("invoice.paid", second.invoiceId))).json).toMatchObject({ ignored: true, reason: "duplicate_plan" });
+    const refund = stripe.calls.find((c) => c.path === "/v1/refunds")!;
+    expect(refund.form.get("payment_intent")).toBe("pi_dup");
+    expect(stripe.calls.some((c) => c.method === "DELETE" && c.path === `/v1/subscriptions/${second.subId}`)).toBe(true);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("duplicate_plan"));
+    const rows = await query("SELECT original_transaction_id FROM subscriptions WHERE user_id = ? AND status = 'active'", [user.id]);
+    expect(rows).toEqual([{ original_transaction_id: first.subId }]);
+    // The first plan's own renewal is not a duplicate.
+    const renewal = { ...(first.objects[`GET /v1/invoices/${first.invoiceId}`] as Record<string, unknown>), id: `in_${uid()}` };
+    fakeStripe({ ...first.objects, [`GET /v1/invoices/${renewal.id}`]: renewal });
+    expect((await send(evt("invoice.paid", String(renewal.id)))).json).toMatchObject({ applied: true });
   });
 
   it("cancelling in the portal stops renewing but keeps access to the period end", async () => {
