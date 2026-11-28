@@ -423,6 +423,21 @@ class AccountTest {
     }
 
     @Test
+    fun aSignOutThatOutlivesAnExpiry_stillEndsTheAccount() = runBlocking {
+        routes.on(SIGN_OUT, json(200, """{"success":true}""").newBuilder().headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build())
+        val tokens = store().apply { set("session-old") }
+        val account = account(tokens)
+        var ended = 0
+        account.onEndedByUser = { ended++ }
+        val out = scope.launch { account.signOut() }
+        while (routes.requestsTo(SIGN_OUT).isEmpty()) delay(10)
+        tokens.clear()
+        out.join()
+        assertEquals(1, ended)
+        assertEquals(Account.State.SignedOut, account.state.value)
+    }
+
+    @Test
     fun signOut_clearsTheToken_evenOnANetworkError() = runBlocking {
         routes.on(SIGN_OUT, Routes.dropped())
         val tokens = store().apply { set("session-o") }

@@ -564,8 +564,12 @@ class Account(
         try {
             api.signOut()
         } finally {
-            // A session that began while the call was out is a newer one; the one signed out is already gone.
-            withContext(NonCancellable) { if (tokens.get() == asked) endLocally(Notice.SIGNED_OUT) }
+            // A session that began while the call was out is a newer one; leave it. An expiry in between
+            // still owes the person the sign-out they asked for.
+            withContext(NonCancellable) {
+                val now = tokens.get()
+                if (now == null || now == asked) endLocally(Notice.SIGNED_OUT)
+            }
             _working.value = false
         }
     }
