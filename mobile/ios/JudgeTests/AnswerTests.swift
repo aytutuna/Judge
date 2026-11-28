@@ -432,13 +432,13 @@ final class AnswerTests: XCTestCase {
         app.home.path = [.saved(id: "x")]
 
         app.open(.invite(token: "tok1"))
-        XCTAssertEqual(app.home.path, [.invite(token: "tok1")])
+        XCTAssertEqual(app.home.path, [.saved(id: "x"), .invite(token: "tok1")], "what was open stays under it")
         XCTAssertEqual(app.tab, .new)
         XCTAssertFalse(app.menuOpen)
         app.open(.invite(token: "tok1"))
-        XCTAssertEqual(app.home.path, [.invite(token: "tok1")], "the same page is not pushed twice")
+        XCTAssertEqual(app.home.path, [.saved(id: "x"), .invite(token: "tok1")], "the same page is not pushed twice")
         app.open(.invite(token: "tok2"))
-        XCTAssertEqual(app.home.path, [.invite(token: "tok2")])
+        XCTAssertEqual(app.home.path, [.saved(id: "x"), .invite(token: "tok1"), .invite(token: "tok2")])
         withExtendedLifetime(container) {}
     }
 
@@ -480,6 +480,9 @@ final class AnswerTests: XCTestCase {
         app.account.onUserKnown?("u2")
         XCTAssertEqual(app.home.path, [], "another account does not get it")
         XCTAssertTrue(app.makeAnswerModel(token: "tok1") !== model, "nor the text")
+        XCTAssertEqual(model.text, "", "the page still showing the old model is wiped too")
+        XCTAssertNil(model.typedName)
+        XCTAssertNil(model.view)
         withExtendedLifetime(container) {}
     }
 
@@ -516,6 +519,130 @@ final class AnswerTests: XCTestCase {
         app.signInClosed()
         app.account.onUserKnown?("u1")
         XCTAssertEqual(app.home.path, [], "nobody signed in, so nothing is reopened")
+        withExtendedLifetime(container) {}
+    }
+
+    // MARK: - Sessions that end under the page
+
+    @MainActor
+    func testAReadRefusedAs401EndsTheSession() async throws {
+        let router = StubRouter()
+        router.on("GET", Self.path, try error(401, "signin_required"))
+        let (app, container) = try setUpApp(router)
+        let model = app.makeAnswerModel(token: Self.token)
+        XCTAssertTrue(app.account.isSignedIn)
+        await model.reload()
+        XCTAssertFalse(app.account.isSignedIn)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testASideRefusedAs401EndsTheSession() async throws {
+        let router = StubRouter()
+        let (app, model, container) = try await seated(router)
+        router.on("POST", Self.path, try error(401, "signin_required"))
+        model.onText(Self.longText)
+        await model.submit(suggestedName: nil)
+        XCTAssertFalse(app.account.isSignedIn)
+        XCTAssertNil(model.error)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testATypingBeatRefusedAs401EndsTheSession() async throws {
+        let router = StubRouter()
+        let (app, model, container) = try await seated(router)
+        router.on("POST", Self.path + "/typing", try error(401, "signin_required"))
+        model.onText("typing")
+        try await PremiumFixtures.waitUntil("session ended") { !app.account.isSignedIn }
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAMovedSeatWhoseReopenEndsTheSessionShowsNoError() async throws {
+        let router = StubRouter()
+        let (app, model, container) = try await seated(router)
+        router.on("POST", Self.path, try error(409, "seat_moved"))
+        router.on("POST", Self.path + "/open", try error(401, "signin_required"))
+        model.onText(Self.longText)
+        await model.submit(suggestedName: nil)
+        XCTAssertFalse(app.account.isSignedIn)
+        XCTAssertNil(model.error)
+        XCTAssertFalse(model.moved)
+        withExtendedLifetime(container) {}
+    }
+
+    // MARK: - Where the invite comes back
+
+    @MainActor
+    func testAnInviteDoesNotComeBackOverSomethingOpenedMeanwhile() throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.invite(token: "tok1")]
+        let model = app.makeAnswerModel(token: "tok1")
+        app.account.sessionExpired()
+
+        app.open(.invite(token: "tok2"))
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [.invite(token: "tok2")], "a newer link wins")
+        XCTAssertTrue(app.makeAnswerModel(token: "tok1") !== model, "the old memory is dropped")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAnInviteStaysUnderPagesThatWereOpenBeneathIt() throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.pricing, .invite(token: "tok1")]
+        app.account.sessionExpired()
+        XCTAssertEqual(app.home.path, [.pricing])
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [.pricing, .invite(token: "tok1")])
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAnInviteDoesNotComeBackWhenThePersonMovedOn() throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.invite(token: "tok1")]
+        app.account.sessionExpired()
+        app.tab = .settings
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [])
+
+        app.tab = .settings
+        app.home.path = [.invite(token: "tok1")]
+        app.account.preload(config: try PremiumFixtures.config("full"), info: try PremiumFixtures.me("credits7"))
+        app.account.sessionExpired()
+        app.tab = .new
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [], "an invite left on another tab is not recorded")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testSigningInAgainToDeleteRecordsNoReturn() async throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.invite(token: "tok1")]
+        await app.account.signInAgainToDelete()
+        XCTAssertEqual(app.home.path, [])
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [], "the delete flow is not interrupted by a page")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testClosingSignInResetsTheModelTheScreenStillHolds() throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.invite(token: "tok1")]
+        let model = app.makeAnswerModel(token: "tok1")
+        model.onText("private words")
+        app.account.sessionExpired()
+        app.signInClosed()
+        XCTAssertEqual(model.text, "")
         withExtendedLifetime(container) {}
     }
 }

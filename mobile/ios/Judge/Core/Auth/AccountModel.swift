@@ -218,6 +218,8 @@ final class AccountModel {
     /// Whether the session being ended was still signed in: a 401 that comes
     /// late, after sign-out, ends nothing.
     @ObservationIgnored private(set) var endedWhileSignedIn = false
+    /// The session ended only to sign in again for a delete: the same account comes back.
+    @ObservationIgnored private(set) var endedForReauth = false
     @ObservationIgnored var onSessionEnded: (@MainActor (_ byUser: Bool) -> Void)?
 
     /// Told the signed-in user's id whenever a sign-in or /me brings it
@@ -1051,7 +1053,9 @@ final class AccountModel {
         busy = .signOut
         try? await api.signOut()
         busy = nil
+        endedForReauth = true
         clearSession()
+        endedForReauth = false
         isSignInPresented = true
     }
 

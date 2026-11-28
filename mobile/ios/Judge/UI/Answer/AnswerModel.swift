@@ -37,7 +37,7 @@ final class AnswerModel {
     @ObservationIgnored private let api: JudgeAPI
     @ObservationIgnored private let namesStore: any CaseNamesStore
     @ObservationIgnored private weak var account: AccountModel?
-    @ObservationIgnored private let keys = IdempotencyKeys()
+    @ObservationIgnored private var keys = IdempotencyKeys()
     @ObservationIgnored private var lastBeat: Date = .distantPast
     @ObservationIgnored private var seenSignedIn: Bool?
     @ObservationIgnored private var seenGated = false
@@ -67,7 +67,9 @@ final class AnswerModel {
             view = fresh
             load = .ready
         } catch let failure as APIError {
-            if failure.code == "case_closed" {
+            if endsSession(failure) {
+                if view == nil { load = .loading }
+            } else if failure.code == "case_closed" {
                 view = nil
                 load = .closed
             } else if CaseLogic.loadFailure(failure) == .missing {
@@ -107,6 +109,28 @@ final class AnswerModel {
         seenGated = false
     }
 
+    /// Nothing of the account that was here stays, the typed text included.
+    func reset() {
+        accountEnded()
+        text = ""
+        typedName = nil
+        keys = IdempotencyKeys()
+    }
+
+    /// A 401 means the session is gone: sign-out and sign-in again, as everywhere else.
+    /// Whether the failure says the session is gone (a 401).
+    static func isSessionEnd(_ failure: APIError) -> Bool {
+        guard case .server(let status, _) = failure else { return false }
+        return status == 401 || failure.code == "signin_required"
+    }
+
+    /// Ends the session when the failure says so; true if it did.
+    private func endsSession(_ failure: APIError) -> Bool {
+        guard Self.isSessionEnd(failure) else { return false }
+        if account?.isSignedIn == true { account?.sessionExpired() }
+        return true
+    }
+
     // MARK: - Taking the seat
 
     /// "Answer as ...": takes the next open side for this account.
@@ -129,8 +153,8 @@ final class AnswerModel {
         } catch {
             if APIError.isCancellation(error) { return .interrupted }
             let failure = (error as? APIError) ?? .malformed
-            if case .server(let status, _) = failure, status == 401 || failure.code == "signin_required" {
-                account?.sessionExpired()
+            if endsSession(failure) {
+                // The session is gone; the sign-in sheet takes it from here.
             } else if case .server(let status, _) = failure, (status == 409 || failure.code == "case_closed"), !keepForm {
                 full = true
             } else {
@@ -150,7 +174,13 @@ final class AnswerModel {
         lastBeat = at
         let api = api
         let token = token
-        Task { try? await api.respondTyping(token: token) }
+        Task { [weak self] in
+            do {
+                try await api.respondTyping(token: token)
+            } catch let failure as APIError {
+                _ = self?.endsSession(failure)
+            } catch {}
+        }
     }
 
     func onName(_ value: String) {
@@ -182,9 +212,11 @@ final class AnswerModel {
         } catch {
             if APIError.isCancellation(error) { return }
             let failure = (error as? APIError) ?? .malformed
-            if failure.code == "seat_moved" {
+            if endsSession(failure) {
+                return
+            } else if failure.code == "seat_moved" {
                 if let reason = await open(keepForm: true) {
-                    self.error = reason
+                    if !Self.isSessionEnd(reason) { self.error = reason }
                 } else {
                     moved = true
                 }

@@ -206,7 +206,7 @@ final class AppModel {
             self?.historyUser = nil
             self?.sessionEpoch += 1
             self?.removeExport()
-            let invite = self?.openInvite
+            let invite = self?.topInvite
             self?.dropAccountPages()
             self?.caseModels = [:]
             self?.inviteLeft(invite, byUser: byUser, user: left)
@@ -365,11 +365,9 @@ final class AppModel {
         }
     }
 
-    /// The invite page open on top of the New tab, if any.
-    var openInvite: String? {
-        for route in home.path.reversed() {
-            if case .invite(let token) = route { return token }
-        }
+    /// The invite page on top of the New tab, if any.
+    var topInvite: String? {
+        if case .invite(let token) = home.path.last { return token }
         return nil
     }
 
@@ -396,36 +394,44 @@ final class AppModel {
     func inviteLeft(_ token: String?, byUser: Bool, user: String?) {
         let switching = inviteSwitch
         inviteSwitch = nil
-        let keep = byUser ? nil : token
-        for (key, model) in answerModels {
-            if key == keep { model.accountEnded() } else { answerModels[key] = nil }
-        }
+        // Signing in again for a delete brings the same account back to where it was.
+        let reauth = account.endedForReauth
+        let keep = byUser || reauth ? nil : token
+        for key in Array(answerModels.keys) where key != keep { dropAnswerModel(key) }
+        if let keep { answerModels[keep]?.accountEnded() }
         inviteReturn = nil
-        if byUser, let switching {
-            inviteReturn = InviteReturn(token: switching, user: user, switched: true)
+        // Only a page the person was looking at on the New tab is brought back.
+        guard tab == .new, !reauth else { return }
+        if byUser, let switching, token == switching {
+            inviteReturn = InviteReturn(token: switching, user: user, switched: true, path: home.path)
         } else if let keep {
-            inviteReturn = InviteReturn(token: keep, user: user, switched: false)
+            inviteReturn = InviteReturn(token: keep, user: user, switched: false, path: home.path)
         }
     }
 
-    /// /me named an account: the invite that left comes back if this account may have it.
+    private func dropAnswerModel(_ token: String) {
+        answerModels[token]?.reset()
+        answerModels[token] = nil
+    }
+
+    /// /me named an account: the invite that left comes back if this account may have it, and the
+    /// person is still where the page left them. Anything opened meanwhile, a newer invite included, wins.
     func inviteBack(_ id: String) {
         guard let back = inviteReturn else { return }
         inviteReturn = nil
         let allowed = back.switched ? back.user != id : (back.user == nil || back.user == id)
-        guard allowed else {
-            answerModels[back.token] = nil
+        guard allowed, tab == .new, home.path == back.path else {
+            dropAnswerModel(back.token)
             return
         }
-        tab = .new
-        if home.path.last != .invite(token: back.token) { home.path.append(.invite(token: back.token)) }
+        home.path.append(.invite(token: back.token))
     }
 
     /// The sign-in sheet closed: with nobody signed in, the invite it was to return to is forgotten.
     func signInClosed() {
         guard !account.isSignedIn, let back = inviteReturn else { return }
         inviteReturn = nil
-        answerModels[back.token] = nil
+        dropAnswerModel(back.token)
     }
 
     /// "Not you? Switch account": signs out and opens sign-in for the other account.
@@ -470,7 +476,7 @@ final class AppModel {
         tab = .new
         switch link {
         case .invite(let token):
-            if home.path.last != .invite(token: token) { home.path = [.invite(token: token)] }
+            if home.path.last != .invite(token: token) { home.path.append(.invite(token: token)) }
         case .caseDetail(let id):
             home.path = [.caseDetail(id: id)]
         }
@@ -484,6 +490,8 @@ struct InviteReturn {
     let user: String?
     /// True after "Switch account": only another account takes it back.
     let switched: Bool
+    /// The pages under it when it left; it comes back only onto the same ones.
+    let path: [HomeRoute]
 }
 
 /// Links into the app (okjudge.com URLs).
