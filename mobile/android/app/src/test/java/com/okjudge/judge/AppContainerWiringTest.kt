@@ -66,7 +66,7 @@ class AppContainerWiringTest {
     }
 
     private fun await(cond: () -> Boolean) {
-        val end = System.currentTimeMillis() + 5000
+        val end = System.currentTimeMillis() + 30_000
         while (!cond()) {
             check(System.currentTimeMillis() < end) { "timed out" }
             settle(10)

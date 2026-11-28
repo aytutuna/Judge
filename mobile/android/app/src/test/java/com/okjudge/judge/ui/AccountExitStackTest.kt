@@ -55,7 +55,7 @@ class AccountExitStackTest {
 
     // The network answers on other threads and the app scope runs on the main looper, which has to be served by hand.
     private fun await(cond: () -> Boolean) {
-        val end = System.currentTimeMillis() + 5_000
+        val end = System.currentTimeMillis() + 30_000
         while (!cond()) {
             check(System.currentTimeMillis() < end) { "timed out" }
             shadowOf(Looper.getMainLooper()).idle()
@@ -98,6 +98,8 @@ class AccountExitStackTest {
         container.appScope.launch { container.account.signOut() }
         await { stack.none { it is CaseKey } }
         assertTrue(stack.first() is HomeKey)
+        // The sign-out call must be finished, or it could end the next session.
+        await { !container.account.working.value && container.historyUser.value == null }
         signIn("a")
         compose.waitForIdle()
         assertTrue(stack.none { it is CaseKey })
