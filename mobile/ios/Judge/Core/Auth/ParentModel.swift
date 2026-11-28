@@ -139,6 +139,7 @@ final class ParentModel {
             let fresh = try await call(api)
             guard started == version else { return }
             changes += 1
+            loadError = nil
             view = fresh
             email = ""
             changing = false
