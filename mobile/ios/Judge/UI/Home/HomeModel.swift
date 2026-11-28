@@ -127,8 +127,6 @@ final class HomeModel {
     /// The account an expired session left the form and pending request
     /// to (.some(nil): never named).
     private static let stashKey = "formStash"
-    /// The running verdict came back from a stash: what is typed now is not its form.
-    @ObservationIgnored private var resumedFromStash = false
 
     /// The text was dropped for another account: the saved drafts must be
     /// blanked before anything is restored from them.
@@ -613,7 +611,9 @@ final class HomeModel {
             otherEvidence: otherTokens(app),
             sides: typedSides(app)
         )
-        let key = input.requestKey
+        // A request picked up from a stash keeps its saved key: the form's
+        // own would drop the accepted id and ask again.
+        let key = pending.flatMap { $0.key.fixed != nil && Date.now.timeIntervalSince($0.since) < Self.resumeWindow ? $0.key : nil } ?? input.requestKey
         let saved = loadSaved().flatMap { $0.request == key.digest ? $0 : nil }
         if pending?.key != key, let id = saved?.accepted {
             pending = PendingVerdict(
@@ -857,11 +857,7 @@ final class HomeModel {
         isJudging = false
         guard let id = arrivedID else { return }
         arrivedID = nil
-        if resumedFromStash {
-            resumedFromStash = false
-        } else {
-            clearForm()
-        }
+        clearForm()
         homeVenue = Venues.pickNew()
         path.append(.verdict(id: id))
     }
@@ -869,7 +865,6 @@ final class HomeModel {
     /// Close button on the judging cover. The server may still finish and
     /// save the verdict; that is accepted.
     func cancel() {
-        resumedFromStash = false
         request?.cancel()
         request = nil
         isCheckingQuestions = false
@@ -934,13 +929,16 @@ final class HomeModel {
     /// /me named an account: the stash goes back to its own account if the
     /// form is still empty, and is discarded for anyone else.
     /// Only the text depends on the form still being empty; the paid
-    /// request is the account's either way. True when it came back.
+    /// request is the account's either way (a form typed since gets it back
+    /// through the server's list). True when the stash was put back into an
+    /// empty form, so the form is the case to resume.
     @discardableResult
     func accountKnown(_ id: String, now: Date = .now) -> Bool {
         guard let defaults, let stash = loadStash(now: now) else { return false }
         defaults.removeObject(forKey: Self.stashKey)
         guard stash.owner == id else { return false }
-        if isBlank {
+        let blank = isBlank
+        if blank {
             argument = stash.argument
             otherSide = stash.otherSide
             otherName = stash.otherName
@@ -950,7 +948,7 @@ final class HomeModel {
         }
         guard let request = stash.request else { return false }
         defaults.set(request, forKey: Self.savedKey)
-        return true
+        return blank
     }
 
     /// The saved drafts must not be restored: a stash holds the text now,
@@ -979,7 +977,6 @@ final class HomeModel {
         let api = app.api
         let history = app.history
         isJudging = true
-        resumedFromStash = true
         request = Task { [weak self] in
             await self?.judge(.resume(VerdictAccepted(id: id, nameMap: [], replayed: true), idempotencyKey: saved.key), requestKey: key, api: api, history: history)
         }

@@ -365,7 +365,7 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
-    func testAVerdictResumedFromTheStashKeepsWhatIsTypedNow() async throws {
+    func testNoAutoResumeWhenTheFormWasTypedMeanwhile() async throws {
         let container = HistoryContainer.inMemory()
         let router = try routes(poll: "judging")
         let app = try PremiumFixtures.app(container: container)
@@ -375,11 +375,35 @@ final class VerdictSignOutTests: XCTestCase {
         app.account.sessionExpired()
         app.home.argument = "typed after the expiry"
 
-        router.on("GET", Self.pollPath, try poll("ready"))
+        let polls = router.count("GET", Self.pollPath)
         app.account.onUserKnown?("usr_a")
-        try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
-        app.home.judgingFinished()
+        XCTAssertFalse(app.home.isJudging)
         XCTAssertEqual(app.home.argument, "typed after the expiry")
+        XCTAssertTrue(app.home.hasSavedVerdict, "kept for the account")
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(router.count("GET", Self.pollPath), polls)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testARetryAfterAFailedResumeAsksNothingNew() async throws {
+        let container = HistoryContainer.inMemory()
+        let router = try routes(poll: "judging")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
+        app.account.sessionExpired()
+
+        router.on("GET", Self.pollPath, try PremiumFixtures.json(503, ["error": "x", "code": "unavailable"]))
+        app.account.onUserKnown?("usr_a")
+        try await PremiumFixtures.waitUntil("the failed resume") { app.home.error != nil }
+
+        router.on("GET", Self.pollPath, try poll("ready"))
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
+        XCTAssertEqual(router.count("POST", Self.verdictPath), 1)
+        XCTAssertEqual(router.count("POST", Self.clarifyPath), 1)
         withExtendedLifetime(container) {}
     }
 
