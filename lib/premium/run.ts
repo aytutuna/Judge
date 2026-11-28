@@ -13,6 +13,7 @@ import { aggregate } from "../aggregate";
 import { aggregateMulti } from "../aggregate-multi";
 import type { MultiRunOutput } from "../judge-multi";
 import { anonymize } from "../anonymize";
+import { screenInput } from "./screen";
 import { providerFailure, withChildSafety, withUsageMeter, type UsageTotals } from "../claude";
 import { loadLocales, t, type Lang } from "../i18n";
 import { judgeExtra, type JudgeOptions, type JudgeRun } from "../judge";
@@ -22,6 +23,7 @@ import type {
   EvidenceUsed,
   FactCheck,
   JudgeRunOutput,
+  CantJudgeReason,
   NameMapping,
   PartyId,
   TypedSide,
@@ -106,8 +108,12 @@ export type PremiumOutcome =
       /** The anonymized text that was judged (what gets stored). */
       input: string;
       nameMap: NameMapping[];
-      /** True when every judge declined (the refused result, refunded). */
+      /** True when there is no ruling: the input held no argument, or it was
+       * a matter for support, or every judge declined. The result is the
+       * can't-judge card and the unit goes back. */
       refused: boolean;
+      /** Why, when `refused` (also on result.cant_judge). */
+      cantJudge?: CantJudgeReason;
       /** True when the panel has strong (non-Haiku) seats but none of them
        * produced a run: the verdict rests on Haiku alone, so it is shown but
        * not charged. */
@@ -129,6 +135,13 @@ function intEnv(name: string, fallback: number, min: number, max: number): numbe
   if (!raw) return fallback;
   const n = Number(raw);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback;
+}
+
+/** The result of an input that cannot be judged. It keeps model_refused and
+ * the refused texts, which apps that predate `cant_judge` show as they
+ * always showed a refusal; newer apps read the reason. */
+export function cantJudgeResult(lang: Lang, reason: CantJudgeReason, parties?: readonly PartyId[]): VerdictResult {
+  return { ...refusedPremiumResult(lang, parties), cant_judge: reason };
 }
 
 /** The free tier's honest output when the model declines to judge. */
@@ -330,6 +343,21 @@ export async function judgeAnonymized(
   const stats = opts.stats ?? { factCheck: "unavailable", claims: 0, escalated: false, trial: false, ms: 0 };
 
   const many = input.parties && input.parties.length > 2 ? input.parties : undefined;
+
+  // Nothing to judge, or a matter for support: no fact-check, no judges, and
+  // the unit goes back with the can't-judge card.
+  const cant = await screenInput(text);
+  if (cant) {
+    return {
+      status: "ok",
+      result: { ...cantJudgeResult(lang, cant, many), tier: "premium", lang, panel: { models: [] } },
+      input: text,
+      refused: true,
+      cantJudge: cant,
+      degraded: false,
+    };
+  }
+
   const factCheck = many ? await runFactCheck(text, lang, many.length) : await runFactCheck(text, lang);
   stats.factCheck = factCheck.status;
   stats.claims = factCheck.claims.length;
@@ -362,9 +390,10 @@ export async function judgeAnonymized(
     if (panel.runs.every((r) => !r.ok && r.blocked)) {
       return {
         status: "ok",
-        result: { ...refusedPremiumResult(lang, many), ...premiumFields, panel: { models: [] } },
+        result: { ...cantJudgeResult(lang, "refused", many), ...premiumFields, panel: { models: [] } },
         input: text,
         refused: true,
+        cantJudge: "refused",
         degraded: false,
       };
     }

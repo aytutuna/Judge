@@ -31,6 +31,7 @@ import { APPEAL_JUDGE_NOTE, APPEAL_ONE_SIDED_JUDGE_NOTE } from "@/lib/judge";
 import { multiAppealNote } from "@/lib/judge-multi";
 import { partiesFor } from "@/lib/multi";
 import { POLICY_VERSION } from "@/lib/policy";
+import { outcomeWord } from "@/lib/premium/outcome-word";
 import { judgeAnonymized, premiumLogLine, type JudgedOutcome, type PremiumStats } from "@/lib/premium/run";
 import type { AppealInfo, AppealOutcome, Dispute, DisputedFact, EvidenceUsed, VerdictResult } from "@/lib/types";
 import { composeForJudging, evidenceCounts, evidenceGroups, missingSides } from "./compose";
@@ -428,7 +429,7 @@ export async function runCaseJudging(
     run.log(null, "superseded");
     return;
   }
-  run.log(verdictId, outcome.refused ? "refused" : outcome.degraded ? "degraded" : "ok");
+  run.log(verdictId, outcomeWord(outcome));
   void track("verdict_ready", { userId: row.ownerId, props: { kind: "case", mode: count > 2 ? "many_sided" : mode } });
   if (twoSided) await notifyOwnerCaseReady(row, origin);
 }

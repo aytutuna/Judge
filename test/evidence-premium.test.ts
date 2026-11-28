@@ -144,8 +144,11 @@ describe("premium verdict with evidence", () => {
     ]);
 
     // One anonymization call saw the account and the raw transcript.
-    expect(m.claudeJson).toHaveBeenCalledTimes(1);
+    // The screen before the judges is the second call and sees only the anonymized text.
+    expect(m.claudeJson).toHaveBeenCalledTimes(2);
     expect(m.claudeJson.mock.calls[0][0].user).toContain(RAW_CHAT);
+    expect(m.claudeJson.mock.calls[1][0].user).toContain(ANON_TEXT);
+    expect(m.claudeJson.mock.calls[1][0].user).not.toContain(RAW_CHAT);
 
     // The fact-check sees the account only; the judges see the evidence.
     expect(m.runFactCheck).toHaveBeenCalledWith(ANON_TEXT, "en");

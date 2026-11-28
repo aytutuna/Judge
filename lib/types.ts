@@ -241,6 +241,12 @@ export const Dispute = z.object({
 });
 export type Dispute = z.infer<typeof Dispute>;
 
+/** Why a dispute got no verdict (and its unit back): there was no argument in
+ * it, the model declined it, or it is a matter that wants support rather than
+ * a ruling (self-harm, abuse). */
+export const CantJudgeReason = z.enum(["not_argument", "refused", "support"]);
+export type CantJudgeReason = z.infer<typeof CantJudgeReason>;
+
 /** Aggregated result shown to the user and stored. Confidence is computed
  * from self-consistency (how often the judges agreed), never model-claimed. */
 export const VerdictResult = JudgeOutput.extend({
@@ -255,6 +261,10 @@ export const VerdictResult = JudgeOutput.extend({
   demo: z.boolean(),
   /** True when the model itself declined to judge (its safety filter). */
   model_refused: z.boolean().optional(),
+  /** Set when there is no ruling and the unit went back (see CantJudgeReason).
+   * Such a result also carries model_refused: true, so apps that do not know
+   * this field show the refused card. Absent on every real verdict. */
+  cant_judge: CantJudgeReason.optional(),
   /** Adversarial cross-examination of a fact/logic winner ruling (absent when
    * the trial was skipped, failed open, or predates the feature). */
   crux_trial: CruxTrial.optional(),

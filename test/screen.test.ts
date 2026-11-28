@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const claude = vi.hoisted(() => ({ json: vi.fn() }));
+vi.mock("../lib/claude", async (orig) => ({
+  ...(await orig<typeof import("../lib/claude")>()),
+  claudeJson: claude.json,
+}));
+const factcheck = vi.hoisted(() => vi.fn());
+vi.mock("../lib/premium/factcheck", async (orig) => ({
+  ...(await orig<typeof import("../lib/premium/factcheck")>()),
+  runFactCheck: factcheck,
+}));
+const panel = vi.hoisted(() => vi.fn());
+vi.mock("../lib/premium/panel", async (orig) => ({
+  ...(await orig<typeof import("../lib/premium/panel")>()),
+  judgePremiumPanel: panel,
+}));
+
+import { LITE_MODEL, type ClaudeJsonCall } from "../lib/claude";
+import { FENCE_RULE } from "../lib/fence";
+import { cantJudgeResult, judgeAnonymized } from "../lib/premium/run";
+import { SCREEN_SYSTEM, SCREEN_TIMEOUT_MS, screenInput } from "../lib/premium/screen";
+import { CantJudgeReason, VerdictResult } from "../lib/types";
+
+beforeEach(() => {
+  claude.json.mockReset();
+  factcheck.mockReset();
+  panel.mockReset();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+describe("screenInput", () => {
+  it("asks the small model at low effort, fenced, with the fixed rules first", async () => {
+    claude.json.mockResolvedValue({ ok: true, data: { outcome: "ok" } });
+    expect(await screenInput("Party A says x; Party B says y.")).toBeNull();
+    const call = claude.json.mock.calls[0][0] as ClaudeJsonCall;
+    expect(call).toMatchObject({ model: LITE_MODEL, effort: "low", timeoutMs: SCREEN_TIMEOUT_MS });
+    expect(call.system).toBe(`${FENCE_RULE}\n\n${SCREEN_SYSTEM}`);
+    expect(call.user).toMatch(/^FENCE ID: [0-9a-f]{16}\n\nTHE DISPUTE:\n\n<quoted-[0-9a-f]{16}>\nParty A says x; Party B says y\.\n<\/quoted-/);
+  });
+
+  it("returns what the screen found", async () => {
+    claude.json.mockResolvedValueOnce({ ok: true, data: { outcome: "not_argument" } });
+    claude.json.mockResolvedValueOnce({ ok: true, data: { outcome: "support" } });
+    expect(await screenInput("asdf")).toBe("not_argument");
+    expect(await screenInput("i want to die")).toBe("support");
+  });
+
+  it("a refusal of the screen itself is the refused reason", async () => {
+    claude.json.mockResolvedValue({ ok: false, blocked: true, reason: "general_harms" });
+    expect(await screenInput("text")).toBe("refused");
+  });
+
+  it("fails open on errors, odd replies and throws", async () => {
+    claude.json.mockResolvedValueOnce({ ok: false, blocked: false, error: "Claude HTTP 529" });
+    claude.json.mockResolvedValueOnce({ ok: true, data: { outcome: "refused" } });
+    claude.json.mockResolvedValueOnce({ ok: true, data: null });
+    claude.json.mockRejectedValueOnce(new Error("boom"));
+    for (let i = 0; i < 4; i++) expect(await screenInput("text")).toBeNull();
+  });
+});
+
+describe("the can't-judge result", () => {
+  it("carries the reason next to the refused card that older apps know", () => {
+    for (const reason of CantJudgeReason.options) {
+      const result = cantJudgeResult("en", reason);
+      expect(result).toMatchObject({ cant_judge: reason, model_refused: true, verdict: "too_close", demo: false });
+      expect(VerdictResult.safeParse(result).success).toBe(true);
+    }
+  });
+
+  it("is the same for three or four sides", () => {
+    const result = cantJudgeResult("en", "support", ["a", "b", "c"]);
+    expect(result).toMatchObject({ cant_judge: "support", parties: ["a", "b", "c"], winner: null });
+    expect(VerdictResult.safeParse(result).success).toBe(true);
+  });
+
+  it("an unknown reason does not parse, and a result without one still does", () => {
+    const base = cantJudgeResult("en", "refused");
+    expect(VerdictResult.safeParse({ ...base, cant_judge: "other" }).success).toBe(false);
+    const { cant_judge: _c, ...old } = base;
+    void _c;
+    const parsed = VerdictResult.parse(old);
+    expect(parsed.cant_judge).toBeUndefined();
+  });
+});
+
+describe("judgeAnonymized and the screen", () => {
+
+  it("stops before the fact-check and the judges", async () => {
+    claude.json.mockResolvedValue({ ok: true, data: { outcome: "not_argument" } });
+    const out = await judgeAnonymized({ text: "hello hello", context: null, lang: "en" });
+    expect(out).toMatchObject({
+      status: "ok",
+      refused: true,
+      cantJudge: "not_argument",
+      degraded: false,
+      input: "hello hello",
+      result: { cant_judge: "not_argument", model_refused: true, tier: "premium", lang: "en", panel: { models: [] } },
+    });
+    expect(factcheck).not.toHaveBeenCalled();
+    expect(panel).not.toHaveBeenCalled();
+  });
+
+  it("keeps the sides on a many-sided result", async () => {
+    claude.json.mockResolvedValue({ ok: true, data: { outcome: "support" } });
+    const out = await judgeAnonymized({ text: "A\nB\nC", context: null, lang: "en", parties: ["a", "b", "c"], twoSided: true });
+    expect(out).toMatchObject({ cantJudge: "support", result: { cant_judge: "support", parties: ["a", "b", "c"] } });
+  });
+
+  it("every judge declining is the refused reason", async () => {
+    claude.json.mockResolvedValue({ ok: true, data: { outcome: "ok" } });
+    factcheck.mockResolvedValue({ status: "none", claims: [] });
+    const blocked = { ok: false as const, blocked: true, error: "model refused (general_harms)" };
+    panel.mockResolvedValue({ runs: [blocked, blocked, blocked], models: [] });
+    const out = await judgeAnonymized({ text: "an argument", context: null, lang: "en" });
+    expect(out).toMatchObject({ refused: true, cantJudge: "refused", result: { cant_judge: "refused", model_refused: true } });
+  });
+});
