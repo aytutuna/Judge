@@ -56,7 +56,7 @@ struct HomeView: View {
 
     private func restoreDraft() {
         guard app.persistsDraft else { return }
-        if app.home.draftsStale {
+        if app.home.blanksDrafts {
             draft = ""
             draftOther = ""
             app.home.draftsBlanked()

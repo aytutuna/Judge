@@ -282,6 +282,89 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
+    func testTheSavedDraftsAreBlankedWhileAStashExists() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        let first = HomeModel(defaults: defaults)
+        first.argument = "A's text"
+        first.accountLeft(byUser: false, id: "usr_a")
+
+        let relaunched = HomeModel(defaults: defaults)
+        XCTAssertTrue(relaunched.blanksDrafts, "a snapshot with A's text must not be restored")
+        relaunched.draftsBlanked()
+        XCTAssertTrue(relaunched.blanksDrafts, "the stash is still there")
+        relaunched.accountKnown("usr_a")
+        XCTAssertFalse(relaunched.blanksDrafts)
+    }
+
+    @MainActor
+    func testASecondExpiryWithoutAnOwnerKeepsTheFirstStash() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        let home = HomeModel(defaults: defaults)
+        home.argument = "A's text"
+        home.accountLeft(byUser: false, id: "usr_a")
+        home.argument = "typed after"
+        home.accountLeft(byUser: false, id: nil)
+        XCTAssertEqual(home.argument, "typed after", "left where it is")
+        home.argument = ""
+        home.accountKnown("usr_a")
+        XCTAssertEqual(home.argument, "A's text")
+    }
+
+    @MainActor
+    func testALateExpiryWhileSignedOutDoesNothing() async throws {
+        let container = HistoryContainer.inMemory()
+        _ = try routes(poll: "ready")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.account.sessionExpired()
+        app.home.argument = "typed after"
+        app.account.sessionExpired()
+        XCTAssertEqual(app.home.argument, "typed after")
+        app.home.argument = ""
+        app.account.onUserKnown?("usr_a")
+        XCTAssertFalse(app.home.argument.isEmpty, "A's stash survived the late 401")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testTheSameOwnerWithATypedFormStillGetsTheRequestBack() async throws {
+        let container = HistoryContainer.inMemory()
+        let router = try routes(poll: "judging")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
+        app.account.sessionExpired()
+        XCTAssertFalse(app.home.hasSavedVerdict)
+
+        app.home.argument = "typed after the expiry"
+        app.account.onUserKnown?("usr_a")
+        XCTAssertEqual(app.home.argument, "typed after the expiry", "the text is not replaced")
+        XCTAssertTrue(app.home.hasSavedVerdict, "the paid request is not lost")
+        _ = router
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testTheAcceptedVerdictIsWaitedForWithoutAnotherPost() async throws {
+        let container = HistoryContainer.inMemory()
+        let router = try routes(poll: "judging")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
+        app.account.sessionExpired()
+        XCTAssertEqual(router.count("POST", Self.verdictPath), 1)
+
+        router.on("GET", Self.pollPath, try poll("ready"))
+        app.account.onUserKnown?("usr_a")
+        try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
+        XCTAssertEqual(router.count("POST", Self.verdictPath), 1, "no second post, so no second charge")
+        XCTAssertEqual(router.count("POST", Self.clarifyPath), 1)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
     func testTheDraftsAreBlankedBeforeAnythingIsRestored() throws {
         let home = HomeModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)")))
         home.argument = "A's text"

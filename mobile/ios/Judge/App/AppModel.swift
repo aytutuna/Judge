@@ -203,7 +203,7 @@ final class AppModel {
             self?.dropAccountPages()
             self?.caseModels = [:]
             self?.home.clearEvidence()
-            self?.home.accountLeft(byUser: byUser, id: left)
+            if byUser || self?.account.endedWhileSignedIn == true { self?.home.accountLeft(byUser: byUser, id: left) }
             purchases?.userSignedOut()
             self?.forgetUser()
             // Real names kept for this account's cases go with it, and so do
@@ -221,7 +221,7 @@ final class AppModel {
             purchases?.userSignedIn(id)
             try? store.setAccount(id)
             self?.historyUser = id
-            self?.home.accountKnown(id)
+            if let self, self.home.accountKnown(id) { self.home.resumeSaved(app: self) }
             self?.rememberUser(id)
         }
         if account.isSignedIn, let id = knownUser() {

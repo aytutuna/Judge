@@ -169,8 +169,10 @@ final class HomeModel {
         let lang: AppLang
         /// The evidence tokens.
         var extra = ""
+        /// A request picked up from what was saved: its digest as saved.
+        var fixed: String?
 
-        var digest: String { IdempotencyKeys.digest([text, lang.rawValue, extra].joined(separator: "\n")) }
+        var digest: String { fixed ?? IdempotencyKeys.digest([text, lang.rawValue, extra].joined(separator: "\n")) }
     }
 
     /// The pending premium request as kept in UserDefaults, so a resubmit
@@ -898,6 +900,8 @@ final class HomeModel {
     /// shown stays up for whoever comes next. Expired, the form and the
     /// pending request are set aside for the same account to get back.
     func accountLeft(byUser: Bool, id: String? = nil, now: Date = .now) {
+        // A stash with an owner is not replaced by one nobody can claim.
+        if !byUser, id == nil, let defaults, loadStash(now: now)?.owner != nil { return }
         cancel()
         unblock?.cancel()
         unblock = nil
@@ -921,17 +925,55 @@ final class HomeModel {
 
     /// /me named an account: the stash goes back to its own account if the
     /// form is still empty, and is discarded for anyone else.
-    func accountKnown(_ id: String, now: Date = .now) {
-        guard let defaults, let stash = loadStash(now: now) else { return }
+    /// Only the text depends on the form still being empty; the paid
+    /// request is the account's either way. True when it came back.
+    @discardableResult
+    func accountKnown(_ id: String, now: Date = .now) -> Bool {
+        guard let defaults, let stash = loadStash(now: now) else { return false }
         defaults.removeObject(forKey: Self.stashKey)
-        guard stash.owner == id, isBlank else { return }
-        argument = stash.argument
-        otherSide = stash.otherSide
-        otherName = stash.otherName
-        caseName = stash.caseName
-        theirsOpen = stash.theirsOpen
-        more = stash.more
-        if let request = stash.request { defaults.set(request, forKey: Self.savedKey) }
+        guard stash.owner == id else { return false }
+        if isBlank {
+            argument = stash.argument
+            otherSide = stash.otherSide
+            otherName = stash.otherName
+            caseName = stash.caseName
+            theirsOpen = stash.theirsOpen
+            more = stash.more
+        }
+        guard let request = stash.request else { return false }
+        defaults.set(request, forKey: Self.savedKey)
+        return true
+    }
+
+    /// The saved drafts must not be restored: a stash holds the text now,
+    /// or the drop has not reached them yet.
+    var blanksDrafts: Bool { draftsStale || defaults?.data(forKey: Self.stashKey) != nil }
+
+    /// A verdict the server accepted is waited for directly, whatever the
+    /// form says now: its digest changes with the evidence tokens, and a
+    /// matching resubmit would charge again.
+    func resumeSaved(app: AppModel) {
+        guard !isJudging, let saved = loadSaved(), let id = saved.accepted,
+              Date.now.timeIntervalSince(saved.since) < Self.resumeWindow
+        else { return }
+        account = app.account
+        let key = RequestKey(text: argument, lang: app.lang, fixed: saved.request)
+        pending = PendingVerdict(accepted: VerdictAccepted(id: id, nameMap: [], replayed: true), key: key, since: saved.since, idempotencyKey: saved.key)
+        heldVenue = (key, saved.venue)
+        persist()
+        error = nil
+        arrived = nil
+        arrivedID = nil
+        acceptedAt = nil
+        clarify = nil
+        judgingVenue = saved.venue
+        judgedSides = Self.sides(mine: argument, theirs: otherSide, myName: shownCaseName(app), theirName: otherName ?? "", more: more)
+        let api = app.api
+        let history = app.history
+        isJudging = true
+        request = Task { [weak self] in
+            await self?.judge(.resume(VerdictAccepted(id: id, nameMap: [], replayed: true), idempotencyKey: saved.key), requestKey: key, api: api, history: history)
+        }
     }
 
     /// The form of an account that is gone, names included.
