@@ -824,9 +824,11 @@ ledger). `ALLOW_SANDBOX_PURCHASES` is for the stores only.
    Australia (by `CF-IPCountry`) get the inclusive set, everyone else the
    exclusive one.
 2. **Webhook**: `https://okjudge.com/api/v1/webhooks/stripe` for
-   `checkout.session.completed`, `invoice.paid`,
-   `customer.subscription.updated`, `customer.subscription.deleted` and
-   `charge.refunded`. Each event is fetched from Stripe again before it is
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `invoice.paid`,
+   `customer.subscription.updated`, `customer.subscription.deleted`,
+   `charge.refunded` and `charge.dispute.closed` (a lost dispute is treated
+   like a full refund). Each event is fetched from Stripe again before it is
    applied, and an event id is handled once.
 3. **Customer portal**: switch on cancelling a plan; `POST
    /api/v1/billing/portal` opens it. A failed renewal ends access at the

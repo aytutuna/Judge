@@ -217,11 +217,11 @@ async function onSubscriptionDeleted(eventId: string, subId: string): Promise<St
   return done("subscription_expired", r);
 }
 
-async function onChargeRefunded(eventId: string, chargeId: string): Promise<StripeOutcome> {
+async function onChargeRefunded(eventId: string, chargeId: string, why: "refunded" | "dispute_lost" = "refunded"): Promise<StripeOutcome> {
   const charge = await get(`/v1/charges/${encodeURIComponent(chargeId)}`, { expand: ["payment_intent"] });
   if (refusedSandbox(charge)) return ignored("sandbox");
   // A part refund keeps the purchase.
-  if (charge.refunded !== true) return ignored("partial_refund");
+  if (why === "refunded" && charge.refunded !== true) return ignored("partial_refund");
   const intent = isObject(charge.payment_intent) ? charge.payment_intent : null;
   const intentId = idOf(charge.payment_intent);
   if (!intentId) return ignored("missing_fields");
@@ -247,6 +247,13 @@ async function onChargeRefunded(eventId: string, chargeId: string): Promise<Stri
   return done("refund", r);
 }
 
+async function onDisputeClosed(eventId: string, disputeId: string): Promise<StripeOutcome> {
+  const dispute = await get(`/v1/disputes/${encodeURIComponent(disputeId)}`);
+  if (dispute.status !== "lost") return ignored("dispute_not_lost");
+  const chargeId = idOf(dispute.charge);
+  return chargeId ? onChargeRefunded(eventId, chargeId, "dispute_lost") : ignored("missing_fields");
+}
+
 /** Applies one verified webhook event. Throws when Stripe or the database
  * cannot be reached (the route answers 503 and Stripe retries). */
 export async function handleStripeEvent(event: unknown): Promise<StripeOutcome> {
@@ -258,7 +265,10 @@ export async function handleStripeEvent(event: unknown): Promise<StripeOutcome> 
   if (!type || !eventId || !objectId) return ignored("invalid");
   switch (type) {
     case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
       return onCheckoutCompleted(objectId);
+    case "checkout.session.async_payment_failed":
+      return ignored("async_payment_failed");
     case "invoice.paid":
       return grantFromInvoice(objectId, "invoice");
     case "customer.subscription.updated":
@@ -267,6 +277,8 @@ export async function handleStripeEvent(event: unknown): Promise<StripeOutcome> 
       return onSubscriptionDeleted(eventId, objectId);
     case "charge.refunded":
       return onChargeRefunded(eventId, objectId);
+    case "charge.dispute.closed":
+      return onDisputeClosed(eventId, objectId);
     default:
       return ignored("unhandled_type");
   }

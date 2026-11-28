@@ -363,6 +363,56 @@ describe("credit packs", () => {
   });
 });
 
+describe("delayed payments and disputes", () => {
+  it("a delayed payment grants when it succeeds, nothing when it fails", async () => {
+    const { user } = await newUser();
+    const pending = packSession(user.id, { payment_status: "unpaid" });
+    fakeStripe({ [`GET /v1/checkout/sessions/${pending.id}`]: pending });
+    expect((await send(evt("checkout.session.completed", pending.id))).json).toMatchObject({ reason: "not_paid" });
+    expect((await send(evt("checkout.session.async_payment_failed", pending.id))).json).toMatchObject({ ignored: true, reason: "async_payment_failed" });
+    expect(await credits(user.id)).toBe(0);
+    const paid = { ...pending, payment_status: "paid" };
+    fakeStripe({ [`GET /v1/checkout/sessions/${pending.id}`]: paid });
+    expect((await send(evt("checkout.session.async_payment_succeeded", pending.id))).json).toMatchObject({ applied: true, action: "credits_purchased" });
+    expect(await credits(user.id)).toBe(10);
+  });
+
+  it("a lost dispute takes a pack's credits back like a refund; a won one does not", async () => {
+    const { user } = await newUser();
+    const session = packSession(user.id);
+    const charge = { id: `ch_${uid()}`, livemode: true, refunded: false, payment_intent: { id: session.payment_intent, metadata: { product_id: "pack_10" } } };
+    const won = { id: `dp_${uid()}`, status: "won", charge: charge.id };
+    const lost = { id: `dp_${uid()}`, status: "lost", charge: charge.id };
+    fakeStripe({
+      [`GET /v1/checkout/sessions/${session.id}`]: session,
+      [`GET /v1/charges/${charge.id}`]: charge,
+      [`GET /v1/disputes/${won.id}`]: won,
+      [`GET /v1/disputes/${lost.id}`]: lost,
+    });
+    await send(evt("checkout.session.completed", session.id));
+    expect((await send(evt("charge.dispute.closed", won.id))).json).toMatchObject({ ignored: true, reason: "dispute_not_lost" });
+    expect(await credits(user.id)).toBe(10);
+    expect((await send(evt("charge.dispute.closed", lost.id))).json).toMatchObject({ applied: true, action: "refund" });
+    expect(await credits(user.id)).toBe(0);
+  });
+
+  it("a lost dispute on a plan's latest invoice ends access", async () => {
+    const { user } = await newUser();
+    const p = plan(user.id);
+    const charge = { id: `ch_${uid()}`, livemode: true, refunded: false, payment_intent: { id: `pi_${uid()}`, metadata: {} } };
+    const dispute = { id: `dp_${uid()}`, status: "lost", charge: charge.id };
+    fakeStripe({
+      ...p.objects,
+      [`GET /v1/charges/${charge.id}`]: charge,
+      [`GET /v1/disputes/${dispute.id}`]: dispute,
+      "GET /v1/invoice_payments": { data: [{ invoice: p.invoiceId }] },
+    });
+    await send(evt("invoice.paid", p.invoiceId));
+    expect((await send(evt("charge.dispute.closed", dispute.id))).json).toMatchObject({ applied: true, action: "refund" });
+    expect((await ent.getEntitlement(user.id)).subscription).toBeNull();
+  });
+});
+
 describe("monthly plan", () => {
   it("invoice.paid starts the plan, and the checkout event for the same invoice adds nothing", async () => {
     const { user } = await newUser();
