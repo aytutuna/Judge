@@ -216,6 +216,42 @@ extension ConsentTests {
         XCTAssertTrue(try sentBody(StubURLProtocol.requests.last!)["rating"] is NSNull)
     }
 
+    func testAReadThatStartedBeforeATapNeverOverwritesIt() async throws {
+        let gate = StubURLProtocol.Gate()
+        StubURLProtocol.handler = { request in
+            if request.httpMethod == "PUT" { return stubReply(#"{"rating":"up"}"#) }
+            var slow = stubReply(#"{"id":"v1","rating":"down","canRate":true}"#)
+            slow.gate = gate
+            return slow
+        }
+        let model = ratingModel()
+        let reading = Task { await model.load(id: "v1") }
+        while StubURLProtocol.requests.isEmpty { await Task.yield() }
+        await model.tap(.up, id: "v1")
+        gate.open()
+        await reading.value
+        XCTAssertEqual(model.rating, .up)
+        XCTAssertTrue(model.canRate)
+    }
+
+    func testAReloadOfTheSameVerdictKeepsTheRow() async throws {
+        StubURLProtocol.handler = { _ in stubReply(#"{"id":"v1","rating":"up","canRate":true}"#) }
+        let model = ratingModel()
+        await model.load(id: "v1")
+        let gate = StubURLProtocol.Gate()
+        StubURLProtocol.handler = { _ in
+            var slow = stubReply(#"{"id":"v1","rating":"up","canRate":true}"#)
+            slow.gate = gate
+            return slow
+        }
+        let reading = Task { await model.load(id: "v1") }
+        await Task.yield()
+        XCTAssertTrue(model.canRate)
+        XCTAssertEqual(model.rating, .up)
+        gate.open()
+        await reading.value
+    }
+
     func testNotPartyHidesTheRowAndAnotherRefusalPutsTheThumbBack() async throws {
         StubURLProtocol.handler = { request in
             request.httpMethod == "PUT" ? stubReply("{}", status: 503) : stubReply(#"{"id":"v1","rating":"down","canRate":true}"#)

@@ -10,6 +10,9 @@ final class RatingModel {
     private(set) var canRate = false
 
     private let api: JudgeAPI
+    private var loadedID: String?
+    /// Counts taps, so a read that started before one cannot overwrite it.
+    private var taps = 0
 
     init(api: JudgeAPI) {
         self.api = api
@@ -22,10 +25,19 @@ final class RatingModel {
     }
 
     func load(id: String) async {
-        rating = nil
-        canRate = false
-        guard let info = try? await api.ratingInfo(id: id) else { return }
-        rating = info.rating
+        if loadedID != id {
+            rating = nil
+            canRate = false
+        }
+        loadedID = id
+        let tapsAtStart = taps
+        let info = try? await api.ratingInfo(id: id)
+        guard loadedID == id else { return }
+        guard let info else {
+            canRate = false
+            return
+        }
+        if taps == tapsAtStart { rating = info.rating }
         canRate = info.canRate
     }
 
@@ -34,6 +46,7 @@ final class RatingModel {
     func tap(_ value: Rating, id: String) async {
         let before = rating
         let next = before == value ? nil : value
+        taps += 1
         rating = next
         do {
             try await api.setRating(id: id, next)
