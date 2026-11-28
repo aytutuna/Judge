@@ -389,14 +389,22 @@ final class VerdictSignOutTests: XCTestCase {
     func testARetryAfterAFailedResumeAsksNothingNew() async throws {
         let container = HistoryContainer.inMemory()
         let router = try routes(poll: "judging")
+        router.on("POST", "/api/auth/email-otp/send-verification-otp", try PremiumFixtures.json(200, ["success": true]))
+        router.on("POST", "/api/auth/sign-in/email-otp", try PremiumFixtures.json(200, [
+            "token": "fr3sh",
+            "user": ["id": "usr_alex001", "email": "alex@example.com", "name": "Alex", "image": NSNull()] as [String: Any],
+        ]))
         let app = try PremiumFixtures.app(container: container)
-        app.account.onUserKnown?("usr_a")
+        app.account.onUserKnown?("usr_alex001")
         app.home.submit(app: app)
         try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
         app.account.sessionExpired()
 
         router.on("GET", Self.pollPath, try PremiumFixtures.json(503, ["error": "x", "code": "unavailable"]))
-        app.account.onUserKnown?("usr_a")
+        app.account.email = "alex@example.com"
+        await app.account.sendCode(lang: .en)
+        app.account.code = "123456"
+        await app.account.verifyCode()
         try await PremiumFixtures.waitUntil("the failed resume") { app.home.error != nil && !app.home.isJudging }
 
         router.on("GET", Self.pollPath, try poll("ready"))
