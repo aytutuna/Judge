@@ -412,7 +412,7 @@ describe("premium verdict: success", () => {
     const lines = vi.mocked(console.info).mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith("[premium]"));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(
-      /^\[premium\] verdict id=\S+ outcome=ok fact_check=checked claims=1 escalated=0 trial=0 ms=\d+ calls=\d+ in=\d+ out=\d+ total=\d+ searches=\d+ models=\S+$/,
+      /^\[premium\] verdict id=\S+ outcome=ok fact_check=checked claims=1 escalated=0 trial=0 ms=\d+ calls=\d+ in=\d+ out=\d+ total=\d+ searches=\d+ cache_read=\d+ cache_write=\d+ models=\S+$/,
     );
     expect(lines[0]).not.toContain("Mark");
     expect(lines[0]).not.toContain("Party");
