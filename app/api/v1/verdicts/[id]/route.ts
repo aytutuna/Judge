@@ -56,10 +56,10 @@ async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
   } catch {
     return unavailable();
   }
-  let state: Pick<VerdictJob, "status" | "errorCode"> = job;
+  let state: Pick<VerdictJob, "status" | "errorCode" | "errorReason"> = job;
   if (isStale(job)) {
     await failVerdictJob(job.id, "unavailable", job.reservationId);
-    state = (await getVerdictJob(job.id)) ?? { status: "failed", errorCode: "unavailable" };
+    state = (await getVerdictJob(job.id)) ?? { status: "failed", errorCode: "unavailable", errorReason: null };
   }
   void maybeSweepVerdictJobs();
   if (state.status === "judging") {
@@ -69,7 +69,13 @@ async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
     });
   }
   const code = state.errorCode ?? "unavailable";
-  const body: VerdictPollResponse = { id: job.id, status: "failed", code, error: FAILED_MESSAGES[code] };
+  const body: VerdictPollResponse = {
+    id: job.id,
+    status: "failed",
+    code,
+    error: FAILED_MESSAGES[code],
+    ...(state.errorReason ? { reason: state.errorReason } : {}),
+  };
   return NextResponse.json(body, { headers: NO_STORE });
 }
 

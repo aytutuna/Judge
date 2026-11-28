@@ -198,6 +198,9 @@ export type VerdictAppealView = {
   id: string;
   status: "judging" | "judged" | "failed";
   error: "quota" | "unavailable" | "refused" | null;
+  /** With error "refused": "support" when the context was a matter for a
+   * support card, not a ruling. Absent otherwise. */
+  reason?: "support";
   outcome: AppealOutcome | null;
   /** The verdict it answered: the first one, or the previous appeal's. */
   baseId: string;

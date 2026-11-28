@@ -165,6 +165,9 @@ export type CaseAppealView = {
   party: PartyLetter;
   status: AppealStatus;
   error: "quota" | "unavailable" | "refused" | null;
+  /** With error "refused": "support" when the context was a matter for a
+   * support card, not a ruling. Absent otherwise. */
+  reason?: "support";
   text: string;
   evidence: CaseEvidenceView[];
   outcome: AppealOutcome | null;

@@ -46,9 +46,26 @@ describe("screenInput", () => {
     expect(await screenInput("i want to die")).toBe("support");
   });
 
-  it("a refusal of the screen itself is the refused reason", async () => {
+  it("a refusal of the screen itself fails open, like any other failure", async () => {
     claude.json.mockResolvedValue({ ok: false, blocked: true, reason: "general_harms" });
-    expect(await screenInput("text")).toBe("refused");
+    expect(await screenInput("text")).toBeNull();
+  });
+
+  it("reads the supporting material and the parts the judges read, fenced", async () => {
+    claude.json.mockResolvedValue({ ok: true, data: { outcome: "ok" } });
+    await screenInput("A\n\nB", {
+      context: "EVIDENCE: a chat about the bill",
+      parts: [
+        { heading: "PARTY A'S SIDE:", text: "A" },
+        { heading: "PARTY B'S SIDE:", text: "B" },
+      ],
+    });
+    const { user } = claude.json.mock.calls[0][0] as ClaudeJsonCall;
+    expect(user.match(/<quoted-/g)).toHaveLength(3);
+    expect(user).toContain("PARTY B'S SIDE:\n<quoted-");
+    expect(user).toMatch(
+      /SUPPORTING MATERIAL \(evidence and fact-check\):\n\n<quoted-[0-9a-f]{16}>\nEVIDENCE: a chat about the bill\n<\/quoted-/,
+    );
   });
 
   it("fails open on errors, odd replies and throws", async () => {
@@ -115,5 +132,69 @@ describe("judgeAnonymized and the screen", () => {
     panel.mockResolvedValue({ runs: [blocked, blocked, blocked], models: [] });
     const out = await judgeAnonymized({ text: "an argument", context: null, lang: "en" });
     expect(out).toMatchObject({ refused: true, cantJudge: "refused", result: { cant_judge: "refused", model_refused: true } });
+  });
+});
+
+describe("the screen sees what the judges see", () => {
+  const RUN = {
+    ok: true as const,
+    data: { verdict: "side_a", dispute_type: "factual", headline: "h", why: "w", crux: "c", split_points: null, conditional: null,
+      argument_map: { side_a: [{ claim: "a", kind: "fact" }], side_b: [{ claim: "b", kind: "fact" }], bedrock_a: "a", bedrock_b: "b" },
+      facts_relied_on: [], losing_side_best_point: "p", leaning: "side_a", leaning_reason: "r" },
+  };
+
+  beforeEach(() => {
+    factcheck.mockResolvedValue({ status: "none", claims: [] });
+    panel.mockResolvedValue({ runs: [RUN, RUN, RUN], models: ["a", "b", "c"] });
+  });
+
+  it("passes the evidence along, so a dispute that lives in screenshots is judged", async () => {
+    claude.json.mockResolvedValue({ ok: true, data: { outcome: "ok" } });
+    const out = await judgeAnonymized({ text: "See the chat.", context: "EVIDENCE: Party B: I never paid", lang: "en", evidence: true });
+    expect(out.status === "ok" && out.refused).toBe(false);
+    const { user } = claude.json.mock.calls[0][0] as ClaudeJsonCall;
+    expect(user).toContain("EVIDENCE: Party B: I never paid");
+    expect(panel).toHaveBeenCalledTimes(1);
+  });
+
+  it("an appeal is not stopped as not_argument, but support still stops it", async () => {
+    claude.json.mockResolvedValueOnce({ ok: true, data: { outcome: "not_argument" } });
+    const judged = await judgeAnonymized({ text: "doc", context: null, lang: "en", appeal: "note" });
+    expect(judged.status === "ok" && judged.refused).toBe(false);
+    expect(panel).toHaveBeenCalledTimes(1);
+
+    claude.json.mockResolvedValueOnce({ ok: true, data: { outcome: "support" } });
+    const stopped = await judgeAnonymized({ text: "doc", context: null, lang: "en", appeal: "note" });
+    expect(stopped).toMatchObject({ refused: true, cantJudge: "support" });
+    expect(panel).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refusal from the screen does not stop the judges", async () => {
+    claude.json.mockResolvedValue({ ok: false, blocked: true, reason: "general_harms" });
+    const out = await judgeAnonymized({ text: "an argument", context: null, lang: "en" });
+    expect(out.status === "ok" && out.refused).toBe(false);
+    expect(panel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("stored texts", () => {
+  it("only a refusal carries the safety-filter texts", () => {
+    const refused = cantJudgeResult("en", "refused");
+    expect(refused.headline).toBe("The AI wouldn't weigh in on this one");
+    expect(refused.crux).toContain("safety filter");
+    for (const reason of ["not_argument", "support"] as const) {
+      const card = cantJudgeResult("en", reason, ["a", "b", "c"]);
+      expect(JSON.stringify(card)).not.toMatch(/safety filter|wouldn't weigh in|Try putting it another way/);
+      expect(card.model_refused).toBe(true);
+    }
+    expect(cantJudgeResult("en", "not_argument").headline).toBe("That's a bit thin. Tell us more about the argument.");
+    expect(cantJudgeResult("en", "support")).toMatchObject({ headline: "", crux: "", losing_side_best_point: "" });
+  });
+
+  it("a translated copy keeps the same rule", async () => {
+    const { translateResult } = await import("../lib/translate");
+    const support = { ...cantJudgeResult("en", "support"), lang: "en" as const };
+    const out = await translateResult(support, "tr");
+    expect(out.ok && out.result).toMatchObject({ cant_judge: "support", headline: "", lang: "tr" });
   });
 });

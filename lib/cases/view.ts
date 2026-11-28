@@ -115,6 +115,7 @@ export function buildCaseView(bundle: CaseBundle, ctx: ViewContext): CaseView {
         party: a.party,
         status: a.status,
         error: a.error,
+        ...(a.errorReason ? { reason: a.errorReason } : {}),
         text: isRemoved(a.party) ? "" : a.text,
         evidence: isRemoved(a.party) ? [] : evidenceView(bundle.evidence.filter((e) => e.appealId === a.id)),
         outcome: a.outcome,

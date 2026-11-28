@@ -468,7 +468,18 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true }), { refused: true }));
     const refused = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
     await drain();
-    expect((await get(refused.appeal.id)).body).toMatchObject({ status: "failed", code: "refused" });
+    const plain = (await get(refused.appeal.id)).body;
+    expect(plain).toMatchObject({ status: "failed", code: "refused" });
+    expect(plain).not.toHaveProperty("reason");
+    expect(await credits(o)).toBe(3);
+
+    // A matter for support is the same failure with its reason, in the poll and in the list.
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true, cant_judge: "support" }), { refused: true, cantJudge: "support" }));
+    const support = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
+    await drain();
+    expect((await get(support.appeal.id)).body).toMatchObject({ status: "failed", code: "refused", reason: "support" });
+    expect((await get(id)).body.appeals!.find((a) => a.id === support.appeal.id)).toMatchObject({ error: "refused", reason: "support" });
+    expect((await get(id)).body.appeals!.find((a) => a.id === refused.appeal.id)).not.toHaveProperty("reason");
     expect(await credits(o)).toBe(3);
 
     m.anonymizeSubmission.mockRejectedValueOnce(new Error("timeout"));
@@ -480,7 +491,7 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     await drain();
     expect((await get(degraded.appeal.id)).body.status).toBe("ready");
     expect(await credits(o)).toBe(3);
-    expect(await usage(o)).toEqual(["refunded", "refunded", "refunded", "refunded"]);
+    expect(await usage(o)).toEqual(["refunded", "refunded", "refunded", "refunded", "refunded"]);
     expect((await get(id, { user: o })).body.owner?.appeal).toEqual({ allowed: true, blockedBy: null });
   });
 

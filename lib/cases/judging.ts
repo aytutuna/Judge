@@ -18,7 +18,7 @@ import { track } from "@/lib/analytics/track";
 import type { CaseMode, PartyLetter } from "@/lib/case-types";
 import { caseHasTeen, caseTeenExists } from "@/lib/age";
 import { claudeJson, LITE_MODEL, withChildSafety, withUsageMeter, type UsageTotals } from "@/lib/claude";
-import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "@/lib/fence";
+import { docText, FENCE_RULE, fenceHeader, fenced, newFenceId } from "@/lib/fence";
 import type { InStatement } from "@libsql/client";
 import { STORED_FRAMEWORK } from "@/lib/db";
 import { consumeStatement, entitlementWriteBatch, refundStatements, type StatementGuard } from "@/lib/entitlements";
@@ -34,7 +34,7 @@ import { POLICY_VERSION } from "@/lib/policy";
 import { outcomeWord } from "@/lib/premium/outcome-word";
 import { judgeAnonymized, premiumLogLine, type JudgedOutcome, type PremiumStats } from "@/lib/premium/run";
 import type { AppealInfo, AppealOutcome, Dispute, DisputedFact, EvidenceUsed, VerdictResult } from "@/lib/types";
-import { composeForJudging, evidenceCounts, evidenceGroups, missingSides } from "./compose";
+import { evidenceCounts, evidenceGroups, judgingParts, missingSides } from "./compose";
 import { getCase, loadCaseBundle, type AppealRow, type CaseBundle } from "./db";
 import { notifyOwnerCaseReady } from "./notify";
 import { appealOutcome, confidenceChange } from "./outcome";
@@ -356,11 +356,13 @@ export async function runCaseJudging(
   const twoSided = mode === "two_sided";
   const count = twoSided ? row.sides : 2;
   const noAppeals = { earlier: [], current: null };
-  const document = composeForJudging(bundle.sides, mode, noAppeals, count, missingSides(bundle));
+  const parts = judgingParts(bundle.sides, mode, noAppeals, count, missingSides(bundle));
+  const document = docText(parts);
   const evText = evidenceText(bundle, mode, noAppeals, count);
 
   const run = await judge(caseId, {
     text: document,
+    parts,
     context: evText,
     lang: row.lang,
     ...(twoSided ? { twoSided: true } : {}),
@@ -458,8 +460,10 @@ export async function runAppealJudging(
   const appeal = bundle.appeals.find((a) => a.id === appealId);
   if (!appeal || appeal.status !== "judging" || appeal.attemptToken !== attemptToken) return;
   const nowIso = () => new Date().toISOString();
-  const fail = async (error: "quota" | "unavailable" | "refused") => {
-    await entitlementWriteBatch(failAppealStatements(appealId, attemptToken, appeal.reservationId, error, nowIso())).catch(
+  const fail = async (error: "quota" | "unavailable" | "refused", reason: "support" | null = null) => {
+    await entitlementWriteBatch(
+      failAppealStatements(appealId, attemptToken, appeal.reservationId, error, nowIso(), reason),
+    ).catch(
       (e: unknown) => console.error("[cases] failing an appeal failed:", e instanceof Error ? e.message : String(e)),
     );
   };
@@ -473,11 +477,13 @@ export async function runAppealJudging(
     .filter((a) => a.id !== appealId && a.status === "judged" && a.resultSeq !== null)
     .sort((x, y) => (x.resultSeq ?? 0) - (y.resultSeq ?? 0));
   const appeals = { earlier, current: appeal };
-  const document = composeForJudging(bundle.sides, mode, appeals, count, missingSides(bundle));
+  const parts = judgingParts(bundle.sides, mode, appeals, count, missingSides(bundle));
+  const document = docText(parts);
   const evText = evidenceText(bundle, mode, appeals, count);
 
   const run = await judge(caseId, {
     text: document,
+    parts,
     context: evText,
     lang: row.lang,
     ...(twoSided ? { twoSided: true } : {}),
@@ -494,9 +500,10 @@ export async function runAppealJudging(
     return fail(code);
   }
   if (outcome.refused) {
-    // A refused card would replace a real ruling: fail the appeal instead.
+    // A refused card would replace a real ruling: fail the appeal instead,
+    // and say when it was a matter for support.
     run.log(null, "appeal_refused");
-    return fail("refused");
+    return fail("refused", outcome.cantJudge === "support" ? "support" : null);
   }
 
   const counted = new Set([...earlier.map((a) => a.id), appeal.id]);

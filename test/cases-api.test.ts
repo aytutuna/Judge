@@ -129,7 +129,7 @@ function result(overrides: Partial<VerdictResult> = {}): VerdictResult {
   };
 }
 
-function okOutcome(r: VerdictResult = result(), extra: { refused?: boolean; degraded?: boolean } = {}) {
+function okOutcome(r: VerdictResult = result(), extra: { refused?: boolean; degraded?: boolean; cantJudge?: "support" } = {}) {
   return { status: "ok", result: r, input: "doc", refused: false, degraded: false, ...extra };
 }
 
@@ -1156,6 +1156,24 @@ describe("appeals", () => {
     expect(view.appeals).toHaveLength(1);
     expect(view.appeals[0]).toMatchObject({ id: appealId, status: "judged", outcome: "upheld" });
     expect(view.verdicts[1].result.appeal!.confidence_change).toBe(1);
+  });
+
+  it("a re-judge that is a matter for support fails with its reason, refunds, and a retry clears it", async () => {
+    const { o, id } = await judgedCase();
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true, cantJudge: "support" }));
+    await ownerAppeal(o, id);
+    await drain();
+    let view = await getOwner(o, id);
+    expect(view.appeals[0]).toMatchObject({ status: "failed", error: "refused", reason: "support" });
+    expect(view.verdicts).toHaveLength(1);
+    expect(await usage(o)).toEqual(["consumed", "refunded"]);
+
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ confidence: 5 })));
+    expect((await ownerAppeal(o, id)).status).toBe(202);
+    await drain();
+    view = await getOwner(o, id);
+    expect(view.appeals[0]).toMatchObject({ status: "judged" });
+    expect(view.appeals[0]).not.toHaveProperty("reason");
   });
 
   it("an appeal answers the latest verdict even if another appeal was judged while it was being anonymized", async () => {

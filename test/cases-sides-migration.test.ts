@@ -186,10 +186,11 @@ describe("party checks widened on a database from the two-sided era", () => {
     await reset();
     await ensureCaseTables();
 
-    // The columns verdict_meta gained for training consent start empty.
+    // The columns verdict_meta and case_appeals gained start empty.
     const training = { training_ok_at: null, training_withdrawn_at: null, policy_version: null, lang: null, sides: null };
     for (const t of TABLES.filter((x) => x !== "cases")) {
-      expect(await rows(t)).toEqual(t === "verdict_meta" ? before[t].map((r) => ({ ...r, ...training })) : before[t]);
+      const added = t === "verdict_meta" ? training : t === "case_appeals" ? { error_reason: null } : {};
+      expect(await rows(t)).toEqual(before[t].map((r) => ({ ...r, ...added })));
     }
     const cases = await rows("cases");
     expect(cases.map((r) => r.id)).toEqual(["case-1", "case-2"]);
@@ -208,7 +209,7 @@ describe("party checks widened on a database from the two-sided era", () => {
     expect((await tableSql("verdict_meta"))).toMatch(/'party_c','party_d'/);
     // case_appeals keeps its one-appeal-per-side rule.
     await expect(
-      db.execute(`INSERT INTO case_appeals VALUES ('ap-2', 'case-1', 'b', NULL, 't', 'judging', NULL, 'r', 't', 1, NULL, NULL, '${T}', '${T}')`),
+      db.execute(`INSERT INTO case_appeals (id, case_id, party, user_id, text, status, error, reservation_id, attempt_token, base_seq, result_seq, outcome, created_at, updated_at) VALUES ('ap-2', 'case-1', 'b', NULL, 't', 'judging', NULL, 'r', 't', 1, NULL, NULL, '${T}', '${T}')`),
     ).rejects.toThrow(/UNIQUE/i);
 
     const found = await getCaseByAnyInviteHash("hash-old-link");

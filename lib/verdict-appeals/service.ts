@@ -17,7 +17,8 @@ import type { Row } from "@libsql/client";
 import { nanoid } from "nanoid";
 import { isTeen, teenNow } from "@/lib/age";
 import { MAX_VERDICT_APPEALS, type AppealStatus } from "@/lib/case-types";
-import { composeForJudging, evidenceGroups } from "@/lib/cases/compose";
+import { composeForJudging, evidenceGroups, judgingParts } from "@/lib/cases/compose";
+import { docText } from "@/lib/fence";
 import { appealSummary, normalizeCaseResult } from "@/lib/cases/judging";
 import { appealOutcome, confidenceChange } from "@/lib/cases/outcome";
 import { scheduleJudging } from "@/lib/cases/schedule";
@@ -62,12 +63,13 @@ export type VerdictAppealRow = {
   outcome: AppealOutcome | null;
   status: AppealStatus;
   error: "quota" | "unavailable" | "refused" | null;
+  reason?: "support" | null;
   reservationId: string | null;
   createdAt: string;
 };
 
 const SELECT = `SELECT a.id, a.verdict_id, a.text, a.evidence, a.base_id, a.outcome, a.created_at,
-                  j.status, j.error_code, j.reservation_id
+                  j.status, j.error_code, j.error_reason, j.reservation_id
                 FROM verdict_appeals a JOIN verdict_jobs j ON j.id = a.id`;
 
 function parseEvidence(raw: unknown): VerifiedEvidence[] {
@@ -90,6 +92,7 @@ function mapRow(r: Row): VerdictAppealRow {
     outcome: r.outcome == null ? null : (String(r.outcome) as AppealOutcome),
     status: status === "ready" ? "judged" : status === "failed" ? "failed" : "judging",
     error: r.error_code == null ? null : (String(r.error_code) as VerdictAppealRow["error"]),
+    reason: r.error_reason === "support" ? "support" : null,
     reservationId: r.reservation_id == null ? null : String(r.reservation_id),
     createdAt: String(r.created_at),
   };
@@ -131,6 +134,7 @@ export function appealView(a: VerdictAppealRow, writer: boolean): VerdictAppealV
     id: a.id,
     status: a.status,
     error: a.error,
+    ...(a.reason ? { reason: a.reason } : {}),
     outcome: a.outcome,
     baseId: a.baseId,
     createdAt: a.createdAt,
@@ -341,7 +345,8 @@ export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
   let usage: UsageTotals = p.anonymizeUsage ?? { calls: 0, input: 0, output: 0, searches: 0, byModel: {} };
   const log = (id: string | null, outcome: string) =>
     console.info(`${premiumLogLine(id, outcome, { usage, stats })} appeal_of=${logId(p.verdictId)}`);
-  const fail = (code: "quota" | "unavailable" | "refused") => failVerdictJob(p.id, code, p.reservationId);
+  const fail = (code: "quota" | "unavailable" | "refused", reason: "support" | null = null) =>
+    failVerdictJob(p.id, code, p.reservationId, new Date(), reason);
   try {
     const appeals = await listVerdictAppeals(p.verdictId);
     const current = appeals.find((a) => a.id === p.id);
@@ -354,7 +359,8 @@ export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
     const earlier = appeals.filter((a) => a.status === "judged");
     const rounds = { earlier: earlier.map(contextOf), current: contextOf(current) };
     const { account, evidence: baseEvidence } = splitStoredInput(root);
-    const document = composeForJudging([{ party: "a", text: account }], "one_sided", rounds);
+    const parts = judgingParts([{ party: "a", text: account }], "one_sided", rounds);
+    const document = docText(parts);
     const added = evidenceBlock(evidenceGroups(evidenceRows([...earlier, current]), "one_sided", rounds));
     const evText = [baseEvidence, added].filter(Boolean).join("\n\n") || null;
     const lang = verdictLang(root.result);
@@ -365,6 +371,7 @@ export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
       judgeAnonymized(
         {
           text: document,
+          parts,
           context: evText,
           lang,
           ...(evText ? { evidence: true } : {}),
@@ -384,8 +391,8 @@ export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
       return;
     }
     if (outcome.refused) {
-      log(null, "appeal_refused");
-      await fail("refused");
+      log(null, outcome.cantJudge === "support" ? "appeal_support" : "appeal_refused");
+      await fail("refused", outcome.cantJudge === "support" ? "support" : null);
       return;
     }
 

@@ -458,7 +458,9 @@ describe("can't judge this", () => {
     expect(await usage(user)).toMatchObject({ status: "refunded", funded_by: "credits" });
     expect(m.runFactCheck).not.toHaveBeenCalled();
     expect(m.judgePremiumPanel).not.toHaveBeenCalled();
-    expect(m.screenInput).toHaveBeenCalledWith(ANON);
+    expect(m.screenInput).toHaveBeenCalledWith(ANON, expect.anything());
+    expect(body.result.headline).toBe("That's a bit thin. Tell us more about the argument.");
+    expect(JSON.stringify(body.result)).not.toContain("safety filter");
 
     const stored = await row<{ result: string }>("SELECT result FROM verdicts WHERE id = ?", [body.id]);
     expect(JSON.parse(String(stored?.result))).toMatchObject({ cant_judge: "not_argument", model_refused: true });
