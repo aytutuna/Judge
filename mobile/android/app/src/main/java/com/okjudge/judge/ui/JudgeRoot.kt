@@ -130,6 +130,7 @@ import com.okjudge.judge.core.analytics.Analytics
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.display.Venues
 import com.okjudge.judge.core.display.eventCode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -146,6 +147,9 @@ import java.time.LocalDate
 
 /** Sign-in; [thenVerdict] or [thenLink] when it was opened by "Get the verdict" or "Send them a link", which go on after signing in. */
 @Serializable data class SignInKey(val thenVerdict: Boolean, val thenLink: Boolean = false) : NavKey
+
+/** Screens that hold one account's text; they leave with it, and their view models with them. */
+internal fun isAccountBound(key: NavKey) = key is CaseKey || key is VerdictKey
 
 internal enum class Tab { NEW, SETTINGS }
 
@@ -227,6 +231,9 @@ fun JudgeRoot(
                         if (notice == Account.Notice.DELETE_FAILED && account.ageGate.value != AgeGate.NONE) return@collect
                         launch { snackbar.showSnackbar(noticeText(currentStrings, notice)) }
                     }
+                }
+                LaunchedEffect(container) {
+                    container.accountLeft.collect { backStack.removeAll(::isAccountBound) }
                 }
                 val clarifyOpen = backStack.any { it is ClarifyKey }
                 LaunchedEffect(clarifyOpen) {
@@ -525,7 +532,8 @@ fun JudgeRoot(
                                             // The case is done: "New" finds an empty form.
                                             clearDraft = true
                                             backStack.removeAll { it is JudgingKey }
-                                            backStack.add(VerdictKey(id))
+                                            // Not kept while the account is unknown: the list brings it back.
+                                            scope.launch { if (container.history.observe(id).first() != null) backStack.add(VerdictKey(id)) }
                                         },
                                         onLeave = { backStack.removeAll { it is JudgingKey } },
                                     )

@@ -6,6 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.auth.Routes.Companion.json
 import com.okjudge.judge.core.display.UiError
+import com.okjudge.judge.core.session.Draft
+import com.okjudge.judge.ui.CaseKey
+import com.okjudge.judge.ui.HomeKey
+import com.okjudge.judge.ui.SettingsKey
+import com.okjudge.judge.ui.VerdictKey
+import com.okjudge.judge.ui.isAccountBound
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import com.okjudge.judge.core.feedback.DataExport
 import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.session.VerdictFlow
@@ -147,5 +155,49 @@ class AppContainerWiringTest {
         assertNull(flow.lastError.value)
         assertNull(flow.blockedUntil.value)
         assertTrue(flow.canStart())
+    }
+
+    @Test
+    fun typedTextStaysForTheSamePersonAfterAnExpiry_andGoesForAnotherOrUnknownOne() = runBlocking {
+        val container = container()
+        container.settleDraftOwner("a")
+        container.drafts.save(Draft(argument = "A's side"))
+        container.account.onLeaving()
+        container.settleDraftOwner("a")
+        assertEquals("A's side", container.drafts.load()?.argument)
+        container.account.onLeaving()
+        container.settleDraftOwner("b")
+        assertNull(container.drafts.load())
+    }
+
+    @Test
+    fun typedTextIsDroppedWhenTheExpiredAccountWasNeverKnown() = runBlocking {
+        val container = container()
+        container.drafts.save(Draft(argument = "someone's side"))
+        container.account.onLeaving()
+        container.settleDraftOwner("a")
+        assertNull(container.drafts.load())
+    }
+
+    @Test
+    fun theAccountLeaving_tellsTheScreensBoundToIt() = runBlocking {
+        val container = container()
+        val heard = async(Dispatchers.Unconfined) { container.accountLeft.first() }
+        container.account.onLeaving()
+        assertEquals(Unit, heard.await())
+        assertTrue(isAccountBound(CaseKey("c1")))
+        assertTrue(isAccountBound(VerdictKey("v1")))
+        assertFalse(isAccountBound(HomeKey))
+        assertFalse(isAccountBound(SettingsKey))
+    }
+
+    @Test
+    fun aVerdictForAnUnknownAccount_isNotSaved() = runBlocking {
+        routes.always("POST /api/v1/clarify", json(200, Fixtures.verdicts["clarifyResponse"]!!.jsonObject["none"]!!.toString()))
+        routes.always("POST /api/v1/verdict", json(200, Fixtures.sampleJson("win_a_self")))
+        val container = container()
+        container.verdictFlow.startPremium("My friend Sam says a hot dog is a sandwich.", AppLang.EN, emptyList())
+        await { container.verdictFlow.state.value is VerdictFlow.State.Succeeded }
+        assertTrue(container.history.observeAll().first().isEmpty())
     }
 }

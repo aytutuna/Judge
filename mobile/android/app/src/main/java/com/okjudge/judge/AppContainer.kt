@@ -152,6 +152,11 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     /** Emits when the user signs out or deletes the account, for screens holding typed text. */
     val accountEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Emits whenever the account is left, however it ended, for screens bound to it. */
+    val accountLeft = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    private val draftOwner = appContext.getSharedPreferences("draft_owner", Context.MODE_PRIVATE)
+
     val drafts: PrefsDraft by lazy { PrefsDraft(appContext.getSharedPreferences("home_draft", Context.MODE_PRIVATE)) }
 
     val settings: SettingsStore by lazy { DataStoreSettings(appContext) }
@@ -189,6 +194,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             history.forgetAccounts()
             drafts.save(null)
             caseNames.clear()
+            draftOwner.edit().clear().apply()
             accountEnded.tryEmit(Unit)
         }
         account.onDeleted = { lastSignIn.clear() }
@@ -197,6 +203,9 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             parentConsent.clear()
             dataExport.clear()
             verdictFlow.cancel()
+            // An expired session keeps the typed text for the same person; with no owner known it is never theirs.
+            if (draftOwner.getString(OWNER, null) == null) draftOwner.edit().putString(OWNER, UNKNOWN_OWNER).apply()
+            accountLeft.tryEmit(Unit)
         }
         account.onSignedIn = { analytics.track("sign_in_completed") }
         appScope.launch { account.ageChecking.collect { if (!it) purchases.ageHoldEnded() } }
@@ -223,16 +232,28 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
                         if (id != null) {
                             history.setAccount(id)
                             _historyUser.value = id
+                            settleDraftOwner(id)
                         } else if (launching) {
                             val known = tokenStore.user()
                             history.setAccount(known)
                             _historyUser.value = known
+                            known?.let(::settleDraftOwner)
                         }
                     }
                 }
                 launching = false
             }
         }
+    }
+
+    /** What is typed on Home stays for the person it was typed for: another account, or none known, starts empty. */
+    internal fun settleDraftOwner(id: String) {
+        val owner = draftOwner.getString(OWNER, null)
+        if (owner != null && owner != id) {
+            drafts.save(null)
+            accountEnded.tryEmit(Unit)
+        }
+        draftOwner.edit().putString(OWNER, id).apply()
     }
 
     val verdictFlow: VerdictFlow by lazy {
@@ -243,7 +264,13 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             caseNames = caseNames,
             pickVenue = { venues.home.value },
             onSent = venues::renew,
+            canSave = { _historyUser.value != null },
             pending = PrefsPending(appContext.getSharedPreferences("pending_verdict", Context.MODE_PRIVATE)),
         )
+    }
+
+    private companion object {
+        const val OWNER = "owner"
+        const val UNKNOWN_OWNER = "?"
     }
 }
