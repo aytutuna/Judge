@@ -343,7 +343,7 @@ export type VerdictAppealRun = {
  */
 export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
   const stats: PremiumStats = { factCheck: "unavailable", claims: 0, escalated: false, trial: false, ms: 0 };
-  let usage: UsageTotals = p.anonymizeUsage ?? { calls: 0, input: 0, output: 0, searches: 0, byModel: {} };
+  let usage: UsageTotals = p.anonymizeUsage ?? { calls: 0, input: 0, output: 0, searches: 0, cacheRead: 0, cacheWrite: 0, byModel: {} };
   const log = (id: string | null, outcome: string) =>
     console.info(`${premiumLogLine(id, outcome, { usage, stats })} appeal_of=${logId(p.verdictId)}`);
   const fail = (code: "quota" | "unavailable" | "refused", reason: "support" | null = null) =>

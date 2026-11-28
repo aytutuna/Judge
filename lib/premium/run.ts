@@ -325,11 +325,13 @@ export function mergeUsage(a: UsageTotals, b: UsageTotals): UsageTotals {
   const byModel: UsageTotals["byModel"] = {};
   for (const src of [a.byModel, b.byModel]) {
     for (const [model, m] of Object.entries(src)) {
-      const into = (byModel[model] ??= { calls: 0, input: 0, output: 0, searches: 0 });
+      const into = (byModel[model] ??= { calls: 0, input: 0, output: 0, searches: 0, cacheRead: 0, cacheWrite: 0 });
       into.calls += m.calls;
       into.input += m.input;
       into.output += m.output;
       into.searches += m.searches;
+      into.cacheRead += m.cacheRead;
+      into.cacheWrite += m.cacheWrite;
     }
   }
   return {
@@ -337,6 +339,8 @@ export function mergeUsage(a: UsageTotals, b: UsageTotals): UsageTotals {
     input: a.input + b.input,
     output: a.output + b.output,
     searches: a.searches + b.searches,
+    cacheRead: a.cacheRead + b.cacheRead,
+    cacheWrite: a.cacheWrite + b.cacheWrite,
     byModel,
   };
 }
@@ -481,7 +485,7 @@ export function premiumLogLine(
 ): string {
   const { usage, stats } = run;
   const byModel = Object.entries(usage.byModel)
-    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out`)
+    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out/${m.cacheRead}cr/${m.cacheWrite}cw`)
     .join(",");
   return [
     "[premium] verdict",
@@ -497,6 +501,8 @@ export function premiumLogLine(
     `out=${usage.output}`,
     `total=${usage.input + usage.output}`,
     `searches=${usage.searches}`,
+    `cache_read=${usage.cacheRead}`,
+    `cache_write=${usage.cacheWrite}`,
     `models=${byModel || "-"}`,
   ].join(" ");
 }

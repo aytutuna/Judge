@@ -207,7 +207,7 @@ export async function appealSummary(
  * judging run (anonymizing a submission, the appeal summary). Counts only. */
 export function casesUsageLine(caseId: string, step: string, usage: UsageTotals, ms: number, outcome = "ok"): string {
   const byModel = Object.entries(usage.byModel)
-    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out`)
+    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out/${m.cacheRead}cr/${m.cacheWrite}cw`)
     .join(",");
   return [
     "[cases] usage",
@@ -218,6 +218,8 @@ export function casesUsageLine(caseId: string, step: string, usage: UsageTotals,
     `calls=${usage.calls}`,
     `in=${usage.input}`,
     `out=${usage.output}`,
+    `cache_read=${usage.cacheRead}`,
+    `cache_write=${usage.cacheWrite}`,
     `total=${usage.input + usage.output}`,
     `models=${byModel || "-"}`,
   ].join(" ");
@@ -256,7 +258,7 @@ async function judge(
 ): Promise<Judged> {
   const judgingFrom = Date.now();
   const stats = emptyStats();
-  let usage = { calls: 0, input: 0, output: 0, searches: 0, byModel: {} } as Parameters<typeof premiumLogLine>[2]["usage"];
+  let usage: UsageTotals = { calls: 0, input: 0, output: 0, searches: 0, cacheRead: 0, cacheWrite: 0, byModel: {} };
   let outcome: JudgedOutcome | null = null;
   let error: string | null = null;
   try {
