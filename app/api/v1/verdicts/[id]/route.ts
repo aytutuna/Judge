@@ -3,6 +3,7 @@ import { apiErrorBody } from "@/lib/api-errors";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
 import { hidesFrom, VERDICT_UPDATE } from "@/lib/cases/capability";
 import { clientIp } from "@/lib/client-ip";
+import { canRate as mayRate } from "@/lib/feedback/rater";
 import { ratingsFor } from "@/lib/feedback/db";
 import { getPublicVerdict } from "@/lib/originals/display";
 import type { VerdictMeta } from "@/lib/originals/db";
@@ -166,6 +167,7 @@ export const GET = trialCompat(async (req: Request, ctx: RouteContext<"/api/v1/v
   const { appeals, appeal } = found.meta ? await verdictAppealState(found.meta, owner ?? null) : {};
   // The viewer's own "Fair verdict?" answer; left out when the lookup fails.
   const rating = viewerId ? await ratingsFor(viewerId, [id]).then((r) => r[id] ?? null, () => undefined) : undefined;
+  const canRate = viewerId ? await mayRate(found, viewerId).catch(() => undefined) : undefined;
   const body: StoredVerdictResponse & { status: "ready"; owner?: VerdictOwnerState } = {
     id: stored.id,
     result: stored.result,
@@ -174,6 +176,7 @@ export const GET = trialCompat(async (req: Request, ctx: RouteContext<"/api/v1/v
     display,
     status: "ready",
     ...(rating !== undefined ? { rating } : {}),
+    ...(canRate !== undefined ? { canRate } : {}),
     ...(appeals ? { appeals } : {}),
     ...(owner ? { owner: { ...owner.state, ...(appeal ? { appeal } : {}) } } : {}),
   };

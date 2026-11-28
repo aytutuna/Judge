@@ -74,16 +74,19 @@ export async function saveConsent(
   }
 }
 
-/** The viewer's own rating of a verdict (null when none, or on failure). */
-export async function fetchRating(id: string): Promise<Rating | null> {
+/** The viewer's own rating of a verdict and whether they may rate it
+ * (neither on failure). */
+export async function fetchRating(id: string): Promise<{ rating: Rating | null; canRate: boolean }> {
   try {
     const res = await fetch(`/api/v1/verdicts/${encodeURIComponent(id)}`, {
       credentials: "same-origin",
       cache: "no-store",
     });
-    return res.ok ? (((await res.json()) as { rating?: Rating | null }).rating ?? null) : null;
+    if (!res.ok) return { rating: null, canRate: false };
+    const body = (await res.json()) as { rating?: Rating | null; canRate?: boolean };
+    return { rating: body.rating ?? null, canRate: body.canRate === true };
   } catch {
-    return null;
+    return { rating: null, canRate: false };
   }
 }
 

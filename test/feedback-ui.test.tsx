@@ -4,12 +4,8 @@ import { ConsentCard, RatingRow } from "../components/verdict/FeedbackRow";
 import { t } from "../lib/i18n";
 
 describe("RatingRow", () => {
-  it("shows the prompt and both thumbs unpressed", () => {
-    const html = renderToStaticMarkup(<RatingRow id="v1" lang="en" />);
-    expect(html).toContain(t("en", "rating.prompt"));
-    expect(html).toContain(`aria-label="${t("en", "rating.fair")}"`);
-    expect(html).toContain(`aria-label="${t("en", "rating.notFair")}"`);
-    expect(html.match(/aria-pressed="false"/g)).toHaveLength(2);
+  it("shows nothing until the server says the viewer may rate", () => {
+    expect(renderToStaticMarkup(<RatingRow id="v1" lang="en" />)).toBe("");
   });
 });
 
