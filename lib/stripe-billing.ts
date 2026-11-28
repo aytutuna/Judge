@@ -38,8 +38,11 @@ export async function customerIdOf(userId: string, live: boolean = liveKey()): P
   return rs.rows[0] ? String(rs.rows[0].customer_id) : null;
 }
 
-async function dropCustomer(userId: string, live: boolean): Promise<void> {
-  await entitlementWriteBatch([{ sql: "DELETE FROM stripe_customers WHERE user_id = ? AND livemode = ?", args: [userId, live ? 1 : 0] }]);
+/** Forgets one stale customer id, and only that one: a newer row stays. */
+async function dropCustomer(userId: string, live: boolean, customerId: string): Promise<void> {
+  await entitlementWriteBatch([
+    { sql: "DELETE FROM stripe_customers WHERE user_id = ? AND livemode = ? AND customer_id = ?", args: [userId, live ? 1 : 0, customerId] },
+  ]);
 }
 
 /** The account's customer for this key's mode: the stored one, else a new
@@ -110,10 +113,13 @@ function returnOrigin(): string {
   }
 }
 
-/** True when Stripe lists a plan of this customer that still bills or may be paid. */
-async function hasLivePlan(customer: string): Promise<boolean> {
+/** What Stripe says of the customer's plans: "live" (active or trialing),
+ * "past_due" (the card needs fixing) or null. */
+async function planStatus(customer: string): Promise<"live" | "past_due" | null> {
   const list = await stripeRequest<{ data?: { status?: string }[] }>("GET", "/v1/subscriptions", { customer, status: "all", limit: 20 });
-  return (list.data ?? []).some((s) => s.status === "active" || s.status === "trialing" || s.status === "past_due");
+  const statuses = (list.data ?? []).map((s) => s.status);
+  if (statuses.some((s) => s === "active" || s === "trialing")) return "live";
+  return statuses.includes("past_due") ? "past_due" : null;
 }
 
 /** A hosted Checkout page for one product: `{ url }`, `{ refused }` when the
@@ -124,6 +130,8 @@ export async function createCheckoutUrl(g: {
   email: string;
   product: WebProduct;
   country: string | null;
+  /** The ledger holds a web plan for the account. */
+  webPlanInLedger?: boolean;
 }): Promise<{ url: string } | { refused: "plan_exists" } | null> {
   if (!stripeEnabled()) throw new Error("Stripe is not configured");
   const price = await priceId(g.product, g.country);
@@ -146,19 +154,24 @@ export async function createCheckoutUrl(g: {
       success_url: `${origin}/pricing?checkout=done`,
       cancel_url: `${origin}/pricing`,
     });
-  let customer = await ensureCustomer(g.userId, g.email);
-  // Ask Stripe, not only the ledger: a plan whose webhook has not arrived yet counts.
-  if (subscription && (await hasLivePlan(customer).catch((e: unknown) => {
-    if (e instanceof StripeError && e.code === "resource_missing") return false;
-    throw e;
-  }))) return { refused: "plan_exists" };
   const done = (r: { url?: string }) => (r.url ? { url: r.url } : null);
+  let customer = await ensureCustomer(g.userId, g.email);
+  if (subscription) {
+    // Ask Stripe, not only the ledger: a plan whose webhook has not arrived yet counts.
+    const status = await planStatus(customer).catch((e: unknown) => {
+      if (e instanceof StripeError && e.code === "resource_missing") return null;
+      throw e;
+    });
+    if (status === "live" || (status === null && g.webPlanInLedger)) return { refused: "plan_exists" };
+    // A card that failed is fixed in the portal; a new plan would double up.
+    if (status === "past_due") return done(await stripeRequest("POST", "/v1/billing_portal/sessions", { customer, return_url: `${origin}/pricing` }));
+  }
   try {
     return done(await open(customer));
   } catch (e) {
     // The stored customer was deleted in Stripe: make a new one, once.
-    if (!(e instanceof StripeError && e.code === "resource_missing")) throw e;
-    await dropCustomer(g.userId, liveKey());
+    if (!(e instanceof StripeError && e.code === "resource_missing" && e.param === "customer")) throw e;
+    await dropCustomer(g.userId, liveKey(), customer);
     customer = await ensureCustomer(g.userId, g.email);
     return done(await open(customer));
   }

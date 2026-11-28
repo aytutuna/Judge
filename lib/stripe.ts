@@ -78,6 +78,7 @@ export class StripeError extends Error {
     readonly status: number,
     readonly code: string | null,
     message: string,
+    readonly param: string | null = null,
   ) {
     super(message);
   }
@@ -107,9 +108,9 @@ export async function stripeRequest<T = Record<string, unknown>>(
     url += `?${body}`;
   }
   const res = await fetch(url, init);
-  const json = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+  const json = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string; param?: string } } | null;
   if (!res.ok) {
-    throw new StripeError(res.status, json?.error?.code ?? null, `Stripe answered ${res.status}: ${json?.error?.message ?? "no detail"}`.slice(0, 300));
+    throw new StripeError(res.status, json?.error?.code ?? null, `Stripe answered ${res.status}: ${json?.error?.message ?? "no detail"}`.slice(0, 300), json?.error?.param ?? null);
   }
   return json as T;
 }

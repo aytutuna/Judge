@@ -652,7 +652,7 @@ describe("checkout and portal routes", () => {
       ...prices(),
       "POST /v1/checkout/sessions": (c: { form: URLSearchParams }) =>
         c.form.get("customer") === "cus_gone"
-          ? new Response(JSON.stringify({ error: { code: "resource_missing", message: "No such customer" } }), { status: 400 })
+          ? new Response(JSON.stringify({ error: { code: "resource_missing", message: "No such customer", param: "customer" } }), { status: 400 })
           : { url: "https://checkout.stripe.test/c/3" },
     });
     const { saveCustomer } = await import("../lib/stripe-billing");
@@ -663,6 +663,38 @@ describe("checkout and portal routes", () => {
     const rows = await query("SELECT customer_id FROM stripe_customers WHERE user_id = ?", [user.id]);
     expect(rows).toHaveLength(1);
     expect(rows[0].customer_id).toMatch(/^cus_new_/);
+  });
+
+  it("drops only the stale id: a customer saved meanwhile stays", async () => {
+    const { token, user } = await newUser();
+    const { saveCustomer } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_gone", true);
+    const stripe = fakeStripe({
+      ...prices(),
+      "POST /v1/checkout/sessions": (c: { form: URLSearchParams }) => {
+        if (c.form.get("customer") !== "cus_gone") return { url: "https://checkout.stripe.test/c/6" };
+        // Another request replaced the row while this one was failing.
+        void query("UPDATE stripe_customers SET customer_id = 'cus_newer' WHERE user_id = ?", [user.id]);
+        return new Response(JSON.stringify({ error: { code: "resource_missing", param: "customer" } }), { status: 400 });
+      },
+    });
+    const res = await checkoutReq(token, { product: "pack_1" });
+    expect(res.status).toBe(200);
+    expect(await query("SELECT customer_id FROM stripe_customers WHERE user_id = ?", [user.id])).toEqual([{ customer_id: "cus_newer" }]);
+    expect(stripe.calls.filter((c) => c.path === "/v1/customers")).toHaveLength(0);
+  });
+
+  it("a missing price is not a missing customer: the stored customer stays", async () => {
+    const { token, user } = await newUser();
+    const { saveCustomer } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_keep", true);
+    fakeStripe({
+      ...prices(),
+      "POST /v1/checkout/sessions": new Response(JSON.stringify({ error: { code: "resource_missing", message: "No such price", param: "line_items[0][price]" } }), { status: 400 }),
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await checkoutReq(token, { product: "pack_1" })).status).toBe(503);
+    expect(await query("SELECT customer_id FROM stripe_customers WHERE user_id = ?", [user.id])).toEqual([{ customer_id: "cus_keep" }]);
   });
 
   it("keeps one customer per account and mode", async () => {
@@ -718,7 +750,7 @@ describe("checkout and portal routes", () => {
     const { token, user } = await newUser();
     const { saveCustomer } = await import("../lib/stripe-billing");
     await saveCustomer(user.id, "cus_with_plan", true);
-    const list = { data: [{ status: "canceled" }, { status: "past_due" }] };
+    const list = { data: [{ status: "canceled" }, { status: "trialing" }] };
     const stripe = fakeStripe({ ...prices(), "GET /v1/subscriptions": list, "POST /v1/checkout/sessions": { url: "https://checkout.stripe.test/c/5" } });
     const res = await checkoutReq(token, { product: "monthly" });
     expect(res.status).toBe(409);
@@ -726,6 +758,22 @@ describe("checkout and portal routes", () => {
     expect(stripe.calls.some((c) => c.path === "/v1/checkout/sessions")).toBe(false);
     list.data = [{ status: "canceled" }];
     expect((await checkoutReq(token, { product: "monthly" })).status).toBe(200);
+  });
+
+  it("sends a customer whose plan is past due to the portal instead of a 409", async () => {
+    const { token, user } = await newUser();
+    const { saveCustomer } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_past_due", true);
+    const stripe = fakeStripe({
+      ...prices(),
+      "GET /v1/subscriptions": { data: [{ status: "past_due" }] },
+      "POST /v1/billing_portal/sessions": { url: "https://billing.stripe.test/p/2" },
+      "POST /v1/checkout/sessions": { url: "https://checkout.stripe.test/never" },
+    });
+    const res = await checkoutReq(token, { product: "monthly" });
+    expect(await res.json()).toEqual({ url: "https://billing.stripe.test/p/2" });
+    expect(stripe.calls.find((c) => c.path === "/v1/billing_portal/sessions")!.form.get("customer")).toBe("cus_past_due");
+    expect(stripe.calls.some((c) => c.path === "/v1/checkout/sessions")).toBe(false);
   });
 
   it("opens the portal for an account that bought on the web, 404 for one that did not", async () => {
