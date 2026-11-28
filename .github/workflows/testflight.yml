@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: aytutuna/SharedKit/actions/main-green@e6531bc6140b181b021172a6e445726f9c4cb085
+      - uses: aytutuna/SharedKit/actions/main-green@ba122c7e636ec9c0c9792b220e8252a0bc82fe89
         with:
           workflows: mobile.yml
 
@@ -87,7 +87,7 @@ jobs:
             archive 2>&1 | tee "$RUNNER_TEMP/archive.log"
 
       - name: Upload
-        uses: aytutuna/SharedKit/actions/appstore-upload@e6531bc6140b181b021172a6e445726f9c4cb085
+        uses: aytutuna/SharedKit/actions/appstore-upload@ba122c7e636ec9c0c9792b220e8252a0bc82fe89
         with:
           archive: ${{ runner.temp }}/Judge.xcarchive
           export-options: ${{ github.workspace }}/mobile/ios/ExportOptions.plist
