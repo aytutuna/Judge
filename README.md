@@ -204,6 +204,11 @@ after sign-in.
 | `PURCHASES_ENABLED` | *(empty)* | `1` = `GET /api/v1/config` reports `pricing.purchasesEnabled: true`, so the apps offer their in-app purchases. Anything else = false ("Coming soon") |
 | `REVENUECAT_WEBHOOK_SECRET` | *(empty)* | Shared secret for `POST /api/v1/webhooks/revenuecat`; set RevenueCat's webhook Authorization header to `Bearer <secret>`. Unset = the webhook answers `503 not_configured` |
 | `REVENUECAT_API_KEY` | *(empty)* | A secret API key of the RevenueCat project, for Restore (`POST /api/v1/me/purchases/sync`). Unset = restore answers `503 not_configured` |
+| `STRIPE_SECRET_KEY` | *(empty)* | Stripe secret key (test or live). With `STRIPE_WEBHOOK_SECRET`, switches on web checkout; either unset = checkout, portal and the webhook answer `503 not_configured` and `pricing.webCheckout` is false |
+| `STRIPE_WEBHOOK_SECRET` | *(empty)* | Signing secret of the Stripe webhook endpoint for `POST /api/v1/webhooks/stripe` |
+| `STRIPE_PRICE_KEY_PREFIX` | `judge` | Prefix of the Price lookup keys, see *Web payments* |
+| `STRIPE_TEST_GRANTS` | *(empty)* | `1` = a test-mode key may sell and grant (staging only); with a `sk_test_` key and this unset, web checkout is off |
+| `STRIPE_TAX_ENABLED` | *(empty)* | `1` = checkout sends `automatic_tax` (Stripe Tax must be set up) |
 | `ANALYTICS_ENABLED` | `1` | `0` = `GET /api/v1/config` reports `features.analytics: false`, so the apps stop sending usage events, and `POST /api/v1/events` stores nothing (it also stores nothing for an account under 18). The sign-in device check (`many_accounts_per_device`) is a separate anti-abuse feature and keeps running with the switch off |
 | `ALLOW_SANDBOX_PURCHASES` | *(empty)* | `1` = also apply RevenueCat events with `environment: SANDBOX` (TestFlight, Play test tracks, App Review). They count like real ones, with `environment = 'sandbox'` on their ledger rows. On until App Review approves the app, then unset |
 
@@ -467,6 +472,9 @@ The website and the future iOS/Android app share one JSON API. Base URL
 | `POST /api/v1/events` | Usage events, `{ "context": { "platform", "app_version", "anon_id"?, "device_id"?, "os_version"?, "device_model"?, "locale"? }, "events": [{ "name", "at"?, "props"? }] }`, up to 50 per batch as `application/json` (at most 32 KB); signed in or with `anon_id` (the website needs neither). Only the event names and props listed in `lib/analytics/track.ts` are accepted; prop values are short tokens without spaces, integers or booleans, so no text anyone wrote fits. Anything else refuses the batch with `400 invalid`. Limits: 300 batches an hour per account, signed out 10 per 10 minutes and 60 an hour per address, and 200,000 events a day in all (`503` past that). `204` |
 | `POST /api/v1/me/purchases/sync` | Restore: after `Purchases.restorePurchases()` the apps call this; the server asks RevenueCat for the account's store plans and applies the active ones at once. `{ synced, entitlement }`. RevenueCat's REST API does not give the store's original transaction id, so a plan found this way is stored under a stand-in id (`rcsync:`), only where the account has no plan of that store, none revoked or refunded, and no billing issue; the real webhook, a TRANSFER, a refund or an expiry retires it |
 | `POST /api/v1/webhooks/revenuecat` | RevenueCat only (`Authorization: Bearer ${REVENUECAT_WEBHOOK_SECRET}`): applies a purchase event once; see *Purchases* |
+| `POST /api/v1/webhooks/stripe` | Stripe only (`Stripe-Signature`): applies a web payment event once; see *Web payments* |
+| `POST /api/v1/billing/checkout` | Signed in: `{ "product": "pack_1" \| "pack_10" \| "monthly" }` answers `{ url }` of a Stripe Checkout page; `503 not_configured` while web payments are off |
+| `POST /api/v1/billing/portal` | Signed in: `{ url }` of Stripe's customer portal for the web plan; `404` without one |
 | `GET /api/v1/respond/{token}/originals` / `PATCH .../display` / `POST .../removal` | Party B (the bound account): their original, their display name, removing their side |
 
 **Async verdicts (use these in the apps).** The site sits behind
@@ -796,6 +804,44 @@ direct web provider can map its own webhook to the same `StoreEvent` union.
 Apple's rule for multiplatform services: credits or plans bought on the web
 may be used in the iOS app only if the same items are also sold as in-app
 purchases there.
+
+### Web payments
+
+The website sells the same three products through Stripe Checkout and
+grants them into the same ledger as the stores (source `web`). Everything is
+off unless `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set; the
+pricing page then keeps its "Coming soon" buttons. Test mode is for staging:
+with a test key (`sk_test_`) everything stays off unless `STRIPE_TEST_GRANTS=1`,
+and test-mode objects are granted only with that flag (marked sandbox in the
+ledger). `ALLOW_SANDBOX_PURCHASES` is for the stores only.
+
+1. **Prices** (Stripe dashboard): two Prices per product with these lookup
+   keys: `judge_pack_1_inclusive`, `judge_pack_1_exclusive`,
+   `judge_pack_10_inclusive`, `judge_pack_10_exclusive`,
+   `judge_monthly_inclusive`, `judge_monthly_exclusive` (prefix from
+   `STRIPE_PRICE_KEY_PREFIX`), US$1.00, US$7.50 and US$15.00 monthly, with
+   `tax_behavior` inclusive or exclusive to match. Buyers in the EU, UK and
+   Australia (by `CF-IPCountry`) get the inclusive set, everyone else the
+   exclusive one.
+2. **Webhook**: `https://okjudge.com/api/v1/webhooks/stripe` for
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `invoice.paid`,
+   `customer.subscription.updated`, `customer.subscription.deleted`,
+   `charge.refunded` and `charge.dispute.closed` (a lost dispute is treated
+   like a full refund). Each event is fetched from Stripe again before it is
+   applied, and an event id is handled once.
+3. **Customer portal**: switch on cancelling a plan; `POST
+   /api/v1/billing/portal` opens it. A failed renewal ends access at the
+   paid period's end (no grace); a full refund takes a pack's unused credits
+   back to 0 and ends a plan whose latest invoice it was.
+4. `STRIPE_TAX_ENABLED=1` once Stripe Tax is set up.
+
+Deleting an account deletes its Stripe customer first, which cancels a web
+plan at once. Deletion never waits on Stripe: if the customer cannot be
+deleted (Stripe down, no key), the account goes anyway and the customer id,
+which holds no user data, waits in `stripe_pending_cancels`. The daily
+cleanup retries it and raises `[signal:stripe_cancel_pending]` every run
+while it stays, with `stale` added once it is more than 3 days old.
 
 ## Deploy to AWS Lightsail
 

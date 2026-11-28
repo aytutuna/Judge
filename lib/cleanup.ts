@@ -17,6 +17,7 @@ import { getDb } from "@/lib/db";
 import { pruneFreeDeviceClaims } from "@/lib/entitlements";
 import { ensureCaseTables } from "@/lib/cases/db";
 import { ensureFeedbackTables } from "@/lib/feedback/db";
+import { retryPendingStripeCancels } from "@/lib/stripe-billing";
 import { deleteBlockedAccounts, deleteParentAccounts } from "@/lib/minor-deletion";
 import { pruneParentRecords } from "@/lib/parent-consent";
 import { pruneRemovalLog } from "@/lib/originals/removal-log";
@@ -78,10 +79,11 @@ export type CleanupCounts = {
   parentless: number;
   parentRecords: number;
   deviceClaims: number;
+  stripeCancels: number;
 };
 
 export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts> {
-  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0 };
+  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0, stripeCancels: 0 };
   const steps: [keyof CleanupCounts, () => Promise<number>][] = [
     ["verification", () => purgeVerification(now.toISOString())],
     ["ledger", () => pruneLedger()],
@@ -92,6 +94,7 @@ export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts>
     ["parentless", () => deleteParentAccounts(now)],
     ["parentRecords", () => pruneParentRecords(now)],
     ["deviceClaims", () => pruneFreeDeviceClaims(now)],
+    ["stripeCancels", () => retryPendingStripeCancels()],
   ];
   for (const [name, step] of steps) {
     try {

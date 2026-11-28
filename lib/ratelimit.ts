@@ -186,6 +186,7 @@ export type UserBucket =
   | "password_set"
   | "account_delete"
   | "purchase_sync"
+  | "checkout"
   | "events"
   | "data_export"
   | "parent_request"
@@ -279,6 +280,11 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
     { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:psy10m" },
     { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:psyday" },
   ],
+  /** Checkout and portal sessions (POST /api/v1/billing/*): one Stripe call each. */
+  checkout: [
+    { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:co10m" },
+    { limit: 40, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:coday" },
+  ],
   /** Usage event batches (POST /api/v1/events). */
   events: [{ limit: 300, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:evt1h" }],
   /** The data download (GET /api/v1/me/export): it reads everything the account has. */
@@ -307,6 +313,7 @@ export type IpBucket =
   | "verdict_owner"
   | "verdict_poll"
   | "revenuecat_webhook"
+  | "stripe_webhook"
   | "signin_lookup"
   | "events"
   | "parent_request"
@@ -336,6 +343,8 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   ],
   /** RevenueCat's servers posting purchase events (counted after the secret checks out). */
   revenuecat_webhook: [{ limit: 600, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:rc10m" }],
+  /** Stripe's servers posting events (counted after the signature checks out). */
+  stripe_webhook: [{ limit: 600, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:st10m" }],
   /** Sign-in lookups from one address, whichever emails it tries. */
   signin_lookup: [
     { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:sl10m" },
