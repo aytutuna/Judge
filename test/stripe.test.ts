@@ -194,6 +194,28 @@ describe("signature check", () => {
   });
 });
 
+describe("body cap", () => {
+  it("413 past the cap before the signature is looked at, whatever Content-Length says", async () => {
+    // A body that never ends: only a hard limit on the stream stops it.
+    let cancelled = false;
+    const chunk = new Uint8Array(64 * 1024).fill(120);
+    const chunked = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const res = await webhook(
+      new Request(HOOK, { method: "POST", headers: { "content-length": "10", "stripe-signature": "t=1,v1=00" }, body: chunked, duplex: "half" } as RequestInit),
+    );
+    expect(res.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(console.warn).not.toHaveBeenCalledWith("[signal:webhook_bad_secret]");
+  });
+});
+
 describe("helpers", () => {
   it("encodes nested form values the way Stripe reads them", () => {
     expect(

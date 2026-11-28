@@ -17,6 +17,27 @@ const MAX_BODY_BYTES = 512 * 1024;
 const fail = (code: ApiErrorCode, error: string, status: number) =>
   NextResponse.json(apiErrorBody(code, error), { status, headers: NO_STORE });
 
+class TooLarge extends Error {}
+
+/** The body as text, abandoned past `limit` bytes whatever Content-Length says. */
+async function readCappedText(req: Request, limit: number): Promise<string> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      throw new TooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 const logSafe = (v: string) => v.replace(/[^A-Za-z0-9_.:-]/g, "?").slice(0, 80);
 
 /**
@@ -34,10 +55,13 @@ export async function POST(req: Request): Promise<NextResponse> {
     return fail("not_configured", "Web payments are not set up on this server.", 503);
   }
 
-  const declared = Number(req.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return fail("too_large", "Body too large.", 413);
-  const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) return fail("too_large", "Body too large.", 413);
+  let raw: string;
+  try {
+    raw = await readCappedText(req, MAX_BODY_BYTES);
+  } catch (e) {
+    if (e instanceof TooLarge) return fail("too_large", "Body too large.", 413);
+    throw e;
+  }
 
   if (!(await verifyStripeSignature(raw, req.headers.get("stripe-signature"), secret))) {
     signal("webhook_bad_secret");
