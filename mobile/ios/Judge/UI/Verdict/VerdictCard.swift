@@ -123,10 +123,10 @@ struct VerdictCard: View {
     }
 
     private var headline: some View {
-        let label = VerdictDisplay.label(result, parties: parties, lang: lang)
+        let heading = VerdictDisplay.headline(result, parties: parties, lang: lang)
         var style = TypeStyle.ruling
         style.size = 30
-        return Text(result.headline.isEmpty ? label : result.headline)
+        return Text(heading)
             .brandText(style)
             .foregroundStyle(Brand.ink)
             .fixedSize(horizontal: false, vertical: true)
