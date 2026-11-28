@@ -252,10 +252,16 @@ describe("each person's text on its own", () => {
   it("the fact-check and the trial fence the parts too", async () => {
     const parts = judgingParts(sides, "two_sided", { earlier: [], current: null }, 3);
     claude.search.mockResolvedValue({ ok: false, blocked: false, error: "x" });
+    claude.json.mockResolvedValueOnce({ ok: true, data: { claims: ["a checkable claim"] } });
     await runFactCheck(docText(parts), "en", 3, parts);
     claude.json.mockResolvedValue({ ok: true, data: { attack: "", has_substantive_attack: false } });
     await runCruxTrial(docText(parts), RESULT, "en", { parts, context: "EVIDENCE x" });
-    const [attack, check] = [claude.json.mock.calls[0][0] as ClaudeJsonCall, claude.search.mock.calls[0][0] as ClaudeJsonCall];
+    const [gate, attack, check] = [
+      claude.json.mock.calls[0][0] as ClaudeJsonCall,
+      claude.json.mock.calls[1][0] as ClaudeJsonCall,
+      claude.search.mock.calls[0][0] as ClaudeJsonCall,
+    ];
+    expect(blocks(gate.user).blocks).toHaveLength(3);
     expect(blocks(check.user).blocks).toHaveLength(3);
     expect(outside(check.user)).toContain("PARTY B'S SIDE:");
     expect(blocks(attack.user).blocks).toHaveLength(5);
