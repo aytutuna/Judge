@@ -256,6 +256,32 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
+    func testAStashOlderThanADayIsDiscarded() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = HomeModel(defaults: defaults)
+        first.argument = "A's text"
+        first.accountLeft(byUser: false, id: "usr_a", now: start)
+
+        let fresh = HomeModel(defaults: defaults, now: start.addingTimeInterval(23 * 3600))
+        fresh.accountKnown("usr_a", now: start.addingTimeInterval(23 * 3600))
+        XCTAssertEqual(fresh.argument, "A's text")
+
+        first.argument = "A again"
+        first.accountLeft(byUser: false, id: "usr_a", now: start)
+        let launched = HomeModel(defaults: defaults, now: start.addingTimeInterval(25 * 3600))
+        XCTAssertNil(defaults.data(forKey: "formStash"), "gone at launch")
+        launched.accountKnown("usr_a", now: start.addingTimeInterval(25 * 3600))
+        XCTAssertEqual(launched.argument, "")
+
+        first.argument = "A once more"
+        first.accountLeft(byUser: false, id: "usr_a", now: start)
+        let running = HomeModel(defaults: defaults, now: start)
+        running.accountKnown("usr_a", now: start.addingTimeInterval(25 * 3600))
+        XCTAssertEqual(running.argument, "", "gone when the account is named")
+    }
+
+    @MainActor
     func testTheDraftsAreBlankedBeforeAnythingIsRestored() throws {
         let home = HomeModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)")))
         home.argument = "A's text"

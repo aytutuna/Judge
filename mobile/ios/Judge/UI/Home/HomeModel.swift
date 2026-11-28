@@ -252,8 +252,9 @@ final class HomeModel {
     /// for; the server settles every verdict within about 10 minutes.
     static let resumeWindow: TimeInterval = 15 * 60
 
-    init(defaults: UserDefaults? = nil) {
+    init(defaults: UserDefaults? = nil, now: Date = .now) {
         self.defaults = defaults
+        _ = loadStash(now: now)
         evidence = EvidenceModel(max: Self.maxEvidence)
         otherEvidence = (1..<Self.maxSides).map { _ in EvidenceModel(max: Self.maxEvidence) }
     }
@@ -880,12 +881,23 @@ final class HomeModel {
         var theirsOpen: Bool
         var more: [ExtraSide]
         var request: Data?
+        var at: Date
+    }
+
+    private static let stashLifetime: TimeInterval = 24 * 60 * 60
+
+    private func loadStash(now: Date) -> Stash? {
+        guard let defaults, let data = defaults.data(forKey: Self.stashKey) else { return nil }
+        defaults.removeObject(forKey: Self.stashKey)
+        guard let stash = try? JSONDecoder().decode(Stash.self, from: data), now.timeIntervalSince(stash.at) < Self.stashLifetime else { return nil }
+        defaults.set(data, forKey: Self.stashKey)
+        return stash
     }
 
     /// The account left (signed out, deleted or expired): nothing it was
     /// shown stays up for whoever comes next. Expired, the form and the
     /// pending request are set aside for the same account to get back.
-    func accountLeft(byUser: Bool, id: String? = nil) {
+    func accountLeft(byUser: Bool, id: String? = nil, now: Date = .now) {
         cancel()
         unblock?.cancel()
         unblock = nil
@@ -899,7 +911,7 @@ final class HomeModel {
         } else if let defaults, !isBlank || defaults.data(forKey: Self.savedKey) != nil {
             let stash = Stash(
                 owner: id, argument: argument, otherSide: otherSide, otherName: otherName, caseName: caseName,
-                theirsOpen: theirsOpen, more: more, request: defaults.data(forKey: Self.savedKey)
+                theirsOpen: theirsOpen, more: more, request: defaults.data(forKey: Self.savedKey), at: now
             )
             defaults.set(try? JSONEncoder().encode(stash), forKey: Self.stashKey)
         }
@@ -909,10 +921,10 @@ final class HomeModel {
 
     /// /me named an account: the stash goes back to its own account if the
     /// form is still empty, and is discarded for anyone else.
-    func accountKnown(_ id: String) {
-        guard let defaults, let data = defaults.data(forKey: Self.stashKey) else { return }
+    func accountKnown(_ id: String, now: Date = .now) {
+        guard let defaults, let stash = loadStash(now: now) else { return }
         defaults.removeObject(forKey: Self.stashKey)
-        guard let stash = try? JSONDecoder().decode(Stash.self, from: data), stash.owner == id, isBlank else { return }
+        guard stash.owner == id, isBlank else { return }
         argument = stash.argument
         otherSide = stash.otherSide
         otherName = stash.otherName
