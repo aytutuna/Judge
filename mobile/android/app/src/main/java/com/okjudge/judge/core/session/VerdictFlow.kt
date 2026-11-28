@@ -194,7 +194,7 @@ class VerdictFlow(
     }
 
     private suspend fun succeed(outcome: VerdictOutcome) {
-        if (canSave()) history.save(outcome)
+        if (canSave()) history.save(outcome) else history.hold(outcome)
         val running = _state.value as? State.Running
         heldVenue = null
         persist()

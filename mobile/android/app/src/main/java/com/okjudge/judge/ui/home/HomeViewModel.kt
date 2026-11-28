@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -214,6 +215,8 @@ class HomeViewModel(
     private val drafts: DraftStore? = null,
     /** Fires when the user signs out or deletes the account: nothing typed stays for the next person. */
     accountEnded: Flow<Unit> = emptyFlow(),
+    /** True while the account is not known yet and a draft of an earlier one may still be here: the form shows empty, the draft stays. */
+    hidden: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
 
     val evidence = EvidenceController(viewModelScope, MAX_EVIDENCE_PER_SIDE, uploadEvidence)
@@ -314,7 +317,9 @@ class HomeViewModel(
 
     private data class CasePart(val typedName: String?, val suggestedName: String?, val creating: Boolean)
 
-    val state: StateFlow<HomeUiState> = combine(form, premium, casePart) { f, p, c ->
+    private val hiddenNow = hidden.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val typed: StateFlow<HomeUiState> = combine(form, premium, casePart) { f, p, c ->
         f.copy(
             typedName = c.typedName,
             suggestedName = c.suggestedName,
@@ -339,10 +344,17 @@ class HomeViewModel(
         ),
     )
 
+    val state: StateFlow<HomeUiState> = combine(typed, hiddenNow) { s, hide ->
+        if (!hide) s else s.copy(
+            argument = "", otherSide = "", otherName = "", theirsOpen = false, exampleText = null, more = emptyList(),
+            typedName = null, evidence = HomeUiState().evidence, otherEvidence = HomeUiState().otherEvidence,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, typed.value)
+
     init {
         if (drafts != null) {
             viewModelScope.launch {
-                state.map {
+                typed.filter { !hiddenNow.value }.map {
                     Draft(it.argument, it.otherSide, it.otherName, it.typedName, it.theirsOpen, it.more.map { m -> m.text }, it.more.map { m -> m.name })
                         .takeIf { d -> d != Draft() }
                 }.distinctUntilChanged().collect { drafts.save(it) }

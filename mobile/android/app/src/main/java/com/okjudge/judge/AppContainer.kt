@@ -157,6 +157,11 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
 
     private val draftOwner = appContext.getSharedPreferences("draft_owner", Context.MODE_PRIVATE)
 
+    private val _draftHeld = MutableStateFlow(draftOwner.getString(OWNER, null) != null)
+
+    /** An earlier account's typed text may be on Home while this one is not known yet: Home shows empty until it is. */
+    val draftHeld: StateFlow<Boolean> = _draftHeld.asStateFlow()
+
     val drafts: PrefsDraft by lazy { PrefsDraft(appContext.getSharedPreferences("home_draft", Context.MODE_PRIVATE)) }
 
     val settings: SettingsStore by lazy { DataStoreSettings(appContext) }
@@ -203,6 +208,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             parentConsent.clear()
             dataExport.clear()
             verdictFlow.cancel()
+            history.dropHeld()
             // An expired session keeps the typed text for the same person; with no owner known it is never theirs.
             if (draftOwner.getString(OWNER, null) == null) draftOwner.edit().putString(OWNER, UNKNOWN_OWNER).apply()
             accountLeft.tryEmit(Unit)
@@ -226,6 +232,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
                     Account.State.SignedOut -> {
                         history.setAccount(null)
                         _historyUser.value = null
+                        _draftHeld.value = false
                     }
                     is Account.State.SignedIn -> {
                         val id = state.me?.user?.id
@@ -238,6 +245,8 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
                             history.setAccount(known)
                             _historyUser.value = known
                             known?.let(::settleDraftOwner)
+                        } else {
+                            _draftHeld.value = draftOwner.getString(OWNER, null) != null
                         }
                     }
                 }
@@ -254,6 +263,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             accountEnded.tryEmit(Unit)
         }
         draftOwner.edit().putString(OWNER, id).apply()
+        _draftHeld.value = false
     }
 
     val verdictFlow: VerdictFlow by lazy {

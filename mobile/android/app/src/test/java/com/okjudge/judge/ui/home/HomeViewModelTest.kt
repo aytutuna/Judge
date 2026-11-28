@@ -185,6 +185,24 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theFormShowsEmptyWhileHeld_andTheDraftStaysOnDisk() {
+        val store = MemoryDraft()
+        val held = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val vm = HomeViewModel(SavedStateHandle(), flow, flowOf(Account.State.SignedOut), flowOf(Account.Providers.Loading), drafts = store, hidden = held)
+        vm.onArgumentChange(argument)
+        vm.addTheirSide()
+        vm.onOtherSideChange("Their account of it.")
+        held.value = true
+        assertEquals("", vm.state.value.argument)
+        assertEquals("", vm.state.value.otherSide)
+        assertFalse(vm.state.value.theirsOpen)
+        assertEquals(argument, store.load()?.argument)
+        held.value = false
+        assertEquals(argument, vm.state.value.argument)
+        assertEquals("Their account of it.", vm.state.value.otherSide)
+    }
+
+    @Test
     fun signingOutEmptiesTheFormAndTheDraft() {
         val store = MemoryDraft()
         val ended = MutableSharedFlow<Unit>()

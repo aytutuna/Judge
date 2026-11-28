@@ -200,4 +200,28 @@ class AppContainerWiringTest {
         await { container.verdictFlow.state.value is VerdictFlow.State.Succeeded }
         assertTrue(container.history.observeAll().first().isEmpty())
     }
+
+    @Test
+    fun aVerdictForAnUnknownAccount_showsFromMemory_andIsGoneWhenTheAccountLeaves() = runBlocking {
+        routes.always("POST /api/v1/clarify", json(200, Fixtures.verdicts["clarifyResponse"]!!.jsonObject["none"]!!.toString()))
+        routes.always("POST /api/v1/verdict", json(200, Fixtures.sampleJson("win_a_self")))
+        val container = container()
+        container.verdictFlow.startPremium("My friend Sam says a hot dog is a sandwich.", AppLang.EN, emptyList())
+        await { container.verdictFlow.state.value is VerdictFlow.State.Succeeded }
+        val id = (container.verdictFlow.state.value as VerdictFlow.State.Succeeded).outcome.id
+        assertEquals(id, container.history.observe(id).first()?.id)
+        assertTrue(container.history.observeAll().first().isEmpty())
+        container.account.onLeaving()
+        assertNull(container.history.observe(id).first())
+    }
+
+    @Test
+    fun theDraftIsHeldUntilTheAccountIsKnown() = runBlocking {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        context.getSharedPreferences("draft_owner", Context.MODE_PRIVATE).edit().putString("owner", "a").commit()
+        val container = container()
+        assertTrue(container.draftHeld.value)
+        container.settleDraftOwner("a")
+        assertFalse(container.draftHeld.value)
+    }
 }

@@ -130,7 +130,6 @@ import com.okjudge.judge.core.analytics.Analytics
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.display.Venues
 import com.okjudge.judge.core.display.eventCode
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -420,6 +419,7 @@ fun JudgeRoot(
                                             container.verdictFlow,
                                             accountState = account.state,
                                             providers = account.providers,
+                                            hidden = container.draftHeld,
                                             uploadEvidence = container.api::uploadEvidence,
                                             example = container.examples::next,
                                             drafts = container.drafts,
@@ -532,8 +532,7 @@ fun JudgeRoot(
                                             // The case is done: "New" finds an empty form.
                                             clearDraft = true
                                             backStack.removeAll { it is JudgingKey }
-                                            // Not kept while the account is unknown: the list brings it back.
-                                            scope.launch { if (container.history.observe(id).first() != null) backStack.add(VerdictKey(id)) }
+                                            backStack.add(VerdictKey(id))
                                         },
                                         onLeave = { backStack.removeAll { it is JudgingKey } },
                                     )

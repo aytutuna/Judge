@@ -12,7 +12,10 @@ import com.okjudge.judge.core.model.VerdictOutcome
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -44,6 +47,12 @@ interface HistoryRepository {
     fun observeAll(): Flow<List<SavedVerdict>>
     fun observe(id: String): Flow<SavedVerdict?>
     suspend fun save(outcome: VerdictOutcome)
+
+    /** A verdict whose owner is not known yet: shown by [observe] but never written, listed or kept past [dropHeld]. */
+    fun hold(outcome: VerdictOutcome)
+
+    /** The account was left: held verdicts go. */
+    fun dropHeld()
 
     /** A later ruling on saved verdict [id] (added context): the entry keeps its id and date and shows [ruling]. */
     suspend fun saveRuling(id: String, ruling: VerdictOutcome)
@@ -103,7 +112,18 @@ class RoomHistoryRepository(
 
     override fun observeAll(): Flow<List<SavedVerdict>> = dao.observeAll().map { rows -> rows.mapNotNull(::decode) }
 
-    override fun observe(id: String): Flow<SavedVerdict?> = dao.observe(id).map { row -> row?.let(::decode) }
+    private val held = MutableStateFlow<Map<String, SavedVerdict>>(emptyMap())
+
+    override fun observe(id: String): Flow<SavedVerdict?> =
+        combine(dao.observe(id), held) { row, kept -> row?.let(::decode) ?: kept[id] }
+
+    override fun hold(outcome: VerdictOutcome) {
+        held.update { it + (outcome.id to SavedVerdict(outcome.id, clock(), outcome.result, outcome.nameMap, emptyMap())) }
+    }
+
+    override fun dropHeld() {
+        held.value = emptyMap()
+    }
 
     override suspend fun save(outcome: VerdictOutcome) {
         val existing = dao.get(outcome.id)
