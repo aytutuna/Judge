@@ -9,6 +9,11 @@ import com.okjudge.judge.core.model.MineVerdict
 import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.i18n.AppLang
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -330,5 +335,21 @@ class HistoryRepositoryTest {
         assertNull(repo.observe(outcome.id).first())
         repo.setAccount("u1")
         assertTrue(repo.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun aRulingThatLandsWhileHeldVerdictsAreBeingKept_isNotLost() = runBlocking {
+        val first = Fixtures.sample("win_a_self")
+        val later = Fixtures.sample("lean_tie").copy(id = "ruling2")
+        lateinit var slow: RoomHistoryRepository
+        lateinit var racing: Deferred<Unit>
+        slow = RoomHistoryRepository(db, afterHeldWritten = {
+            racing = CoroutineScope(Dispatchers.Default).async { slow.saveRuling(first.id, later) }
+            delay(200)
+        }) { now }
+        slow.hold(first)
+        slow.setAccount("u1")
+        racing.await()
+        assertEquals("ruling2", db.history().get(first.id)!!.rulingId)
     }
 }
