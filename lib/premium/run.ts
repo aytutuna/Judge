@@ -15,7 +15,7 @@ import type { MultiRunOutput } from "../judge-multi";
 import { anonymize } from "../anonymize";
 import { screenInput } from "./screen";
 import { cantJudgeTexts } from "./outcome-word";
-import type { DocPart } from "../fence";
+import { evidenceParts, type DocPart } from "../fence";
 import { providerFailure, withChildSafety, withUsageMeter, type UsageTotals } from "../claude";
 import { loadLocales, t, type Lang } from "../i18n";
 import { judgeExtra, type JudgeOptions, type JudgeRun } from "../judge";
@@ -34,7 +34,7 @@ import type {
 import { partiesFor } from "../multi";
 import { withClarifications } from "./context";
 import { anonymizeSides } from "./sides";
-import { factCheckBlock, runFactCheck } from "./factcheck";
+import { factCheckPart, runFactCheck } from "./factcheck";
 import {
   HAIKU_MODEL,
   isHaiku,
@@ -363,7 +363,8 @@ export async function judgeAnonymized(
   // the unit goes back with the can't-judge card. The screen reads what the
   // judges read. An appeal was already judged as an argument, so only the
   // support check applies to it.
-  const found = await screenInput(text, { context: input.context, parts: input.parts });
+  const evidence = input.context ? evidenceParts(input.context) : [];
+  const found = await screenInput(text, { context: evidence.length ? evidence : null, parts: input.parts });
   const cant = input.appeal && found === "not_argument" ? null : found;
   if (cant) {
     return {
@@ -383,8 +384,9 @@ export async function judgeAnonymized(
       : await runFactCheck(text, lang);
   stats.factCheck = factCheck.status;
   stats.claims = factCheck.claims.length;
-  const factContext = factCheckBlock(factCheck);
-  const context = [input.context, factContext].filter((c): c is string => Boolean(c)).join("\n\n") || null;
+  const factPart = factCheckPart(factCheck);
+  // The evidence of each side and the fact-check are fenced apart: a transcript cannot pass for the fact-check.
+  const context: DocPart[] | null = evidence.length || factPart ? [...evidence, ...(factPart ? [factPart] : [])] : null;
 
   // Case options are only passed when set, so a plain premium run calls the
   // panel and the extra judges exactly as before.

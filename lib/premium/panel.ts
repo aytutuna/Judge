@@ -6,6 +6,7 @@
  */
 
 import { defaultJudgeEffort, type Effort } from "../claude";
+import type { Material } from "../fence";
 import type { Lang } from "../i18n";
 import { judgeOnce, type JudgeOptions, type JudgeRun } from "../judge";
 
@@ -66,7 +67,7 @@ export function premiumPanel(env: Record<string, string | undefined> = process.e
 export async function judgePremiumPanel(
   text: string,
   lang: Lang,
-  context: string | null,
+  context: Material | null,
   seats: PanelSeat[] = premiumPanel(),
   opts: PanelOptions = {},
   gate: { allowRetry: () => boolean } = { allowRetry: () => true },

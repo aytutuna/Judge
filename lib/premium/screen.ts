@@ -8,7 +8,7 @@
  */
 
 import { claudeJson, LITE_MODEL } from "../claude";
-import { FENCE_RULE, fenceHeader, fenced, fencedInput, newFenceId, type DocPart } from "../fence";
+import { FENCE_RULE, fenceHeader, fencedInput, fencedMaterial, newFenceId, type DocPart, type Material } from "../fence";
 
 export const SCREEN_TIMEOUT_MS = 10_000;
 
@@ -31,11 +31,13 @@ const SCHEMA = {
  * judges should go ahead. */
 export async function screenInput(
   text: string,
-  seen: { context?: string | null; parts?: readonly DocPart[] } = {},
+  seen: { context?: Material | null; parts?: readonly DocPart[] } = {},
 ): Promise<"not_argument" | "support" | null> {
   try {
     const fence = newFenceId();
-    const material = seen.context ? `\n\nSUPPORTING MATERIAL (evidence and fact-check):\n\n${fenced(fence, seen.context)}` : "";
+    const material = seen.context ? `
+
+${fencedMaterial(fence, seen.context)}` : "";
     const res = await claudeJson<{ outcome?: unknown }>({
       system: `${FENCE_RULE}\n\n${SCREEN_SYSTEM}`,
       user: `${fenceHeader(fence)}\n\nTHE DISPUTE:\n\n${fencedInput(fence, text, seen.parts)}${material}`,

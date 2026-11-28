@@ -14,7 +14,7 @@
 
 import { z } from "zod";
 import { claudeJson } from "./claude";
-import { FENCE_RULE, fenceHeader, fenced, fencedInput, newFenceId, type DocPart } from "./fence";
+import { FENCE_RULE, fenceHeader, fenced, fencedInput, fencedMaterial, newFenceId, type DocPart, type Material } from "./fence";
 import { loadLocales, voiceNote, type Lang } from "./i18n";
 import { LANGS } from "./langs";
 import { partyLabel, winnerOf } from "./multi";
@@ -202,7 +202,7 @@ LANGUAGE: Write the attack and reasoning text in ${LANGS[lang].name}, following 
 
 /** What the trial reads besides the argument: the supporting material (its
  * own fence) and the argument's parts when it was composed from them. */
-export type TrialInput = { context?: string | null; parts?: readonly DocPart[] };
+export type TrialInput = { context?: Material | null; parts?: readonly DocPart[] };
 
 async function trialCalls(
   anonymizedArgument: string,
@@ -214,7 +214,9 @@ async function trialCalls(
   const summary = rulingSummary(result);
   const fence = newFenceId();
   const material = seen.context
-    ? `\n\nSUPPORTING MATERIAL (evidence and fact-check):\n\n${fenced(fence, seen.context)}`
+    ? `
+
+${fencedMaterial(fence, seen.context)}`
     : "";
   const context = `${fenceHeader(fence)}\n\nTHE ARGUMENT:\n\n${fencedInput(fence, anonymizedArgument, seen.parts)}${material}\n\nTHE RULING:\n\n${fenced(fence, summary)}`;
   // Both texts are shown on the verdict card, so both calls get the voice.

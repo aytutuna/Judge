@@ -10,7 +10,7 @@
  */
 
 import { claudeSearchJson, type Effort } from "../claude";
-import { FENCE_RULE, fenceHeader, fencedInput, newFenceId, type DocPart } from "../fence";
+import { docText, FENCE_RULE, fenceHeader, fencedInput, newFenceId, type DocPart } from "../fence";
 import { loadLocales, voiceNote, type Lang } from "../i18n";
 import { LANGS } from "../langs";
 import { FactStatus, type FactCheck, type FactClaim, type FactSource } from "../types";
@@ -183,13 +183,19 @@ function domain(url: string): string {
 /** The FACT-CHECK block appended to the premium judges' user message, or
  * null when there is nothing checked to show them. */
 export function factCheckBlock(fc: FactCheck): string | null {
+  const part = factCheckPart(fc);
+  return part ? docText([part]) : null;
+}
+
+/** The same block as a part: its heading apart from the claims. */
+export function factCheckPart(fc: FactCheck): DocPart | null {
   if (fc.status !== "checked" || fc.claims.length === 0) return null;
   const lines = fc.claims.map((c, i) => {
     const domains = [...new Set(c.sources.map((s) => domain(s.url)))];
     const sources = domains.length ? `sources: ${domains.join(", ")}` : "no sources found";
     return `${i + 1}. [${c.status}] ${c.claim} - ${c.summary} (${sources})`;
   });
-  return `FACT-CHECK (web search run before judging; evidence, not a ruling):\n${lines.join("\n")}`;
+  return { heading: "FACT-CHECK (web search run before judging; evidence, not a ruling):", text: lines.join("\n") };
 }
 
 function factCheckModel(): string {

@@ -1,3 +1,4 @@
+import { materialText } from "../lib/fence";
 /** Evidence in the one-sided premium flow, through POST /api/v1/verdict:
  * signed tokens in, one anonymization call over text and transcripts, the
  * EVIDENCE block to the judges (not to the fact-check), stored anonymized. */
@@ -154,9 +155,9 @@ describe("premium verdict with evidence", () => {
     expect(m.runFactCheck).toHaveBeenCalledWith(ANON_TEXT, "en");
     const [text, , context, , opts] = m.judgePremiumPanel.mock.calls[0];
     expect(text).toBe(ANON_TEXT);
-    expect(context).toContain("EVIDENCE (machine transcripts of images the person asking attached;");
-    expect(context).toContain('[E1 · Chat screenshot · "Party B"]');
-    expect(context).toContain("21:02 Party A: Did you pay the bill?");
+    expect(materialText(context)).toContain("EVIDENCE (machine transcripts of images the person asking attached;");
+    expect(materialText(context)).toContain('[E1 · Chat screenshot · "Party B"]');
+    expect(materialText(context)).toContain("21:02 Party A: Did you pay the bill?");
     expect(opts).toEqual({ evidence: true });
 
     // Nothing with a real name is stored.
