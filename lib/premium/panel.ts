@@ -25,7 +25,7 @@ export const SEAT_RETRY_TIMEOUT_MS = 60_000;
 export type PanelSeat = { model: string; analyzeBFirst: boolean; effort: Effort };
 
 /** Case options every seat gets (two-sided schema, evidence and appeal notes). */
-export type PanelOptions = Pick<JudgeOptions, "twoSided" | "evidence" | "appeal" | "parties">;
+export type PanelOptions = Pick<JudgeOptions, "twoSided" | "evidence" | "appeal" | "parties" | "parts">;
 
 export function isHaiku(model: string): boolean {
   return model.includes("haiku");
@@ -81,6 +81,7 @@ export async function judgePremiumPanel(
     ...(opts.evidence ? { evidence: true } : {}),
     ...(opts.appeal ? { appeal: opts.appeal } : {}),
     ...(opts.parties ? { parties: opts.parties } : {}),
+    ...(opts.parts ? { parts: opts.parts } : {}),
   };
   // Seats read in a rotated order with several sides, B-first with two.
   const order = (seat: PanelSeat, i: number) =>

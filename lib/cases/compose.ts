@@ -6,7 +6,8 @@
 
 import type { CaseMode, PartyLetter } from "@/lib/case-types";
 import type { EvidenceGroup, VerifiedEvidence } from "@/lib/evidence";
-import { composeSides, partiesFor } from "@/lib/multi";
+import { docText, type DocPart } from "@/lib/fence";
+import { partiesFor, sideParts } from "@/lib/multi";
 import type { AppealRow, CaseBundle, EvidenceRow, SideRow } from "./db";
 
 const LABEL: Record<PartyLetter, string> = { a: "Party A", b: "Party B", c: "Party C", d: "Party D" };
@@ -20,18 +21,24 @@ type Context = Pick<AppealRow, "id" | "party" | "text">;
 /** Two accounts, labelled and kept apart. With no side B (a one-sided
  * case) the document is side A's text exactly, like a premium argument. */
 export function composeCaseDocument(sideA: string, sideB: string | null): string {
-  if (sideB === null) return sideA;
+  return docText(caseParts(sideA, sideB));
+}
+
+/** The same document as parts, so each account is fenced on its own. */
+function caseParts(sideA: string, sideB: string | null): DocPart[] {
+  if (sideB === null) return [{ heading: "", text: sideA }];
   return [
-    "PARTY A'S ACCOUNT (written by Party A, without seeing Party B's):",
-    sideA,
-    "",
-    "PARTY B'S ACCOUNT (written by Party B, without seeing Party A's):",
-    sideB,
-  ].join("\n");
+    { heading: "PARTY A'S ACCOUNT (written by Party A, without seeing Party B's):", text: sideA },
+    { heading: "PARTY B'S ACCOUNT (written by Party B, without seeing Party A's):", text: sideB },
+  ];
 }
 
 /** One added-context section. `isNew` marks the appeal being judged now. */
 export function appealSection(party: PartyLetter, text: string, mode: CaseMode, isNew: boolean, count = 2): string {
+  return docText([appealPart(party, text, mode, isNew, count)]);
+}
+
+function appealPart(party: PartyLetter, text: string, mode: CaseMode, isNew: boolean, count = 2): DocPart {
   const by = LABEL[party];
   const heading =
     mode === "two_sided" && count > 2
@@ -45,7 +52,7 @@ export function appealSection(party: PartyLetter, text: string, mode: CaseMode, 
       : isNew
         ? `NEW CONTEXT FROM ${by.toUpperCase()} (added after an earlier verdict, which ${by} had seen):`
         : `CONTEXT ADDED EARLIER BY ${by.toUpperCase()} (after an earlier verdict, already judged once):`;
-  return `${heading}\n${text}`;
+  return { heading, text };
 }
 
 export function sideText(sides: readonly Account[], party: PartyLetter): string | null {
@@ -68,19 +75,31 @@ export function composeForJudging(
   count = 2,
   missing: readonly PartyLetter[] = [],
 ): string {
+  return docText(judgingParts(sides, mode, appeals, count, missing));
+}
+
+/** composeForJudging as parts: the headings the code writes apart from the
+ * accounts and appeal texts people wrote, which a prompt fences one by one. */
+export function judgingParts(
+  sides: readonly Account[],
+  mode: CaseMode,
+  appeals: { earlier: readonly Context[]; current: Context | null },
+  count = 2,
+  missing: readonly PartyLetter[] = [],
+): DocPart[] {
   const many = mode === "two_sided" && count > 2;
-  const base = many
-    ? composeSides(partiesFor(count).flatMap((party) => sides.filter((s) => s.party === party)))
-    : composeCaseDocument(sideText(sides, "a") ?? "", mode === "two_sided" ? sideText(sides, "b") ?? "" : null);
-  const parts = [base];
+  const parts = many
+    ? sideParts(partiesFor(count).flatMap((party) => sides.filter((s) => s.party === party)))
+    : caseParts(sideText(sides, "a") ?? "", mode === "two_sided" ? sideText(sides, "b") ?? "" : null);
   if (mode === "two_sided" && missing.length > 0) {
-    parts.push(
-      `NOT HEARD: invited but did not answer: ${missing.map((p) => LABEL[p]).join(", ")}. They are not part of this dispute; treat what the accounts above say about them only as those accounts' claims.`,
-    );
+    parts.push({
+      heading: `NOT HEARD: invited but did not answer: ${missing.map((p) => LABEL[p]).join(", ")}. They are not part of this dispute; treat what the accounts above say about them only as those accounts' claims.`,
+      text: null,
+    });
   }
-  for (const a of appeals.earlier) parts.push(appealSection(a.party, a.text, mode, false, count));
-  if (appeals.current) parts.push(appealSection(appeals.current.party, appeals.current.text, mode, true, count));
-  return parts.join("\n\n");
+  for (const a of appeals.earlier) parts.push(appealPart(a.party, a.text, mode, false, count));
+  if (appeals.current) parts.push(appealPart(appeals.current.party, appeals.current.text, mode, true, count));
+  return parts;
 }
 
 const toVerified = (rows: readonly EvidenceRow[]): VerifiedEvidence[] =>

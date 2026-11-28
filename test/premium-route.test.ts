@@ -739,7 +739,9 @@ describe("premium verdict: escalation, trial and deadlines", () => {
     });
     m.runCruxTrial.mockResolvedValue({ attack: "atk", outcome: "uncertain", reasoning: "r" });
     const result: VerdictResult = (await (await POST(request(premium()))).json()).result;
-    expect(m.runCruxTrial.mock.calls[0][0]).toMatch(new RegExp(`^${ANON.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\n\nFACT-CHECK`));
+    // The argument and the supporting material reach the trial as separate things.
+    expect(m.runCruxTrial.mock.calls[0][0]).toBe(ANON);
+    expect(m.runCruxTrial.mock.calls[0][3].context).toMatch(/^FACT-CHECK/);
     expect(result.crux_trial?.outcome).toBe("uncertain");
     expect(result.confidence).toBe(3);
   });

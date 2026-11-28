@@ -1,3 +1,4 @@
+import { docText, type DocPart } from "./fence";
 import type { FinalVerdict, JudgeVerdict, MultiVote, PartyId, VerdictResult } from "./types";
 
 /** Shared pure helpers for a dispute with three or four sides. Two-sided
@@ -46,7 +47,10 @@ export type SideText = { party: PartyId; text: string };
 /** The anonymized accounts of a three- or four-sided dispute, kept apart
  * and labelled. The case document the judges read. */
 export function composeSides(sides: readonly SideText[]): string {
-  return sides
-    .map((s) => `${partyLabel(s.party).toUpperCase()}'S SIDE:\n${s.text}`)
-    .join("\n\n");
+  return docText(sideParts(sides));
+}
+
+/** The same document as parts: each side's heading apart from its text. */
+export function sideParts(sides: readonly SideText[]): DocPart[] {
+  return sides.map((s) => ({ heading: `${partyLabel(s.party).toUpperCase()}'S SIDE:`, text: s.text }));
 }

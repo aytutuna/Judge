@@ -14,7 +14,7 @@
 
 import { z } from "zod";
 import { claudeJson } from "./claude";
-import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "./fence";
+import { FENCE_RULE, fenceHeader, fenced, fencedInput, newFenceId, type DocPart } from "./fence";
 import { loadLocales, voiceNote, type Lang } from "./i18n";
 import { LANGS } from "./langs";
 import { partyLabel, winnerOf } from "./multi";
@@ -200,15 +200,23 @@ function trialLanguageBlock(lang: Lang, sides = 2): string {
 LANGUAGE: Write the attack and reasoning text in ${LANGS[lang].name}, following the VOICE rules below.${voice ? ` ${voice}` : ""} Keep all JSON enum values exactly as specified in the schema (English identifiers).`;
 }
 
+/** What the trial reads besides the argument: the supporting material (its
+ * own fence) and the argument's parts when it was composed from them. */
+export type TrialInput = { context?: string | null; parts?: readonly DocPart[] };
+
 async function trialCalls(
   anonymizedArgument: string,
   result: VerdictResult,
   isExpired: () => boolean,
   lang: Lang,
+  seen: TrialInput,
 ): Promise<CruxTrial | null> {
   const summary = rulingSummary(result);
   const fence = newFenceId();
-  const context = `${fenceHeader(fence)}\n\nTHE ARGUMENT:\n\n${fenced(fence, anonymizedArgument)}\n\nTHE RULING:\n\n${fenced(fence, summary)}`;
+  const material = seen.context
+    ? `\n\nSUPPORTING MATERIAL (evidence and fact-check):\n\n${fenced(fence, seen.context)}`
+    : "";
+  const context = `${fenceHeader(fence)}\n\nTHE ARGUMENT:\n\n${fencedInput(fence, anonymizedArgument, seen.parts)}${material}\n\nTHE RULING:\n\n${fenced(fence, summary)}`;
   // Both texts are shown on the verdict card, so both calls get the voice.
   await loadLocales();
   const sides = result.parties?.length ?? 2;
@@ -291,6 +299,7 @@ export async function runCruxTrial(
   anonymizedArgument: string,
   result: VerdictResult,
   lang: Lang = "en",
+  seen: TrialInput = {},
 ): Promise<CruxTrial | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let expired = false;
@@ -306,7 +315,7 @@ export async function runCruxTrial(
     // must still not 500 a request that already holds a good verdict. The
     // catch is attached to the work promise itself so a rejection after the
     // deadline fires cannot become an unhandled rejection.
-    const work = trialCalls(anonymizedArgument, result, () => expired, lang).catch((e: unknown) => {
+    const work = trialCalls(anonymizedArgument, result, () => expired, lang, seen).catch((e: unknown) => {
       console.warn("[trial] failed open:", e instanceof Error ? e.message : String(e));
       return null;
     });
