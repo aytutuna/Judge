@@ -19,7 +19,7 @@ const fail = (code: ApiErrorCode, status: number, message: string, headers: Reco
 /** POST /api/v1/billing/checkout { product: "pack_1" | "pack_10" | "monthly" }:
  * a Stripe Checkout page for the signed-in account, answered as `{ url }`.
  * 503 not_configured while web payments are off, 409 in_progress when the
- * account already holds a web plan. */
+ * account already holds a monthly plan (any store or the web, or one Stripe still lists). */
 export async function POST(req: Request): Promise<NextResponse> {
   if (!stripeEnabled()) return fail("not_configured", 503, "Web payments are not set up on this server.");
   const { viewer, deadBearer, refused } = await lookupViewer(req);
@@ -48,16 +48,17 @@ export async function POST(req: Request): Promise<NextResponse> {
   try {
     if (product === "monthly") {
       const sub = (await getEntitlement(viewer.user.id)).subscription;
-      if (sub?.source === "web") return fail("in_progress", 409, "You already have a monthly plan.");
+      if (sub) return fail("in_progress", 409, "You already have a monthly plan.");
     }
-    const url = await createCheckoutUrl({
+    const result = await createCheckoutUrl({
       userId: viewer.user.id,
       email: viewer.user.email,
       product,
       country: countryOf(req.headers),
     });
-    if (!url) return fail("unavailable", 503, "This product is not available right now.");
-    return NextResponse.json({ url }, { headers: NO_STORE });
+    if (!result) return fail("unavailable", 503, "This product is not available right now.");
+    if ("refused" in result) return fail("in_progress", 409, "You already have a monthly plan.");
+    return NextResponse.json({ url: result.url }, { headers: NO_STORE });
   } catch (e) {
     console.error("[stripe] checkout failed:", e instanceof Error ? e.message : String(e));
     return fail("unavailable", 503, "Could not start the checkout. Try again.");

@@ -110,13 +110,21 @@ function returnOrigin(): string {
   }
 }
 
-/** A hosted Checkout page for one product; null when its price is not set up in Stripe. */
+/** True when Stripe lists a plan of this customer that still bills or may be paid. */
+async function hasLivePlan(customer: string): Promise<boolean> {
+  const list = await stripeRequest<{ data?: { status?: string }[] }>("GET", "/v1/subscriptions", { customer, status: "all", limit: 20 });
+  return (list.data ?? []).some((s) => s.status === "active" || s.status === "trialing" || s.status === "past_due");
+}
+
+/** A hosted Checkout page for one product: `{ url }`, `{ refused }` when the
+ * account already has a monthly plan in Stripe, or null when the product's
+ * price is not set up there. */
 export async function createCheckoutUrl(g: {
   userId: string;
   email: string;
   product: WebProduct;
   country: string | null;
-}): Promise<string | null> {
+}): Promise<{ url: string } | { refused: "plan_exists" } | null> {
   if (!stripeEnabled()) throw new Error("Stripe is not configured");
   const price = await priceId(g.product, g.country);
   if (!price) return null;
@@ -139,14 +147,20 @@ export async function createCheckoutUrl(g: {
       cancel_url: `${origin}/pricing`,
     });
   let customer = await ensureCustomer(g.userId, g.email);
+  // Ask Stripe, not only the ledger: a plan whose webhook has not arrived yet counts.
+  if (subscription && (await hasLivePlan(customer).catch((e: unknown) => {
+    if (e instanceof StripeError && e.code === "resource_missing") return false;
+    throw e;
+  }))) return { refused: "plan_exists" };
+  const done = (r: { url?: string }) => (r.url ? { url: r.url } : null);
   try {
-    return (await open(customer)).url ?? null;
+    return done(await open(customer));
   } catch (e) {
     // The stored customer was deleted in Stripe: make a new one, once.
     if (!(e instanceof StripeError && e.code === "resource_missing")) throw e;
     await dropCustomer(g.userId, liveKey());
     customer = await ensureCustomer(g.userId, g.email);
-    return (await open(customer)).url ?? null;
+    return done(await open(customer));
   }
 }
 

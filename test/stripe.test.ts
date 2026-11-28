@@ -701,6 +701,33 @@ describe("checkout and portal routes", () => {
     expect(await again.json()).toMatchObject({ code: "in_progress" });
   });
 
+  it("refuses a monthly plan to an account with a store plan", async () => {
+    const { token, user } = await newUser();
+    const stripe = fakeStripe({ ...prices(), "POST /v1/checkout/sessions": { url: "https://checkout.stripe.test/c/4" } });
+    await ent.grantSubscription({
+      userId: user.id, source: "app_store", externalId: `e-${uid()}`, originalTransactionId: `o-${uid()}`, productId: "monthly",
+      periodStart: new Date(Date.now() - DAY).toISOString(), periodEnd: new Date(Date.now() + 29 * DAY).toISOString(), willRenew: true,
+    });
+    expect((await checkoutReq(token, { product: "monthly" })).status).toBe(409);
+    expect(stripe.calls.some((c) => c.path === "/v1/checkout/sessions")).toBe(false);
+    // A pack is still fine.
+    expect((await checkoutReq(token, { product: "pack_1" })).status).toBe(200);
+  });
+
+  it("refuses a monthly plan when Stripe lists a live one for the customer, even before its webhook", async () => {
+    const { token, user } = await newUser();
+    const { saveCustomer } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_with_plan", true);
+    const list = { data: [{ status: "canceled" }, { status: "past_due" }] };
+    const stripe = fakeStripe({ ...prices(), "GET /v1/subscriptions": list, "POST /v1/checkout/sessions": { url: "https://checkout.stripe.test/c/5" } });
+    const res = await checkoutReq(token, { product: "monthly" });
+    expect(res.status).toBe(409);
+    expect(stripe.calls.find((c) => c.path === "/v1/subscriptions")!.query.get("customer")).toBe("cus_with_plan");
+    expect(stripe.calls.some((c) => c.path === "/v1/checkout/sessions")).toBe(false);
+    list.data = [{ status: "canceled" }];
+    expect((await checkoutReq(token, { product: "monthly" })).status).toBe(200);
+  });
+
   it("opens the portal for an account that bought on the web, 404 for one that did not", async () => {
     const { token, user } = await newUser();
     const none = await portal(new Request("http://localhost:3600/api/v1/billing/portal", { method: "POST", headers: { authorization: `Bearer ${token}` } }));
