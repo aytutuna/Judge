@@ -159,6 +159,12 @@ object VerdictDisplay {
         }
     }
 
+    /** The ruling's heading: the stored headline, except a too-close ruling, whose stored English line is replaced by the label in the reader's language. */
+    fun headline(result: VerdictResult, parties: PartyLabels, s: Strings): String {
+        val tooClose = if (result.isMany) result.winnerSide == null else result.finalVerdict == FinalVerdict.TOO_CLOSE
+        return if (tooClose) s.verdictTooClose else result.headline.ifEmpty { verdictLabel(result, parties, s) }
+    }
+
     /** Why a stress test left doubt: the referee's reasoning, else the objection itself. */
     fun trialWhy(trial: CruxTrial): String = trial.reasoning.trim().ifEmpty { trial.attack.trim() }
 
