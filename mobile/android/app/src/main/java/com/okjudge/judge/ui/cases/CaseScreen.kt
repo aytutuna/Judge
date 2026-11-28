@@ -472,12 +472,12 @@ private fun Banner(text: String) {
 }
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier, color: Color = Palette.ink2) {
+internal fun Note(text: String, modifier: Modifier = Modifier, color: Color = Palette.ink2) {
     Text(text, style = JudgeType.body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = color), modifier = modifier)
 }
 
 @Composable
-private fun ErrorLine(error: UiError?, onPricing: () -> Unit) {
+internal fun ErrorLine(error: UiError?, onPricing: () -> Unit) {
     if (error == null) return
     val s = LocalStrings.current
     val lang = LocalLang.current
@@ -962,7 +962,7 @@ fun AppealPanel(
     }
 }
 
-private val AppealText: TextStyle
+internal val AppealText: TextStyle
     @Composable
     @ReadOnlyComposable
     get() = JudgeType.body.copy(fontSize = 15.sp, lineHeight = (15 * 1.5).sp)
