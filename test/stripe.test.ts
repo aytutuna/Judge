@@ -287,6 +287,8 @@ describe("credit packs", () => {
 
   it("test-mode payments count only with STRIPE_TEST_GRANTS=1, not ALLOW_SANDBOX_PURCHASES, and are marked", async () => {
     vi.stubEnv("STRIPE_TEST_GRANTS", "");
+    // A live key that reaches a test-mode object (a stray webhook): refused too.
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_dummy");
     const { user } = await newUser();
     const session = packSession(user.id, { livemode: false });
     fakeStripe({ [`GET /v1/checkout/sessions/${session.id}`]: session });
