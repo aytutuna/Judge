@@ -62,12 +62,13 @@ final class AnswerModel {
     /// Reads the invite: on appearing, "Try again", and the way back from sign-in or the age step.
     func reload() async {
         guard usesNetwork else { return }
+        let asked = api.tokenStore.token()
         do {
             let fresh = try await api.respondView(token: token)
             view = fresh
             load = .ready
         } catch let failure as APIError {
-            if endsSession(failure) {
+            if endsSession(failure, asked: asked) {
                 if view == nil { load = .loading }
             } else if failure.code == "case_closed" {
                 view = nil
@@ -125,9 +126,11 @@ final class AnswerModel {
     }
 
     /// Ends the session when the failure says so; true if it did.
-    private func endsSession(_ failure: APIError) -> Bool {
+    /// `asked` is the session token the request went out with: a 401 for a session that is gone
+    /// already (a newer sign-in came meanwhile) ends nothing.
+    private func endsSession(_ failure: APIError, asked: String?) -> Bool {
         guard Self.isSessionEnd(failure) else { return false }
-        if account?.isSignedIn == true { account?.sessionExpired() }
+        if account?.isSameSession(asked) == true { account?.sessionExpired() }
         return true
     }
 
@@ -144,6 +147,7 @@ final class AnswerModel {
 
     /// Nil once a seat is held; else why it could not be taken.
     private func open(keepForm: Bool) async -> APIError? {
+        let asked = api.tokenStore.token()
         do {
             let fresh = try await api.respondOpen(token: token)
             view = fresh
@@ -153,7 +157,7 @@ final class AnswerModel {
         } catch {
             if APIError.isCancellation(error) { return .interrupted }
             let failure = (error as? APIError) ?? .malformed
-            if endsSession(failure) {
+            if endsSession(failure, asked: asked) {
                 // The session is gone; the sign-in sheet takes it from here.
             } else if case .server(let status, _) = failure, (status == 409 || failure.code == "case_closed"), !keepForm {
                 full = true
@@ -174,11 +178,12 @@ final class AnswerModel {
         lastBeat = at
         let api = api
         let token = token
+        let asked = api.tokenStore.token()
         Task { [weak self] in
             do {
                 try await api.respondTyping(token: token)
             } catch let failure as APIError {
-                _ = self?.endsSession(failure)
+                _ = self?.endsSession(failure, asked: asked)
             } catch {}
         }
     }
@@ -198,6 +203,7 @@ final class AnswerModel {
             party: view.yourParty
         )
         let key = keys.key(for: JudgeAPI.canonical(body))
+        let asked = api.tokenStore.token()
         sending = true
         error = nil
         moved = false
@@ -212,7 +218,7 @@ final class AnswerModel {
         } catch {
             if APIError.isCancellation(error) { return }
             let failure = (error as? APIError) ?? .malformed
-            if endsSession(failure) {
+            if endsSession(failure, asked: asked) {
                 return
             } else if failure.code == "seat_moved" {
                 if let reason = await open(keepForm: true) {

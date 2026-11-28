@@ -460,29 +460,29 @@ final class AnswerTests: XCTestCase {
     }
 
     @MainActor
-    func testAnExpiredSessionBringsTheInviteBackForTheSameAccountOnly() throws {
+    func testAnExpiredSessionBringsTheInviteBackEmptyForTheSameAccountOnly() throws {
         let (app, container) = try setUpApp(StubRouter())
         app.historyUser = "u1"
         app.home.path = [.invite(token: "tok1")]
         let model = app.makeAnswerModel(token: "tok1")
         model.onText("what I had typed")
+        model.onName("Sam")
 
         app.account.sessionExpired()
         XCTAssertEqual(app.home.path, [])
-        XCTAssertTrue(app.makeAnswerModel(token: "tok1") === model, "the typed text is kept")
+        XCTAssertTrue(app.makeAnswerModel(token: "tok1") !== model, "no model is kept")
+        XCTAssertEqual(model.text, "", "the page still showing the old model is wiped")
+        XCTAssertNil(model.typedName)
         XCTAssertNil(model.view)
         app.account.onUserKnown?("u1")
         XCTAssertEqual(app.home.path, [.invite(token: "tok1")])
-        XCTAssertEqual(model.text, "what I had typed")
+        XCTAssertEqual(app.makeAnswerModel(token: "tok1").text, "", "it comes back empty")
 
+        app.home.path = [.invite(token: "tok1")]
         app.historyUser = "u1"
         app.account.sessionExpired()
         app.account.onUserKnown?("u2")
         XCTAssertEqual(app.home.path, [], "another account does not get it")
-        XCTAssertTrue(app.makeAnswerModel(token: "tok1") !== model, "nor the text")
-        XCTAssertEqual(model.text, "", "the page still showing the old model is wiped too")
-        XCTAssertNil(model.typedName)
-        XCTAssertNil(model.view)
         withExtendedLifetime(container) {}
     }
 
@@ -602,7 +602,7 @@ final class AnswerTests: XCTestCase {
     }
 
     @MainActor
-    func testAnInviteDoesNotComeBackWhenThePersonMovedOn() throws {
+    func testAnInviteDoesNotComeBackWhenThePersonIsOnAnotherTab() throws {
         let (app, container) = try setUpApp(StubRouter())
         app.historyUser = "u1"
         app.home.path = [.invite(token: "tok1")]
@@ -610,14 +610,53 @@ final class AnswerTests: XCTestCase {
         app.tab = .settings
         app.account.onUserKnown?("u1")
         XCTAssertEqual(app.home.path, [])
-
-        app.tab = .settings
-        app.home.path = [.invite(token: "tok1")]
-        app.account.preload(config: try PremiumFixtures.config("full"), info: try PremiumFixtures.me("credits7"))
-        app.account.sessionExpired()
         app.tab = .new
         app.account.onUserKnown?("u1")
-        XCTAssertEqual(app.home.path, [], "an invite left on another tab is not recorded")
+        XCTAssertEqual(app.home.path, [], "the memory is spent")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAVerdictUnderTheInviteGoesAndTheInviteComesBackOnItsOwn() throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.verdict(id: "v1"), .invite(token: "tok1")]
+        app.account.sessionExpired()
+        XCTAssertEqual(app.home.path, [], "the account's verdict page goes too")
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [.invite(token: "tok1")])
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testOpeningTheSameInviteWhileSignInIsUpDoesNotStackIt() throws {
+        let (app, container) = try setUpApp(StubRouter())
+        app.historyUser = "u1"
+        app.home.path = [.invite(token: "tok1")]
+        app.account.sessionExpired()
+        XCTAssertTrue(app.account.isSignInPresented)
+
+        app.open(.invite(token: "tok1"))
+        app.account.onUserKnown?("u1")
+        XCTAssertEqual(app.home.path, [.invite(token: "tok1")])
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAStale401DoesNotEndANewerSession() async throws {
+        let router = StubRouter()
+        router.on("GET", Self.path, try error(401, "signin_required"))
+        let (app, container) = try setUpApp(router)
+        let model = app.makeAnswerModel(token: Self.token)
+        let store = try XCTUnwrap(app.api.tokenStore as? MemoryTokenStore)
+        let stale = try error(401, "signin_required")
+        // A fresh sign-in lands while the request is still out.
+        StubURLProtocol.handler = { _ in
+            store.setToken("newer-session")
+            return stale
+        }
+        await model.reload()
+        XCTAssertTrue(app.account.isSignedIn, "the 401 belonged to the session that was replaced")
         withExtendedLifetime(container) {}
     }
 

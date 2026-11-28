@@ -1119,7 +1119,7 @@ final class AccountModel {
 
     /// Whether the session a call was made with is still the current one:
     /// the same token, or none because that call's 401 just cleared it.
-    private func isSameSession(_ asked: String?) -> Bool {
+    func isSameSession(_ asked: String?) -> Bool {
         guard isSignedIn else { return false }
         let current = api.tokenStore.token()
         return current == asked || current == nil
