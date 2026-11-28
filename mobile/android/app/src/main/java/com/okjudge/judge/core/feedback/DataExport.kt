@@ -3,6 +3,7 @@ package com.okjudge.judge.core.feedback
 import com.okjudge.judge.core.api.ApiResult
 import com.okjudge.judge.core.api.JudgeApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,10 +24,12 @@ class DataExport(private val api: JudgeApi, private val scope: CoroutineScope, p
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    private var job: Job? = null
+
     fun start() {
         if (_state.value == State.Busy) return
         _state.value = State.Busy
-        scope.launch {
+        job = scope.launch {
             _state.value = when (val res = api.exportData()) {
                 is ApiResult.Ok -> State.Ready("judge-data-${today()}.json", res.value)
                 is ApiResult.Err -> State.Failed
@@ -40,6 +43,13 @@ class DataExport(private val api: JudgeApi, private val scope: CoroutineScope, p
 
     /** The file was saved, or the picker was left. */
     fun done() {
+        _state.value = State.Idle
+    }
+
+    /** The account left: a fetch still running must not land for the next one. */
+    fun clear() {
+        job?.cancel()
+        job = null
         _state.value = State.Idle
     }
 
