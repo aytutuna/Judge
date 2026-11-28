@@ -20,6 +20,7 @@ import { forgetUser } from "@/lib/analytics/db";
 import { ensureCaseTables } from "@/lib/cases/db";
 import { getDb } from "@/lib/db";
 import { deleteUserEntitlements, entitlementWriteBatch } from "@/lib/entitlements";
+import { cancelStripePlan } from "@/lib/stripe-billing";
 import { blankRoundsStatement, eraseVerdictStatements } from "@/lib/erasure";
 import { ensureOriginalsTables, userBackfillStatements } from "@/lib/originals/db";
 import { removeUserData } from "@/lib/originals/removal";
@@ -83,6 +84,7 @@ async function deleteOne(userId: string, email: string, now: Date, keepClaim = t
   if (claim) await keepBlock(claim, true, now);
   const signInTokens = await revokeSignInTokens(userId);
   await removeUserData(userId, now, { signInTokens });
+  await cancelStripePlan(userId);
   await deleteUserEntitlements(userId);
   await forgetUser(userId);
   await deleteAuthUser(userId);
