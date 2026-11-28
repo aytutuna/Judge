@@ -135,6 +135,8 @@ export function VerdictCard({
   const confidence = confidenceLabel(lang, result);
   const share = leanShare(result);
   const refused = Boolean(result.model_refused);
+  // The stored too-close headline is English; show the label in the reader's language.
+  const headline = (many ? result.winner === null : result.verdict === "too_close") ? t(lang, "verdict.tooClose") : result.headline;
   const win = many ? undefined : result.verdict === "side_a" ? "a" : result.verdict === "side_b" ? "b" : undefined;
   const tone = many ? (outcomeFor(result, viewer) ?? undefined) : undefined;
   // Real names that may open a conditional clause; never the "Sen"/"You" label.
@@ -172,10 +174,10 @@ export function VerdictCard({
         </div>
 
         <Heading id={labelId} className={styles.ruling}>
-          {result.headline ? (
+          {headline ? (
             <>
               <span className="sr-only">{label}. </span>
-              {hyphenRuns(result.headline).map((r, i) =>
+              {hyphenRuns(headline).map((r, i) =>
                 r.keep ? (
                   <span key={i} className={styles.nobreak}>
                     {r.text}

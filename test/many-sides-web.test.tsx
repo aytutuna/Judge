@@ -81,6 +81,26 @@ describe("verdict with three or four sides", () => {
     expect(close).toContain(t("en", "verdict.tooClose"));
   });
 
+  it("shows a stored English too-close headline in the viewer's language", async () => {
+    await loadLocales();
+    const stale = { headline: "Too close to call" };
+    const many = html(<VerdictView result={result(["a", "b", "c"], null, stale)} lang="tr" />);
+    expect(many).toContain(t("tr", "verdict.tooClose"));
+    expect(many).not.toContain("Too close to call");
+    const two = result(["a", "b"], null, stale);
+    const { parties, winner, votes, sides, others, ...plain } = two;
+    void parties;
+    void winner;
+    void votes;
+    void sides;
+    void others;
+    const out = html(<VerdictView result={plain} lang="tr" />);
+    expect(out).not.toContain("Too close to call");
+    expect(out).toContain(t("tr", "verdict.tooClose"));
+    // A winner's own headline is left alone.
+    expect(html(<VerdictView result={result(["a", "b", "c"], "c", { headline: "Table to C" })} lang="tr" />)).toContain("Table to C");
+  });
+
   it("a two-sided verdict is drawn as before", () => {
     const two = result(["a", "b", "c"], "a");
     const { parties, winner, votes, sides, others, ...plain } = two;
