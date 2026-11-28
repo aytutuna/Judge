@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Entitlement, PricingInfo } from "@/lib/account-types";
 import { apiFetch } from "@/lib/api-fetch";
-import { t, tWithDate, type Key, type Lang } from "@/lib/i18n";
+import { apiErrorMessage, t, tWithDate, type Key, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/lang";
 import { langTag } from "@/lib/langs";
 import { PRICING, formatPrice } from "@/lib/pricing";
@@ -69,7 +69,8 @@ export type PricingTableProps = {
   buying?: string | null;
   /** Opens Stripe's page for the web plan. */
   onManage?: () => void;
-  checkoutFailed?: boolean;
+  /** Why the last checkout or portal call failed. */
+  checkoutError?: string | null;
 };
 
 /** The packs and the monthly plan first, then the page heading and what a
@@ -87,7 +88,7 @@ export function PricingTable({
   onBuy,
   buying = null,
   onManage,
-  checkoutFailed = false,
+  checkoutError = null,
 }: PricingTableProps) {
   const sub = entitlement?.subscription ?? null;
   const web = pricing.webCheckout === true && onBuy !== undefined;
@@ -138,9 +139,9 @@ export function PricingTable({
             {buy(formatPrice(pricing.monthly.priceUsd, lang), pricing.monthly.id)}
           </li>
         </ul>
-        {checkoutFailed ? (
+        {checkoutError ? (
           <p className={styles.error} role="alert">
-            {t(lang, "unavailable.body")}
+            {checkoutError}
           </p>
         ) : null}
       </section>
@@ -155,7 +156,7 @@ export function PricingTable({
               {tWithDate(lang, sub.willRenew ? "account.subscriptionRenews" : "account.subscriptionUntil", sub.periodEnd)}
             </span>
           ) : null}
-          {sub?.source === "web" && onManage ? (
+          {web && sub?.source === "web" && onManage ? (
             <button type="button" className={`${styles.btn} ${styles.secondary}`} onClick={onManage}>
               {t(lang, "settings.manageSubscription")}
             </button>
@@ -203,22 +204,35 @@ export function PricingView() {
   // Only promise the free first verdict once we know nobody is signed in.
   const member = signedIn || !known;
   const [buying, setBuying] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  // Coming back to the page from Stripe through the back button restores it as it was left.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => {
+      if (e.persisted) setBuying(null);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   // Both calls answer { url } for Stripe's own page, which takes over the tab.
   const go = async (path: string, body?: unknown) => {
-    setFailed(false);
+    setFailed(null);
     try {
       const res = await apiFetch(path, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const url = res.ok ? ((await res.json()) as { url?: unknown }).url : null;
-      if (typeof url !== "string") throw new Error("no url");
-      window.location.assign(url);
+      const json = (await res.json().catch(() => null)) as { url?: unknown } | null;
+      if (!res.ok || typeof json?.url !== "string") {
+        setFailed(res.status === 429 ? apiErrorMessage(lang, json, res.status) : t(lang, "unavailable.body"));
+        setBuying(null);
+        return;
+      }
+      window.location.assign(json.url);
     } catch {
-      setFailed(true);
+      setFailed(t(lang, "unavailable.body"));
       setBuying(null);
     }
   };
@@ -239,7 +253,7 @@ export function PricingView() {
         onBuy={onBuy}
         buying={buying}
         onManage={() => void go("/api/v1/billing/portal")}
-        checkoutFailed={failed}
+        checkoutError={failed}
         intro={
           <PageIntro
             kicker={t(lang, "nav.pricing")}
