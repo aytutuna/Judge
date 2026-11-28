@@ -21,7 +21,13 @@ const TAG_LIKE = /[<＜]\s*\/?\s*quoted(?![a-z])[^>＞\n]{0,64}[>＞]/gi;
 
 /** `text` with every look-alike of a fence tag and every copy of `id` removed. */
 export function unfence(text: string, id: string): string {
-  return text.replace(TAG_LIKE, "").split(id).join("");
+  let out = text;
+  // Removing one tag can join the pieces around it into another.
+  for (let prev = ""; prev !== out; ) {
+    prev = out;
+    out = out.replace(TAG_LIKE, "").split(id).join("");
+  }
+  return out;
 }
 
 /** `text` wrapped in the tags for `id`, with forged tags taken out first. */

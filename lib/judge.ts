@@ -1,4 +1,5 @@
 import { claudeJson, type Effort } from "./claude";
+import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "./fence";
 import { humanStyle } from "./style";
 import { loadLocales, voiceNote, type Lang } from "./i18n";
 import { LANGS } from "./langs";
@@ -274,11 +275,13 @@ export async function judgeOnce(
     : systemPrompt(opts.analyzeBFirst ?? false, opts.lang ?? "en");
   const notes = extraNotes(opts);
   const heading = opts.twoSided ? "THE CASE" : "THE ARGUMENT";
+  const fence = newFenceId();
+  const body = `${fenceHeader(fence)}\n\n${heading}:\n\n${fenced(fence, anonymizedArgument)}`;
   const res = await claudeJson<unknown>({
-    system: notes ? `${system}\n\n${notes}` : system,
+    system: `${FENCE_RULE}\n\n${notes ? `${system}\n\n${notes}` : system}`,
     user: opts.context
-      ? `${heading}:\n\n${anonymizedArgument}\n\n${opts.context}`
-      : `${heading}:\n\n${anonymizedArgument}`,
+      ? `${body}\n\nSUPPORTING MATERIAL (evidence and fact-check):\n\n${fenced(fence, opts.context)}`
+      : body,
     schema: (many
       ? multiSchema(many, Boolean(opts.twoSided))
       : opts.twoSided
