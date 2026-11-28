@@ -837,7 +837,11 @@ ledger). `ALLOW_SANDBOX_PURCHASES` is for the stores only.
 4. `STRIPE_TAX_ENABLED=1` once Stripe Tax is set up.
 
 Deleting an account deletes its Stripe customer first, which cancels a web
-plan at once.
+plan at once. Deletion never waits on Stripe: if the customer cannot be
+deleted (Stripe down, no key), the account goes anyway and the customer id,
+which holds no user data, waits in `stripe_pending_cancels`. The daily
+cleanup retries it and raises `[signal:stripe_cancel_pending]` every run
+while it stays, with `stale` added once it is more than 3 days old.
 
 ## Deploy to AWS Lightsail
 

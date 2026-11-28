@@ -205,7 +205,7 @@ export async function cancelStripePlan(userId: string): Promise<void> {
 export async function retryPendingStripeCancels(): Promise<number> {
   await ensureEntitlementTables();
   const db = await getDb();
-  const rs = await db.execute("SELECT customer_id FROM stripe_pending_cancels");
+  const rs = await db.execute("SELECT customer_id, created_at FROM stripe_pending_cancels");
   let cleared = 0;
   for (const row of rs.rows) {
     const customer = String(row.customer_id);
@@ -213,7 +213,8 @@ export async function retryPendingStripeCancels(): Promise<number> {
       await entitlementWriteBatch([{ sql: "DELETE FROM stripe_pending_cancels WHERE customer_id = ?", args: [customer] }]);
       cleared += 1;
     } else {
-      signal("stripe_cancel_pending", `customer=${customer}`);
+      const stale = Date.now() - Date.parse(String(row.created_at)) > 3 * 24 * 3600_000;
+      signal("stripe_cancel_pending", `customer=${customer}${stale ? " stale" : ""}`);
     }
   }
   return cleared;

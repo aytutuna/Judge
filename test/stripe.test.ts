@@ -782,6 +782,10 @@ describe("account deletion", () => {
 
     const { retryPendingStripeCancels } = await import("../lib/stripe-billing");
     expect(await retryPendingStripeCancels()).toBe(0);
+    expect(console.warn).not.toHaveBeenCalledWith(expect.stringContaining("stale"));
+    await query("UPDATE stripe_pending_cancels SET created_at = ? WHERE customer_id = ?", [new Date(Date.now() - 4 * DAY).toISOString(), session.customer as string]);
+    expect(await retryPendingStripeCancels()).toBe(0);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(`customer=${session.customer} stale`));
     stripe.objects[gone] = { id: session.customer, deleted: true };
     expect(await retryPendingStripeCancels()).toBe(1);
     expect(await query("SELECT * FROM stripe_pending_cancels WHERE customer_id = ?", [session.customer as string])).toHaveLength(0);
