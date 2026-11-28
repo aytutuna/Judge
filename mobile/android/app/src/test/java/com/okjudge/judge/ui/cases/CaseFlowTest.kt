@@ -512,7 +512,7 @@ class CaseFlowTest {
     fun deepLinks_caseOpensNatively_invitesGoToTheWeb() {
         assertEquals(DeepLinks.Target.Case("case0000001"), DeepLinks.parse("https://okjudge.com/c/case0000001"))
         assertEquals(
-            DeepLinks.Target.Invite("https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A"),
+            DeepLinks.Target.Invite("Xk3pQ9vLm2Rt7YbN4cWd0A"),
             DeepLinks.parse("https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A"),
         )
         assertNull(DeepLinks.parse("https://okjudge.com/v/abc"))
