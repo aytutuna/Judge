@@ -196,6 +196,7 @@ final class AppModel {
             self?.dropAccountPages()
             self?.caseModels = [:]
             self?.home.clearEvidence()
+            self?.home.accountLeft(byUser: byUser)
             purchases?.userSignedOut()
             self?.forgetUser()
             // Real names kept for this account's cases go with it, and so do

@@ -824,7 +824,7 @@ final class HomeModel {
         sessions[session.id] = session
         heldVenue = nil
         persist()
-        try? history.save(session)
+        try? history.save(session, awaitingOwner: account?.isSignedIn == true)
         arrivedID = session.id
         arrived = Names.personalizeResult(payload.result.result, nameMap: payload.nameMap, selfLang: session.sourceLang)
     }
@@ -856,6 +856,25 @@ final class HomeModel {
         arrived = nil
         arrivedID = nil
         acceptedAt = nil
+    }
+
+    /// The account left (signed out, deleted or expired): nothing it was
+    /// shown stays up for whoever comes next. The form text stays, so a
+    /// request cut off by an expired session can go out again after sign-in.
+    func accountLeft(byUser: Bool) {
+        cancel()
+        unblock?.cancel()
+        unblock = nil
+        blockedUntil = nil
+        error = nil
+        clarify = nil
+        sessions = [:]
+        path.removeAll { if case .verdict = $0 { return true } else { return false } }
+        if byUser {
+            pending = nil
+            heldVenue = nil
+            persist()
+        }
     }
 
     /// "Clear" and "Start a new case": back to an empty form.
