@@ -159,6 +159,8 @@ fun JudgeRoot(
     links: StateFlow<Uri?> = MutableStateFlow(null),
     onLinkHandled: () -> Unit = {},
     onDark: (Boolean) -> Unit = {},
+    /** Hands the live back stack to a test. */
+    stackProbe: (List<NavKey>) -> Unit = {},
 ) {
     val langPref by container.settings.langPref.collectAsStateWithLifecycle(initialValue = LangPref.SYSTEM)
     val appearance by container.settings.appearance.collectAsStateWithLifecycle(initialValue = Appearance.SYSTEM)
@@ -177,6 +179,7 @@ fun JudgeRoot(
         ProvideLang(lang, strings) {
             JudgeTheme(dark = dark) {
                 val backStack = rememberNavBackStack(HomeKey)
+                LaunchedEffect(backStack) { stackProbe(backStack) }
                 var clearDraft by rememberSaveable { mutableStateOf(false) }
                 var submitAfterSignIn by rememberSaveable { mutableStateOf(false) }
                 var linkAfterSignIn by rememberSaveable { mutableStateOf(false) }
@@ -206,6 +209,7 @@ fun JudgeRoot(
                         }
                     }
                 }
+                val epoch by container.accountEpoch.collectAsStateWithLifecycle()
                 val link by links.collectAsStateWithLifecycle()
                 LaunchedEffect(link) {
                     when (val target = link?.let { DeepLinks.parse(it.toString()) }) {
@@ -232,7 +236,7 @@ fun JudgeRoot(
                     }
                 }
                 LaunchedEffect(container) {
-                    container.accountLeft.collect { backStack.removeAll(::isAccountBound) }
+                    container.accountEnded.collect { backStack.removeAll(::isAccountBound) }
                 }
                 val clarifyOpen = backStack.any { it is ClarifyKey }
                 LaunchedEffect(clarifyOpen) {
@@ -419,11 +423,11 @@ fun JudgeRoot(
                                             container.verdictFlow,
                                             accountState = account.state,
                                             providers = account.providers,
-                                            hidden = container.draftHeld,
                                             uploadEvidence = container.api::uploadEvidence,
                                             example = container.examples::next,
                                             drafts = container.drafts,
-                                            accountEnded = container.accountEnded,
+                                            accountEnded = container.formCleared,
+                                            restored = container.formRestored,
                                         )
                                     }
                                     val state by vm.state.collectAsStateWithLifecycle()
@@ -598,7 +602,7 @@ fun JudgeRoot(
                                     )
                                 }
                                 entry<VerdictKey> { key ->
-                                    val vm = viewModel(key = "verdict-${key.id}") {
+                                    val vm = viewModel(key = "verdict-${key.id}-$epoch") {
                                         VerdictViewModel(key.id, container.history, container.api)
                                     }
                                     val accountState by account.state.collectAsStateWithLifecycle()
@@ -611,7 +615,7 @@ fun JudgeRoot(
                                     }
                                     // Only the signed-in writer is told they may add context.
                                     val appeal = if (accountState is Account.State.SignedIn) {
-                                        viewModel(key = "verdict-appeal-${key.id}") {
+                                        viewModel(key = "verdict-appeal-${key.id}-$epoch") {
                                             VerdictAppealViewModel(
                                                 key.id, container.api, container.history,
                                                 onEntitlement = { account.applyEntitlement(it) },
@@ -646,7 +650,7 @@ fun JudgeRoot(
                                     )
                                 }
                                 entry<CaseKey> { key ->
-                                    val vm = viewModel(key = "case-${key.id}") {
+                                    val vm = viewModel(key = "case-${key.id}-$epoch") {
                                         CaseViewModel(
                                             key.id, container.api, container.caseNames,
                                             onEntitlement = { account.applyEntitlement(it) },

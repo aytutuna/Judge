@@ -7,11 +7,6 @@ import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.auth.Routes.Companion.json
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.session.Draft
-import com.okjudge.judge.ui.CaseKey
-import com.okjudge.judge.ui.HomeKey
-import com.okjudge.judge.ui.SettingsKey
-import com.okjudge.judge.ui.VerdictKey
-import com.okjudge.judge.ui.isAccountBound
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import com.okjudge.judge.core.feedback.DataExport
@@ -19,6 +14,7 @@ import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.session.VerdictFlow
 import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
 import java.util.concurrent.TimeUnit
@@ -158,40 +154,6 @@ class AppContainerWiringTest {
     }
 
     @Test
-    fun typedTextStaysForTheSamePersonAfterAnExpiry_andGoesForAnotherOrUnknownOne() = runBlocking {
-        val container = container()
-        container.settleDraftOwner("a")
-        container.drafts.save(Draft(argument = "A's side"))
-        container.account.onLeaving()
-        container.settleDraftOwner("a")
-        assertEquals("A's side", container.drafts.load()?.argument)
-        container.account.onLeaving()
-        container.settleDraftOwner("b")
-        assertNull(container.drafts.load())
-    }
-
-    @Test
-    fun typedTextIsDroppedWhenTheExpiredAccountWasNeverKnown() = runBlocking {
-        val container = container()
-        container.drafts.save(Draft(argument = "someone's side"))
-        container.account.onLeaving()
-        container.settleDraftOwner("a")
-        assertNull(container.drafts.load())
-    }
-
-    @Test
-    fun theAccountLeaving_tellsTheScreensBoundToIt() = runBlocking {
-        val container = container()
-        val heard = async(Dispatchers.Unconfined) { container.accountLeft.first() }
-        container.account.onLeaving()
-        assertEquals(Unit, heard.await())
-        assertTrue(isAccountBound(CaseKey("c1")))
-        assertTrue(isAccountBound(VerdictKey("v1")))
-        assertFalse(isAccountBound(HomeKey))
-        assertFalse(isAccountBound(SettingsKey))
-    }
-
-    @Test
     fun aVerdictForAnUnknownAccount_isNotSaved() = runBlocking {
         routes.always("POST /api/v1/clarify", json(200, Fixtures.verdicts["clarifyResponse"]!!.jsonObject["none"]!!.toString()))
         routes.always("POST /api/v1/verdict", json(200, Fixtures.sampleJson("win_a_self")))
@@ -215,13 +177,104 @@ class AppContainerWiringTest {
         assertNull(container.history.observe(id).first())
     }
 
+
+    private fun meJson(id: String) = json(
+        200,
+        """{"user":{"id":"$id","email":"$id@example.com","name":"Ada","image":null},
+           "entitlement":{"canUsePremium":false,"blockedReason":"premium_required","credits":0,"subscription":null,"resetsAt":null},
+           "hasPassword":true,"needsPassword":false}""",
+    )
+
+    private fun signIn(container: AppContainer, id: String) {
+        routes.on(Routes.VERIFY_CODE, Routes.grant("session-$id", "$id@example.com"))
+        routes.always(Routes.ME, meJson(id))
+        container.appScope.launch { container.account.verifyCode("$id@example.com", "123456") }
+        await { container.historyUser.value == id }
+    }
+
+    private fun expire(container: AppContainer) {
+        container.account.onSessionExpired()
+        settle(50)
+    }
+
     @Test
-    fun theDraftIsHeldUntilTheAccountIsKnown() = runBlocking {
-        val context: Context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences("draft_owner", Context.MODE_PRIVATE).edit().putString("owner", "a").commit()
+    fun anExpiredSession_putsTheDraftAside_andTheSamePersonGetsItBackOnAnEmptyForm() = runBlocking {
         val container = container()
-        assertTrue(container.draftHeld.value)
-        container.settleDraftOwner("a")
-        assertFalse(container.draftHeld.value)
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        val restored = async(Dispatchers.Unconfined) { container.formRestored.first() }
+        val cleared = async(Dispatchers.Unconfined) { container.formCleared.first() }
+        expire(container)
+        assertNull(container.drafts.load())
+        assertEquals(Unit, cleared.await())
+        signIn(container, "a")
+        assertEquals("A's side", container.drafts.load()?.argument)
+        assertEquals("A's side", restored.await().argument)
+    }
+
+    @Test
+    fun anotherPersonSigningInDropsThePutAsideDraft_forGood() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        expire(container)
+        signIn(container, "b")
+        assertNull(container.drafts.load())
+        container.account.onSessionExpired()
+        settle(50)
+        signIn(container, "a")
+        assertNull(container.drafts.load())
+    }
+
+    @Test
+    fun textTypedAfterTheExpiry_staysWithWhoeverTypedIt() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        expire(container)
+        container.drafts.save(Draft(argument = "typed since"))
+        signIn(container, "a")
+        assertEquals("typed since", container.drafts.load()?.argument)
+    }
+
+    @Test
+    fun aDraftWithNoKnownOwner_isNeverHandedToAnAccount() = runBlocking {
+        val container = container()
+        container.drafts.save(Draft(argument = "someone's side"))
+        container.account.onLeaving()
+        signIn(container, "a")
+        assertNull(container.drafts.load())
+    }
+
+    @Test
+    fun signingOut_dropsThePutAsideDraft() = runBlocking {
+        routes.on(Routes.SIGN_OUT, json(200, "{}"))
+        val container = container()
+        signIn(container, "a")
+        container.drafts.save(Draft(argument = "A's side"))
+        container.appScope.launch { container.account.signOut() }
+        await { container.historyUser.value == null }
+        signIn(container, "a")
+        assertNull(container.drafts.load())
+    }
+
+    @Test
+    fun everyExitBumpsTheAccountEpoch() = runBlocking {
+        val container = container()
+        val before = container.accountEpoch.value
+        container.account.onLeaving()
+        assertEquals(before + 1, container.accountEpoch.value)
+    }
+
+    @Test
+    fun aHeldVerdict_isKeptForTheAccountWhenItBecomesKnown() = runBlocking {
+        routes.always("POST /api/v1/clarify", json(200, Fixtures.verdicts["clarifyResponse"]!!.jsonObject["none"]!!.toString()))
+        routes.always("POST /api/v1/verdict", json(200, Fixtures.sampleJson("win_a_self")))
+        val container = container()
+        container.verdictFlow.startPremium("My friend Sam says a hot dog is a sandwich.", AppLang.EN, emptyList())
+        await { container.verdictFlow.state.value is VerdictFlow.State.Succeeded }
+        signIn(container, "a")
+        await { runBlocking { container.history.observeAll().first() }.isNotEmpty() }
+        assertEquals("a", container.history.observeAll().first().single().ownerUserId)
     }
 }

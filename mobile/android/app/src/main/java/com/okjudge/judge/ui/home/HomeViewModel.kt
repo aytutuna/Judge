@@ -212,8 +212,10 @@ class HomeViewModel(
     private val example: (AppLang, Double) -> Examples.Example? = { _, _ -> null },
     /** Where the draft lives past the form: a Back-exit ends the SavedStateHandle with the screen. */
     private val drafts: DraftStore? = null,
-    /** Fires when the user signs out or deletes the account: nothing typed stays for the next person. */
+    /** Fires when the form is emptied: the user signs out, deletes the account, or the session expires (the draft is kept aside). */
     accountEnded: Flow<Unit> = emptyFlow(),
+    /** A draft the same person left behind when the session expired, brought back once they are known again. */
+    restored: Flow<Draft> = emptyFlow(),
 ) : ViewModel() {
 
     val evidence = EvidenceController(viewModelScope, MAX_EVIDENCE_PER_SIDE, uploadEvidence)
@@ -242,6 +244,7 @@ class HomeViewModel(
                 saved[KEY_NAME] = null
             }
         }
+        viewModelScope.launch { restored.collect(::restore) }
         // Refused tokens would fail the same way on every retry.
         viewModelScope.launch {
             flow.lastError.collect { if ((it as? UiError.Api)?.code == "evidence_invalid") boxes.forEach { box -> box.invalidateTokens() } }
