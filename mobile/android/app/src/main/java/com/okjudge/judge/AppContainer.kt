@@ -188,12 +188,15 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             agreement.cancel()
             history.forgetAccounts()
             drafts.save(null)
+            caseNames.clear()
             accountEnded.tryEmit(Unit)
         }
         account.onDeleted = { lastSignIn.clear() }
         account.onLeaving = {
             analytics.dropHeld()
             parentConsent.clear()
+            dataExport.clear()
+            verdictFlow.cancel()
         }
         account.onSignedIn = { analytics.track("sign_in_completed") }
         appScope.launch { account.ageChecking.collect { if (!it) purchases.ageHoldEnded() } }

@@ -431,6 +431,9 @@ class VerdictFlow(
         acceptedId = null
         persist()
         _premiumStep.value = PremiumStep.None
+        _creating.value = false
+        _lastError.value = null
+        _blockedUntil.value = null
         _state.value = State.Idle
     }
 
