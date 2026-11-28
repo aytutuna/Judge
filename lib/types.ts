@@ -452,6 +452,8 @@ export type StoredVerdictResponse = {
   display?: { a: string | null; b: string | null; c?: string | null; d?: string | null; others: Record<string, string> } | null;
   /** The signed-in viewer's own "Fair verdict?" answer. Absent when signed out. */
   rating?: "up" | "down" | null;
+  /** Whether the signed-in viewer wrote the verdict or is a side of its case, so may rate it. */
+  canRate?: boolean;
   /** A one-sided verdict's added context, oldest first. The verdict of the
    * last judged one is the current ruling. */
   appeals?: VerdictAppealView[];

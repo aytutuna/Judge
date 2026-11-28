@@ -21,7 +21,7 @@ extension JudgeAPI {
         return url.appending(path: action)
     }
 
-    private func jsonRequest(_ url: URL, method: String, timeout: TimeInterval, body: [String: Any]?, idempotencyKey: String? = nil) throws -> URLRequest {
+    func jsonRequest(_ url: URL, method: String, timeout: TimeInterval, body: [String: Any]?, idempotencyKey: String? = nil) throws -> URLRequest {
         var request = makeRequest(url: url, method: method, timeout: timeout)
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -202,7 +202,7 @@ extension JudgeAPI {
         }
     }
 
-    private func caseAnswer(_ request: URLRequest) async throws -> CaseView {
+    func caseAnswer(_ request: URLRequest) async throws -> CaseView {
         let data = try await send(request)
         do {
             return try CaseDecoding.envelope(data)

@@ -192,7 +192,7 @@ fun RulingSummary(
                 }
                 LabelRow(result, parties, dots = true)
                 Text(
-                    result.headline.ifEmpty { VerdictDisplay.verdictLabel(result, parties, s) },
+                    VerdictDisplay.headline(result, parties, s),
                     style = JudgeType.ruling.copy(fontSize = 30.sp, lineHeight = (30 * 1.06).sp).cappedScale(),
                     modifier = Modifier.semantics { heading() },
                 )
@@ -250,7 +250,7 @@ fun VerdictDetails(
             TranslationLine(view)
             LabelRow(result, parties, dots = false)
             Text(
-                result.headline.ifEmpty { VerdictDisplay.verdictLabel(result, parties, s) },
+                VerdictDisplay.headline(result, parties, s),
                 style = JudgeType.ruling.copy(fontSize = 24.sp, lineHeight = (24 * 1.1).sp).cappedScale(),
                 modifier = Modifier.semantics { heading() },
             )
