@@ -77,6 +77,8 @@ data class HomeUiState(
     val exampleText: String? = null,
     /** Sides C and D, once added under the second card. */
     val more: List<ExtraSide> = emptyList(),
+    /** An earlier account's draft is kept out of sight until this account is known. */
+    val held: Boolean = false,
 ) {
     val casesOn: Boolean get() = features.cases
     val shownName: String get() = typedName ?: suggestedName ?: ""
@@ -106,7 +108,7 @@ data class HomeUiState(
     val outOfUnits: Boolean get() = signedIn && entitlement != null && Tiers.remaining(entitlement) == null
 
     /** A request is being prepared: the form holds still. */
-    val holding: Boolean get() = checking || creating
+    val holding: Boolean get() = checking || creating || held
 
     /** Nothing typed, attached or opened: Home has nothing to clear. */
     val blank: Boolean get() = argument.isEmpty() && otherSide.isEmpty() && allEvidence.all { it.items.isEmpty() } && !theirsOpen && more.isEmpty()
@@ -347,7 +349,7 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState> = combine(typed, hiddenNow) { s, hide ->
         if (!hide) s else s.copy(
             argument = "", otherSide = "", otherName = "", theirsOpen = false, exampleText = null, more = emptyList(),
-            typedName = null, evidence = HomeUiState().evidence, otherEvidence = HomeUiState().otherEvidence,
+            typedName = null, held = true, evidence = HomeUiState().evidence, otherEvidence = HomeUiState().otherEvidence,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, typed.value)
 

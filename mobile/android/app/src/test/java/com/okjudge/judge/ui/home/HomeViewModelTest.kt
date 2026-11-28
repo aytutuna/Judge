@@ -196,8 +196,11 @@ class HomeViewModelTest {
         assertEquals("", vm.state.value.argument)
         assertEquals("", vm.state.value.otherSide)
         assertFalse(vm.state.value.theirsOpen)
+        assertTrue("inputs and Send are off", vm.state.value.holding)
+        assertFalse(vm.state.value.canSubmit)
         assertEquals(argument, store.load()?.argument)
         held.value = false
+        assertFalse(vm.state.value.holding)
         assertEquals(argument, vm.state.value.argument)
         assertEquals("Their account of it.", vm.state.value.otherSide)
     }
