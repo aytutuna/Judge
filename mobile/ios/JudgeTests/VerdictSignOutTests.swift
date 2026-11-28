@@ -68,6 +68,7 @@ final class VerdictSignOutTests: XCTestCase {
         let container = HistoryContainer.inMemory()
         _ = try routes(poll: "ready")
         let app = try PremiumFixtures.app(container: container)
+        try app.history.setAccount("usr_alex001")
         let id = try await verdictOnScreen(app)
 
         app.account.sessionExpired()
@@ -81,7 +82,7 @@ final class VerdictSignOutTests: XCTestCase {
     func testAVerdictBeforeTheAccountIsKnownIsShownButNotSaved() async throws {
         let container = HistoryContainer.inMemory()
         _ = try routes(poll: "ready")
-        let app = try PremiumFixtures.app(container: container, named: false)
+        let app = try PremiumFixtures.app(container: container)
         XCTAssertNil(app.history.account)
         let id = try await verdictOnScreen(app)
         XCTAssertNotNil(app.home.session(id))
