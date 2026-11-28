@@ -98,7 +98,7 @@ async function grantFromInvoice(invoiceId: string, source: string): Promise<Stri
     return { kind: "unmatched" };
   }
   const customerId = idOf(sub.customer);
-  if (customerId) await saveCustomer(userId, customerId);
+  if (customerId) await saveCustomer(userId, customerId, inv.livemode !== false);
   const r = await applyStoreEvent({
     type: "subscription_active",
     eventId: invoiceId,
@@ -127,7 +127,7 @@ async function onCheckoutCompleted(sessionId: string): Promise<StripeOutcome> {
     return { kind: "unmatched" };
   }
   const customerId = idOf(s.customer);
-  if (customerId) await saveCustomer(known, customerId);
+  if (customerId) await saveCustomer(known, customerId, s.livemode !== false);
 
   const product = STORE_PRODUCTS[productId];
   if (s.mode === "payment" && product.kind === "credits") {

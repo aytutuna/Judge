@@ -118,9 +118,11 @@ const SCHEMA = [
   // Web payments (lib/stripe-billing.ts): the buyer's Stripe customer, and the
   // webhook events already handled.
   `CREATE TABLE IF NOT EXISTS stripe_customers (
-    user_id      TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL,
+    livemode     INTEGER NOT NULL,
     customer_id  TEXT NOT NULL UNIQUE,
-    created_at   TEXT NOT NULL
+    created_at   TEXT NOT NULL,
+    PRIMARY KEY (user_id, livemode)
   )`,
   `CREATE TABLE IF NOT EXISTS stripe_events (
     event_id    TEXT PRIMARY KEY,

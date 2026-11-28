@@ -34,7 +34,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const sec = (ms: number) => Math.floor(ms / 1000);
 
 beforeEach(() => {
-  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_dummy");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", SECRET);
   vi.stubEnv("ALLOW_SANDBOX_PURCHASES", "1");
   vi.stubEnv("STRIPE_TEST_GRANTS", "1");
@@ -66,8 +66,9 @@ function fakeStripe(objects: Record<string, unknown> = {}) {
     const method = init?.method ?? "GET";
     const form = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
     calls.push({ method, path: url.pathname, query: url.searchParams, form, headers: new Headers(init?.headers) });
-    const found = objects[`${method} ${url.pathname}`];
-    if (found instanceof Response) return found;
+    let found = objects[`${method} ${url.pathname}`];
+    if (typeof found === "function") found = (found as (c: (typeof calls)[number]) => unknown)(calls.at(-1)!);
+    if (found instanceof Response) return found.clone();
     if (found === undefined) {
       return new Response(JSON.stringify({ error: { code: "resource_missing", message: "No such thing" } }), { status: 404 });
     }
@@ -225,6 +226,7 @@ describe("switched off", () => {
 
   it("a test key without STRIPE_TEST_GRANTS=1 is off: no webCheckout, checkout and webhook refused", async () => {
     vi.stubEnv("STRIPE_TEST_GRANTS", "");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy");
     const stripe = fakeStripe();
     const { token } = await newUser();
     const co = await checkout(new Request("http://localhost:3600/api/v1/billing/checkout", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: '{"product":"pack_1"}' }));
@@ -491,7 +493,10 @@ describe("checkout and portal routes", () => {
       }),
     );
 
-  const prices = (id = "price_x") => ({ "GET /v1/prices": { data: [{ id }] } });
+  const prices = (id = "price_x") => ({
+    "GET /v1/prices": { data: [{ id }] },
+    "POST /v1/customers": () => ({ id: `cus_new_${uid()}` }),
+  });
 
   it("needs a signed-in account and a known product", async () => {
     fakeStripe(prices());
@@ -517,13 +522,50 @@ describe("checkout and portal routes", () => {
     expect(session.form.get("client_reference_id")).toBe(user.id);
     expect(session.form.get("metadata[product_id]")).toBe("pack_10");
     expect(session.form.get("payment_intent_data[metadata][user_id]")).toBe(user.id);
-    expect(session.form.get("customer_creation")).toBe("always");
+    expect(session.form.get("customer")).toMatch(/^cus_new_/);
+    expect(session.form.get("customer_email")).toBeNull();
+    expect(session.form.get("customer_creation")).toBeNull();
     expect(session.form.get("automatic_tax[enabled]")).toBeNull();
-    expect(session.headers.get("authorization")).toBe("Bearer sk_test_dummy");
+    expect(session.headers.get("authorization")).toBe("Bearer sk_live_dummy");
     const monthly = stripe.calls.filter((c) => c.path === "/v1/checkout/sessions")[1];
     expect(monthly.form.get("mode")).toBe("subscription");
     expect(monthly.form.get("subscription_data[metadata][product_id]")).toBe("monthly");
-    expect(monthly.form.get("customer_creation")).toBeNull();
+    expect(monthly.form.get("customer")).toBe(session.form.get("customer"));
+    // One customer made for the three checkouts.
+    expect(stripe.calls.filter((c) => c.path === "/v1/customers")).toHaveLength(1);
+  });
+
+  it("a stored customer Stripe no longer knows is dropped and made again, once", async () => {
+    const { token, user } = await newUser();
+    const stripe = fakeStripe({
+      ...prices(),
+      "POST /v1/checkout/sessions": (c: { form: URLSearchParams }) =>
+        c.form.get("customer") === "cus_gone"
+          ? new Response(JSON.stringify({ error: { code: "resource_missing", message: "No such customer" } }), { status: 400 })
+          : { url: "https://checkout.stripe.test/c/3" },
+    });
+    const { saveCustomer } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_gone", true);
+    const res = await checkoutReq(token, { product: "pack_1" });
+    expect(await res.json()).toEqual({ url: "https://checkout.stripe.test/c/3" });
+    expect(stripe.calls.filter((c) => c.path === "/v1/checkout/sessions")).toHaveLength(2);
+    const rows = await query("SELECT customer_id FROM stripe_customers WHERE user_id = ?", [user.id]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].customer_id).toMatch(/^cus_new_/);
+  });
+
+  it("keeps one customer per account and mode", async () => {
+    const { user } = await newUser();
+    const { saveCustomer, customerIdOf } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_test_1", false);
+    await saveCustomer(user.id, "cus_live_1", true);
+    expect(await customerIdOf(user.id, false)).toBe("cus_test_1");
+    expect(await customerIdOf(user.id, true)).toBe("cus_live_1");
+    // The default follows the key.
+    expect(await customerIdOf(user.id)).toBe("cus_live_1");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy");
+    expect(await customerIdOf(user.id)).toBe("cus_test_1");
+    expect(await query("SELECT livemode FROM stripe_customers WHERE user_id = ? ORDER BY livemode", [user.id])).toEqual([{ livemode: 0 }, { livemode: 1 }]);
   });
 
   it("turns automatic tax on only with STRIPE_TAX_ENABLED=1", async () => {
