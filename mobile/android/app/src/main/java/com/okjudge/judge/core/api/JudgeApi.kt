@@ -323,6 +323,64 @@ class JudgeApi(
         return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
     }
 
+    // --- An invite link: the other side's answer (lib/cases/http.ts, respond*) -----------
+
+    private fun respondUrl(token: String, action: String? = null): HttpUrl =
+        base.newBuilder().addPathSegments("api/v1/respond").addPathSegment(token).apply { action?.let { addPathSegment(it) } }.build()
+
+    /** GET /api/v1/respond/{token}: what the invite shows. Signed out or in, it takes no seat. */
+    suspend fun respondView(token: String): ApiResult<CaseView> {
+        val req = request(respondUrl(token)).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(CaseResponse.serializer(), text).case }
+    }
+
+    /** POST /api/v1/respond/{token}/open: the signed-in person takes the next open side. */
+    suspend fun respondOpen(token: String): ApiResult<CaseView> {
+        val req = request(respondUrl(token, "open")).post(EMPTY).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(CaseResponse.serializer(), text).case }
+    }
+
+    /** POST /api/v1/respond/{token}: their side. [body] is the exact JSON [idempotencyKey] belongs to. */
+    suspend fun respondSubmit(token: String, body: String, idempotencyKey: String): ApiResult<CaseWithNames> {
+        val req = request(respondUrl(token))
+            .header("Idempotency-Key", idempotencyKey)
+            .post(body.toRequestBody(JSON))
+            .build()
+        return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
+    }
+
+    /** POST /api/v1/respond/{token}/typing: a heartbeat the owner sees as "typing". */
+    suspend fun respondTyping(token: String): ApiResult<Unit> {
+        val req = request(respondUrl(token, "typing")).post(EMPTY).build()
+        return execute(accountClient, req) { _, _ -> }
+    }
+
+    /** POST /api/v1/respond/{token}/evidence: screenshots for their side. */
+    suspend fun uploadRespondEvidence(token: String, images: List<PreparedImage>): ApiResult<EvidenceUploadResponse> {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+        images.forEachIndexed { i, img ->
+            form.addFormDataPart("image", "image-${i + 1}.${img.extension}", img.bytes.toRequestBody(img.mimeType.toMediaType()))
+        }
+        val req = request(respondUrl(token, "evidence")).post(form.build()).build()
+        return execute(evidenceClient, req) { _, text -> WireJson.json.decodeFromString(EvidenceUploadResponse.serializer(), text) }
+    }
+
+    /** POST /api/v1/respond/{token}/appeals: added context from the answering side. */
+    suspend fun respondAppeal(token: String, body: String, idempotencyKey: String): ApiResult<CaseWithNames> {
+        val req = request(respondUrl(token, "appeals"))
+            .header("Idempotency-Key", idempotencyKey)
+            .post(body.toRequestBody(JSON))
+            .build()
+        return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
+    }
+
+    /** POST /api/v1/respond/{token}/removal: the answering side is blanked. */
+    suspend fun respondRemoval(token: String): ApiResult<CaseRemovalResponse> {
+        val body = buildJsonObject { put("confirm", "remove") }.toString()
+        val req = request(respondUrl(token, "removal")).post(body.toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(CaseRemovalResponse.serializer(), text) }
+    }
+
     /** GET /api/v1/me/history: the account's verdicts and cases, newest first, a page at a time. */
     suspend fun history(limit: Int = 20, cursor: String? = null): ApiResult<HistoryPage> {
         val url = url("api", "v1", "me", "history").newBuilder()
