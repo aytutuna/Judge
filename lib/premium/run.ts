@@ -499,7 +499,7 @@ export function premiumLogLine(
     `calls=${usage.calls}`,
     `in=${usage.input}`,
     `out=${usage.output}`,
-    `total=${usage.input + usage.output}`,
+    `total=${usage.input + usage.output + usage.cacheRead + usage.cacheWrite}`,
     `searches=${usage.searches}`,
     `cache_read=${usage.cacheRead}`,
     `cache_write=${usage.cacheWrite}`,

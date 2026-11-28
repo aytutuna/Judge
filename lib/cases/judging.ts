@@ -220,7 +220,7 @@ export function casesUsageLine(caseId: string, step: string, usage: UsageTotals,
     `out=${usage.output}`,
     `cache_read=${usage.cacheRead}`,
     `cache_write=${usage.cacheWrite}`,
-    `total=${usage.input + usage.output}`,
+    `total=${usage.input + usage.output + usage.cacheRead + usage.cacheWrite}`,
     `models=${byModel || "-"}`,
   ].join(" ");
 }

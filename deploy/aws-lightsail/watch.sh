@@ -420,13 +420,15 @@ heartbeat() {
     / tokens in=[0-9]+ out=[0-9]+/ {
       match($0, / in=[0-9]+/); tin += substr($0, RSTART + 4, RLENGTH - 4)
       match($0, / out=[0-9]+/); tout += substr($0, RSTART + 5, RLENGTH - 5)
+      if (match($0, / cache_read=[0-9]+/)) { cr = substr($0, RSTART + 12, RLENGTH - 12); tin += cr; cread += cr }
+      if (match($0, / cache_write=[0-9]+/)) { cw = substr($0, RSTART + 13, RLENGTH - 13); tin += cw; cwrite += cw }
     }
     /Scheduled restart job/ { restarts++ }
     /^\[signal:/ { signals++ }
     /^\[alert:/ { alerts++ }
     END {
       printf "Verdicts judged: %d (%d failed)\n", judged, failed
-      printf "Tokens: %d in, %d out\n", tin, tout
+      printf "Tokens: %d in (%d read from cache, %d written to cache), %d out\n", tin, cread, cwrite, tout
       printf "Restarts after a crash: %d\n", restarts
       printf "Signal lines: %d, alert lines: %d\n", signals, alerts
     }')
