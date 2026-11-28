@@ -127,6 +127,8 @@ final class HomeModel {
     /// The account an expired session left the form and pending request
     /// to (.some(nil): never named).
     private static let stashKey = "formStash"
+    /// The running verdict came back from a stash: what is typed now is not its form.
+    @ObservationIgnored private var resumedFromStash = false
 
     /// The text was dropped for another account: the saved drafts must be
     /// blanked before anything is restored from them.
@@ -855,7 +857,11 @@ final class HomeModel {
         isJudging = false
         guard let id = arrivedID else { return }
         arrivedID = nil
-        clearForm()
+        if resumedFromStash {
+            resumedFromStash = false
+        } else {
+            clearForm()
+        }
         homeVenue = Venues.pickNew()
         path.append(.verdict(id: id))
     }
@@ -863,6 +869,7 @@ final class HomeModel {
     /// Close button on the judging cover. The server may still finish and
     /// save the verdict; that is accepted.
     func cancel() {
+        resumedFromStash = false
         request?.cancel()
         request = nil
         isCheckingQuestions = false
@@ -900,8 +907,9 @@ final class HomeModel {
     /// shown stays up for whoever comes next. Expired, the form and the
     /// pending request are set aside for the same account to get back.
     func accountLeft(byUser: Bool, id: String? = nil, now: Date = .now) {
-        // A stash with an owner is not replaced by one nobody can claim.
-        if !byUser, id == nil, let defaults, loadStash(now: now)?.owner != nil { return }
+        // A stash with an owner is not replaced by one nobody can claim; the
+        // unnamed form just goes.
+        let keepsStash = !byUser && id == nil && loadStash(now: now)?.owner != nil
         cancel()
         unblock?.cancel()
         unblock = nil
@@ -912,7 +920,7 @@ final class HomeModel {
         path.removeAll { if case .verdict = $0 { return true } else { return false } }
         if byUser {
             defaults?.removeObject(forKey: Self.stashKey)
-        } else if let defaults, !isBlank || defaults.data(forKey: Self.savedKey) != nil {
+        } else if !keepsStash, let defaults, !isBlank || defaults.data(forKey: Self.savedKey) != nil {
             let stash = Stash(
                 owner: id, argument: argument, otherSide: otherSide, otherName: otherName, caseName: caseName,
                 theirsOpen: theirsOpen, more: more, request: defaults.data(forKey: Self.savedKey), at: now
@@ -971,6 +979,7 @@ final class HomeModel {
         let api = app.api
         let history = app.history
         isJudging = true
+        resumedFromStash = true
         request = Task { [weak self] in
             await self?.judge(.resume(VerdictAccepted(id: id, nameMap: [], replayed: true), idempotencyKey: saved.key), requestKey: key, api: api, history: history)
         }

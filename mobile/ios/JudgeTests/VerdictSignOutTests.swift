@@ -304,7 +304,7 @@ final class VerdictSignOutTests: XCTestCase {
         home.accountLeft(byUser: false, id: "usr_a")
         home.argument = "typed after"
         home.accountLeft(byUser: false, id: nil)
-        XCTAssertEqual(home.argument, "typed after", "left where it is")
+        XCTAssertEqual(home.argument, "", "an unknown person's text does not stay for the next one")
         home.argument = ""
         home.accountKnown("usr_a")
         XCTAssertEqual(home.argument, "A's text")
@@ -361,6 +361,35 @@ final class VerdictSignOutTests: XCTestCase {
         try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
         XCTAssertEqual(router.count("POST", Self.verdictPath), 1, "no second post, so no second charge")
         XCTAssertEqual(router.count("POST", Self.clarifyPath), 1)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAVerdictResumedFromTheStashKeepsWhatIsTypedNow() async throws {
+        let container = HistoryContainer.inMemory()
+        let router = try routes(poll: "judging")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
+        app.account.sessionExpired()
+        app.home.argument = "typed after the expiry"
+
+        router.on("GET", Self.pollPath, try poll("ready"))
+        app.account.onUserKnown?("usr_a")
+        try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
+        app.home.judgingFinished()
+        XCTAssertEqual(app.home.argument, "typed after the expiry")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAFormSubmittedNormallyStillClearsWhenItFinishes() async throws {
+        let container = HistoryContainer.inMemory()
+        _ = try routes(poll: "ready")
+        let app = try PremiumFixtures.app(container: container)
+        _ = try await verdictOnScreen(app)
+        XCTAssertEqual(app.home.argument, "")
         withExtendedLifetime(container) {}
     }
 
