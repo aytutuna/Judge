@@ -14,7 +14,7 @@ import {
 } from "./entitlements";
 import { STORE_PRODUCTS } from "./pricing";
 import { signal } from "./signals";
-import { hasOtherWebPlan, saveCustomer, userOfCustomer } from "./stripe-billing";
+import { claimPlan, otherActivePlans, releasePlan, saveCustomer, userOfCustomer } from "./stripe-billing";
 import { StripeError, stripeRequest, stripeTestGrants, type Param } from "./stripe";
 
 type Raw = Record<string, unknown>;
@@ -27,7 +27,9 @@ export type StripeOutcome =
   | { kind: "ignored"; reason: string }
   | { kind: "applied"; applied: boolean; action: string }
   /** A paid event for no account we know: the route answers 503 so Stripe retries. */
-  | { kind: "unmatched" };
+  | { kind: "unmatched" }
+  /** Another call holds the account's plan claim: answer 503, Stripe retries. */
+  | { kind: "retry" };
 
 const ignored = (reason: string): StripeOutcome => ({ kind: "ignored", reason });
 const done = (action: string, r: GrantResult): StripeOutcome => ({ kind: "applied", applied: r.applied, action });
@@ -46,6 +48,32 @@ async function accountOf(metadata: unknown, customer: unknown): Promise<{ id: st
   const customerId = idOf(customer);
   const candidates = [fromMeta, customerId ? await userOfCustomer(customerId) : null].filter((x): x is string => x !== null);
   return { id: candidates.length ? await findExistingUserId(candidates) : null, named: candidates.length > 0 };
+}
+
+/** Refunds what an invoice collected; an invoice already refunded is fine. */
+async function refundInvoice(invoiceId: string): Promise<void> {
+  const payments = await get("/v1/invoice_payments", { invoice: invoiceId, limit: 1 });
+  const first = Array.isArray(payments.data) ? payments.data[0] : null;
+  const payment = isObject(first) && isObject(first.payment) ? first.payment : null;
+  const intent = payment ? idOf(payment.payment_intent) : null;
+  if (!intent) return;
+  await stripeRequest("POST", "/v1/refunds", { payment_intent: intent }, { idempotencyKey: `refund-${invoiceId}` }).catch((e: unknown) => {
+    if (!(e instanceof StripeError && e.code === "charge_already_refunded")) throw e;
+  });
+}
+
+/** Whether another plan of the account really is running: a store plan as
+ * the ledger has it, a web plan only if Stripe agrees. */
+async function runsElsewhere(userId: string, subId: string): Promise<boolean> {
+  for (const plan of await otherActivePlans(userId, subId)) {
+    if (plan.source !== "web") return true;
+    const other = await get(`/v1/subscriptions/${encodeURIComponent(plan.id)}`).catch((e: unknown) => {
+      if (e instanceof StripeError && e.code === "resource_missing") return null;
+      throw e;
+    });
+    if (other && other.status !== "canceled" && other.status !== "incomplete_expired") return true;
+  }
+  return false;
 }
 
 const cancelSubscription = (subId: string) =>
@@ -105,7 +133,8 @@ async function grantFromInvoice(invoiceId: string, source: string): Promise<Stri
   const userId = account.id;
   if (!userId) {
     if (account.named) {
-      // Our own checkout named an account that no longer exists: stop billing it.
+      // Our own checkout named an account that no longer exists: stop billing it and give the money back.
+      await refundInvoice(invoiceId);
       await cancelSubscription(subId);
       signal("purchase_unmatched", `source=${source} product=${productId} store=stripe account=gone sub=${subId}`);
       return ignored("account_gone");
@@ -113,36 +142,34 @@ async function grantFromInvoice(invoiceId: string, source: string): Promise<Stri
     signal("purchase_unmatched", `source=${source} product=${productId} store=stripe`);
     return { kind: "unmatched" };
   }
-  if (await hasOtherWebPlan(userId, subId)) {
-    // A second web plan for an account that has one: refund it and cancel it.
-    const payments = await get("/v1/invoice_payments", { invoice: invoiceId, limit: 1 });
-    const first = Array.isArray(payments.data) ? payments.data[0] : null;
-    const payment = isObject(first) && isObject(first.payment) ? first.payment : null;
-    const intent = payment ? idOf(payment.payment_intent) : null;
-    if (intent) {
-      await stripeRequest("POST", "/v1/refunds", { payment_intent: intent }, { idempotencyKey: `dup-plan-${invoiceId}` }).catch((e: unknown) => {
-        if (!(e instanceof StripeError && e.code === "charge_already_refunded")) throw e;
-      });
+  // One invoice at a time per account, so two paid at once cannot both pass the check below.
+  if (!(await claimPlan(userId, subId))) return { kind: "retry" };
+  try {
+    if (await runsElsewhere(userId, subId)) {
+      // A second plan for an account that has one: refund it and cancel it.
+      await refundInvoice(invoiceId);
+      await cancelSubscription(subId);
+      signal("purchase_unmatched", `source=${source} product=${productId} store=stripe duplicate_plan sub=${subId}`);
+      return ignored("duplicate_plan");
     }
-    await cancelSubscription(subId);
-    signal("purchase_unmatched", `source=${source} product=${productId} store=stripe duplicate_plan sub=${subId}`);
-    return ignored("duplicate_plan");
+    const customerId = idOf(sub.customer);
+    if (customerId) await saveCustomer(userId, customerId, inv.livemode !== false);
+    const r = await applyStoreEvent({
+      type: "subscription_active",
+      eventId: invoiceId,
+      source: "web",
+      userId,
+      productId,
+      originalTransactionId: subId,
+      periodStart: start,
+      periodEnd: end,
+      willRenew: renews(sub),
+      ...sandboxFlag(inv),
+    });
+    return done("subscription_active", r);
+  } finally {
+    await releasePlan(userId, subId);
   }
-  const customerId = idOf(sub.customer);
-  if (customerId) await saveCustomer(userId, customerId, inv.livemode !== false);
-  const r = await applyStoreEvent({
-    type: "subscription_active",
-    eventId: invoiceId,
-    source: "web",
-    userId,
-    productId,
-    originalTransactionId: subId,
-    periodStart: start,
-    periodEnd: end,
-    willRenew: renews(sub),
-    ...sandboxFlag(inv),
-  });
-  return done("subscription_active", r);
 }
 
 async function onCheckoutCompleted(sessionId: string): Promise<StripeOutcome> {
@@ -242,7 +269,12 @@ async function onChargeRefunded(eventId: string, chargeId: string, why: "refunde
   if (!subId) return ignored("not_ours");
   const sub = await get(`/v1/subscriptions/${encodeURIComponent(subId)}`);
   if (productOf(sub.metadata) === null) return ignored("unknown_product");
-  if (idOf(sub.latest_invoice) !== invoiceId) return ignored("earlier_invoice");
+  if (why === "dispute_lost") {
+    // Whichever invoice was disputed, the plan stops now so it cannot renew or be granted again.
+    await cancelSubscription(subId);
+  } else if (idOf(sub.latest_invoice) !== invoiceId) {
+    return ignored("earlier_invoice");
+  }
   const r = await refundPurchase({ source: "web", externalId: eventId, transactionId: subId, ...sandboxFlag(charge) });
   return done("refund", r);
 }

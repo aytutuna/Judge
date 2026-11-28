@@ -413,6 +413,27 @@ describe("delayed payments and disputes", () => {
   });
 });
 
+describe("lost dispute on a plan", () => {
+  it("cancels the subscription and ends access even when an earlier invoice was disputed", async () => {
+    const { user } = await newUser();
+    const p = plan(user.id);
+    const charge = { id: `ch_${uid()}`, livemode: true, refunded: false, payment_intent: { id: `pi_${uid()}`, metadata: {} } };
+    const dispute = { id: `dp_${uid()}`, status: "lost", charge: charge.id };
+    const stripe = fakeStripe({
+      ...p.objects,
+      [`GET /v1/charges/${charge.id}`]: charge,
+      [`GET /v1/disputes/${dispute.id}`]: dispute,
+      "GET /v1/invoice_payments": { data: [{ invoice: "in_earlier" }] },
+      "GET /v1/invoices/in_earlier": { ...(p.objects[`GET /v1/invoices/${p.invoiceId}`] as Record<string, unknown>), id: "in_earlier" },
+      [`DELETE /v1/subscriptions/${p.subId}`]: { id: p.subId },
+    });
+    await send(evt("invoice.paid", p.invoiceId));
+    expect((await send(evt("charge.dispute.closed", dispute.id))).json).toMatchObject({ applied: true, action: "refund" });
+    expect(stripe.calls.some((c) => c.method === "DELETE" && c.path === `/v1/subscriptions/${p.subId}`)).toBe(true);
+    expect((await ent.getEntitlement(user.id)).subscription).toBeNull();
+  });
+});
+
 describe("monthly plan", () => {
   it("invoice.paid starts the plan, and the checkout event for the same invoice adds nothing", async () => {
     const { user } = await newUser();
@@ -482,11 +503,78 @@ describe("monthly plan", () => {
   it("a first payment or a renewal for an account that is gone cancels the plan in Stripe and alerts", async () => {
     for (const reason of ["subscription_create", "subscription_cycle"]) {
       const p = plan("gone-user", { invoice: { billing_reason: reason } });
-      const stripe = fakeStripe({ ...p.objects, [`DELETE /v1/subscriptions/${p.subId}`]: { id: p.subId, status: "canceled" } });
+      const stripe = fakeStripe({
+        ...p.objects,
+        "GET /v1/invoice_payments": { data: [{ payment: { payment_intent: "pi_gone" } }] },
+        "POST /v1/refunds": { id: "re_gone" },
+        [`DELETE /v1/subscriptions/${p.subId}`]: { id: p.subId, status: "canceled" },
+      });
       expect((await send(evt("invoice.paid", p.invoiceId))).json, reason).toMatchObject({ ignored: true, reason: "account_gone" });
+      expect(stripe.calls.find((c) => c.path === "/v1/refunds")?.form.get("payment_intent"), reason).toBe("pi_gone");
       expect(stripe.calls.some((c) => c.method === "DELETE" && c.path === `/v1/subscriptions/${p.subId}`), reason).toBe(true);
     }
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("account=gone"));
+  });
+
+  it("an active store plan counts as the first plan too", async () => {
+    const { user } = await newUser();
+    await ent.grantSubscription({
+      userId: user.id, source: "play_store", externalId: `e-${uid()}`, originalTransactionId: `o-${uid()}`, productId: "monthly",
+      periodStart: new Date(Date.now() - DAY).toISOString(), periodEnd: new Date(Date.now() + 29 * DAY).toISOString(), willRenew: true,
+    });
+    const web = plan(user.id);
+    fakeStripe({
+      ...web.objects,
+      "GET /v1/invoice_payments": { data: [{ payment: { payment_intent: "pi_store_dup" } }] },
+      "POST /v1/refunds": { id: "re_2" },
+      [`DELETE /v1/subscriptions/${web.subId}`]: { id: web.subId },
+    });
+    expect((await send(evt("invoice.paid", web.invoiceId))).json).toMatchObject({ ignored: true, reason: "duplicate_plan" });
+  });
+
+  it("a first plan Stripe has already cancelled does not count", async () => {
+    const { user } = await newUser();
+    const first = plan(user.id);
+    fakeStripe(first.objects);
+    await send(evt("invoice.paid", first.invoiceId));
+    // The webhook that ends the first plan has not come yet, but Stripe says it is cancelled.
+    Object.assign(first.objects[`GET /v1/subscriptions/${first.subId}`] as Record<string, unknown>, { status: "canceled" });
+    const second = plan(user.id);
+    fakeStripe({ ...first.objects, ...second.objects });
+    expect((await send(evt("invoice.paid", second.invoiceId))).json).toMatchObject({ applied: true });
+  });
+
+  it("while another call holds the account's plan claim, the invoice waits for a retry", async () => {
+    const { user } = await newUser();
+    const { claimPlan, releasePlan } = await import("../lib/stripe-billing");
+    const p = plan(user.id);
+    fakeStripe(p.objects);
+    expect(await claimPlan(user.id, "sub_other")).toBe(true);
+    expect(await claimPlan(user.id, p.subId)).toBe(false);
+    expect((await send(evt("invoice.paid", p.invoiceId))).status).toBe(503);
+    expect((await ent.getEntitlement(user.id)).subscription).toBeNull();
+    // A crashed call's claim, older than two minutes, is taken over.
+    await query("UPDATE stripe_plan_claims SET created_at = ? WHERE user_id = ?", [new Date(Date.now() - 3 * 60_000).toISOString(), user.id]);
+    expect((await send(evt("invoice.paid", p.invoiceId))).json).toMatchObject({ applied: true });
+    await releasePlan(user.id, "sub_other");
+    expect(await query("SELECT * FROM stripe_plan_claims WHERE user_id = ?", [user.id])).toHaveLength(0);
+  });
+
+  it("two invoices for one account paid together leave one active plan", async () => {
+    const { user } = await newUser();
+    const a = plan(user.id);
+    const b = plan(user.id);
+    fakeStripe({
+      ...a.objects,
+      ...b.objects,
+      "GET /v1/invoice_payments": { data: [{ payment: { payment_intent: "pi_race" } }] },
+      "POST /v1/refunds": { id: "re_3" },
+      [`DELETE /v1/subscriptions/${a.subId}`]: { id: a.subId },
+      [`DELETE /v1/subscriptions/${b.subId}`]: { id: b.subId },
+    });
+    await Promise.all([send(evt("invoice.paid", a.invoiceId)), send(evt("invoice.paid", b.invoiceId))]);
+    expect(await query("SELECT count(*) AS n FROM subscriptions WHERE user_id = ? AND status = 'active'", [user.id])).toEqual([{ n: 1 }]);
+    expect(await query("SELECT * FROM stripe_plan_claims WHERE user_id = ?", [user.id])).toHaveLength(0);
   });
 
   it("a late invoice.paid for a deleted plan does not reopen it", async () => {
@@ -504,6 +592,7 @@ describe("monthly plan", () => {
     await send(evt("invoice.paid", first.invoiceId));
     const second = plan(user.id);
     const stripe = fakeStripe({
+      ...first.objects,
       ...second.objects,
       "GET /v1/invoice_payments": { data: [{ payment: { type: "payment_intent", payment_intent: "pi_dup" } }] },
       "POST /v1/refunds": { id: "re_1" },

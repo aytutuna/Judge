@@ -74,15 +74,38 @@ export async function saveCustomer(userId: string, customerId: string, live: boo
   ]);
 }
 
-/** True when the account already holds a different active web plan. */
-export async function hasOtherWebPlan(userId: string, subId: string): Promise<boolean> {
+/** The account's other plans the ledger shows as running, with their ids. */
+export async function otherActivePlans(userId: string, subId: string): Promise<{ source: string; id: string }[]> {
   await ensureEntitlementTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT 1 FROM subscriptions WHERE user_id = ? AND source = 'web' AND status = 'active'
-            AND period_end > ? AND original_transaction_id <> ?`,
+    sql: `SELECT source, original_transaction_id FROM subscriptions
+          WHERE user_id = ? AND status = 'active' AND period_end > ? AND original_transaction_id <> ?`,
     args: [userId, new Date().toISOString(), subId],
   });
-  return rs.rows.length > 0;
+  return rs.rows.map((r) => ({ source: String(r.source), id: String(r.original_transaction_id) }));
+}
+
+const CLAIM_MS = 2 * 60_000;
+
+/** Takes the account's plan claim for one webhook call. False when another
+ * call holds it; a claim older than two minutes belongs to a crashed call
+ * and is taken over. */
+export async function claimPlan(userId: string, subId: string): Promise<boolean> {
+  await ensureEntitlementTables();
+  const now = new Date();
+  const [rs] = await entitlementWriteBatch([
+    {
+      sql: `INSERT INTO stripe_plan_claims (user_id, sub_id, created_at) VALUES (?, ?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET sub_id = excluded.sub_id, created_at = excluded.created_at
+            WHERE stripe_plan_claims.created_at < ?`,
+      args: [userId, subId, now.toISOString(), new Date(now.getTime() - CLAIM_MS).toISOString()],
+    },
+  ]);
+  return rs.rowsAffected === 1;
+}
+
+export async function releasePlan(userId: string, subId: string): Promise<void> {
+  await entitlementWriteBatch([{ sql: "DELETE FROM stripe_plan_claims WHERE user_id = ? AND sub_id = ?", args: [userId, subId] }]);
 }
 
 export async function eventHandled(eventId: string): Promise<boolean> {

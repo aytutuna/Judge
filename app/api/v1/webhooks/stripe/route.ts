@@ -94,6 +94,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     }
     const outcome = await handleStripeEvent(event);
     if (outcome.kind === "unmatched") return fail("unavailable", "No account matches this payment yet.", 503);
+    if (outcome.kind === "retry") return fail("unavailable", "Another payment for this account is being applied.", 503);
     await markEventHandled(e.id);
     if (outcome.kind === "ignored") {
       console.info(`[stripe] ignored type=${type} id=${id} reason=${outcome.reason}`);
