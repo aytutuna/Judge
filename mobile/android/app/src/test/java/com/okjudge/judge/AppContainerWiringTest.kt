@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.auth.Routes.Companion.json
+import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.feedback.DataExport
 import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.session.VerdictFlow
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -101,11 +103,13 @@ class AppContainerWiringTest {
     }
 
     @Test
-    fun theAccountLeaving_forgetsTheCaseNames() = runBlocking {
+    fun theAccountEndedByTheUser_forgetsTheCaseNames_butAnExpiredSessionKeepsThem() = runBlocking {
         val container = container()
         container.caseNames.save("c1", listOf(NameMapping("Party A", "Sam")))
         container.caseNames.saveOtherName("c1", "Kim")
         container.account.onLeaving()
+        assertEquals(1, container.caseNames.get("c1").size)
+        container.account.onEndedByUser()
         assertTrue(container.caseNames.get("c1").isEmpty())
         assertNull(container.caseNames.otherName("c1"))
     }
@@ -124,5 +128,24 @@ class AppContainerWiringTest {
         settle(1500)
         assertTrue(container.history.observeAll().first().isEmpty())
         assertEquals(VerdictFlow.State.Idle, container.verdictFlow.state.value)
+    }
+
+    @Test
+    fun theAccountLeaving_clearsACreatingCaseAndTheErrorsOfTheLastPerson() = runBlocking {
+        routes.always(
+            "POST /api/v1/cases",
+            json(200, "{}").newBuilder().headersDelay(500, TimeUnit.MILLISECONDS).build(),
+        )
+        val container = container()
+        val flow = container.verdictFlow
+        flow.createCase("My friend Sam says a hot dog is a sandwich.", AppLang.EN, emptyList(), null)
+        assertTrue(flow.creating.value)
+        flow.report(UiError.Api("rate_limited", 429, retryAfterSec = 120.0))
+        assertNotNull(flow.blockedUntil.value)
+        container.account.onLeaving()
+        assertFalse(flow.creating.value)
+        assertNull(flow.lastError.value)
+        assertNull(flow.blockedUntil.value)
+        assertTrue(flow.canStart())
     }
 }

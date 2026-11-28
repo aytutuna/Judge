@@ -188,6 +188,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             agreement.cancel()
             history.forgetAccounts()
             drafts.save(null)
+            caseNames.clear()
             accountEnded.tryEmit(Unit)
         }
         account.onDeleted = { lastSignIn.clear() }
@@ -195,7 +196,6 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             analytics.dropHeld()
             parentConsent.clear()
             dataExport.clear()
-            caseNames.clear()
             verdictFlow.cancel()
         }
         account.onSignedIn = { analytics.track("sign_in_completed") }
