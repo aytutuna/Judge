@@ -1,3 +1,5 @@
+import { plainUser } from "./plain-user";
+import { FENCE_RULE } from "../lib/fence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const search = vi.hoisted(() => vi.fn());
@@ -185,13 +187,13 @@ describe("runFactCheck", () => {
     expect(fc.status).toBe("checked");
     const call = search.mock.calls[0][0];
     expect(call).toMatchObject({
-      system: FACTCHECK_SYSTEM,
-      user: "THE DISPUTE:\n\nParty A says x; Party B says y.",
+      system: `${FENCE_RULE}\n\n${FACTCHECK_SYSTEM}`,
       model: "claude-haiku-5-5",
       effort: "low",
       timeoutMs: FACTCHECK_TIMEOUT_MS,
       maxSearches: 3,
     });
+    expect(plainUser(call.user)).toBe("THE DISPUTE:\n\nParty A says x; Party B says y.");
     expect(call.system).toContain("even when you feel confident");
   });
 

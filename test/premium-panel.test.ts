@@ -1,3 +1,4 @@
+import { plainUser } from "./plain-user";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/claude", () => ({
@@ -101,7 +102,7 @@ describe("judgePremiumPanel", () => {
     for (const c of calls) {
       expect(c.system.endsWith(`\n\n${PREMIUM_JUDGE_NOTE}`)).toBe(true);
       expect(c.system).toContain("LANGUAGE:");
-      expect(c.user).toBe(`THE ARGUMENT:\n\nParty A says x.\n\n${CONTEXT}`);
+      expect(plainUser(c.user)).toBe(`THE ARGUMENT:\n\nParty A says x.\n\n${CONTEXT}`);
       expect(c).not.toHaveProperty("temperature");
     }
   });
@@ -109,7 +110,7 @@ describe("judgePremiumPanel", () => {
   it("sends no context when there is none", async () => {
     mockClaude.mockResolvedValue({ ok: true, data: RUN });
     await judgePremiumPanel("text", "en", null, premiumPanel({}));
-    for (const [c] of mockClaude.mock.calls) expect((c as ClaudeJsonCall).user).toBe("THE ARGUMENT:\n\ntext");
+    for (const [c] of mockClaude.mock.calls) expect(plainUser((c as ClaudeJsonCall).user)).toBe("THE ARGUMENT:\n\ntext");
   });
 
   it("reruns a refused Sonnet seat once on Haiku and records the model that served", async () => {

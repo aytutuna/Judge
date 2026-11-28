@@ -1,3 +1,5 @@
+import { plainUser } from "./plain-user";
+import { FENCE_RULE } from "../lib/fence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/claude", () => ({ claudeJson: vi.fn(), LITE_MODEL: "claude-haiku-5-5" }));
@@ -40,9 +42,10 @@ describe("clarifyQuestions", () => {
       model: "claude-haiku-5-5",
       effort: "low",
       timeoutMs: CLARIFY_TIMEOUT_MS,
-      user: "THE ARGUMENT:\n\nMark says I owe him; I say we split it.",
     });
-    expect(call.system.startsWith(CLARIFY_SYSTEM)).toBe(true);
+    expect(plainUser(call.user)).toBe("THE ARGUMENT:\n\nMark says I owe him; I say we split it.");
+    expect(call.system.startsWith(FENCE_RULE)).toBe(true);
+    expect(call.system).toContain(CLARIFY_SYSTEM);
     expect(call.system).toContain("in English");
   });
 

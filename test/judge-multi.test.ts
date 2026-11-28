@@ -1,3 +1,4 @@
+import { plainUser } from "./plain-user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/claude", async (orig) => ({ ...(await orig<typeof import("../lib/claude")>()), claudeJson: vi.fn() }));
@@ -190,7 +191,7 @@ describe("judgeOnce with several sides", () => {
     expect(res.ok && (res.data as { verdict: string }).verdict).toBe("c");
     expect(call().schema).toEqual(multiSchema(P3, false));
     expect(call().system).toContain("in this order: Party B, Party C, Party A");
-    expect(call().user).toBe("THE ARGUMENT:\n\nDOC");
+    expect(plainUser(call().user)).toBe("THE ARGUMENT:\n\nDOC");
   });
 
   it("uses the accounts note and heading for separate accounts", async () => {
@@ -198,7 +199,7 @@ describe("judgeOnce with several sides", () => {
     await judgeOnce("DOC", { parties: P3, twoSided: true });
     expect(call().system).toContain(multiAccountsNote(P3));
     expect(call().system).not.toContain(TWO_SIDED_JUDGE_NOTE);
-    expect(call().user).toBe("THE CASE:\n\nDOC");
+    expect(plainUser(call().user)).toBe("THE CASE:\n\nDOC");
     expect(call().schema).toEqual(multiSchema(P3, true));
   });
 
@@ -301,7 +302,7 @@ describe("judgeAnonymized with several sides", () => {
     expect(mockFact).toHaveBeenCalledWith("DOC", "en", 3);
     // every judge seat was asked the many-sided question; the trial follows, worded for three sides
     const calls = mockClaude.mock.calls.map(([c]) => c as ClaudeJsonCall);
-    const judges = calls.filter((c) => c.system.startsWith("You are Verdict"));
+    const judges = calls.filter((c) => c.system.includes("You are Verdict"));
     expect(judges).toHaveLength(3);
     for (const c of judges) expect(JSON.stringify(c.schema)).toContain("too_close");
     const attack = calls.find((c) => c.system.includes("cross-examiner"));
@@ -315,7 +316,7 @@ describe("judgeAnonymized with several sides", () => {
     const first = ["a", "b", "c"];
     let judged = 0;
     mockClaude.mockImplementation(async (c) => {
-      if (!c.system.startsWith("You are Verdict")) return { ok: true, data: { attack: "", has_substantive_attack: false } } as never;
+      if (!c.system.includes("You are Verdict")) return { ok: true, data: { attack: "", has_substantive_attack: false } } as never;
       const verdict = first[judged] ?? "c";
       judged += 1;
       return { ok: true, data: runJson(verdict) } as never;

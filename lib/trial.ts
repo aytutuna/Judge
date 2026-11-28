@@ -14,6 +14,7 @@
 
 import { z } from "zod";
 import { claudeJson } from "./claude";
+import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "./fence";
 import { loadLocales, voiceNote, type Lang } from "./i18n";
 import { LANGS } from "./langs";
 import { partyLabel, winnerOf } from "./multi";
@@ -206,14 +207,15 @@ async function trialCalls(
   lang: Lang,
 ): Promise<CruxTrial | null> {
   const summary = rulingSummary(result);
-  const context = `THE ARGUMENT:\n\n${anonymizedArgument}\n\nTHE RULING:\n\n${summary}`;
+  const fence = newFenceId();
+  const context = `${fenceHeader(fence)}\n\nTHE ARGUMENT:\n\n${fenced(fence, anonymizedArgument)}\n\nTHE RULING:\n\n${fenced(fence, summary)}`;
   // Both texts are shown on the verdict card, so both calls get the voice.
   await loadLocales();
   const sides = result.parties?.length ?? 2;
   const langBlock = `${trialLanguageBlock(lang, sides)}\n\n${humanStyle(lang)}`;
 
   const attackRes = await claudeJson<unknown>({
-    system: `${attackerSystem(sides)}${langBlock}`,
+    system: `${FENCE_RULE}\n\n${attackerSystem(sides)}${langBlock}`,
     user: context,
     schema: ATTACKER_SCHEMA as unknown as Record<string, unknown>,
   });
@@ -248,8 +250,8 @@ async function trialCalls(
   if (isExpired()) return null;
 
   const adjRes = await claudeJson<unknown>({
-    system: `${adjudicatorSystem(sides)}${langBlock}`,
-    user: `${context}\n\nTHE ATTACK:\n\n${attacker.data.attack}`,
+    system: `${FENCE_RULE}\n\n${adjudicatorSystem(sides)}${langBlock}`,
+    user: `${context}\n\nTHE ATTACK:\n\n${fenced(fence, attacker.data.attack)}`,
     schema: ADJUDICATOR_SCHEMA as unknown as Record<string, unknown>,
   });
   if (!adjRes.ok) {

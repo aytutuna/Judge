@@ -18,6 +18,7 @@ import { track } from "@/lib/analytics/track";
 import type { CaseMode, PartyLetter } from "@/lib/case-types";
 import { caseHasTeen, caseTeenExists } from "@/lib/age";
 import { claudeJson, LITE_MODEL, withChildSafety, withUsageMeter, type UsageTotals } from "@/lib/claude";
+import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "@/lib/fence";
 import type { InStatement } from "@libsql/client";
 import { STORED_FRAMEWORK } from "@/lib/db";
 import { consumeStatement, entitlementWriteBatch, refundStatements, type StatementGuard } from "@/lib/entitlements";
@@ -166,7 +167,10 @@ export async function appealSummary(
   outcome: AppealOutcome,
 ): Promise<string> {
   try {
+    const fence = newFenceId();
     const user = [
+      fenceHeader(fence),
+      "",
       `OUTCOME LABEL: ${OUTCOME_MEANING[outcome]}`,
       "",
       `EARLIER VERDICT: ${verdictWord(prev)}`,
@@ -180,11 +184,11 @@ export async function appealSummary(
       `Crux: ${next.crux}`,
       "",
       `NEW CONTEXT FROM PARTY ${appeal.party.toUpperCase()}:`,
-      appeal.text,
+      fenced(fence, appeal.text),
     ].join("\n");
     await loadLocales();
     const res = await claudeJson<{ summary?: unknown }>({
-      system: summarySystem(lang),
+      system: `${FENCE_RULE}\n\n${summarySystem(lang)}`,
       user,
       schema: SUMMARY_SCHEMA,
       effort: "low",

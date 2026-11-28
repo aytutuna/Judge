@@ -10,6 +10,7 @@
  */
 
 import { claudeSearchJson, type Effort } from "../claude";
+import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "../fence";
 import { loadLocales, voiceNote, type Lang } from "../i18n";
 import { LANGS } from "../langs";
 import { FactStatus, type FactCheck, type FactClaim, type FactSource } from "../types";
@@ -208,9 +209,10 @@ const FACTCHECK_EFFORT: Effort = "low";
 export async function runFactCheck(anonymizedText: string, lang: Lang, sides = 2): Promise<FactCheck> {
   try {
     await loadLocales();
+    const fence = newFenceId();
     const res = await claudeSearchJson<unknown>({
-      system: `${factCheckSystem(sides)}${factCheckLanguageBlock(lang, sides)}`,
-      user: `THE DISPUTE:\n\n${anonymizedText}`,
+      system: `${FENCE_RULE}\n\n${factCheckSystem(sides)}${factCheckLanguageBlock(lang, sides)}`,
+      user: `${fenceHeader(fence)}\n\nTHE DISPUTE:\n\n${fenced(fence, anonymizedText)}`,
       schema: FACTCHECK_SCHEMA as unknown as Record<string, unknown>,
       model: factCheckModel(),
       effort: FACTCHECK_EFFORT,

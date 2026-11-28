@@ -1,3 +1,5 @@
+import { plainUser } from "./plain-user";
+import { FENCE_RULE } from "../lib/fence";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -109,7 +111,14 @@ describe("free judge requests stay byte-identical", () => {
       );
       expect(c.system).toContain("- why: 2-3 plain sentences, at most 60 words, saying what actually decided it");
     }
-    expect(createHash("sha256").update(JSON.stringify(calls)).digest("hex")).toBe(FREE_REQUESTS_SHA256);
+    // The fence rule and the fences are the one intended change to these
+    // requests; with them taken off, the rest is byte for byte what it was.
+    const bare = calls.map((c) => ({
+      ...c,
+      system: c.system.replace(`${FENCE_RULE}\n\n`, ""),
+      user: plainUser(c.user),
+    }));
+    expect(createHash("sha256").update(JSON.stringify(bare)).digest("hex")).toBe(FREE_REQUESTS_SHA256);
     vi.unstubAllEnvs();
   });
 });
@@ -128,7 +137,7 @@ describe("judgeOnce premium options", () => {
     const call = mockClaude.mock.calls[0][0] as ClaudeJsonCall;
     expect(call.model).toBe("claude-sonnet-5-5");
     expect(call.effort).toBe("medium");
-    expect(call.user).toBe("THE ARGUMENT:\n\nParty A says x.\n\nFACT-CHECK (...):\n1. [supported] x - y (sources: a.org)");
+    expect(plainUser(call.user)).toBe("THE ARGUMENT:\n\nParty A says x.\n\nFACT-CHECK (...):\n1. [supported] x - y (sources: a.org)");
     expect(call.system.endsWith(`\n\n${PREMIUM_JUDGE_NOTE}`)).toBe(true);
     expect(call.system).toContain(B_FIRST);
   });
@@ -138,7 +147,7 @@ describe("judgeOnce premium options", () => {
     await judgeExtra(2, "text", "en", { context: "FACT-CHECK x", premium: true });
     for (const [c] of mockClaude.mock.calls) {
       const call = c as ClaudeJsonCall;
-      expect(call.user).toBe("THE ARGUMENT:\n\ntext\n\nFACT-CHECK x");
+      expect(plainUser(call.user)).toBe("THE ARGUMENT:\n\ntext\n\nFACT-CHECK x");
       expect(call.system.endsWith(PREMIUM_JUDGE_NOTE)).toBe(true);
       expect(call.timeoutMs).toBe(EXTRA_RUN_TIMEOUT_MS);
       expect(call).not.toHaveProperty("model");
