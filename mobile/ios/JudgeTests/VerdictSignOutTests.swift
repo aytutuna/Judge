@@ -375,6 +375,7 @@ final class VerdictSignOutTests: XCTestCase {
         app.account.sessionExpired()
         app.home.argument = "typed after the expiry"
 
+        try await Task.sleep(for: .milliseconds(100))
         let polls = router.count("GET", Self.pollPath)
         app.account.onUserKnown?("usr_a")
         XCTAssertFalse(app.home.isJudging)
