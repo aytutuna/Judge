@@ -34,7 +34,7 @@ enum VerdictDisplay {
     /// The ruling's heading: the stored headline, except that a too-close
     /// ruling shows the label in the reader's language (the stored line is English).
     static func headline(_ result: VerdictResult, parties: PartyNames, lang: AppLang) -> String {
-        let tooClose = result.isMany ? result.winner == nil : result.verdict == .tooClose
+        let tooClose = !result.modelRefused && (result.isMany ? result.winner == nil : result.verdict == .tooClose)
         let ruling = label(result, parties: parties, lang: lang)
         return tooClose || result.headline.isEmpty ? ruling : result.headline
     }

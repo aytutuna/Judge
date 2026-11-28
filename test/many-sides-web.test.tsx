@@ -101,6 +101,20 @@ describe("verdict with three or four sides", () => {
     expect(html(<VerdictView result={result(["a", "b", "c"], "c", { headline: "Table to C" })} lang="tr" />)).toContain("Table to C");
   });
 
+  it("keeps the headline of a refused ruling", async () => {
+    await loadLocales();
+    const refused = { headline: "The judges declined to rule", model_refused: true };
+    const many = html(<VerdictView result={result(["a", "b", "c"], null, refused)} lang="tr" />);
+    expect(many).toContain("The judges declined to rule");
+    const { parties, winner, votes, sides, others, ...plain } = result(["a", "b"], null, refused);
+    void parties;
+    void winner;
+    void votes;
+    void sides;
+    void others;
+    expect(html(<VerdictView result={plain} lang="tr" />)).toContain("The judges declined to rule");
+  });
+
   it("a two-sided verdict is drawn as before", () => {
     const two = result(["a", "b", "c"], "a");
     const { parties, winner, votes, sides, others, ...plain } = two;
