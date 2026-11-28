@@ -84,6 +84,7 @@ final class AppModel {
     var historyUser: String?
     /// The data export being shared; its file goes when the sheet closes or the account leaves.
     @ObservationIgnored var exportedFile: URL?
+    @ObservationIgnored private var sessionEpoch = 0
     /// Off for screenshot states: case pages neither load nor poll.
     @ObservationIgnored var usesNetwork = true {
         didSet { consent.usesNetwork = usesNetwork }
@@ -180,6 +181,7 @@ final class AppModel {
         let purchases = self.purchases
         let consent = self.consent
         let analytics = self.analytics
+        try? FileManager.default.removeItem(at: JudgeAPI.exportRoot)
         account.listen(toAgeGates: ageGates)
         account.onUnderEighteen = { [weak self] _ in self?.syncUsageStats() }
         account.onConfig = { [weak analytics] config in
@@ -196,6 +198,7 @@ final class AppModel {
             list?.reset()
             let left = self?.historyUser
             self?.historyUser = nil
+            self?.sessionEpoch += 1
             self?.removeExport()
             self?.dropAccountPages()
             self?.caseModels = [:]
@@ -325,6 +328,18 @@ final class AppModel {
         tab = target
     }
 
+    /// The data export, unless the session changed while it downloaded.
+    func exportData() async throws -> URL? {
+        let epoch = sessionEpoch
+        let url = try await api.exportData()
+        guard epoch == sessionEpoch else {
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            return nil
+        }
+        exportedFile = url
+        return url
+    }
+
     func removeExport() {
         guard let file = exportedFile else { return }
         exportedFile = nil
@@ -332,12 +347,10 @@ final class AppModel {
     }
 
     func dropAccountPages() {
-        let ids = accountVerdicts
         accountVerdicts = []
         home.path.removeAll {
             switch $0 {
-            case .caseDetail: return true
-            case .saved(let id): return ids.contains(id)
+            case .caseDetail, .saved: return true
             default: return false
             }
         }

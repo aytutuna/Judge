@@ -585,7 +585,7 @@ final class HistoryListTests: XCTestCase {
         XCTAssertEqual(app.home.path, [.saved(id: "v1"), .saved(id: "phone1")])
 
         app.dropAccountPages()
-        XCTAssertEqual(app.home.path, [.saved(id: "phone1")])
+        XCTAssertEqual(app.home.path, [], "a reopened verdict may be the account's whoever owns the row")
         withExtendedLifetime(container) {}
     }
 

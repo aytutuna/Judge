@@ -284,9 +284,7 @@ struct AccountView: View {
         exportFailed = false
         defer { exporting = false }
         do {
-            let url = try await app.api.exportData()
-            app.exportedFile = url
-            exported = ExportedFile(url: url)
+            if let url = try await app.exportData() { exported = ExportedFile(url: url) }
         } catch {
             exportFailed = true
         }

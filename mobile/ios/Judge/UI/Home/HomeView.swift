@@ -56,6 +56,12 @@ struct HomeView: View {
 
     private func restoreDraft() {
         guard app.persistsDraft, !app.home.holdsDraft else { return }
+        if app.home.draftsStale {
+            draft = ""
+            draftOther = ""
+            app.home.draftsBlanked()
+            return
+        }
         if app.home.argument.isEmpty, !draft.isEmpty { app.home.argument = draft }
         if app.home.otherSide.isEmpty, !draftOther.isEmpty {
             app.home.otherSide = draftOther
@@ -150,10 +156,7 @@ struct HomeView: View {
         .onChange(of: home.holdsDraft) { _, held in
             if !held { restoreDraft() }
         }
-        .onChange(of: home.draftsDropped) {
-            draft = ""
-            draftOther = ""
-        }
+        .onChange(of: home.draftsStale, restoreDraft)
         .onChange(of: home.argument) { old, value in
             if old.isEmpty, !value.isEmpty { app.analytics.track("case_started") }
             let capped = HomeModel.capped(value)

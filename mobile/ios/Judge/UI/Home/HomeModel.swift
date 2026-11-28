@@ -135,8 +135,11 @@ final class HomeModel {
     /// A session ended without the user leaving: the form text and the
     /// pending verdict wait until /me shows whose they are.
     private(set) var holdsDraft = false
-    /// Counts the times the held text was dropped, so the views drop the saved drafts too.
-    private(set) var draftsDropped = 0
+    /// The text was dropped for another account: the saved drafts must be
+    /// blanked before anything is restored from them.
+    private(set) var draftsStale = false
+
+    func draftsBlanked() { draftsStale = false }
     private static let ownerKey = "pendingVerdictOwner"
     @ObservationIgnored private var pending: PendingVerdict?
     /// What a request judges, fixed when it was submitted.
@@ -893,8 +896,7 @@ final class HomeModel {
         if byUser {
             keptFor = nil
             clearRequest()
-            clearForm()
-            draftsDropped += 1
+            dropForm()
         } else {
             if keptFor == nil || id != nil { keptFor = .some(id) }
         }
@@ -907,8 +909,15 @@ final class HomeModel {
         keptFor = nil
         guard owner != id else { return }
         clearRequest()
+        dropForm()
+    }
+
+    /// The form of an account that is gone, names included.
+    private func dropForm() {
         clearForm()
-        draftsDropped += 1
+        caseName = nil
+        exampleForm = nil
+        draftsStale = true
     }
 
     private func clearRequest() {

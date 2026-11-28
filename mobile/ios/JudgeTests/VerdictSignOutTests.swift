@@ -101,8 +101,11 @@ final class VerdictSignOutTests: XCTestCase {
         app.home.otherSide = "Sam is wrong."
         app.home.theirsOpen = true
         app.home.otherName = "Sam"
+        app.home.caseName = "Pat"
 
         await app.account.signOut()
+        XCTAssertNil(app.home.caseName)
+        XCTAssertTrue(app.home.draftsStale)
         XCTAssertEqual(app.home.argument, "")
         XCTAssertEqual(app.home.otherSide, "")
         XCTAssertNil(app.home.otherName)
@@ -192,16 +195,18 @@ final class VerdictSignOutTests: XCTestCase {
         XCTAssertTrue(same.holdsDraft, "nothing shows before the account is known")
         same.accountKnown("usr_a")
         XCTAssertFalse(same.holdsDraft)
-        XCTAssertEqual(same.draftsDropped, 0)
+        XCTAssertFalse(same.draftsStale)
 
         let other = HomeModel(defaults: defaults)
         XCTAssertFalse(other.holdsDraft, "the check passed once and is not repeated")
         other.accountLeft(byUser: false, id: "usr_a")
         let another = HomeModel(defaults: defaults)
         another.argument = "A's text"
+        another.caseName = "Pat"
         another.accountKnown("usr_b")
+        XCTAssertNil(another.caseName)
         XCTAssertEqual(another.argument, "")
-        XCTAssertEqual(another.draftsDropped, 1)
+        XCTAssertTrue(another.draftsStale, "the saved drafts are blanked before anything is restored")
         XCTAssertFalse(HomeModel(defaults: defaults).holdsDraft)
     }
 
@@ -212,7 +217,43 @@ final class VerdictSignOutTests: XCTestCase {
         let next = HomeModel(defaults: defaults)
         XCTAssertTrue(next.holdsDraft)
         next.accountKnown("usr_b")
-        XCTAssertEqual(next.draftsDropped, 1)
+        XCTAssertTrue(next.draftsStale)
         XCTAssertFalse(next.holdsDraft)
+    }
+
+    @MainActor
+    func testAnExportThatLandsAfterSigningOutIsDropped() async throws {
+        let container = HistoryContainer.inMemory()
+        let router = try routes(poll: "ready")
+        let app = try PremiumFixtures.app(container: container)
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let reply = try PremiumFixtures.json(200, ["verdicts": []])
+        StubURLProtocol.handler = { request in
+            guard request.url?.path == "/api/v1/me/export" else { return router.reply(to: request) }
+            entered.signal()
+            release.wait()
+            return reply
+        }
+        let export = Task { try await app.exportData() }
+        try await PremiumFixtures.waitUntil("the export request") { entered.wait(timeout: .now()) == .success }
+
+        await app.account.signOut()
+        release.signal()
+        let url = try await export.value
+        XCTAssertNil(url)
+        XCTAssertNil(app.exportedFile)
+        let left = (try? FileManager.default.contentsOfDirectory(atPath: JudgeAPI.exportRoot.path)) ?? []
+        XCTAssertTrue(left.allSatisfy { !FileManager.default.fileExists(atPath: JudgeAPI.exportRoot.appending(path: $0).appending(path: "judge-data.json").path) })
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testALaunchClearsLeftoverExports() throws {
+        let folder = JudgeAPI.exportRoot.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: folder.appending(path: "judge-data.json"))
+        _ = try PremiumFixtures.app(container: HistoryContainer.inMemory())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 }
