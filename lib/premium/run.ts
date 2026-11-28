@@ -13,6 +13,9 @@ import { aggregate } from "../aggregate";
 import { aggregateMulti } from "../aggregate-multi";
 import type { MultiRunOutput } from "../judge-multi";
 import { anonymize } from "../anonymize";
+import { screenInput } from "./screen";
+import { cantJudgeTexts } from "./outcome-word";
+import { evidenceParts, type DocPart } from "../fence";
 import { providerFailure, withChildSafety, withUsageMeter, type UsageTotals } from "../claude";
 import { loadLocales, t, type Lang } from "../i18n";
 import { judgeExtra, type JudgeOptions, type JudgeRun } from "../judge";
@@ -22,6 +25,7 @@ import type {
   EvidenceUsed,
   FactCheck,
   JudgeRunOutput,
+  CantJudgeReason,
   NameMapping,
   PartyId,
   TypedSide,
@@ -30,7 +34,7 @@ import type {
 import { partiesFor } from "../multi";
 import { withClarifications } from "./context";
 import { anonymizeSides } from "./sides";
-import { factCheckBlock, runFactCheck } from "./factcheck";
+import { factCheckPart, runFactCheck } from "./factcheck";
 import {
   HAIKU_MODEL,
   isHaiku,
@@ -88,6 +92,9 @@ export type JudgeInput = {
   /** Three or four sides: the judges pick among them (lib/judge-multi.ts).
    * Absent: today's two-sided path. */
   parties?: readonly PartyId[];
+  /** `text` as the parts it was composed from, so each person's text is
+   * fenced on its own in every prompt. Absent: `text` is one block. */
+  parts?: readonly DocPart[];
 };
 
 export type PremiumStats = {
@@ -106,8 +113,12 @@ export type PremiumOutcome =
       /** The anonymized text that was judged (what gets stored). */
       input: string;
       nameMap: NameMapping[];
-      /** True when every judge declined (the refused result, refunded). */
+      /** True when there is no ruling: the input held no argument, or it was
+       * a matter for support, or every judge declined. The result is the
+       * can't-judge card and the unit goes back. */
       refused: boolean;
+      /** Why, when `refused` (also on result.cant_judge). */
+      cantJudge?: CantJudgeReason;
       /** True when the panel has strong (non-Haiku) seats but none of them
        * produced a run: the verdict rests on Haiku alone, so it is shown but
        * not charged. */
@@ -129,6 +140,21 @@ function intEnv(name: string, fallback: number, min: number, max: number): numbe
   if (!raw) return fallback;
   const n = Number(raw);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback;
+}
+
+/** The result of an input that cannot be judged. It keeps model_refused,
+ * which apps that predate `cant_judge` draw as a refused card; the texts are
+ * the refusal's only for a refusal (see cantJudgeTexts). Newer apps read the
+ * reason. */
+export function cantJudgeResult(lang: Lang, reason: CantJudgeReason, parties?: readonly PartyId[]): VerdictResult {
+  const texts = cantJudgeTexts(lang, reason);
+  return {
+    ...refusedPremiumResult(lang, parties),
+    headline: texts.headline,
+    crux: texts.crux,
+    losing_side_best_point: texts.best,
+    cant_judge: reason,
+  };
 }
 
 /** The free tier's honest output when the model declines to judge. */
@@ -197,6 +223,8 @@ export type PreparedPremium = {
   evidenceCounts: number[];
   /** Three or four sides: the judges pick among these. Absent for the usual verdict. */
   parties?: PartyId[];
+  /** The sides' document as parts (three or four sides only). */
+  parts?: DocPart[];
 };
 
 /**
@@ -247,14 +275,14 @@ export async function preparePremium(
 /** The judge step after preparePremium (fact-check, panel, escalation, crux
  * trial). Sees only the prepared, anonymized text. */
 async function judgePrepared(
-  { anonymized, nameMap, evidenceText, evidenceCounts, parties }: PreparedPremium,
+  { anonymized, nameMap, evidenceText, evidenceCounts, parties, parts }: PreparedPremium,
   { lang }: Pick<PremiumInput, "lang">,
   startedAt: number,
   now: () => number,
   stats: PremiumStats,
 ): Promise<PremiumOutcome> {
   const judged = await judgeAnonymized(
-    { text: anonymized, context: evidenceText, lang, ...(evidenceText ? { evidence: true } : {}), ...(parties ? { parties } : {}) },
+    { text: anonymized, context: evidenceText, lang, ...(evidenceText ? { evidence: true } : {}), ...(parties ? { parties } : {}), ...(parts ? { parts } : {}) },
     { startedAt, now, stats },
   );
   if (judged.status !== "ok") return judged;
@@ -297,11 +325,13 @@ export function mergeUsage(a: UsageTotals, b: UsageTotals): UsageTotals {
   const byModel: UsageTotals["byModel"] = {};
   for (const src of [a.byModel, b.byModel]) {
     for (const [model, m] of Object.entries(src)) {
-      const into = (byModel[model] ??= { calls: 0, input: 0, output: 0, searches: 0 });
+      const into = (byModel[model] ??= { calls: 0, input: 0, output: 0, searches: 0, cacheRead: 0, cacheWrite: 0 });
       into.calls += m.calls;
       into.input += m.input;
       into.output += m.output;
       into.searches += m.searches;
+      into.cacheRead += m.cacheRead;
+      into.cacheWrite += m.cacheWrite;
     }
   }
   return {
@@ -309,6 +339,8 @@ export function mergeUsage(a: UsageTotals, b: UsageTotals): UsageTotals {
     input: a.input + b.input,
     output: a.output + b.output,
     searches: a.searches + b.searches,
+    cacheRead: a.cacheRead + b.cacheRead,
+    cacheWrite: a.cacheWrite + b.cacheWrite,
     byModel,
   };
 }
@@ -330,11 +362,35 @@ export async function judgeAnonymized(
   const stats = opts.stats ?? { factCheck: "unavailable", claims: 0, escalated: false, trial: false, ms: 0 };
 
   const many = input.parties && input.parties.length > 2 ? input.parties : undefined;
-  const factCheck = many ? await runFactCheck(text, lang, many.length) : await runFactCheck(text, lang);
+
+  // Nothing to judge, or a matter for support: no fact-check, no judges, and
+  // the unit goes back with the can't-judge card. The screen reads what the
+  // judges read. An appeal was already judged as an argument, so only the
+  // support check applies to it.
+  const evidence = input.context ? evidenceParts(input.context) : [];
+  const found = await screenInput(text, { context: evidence.length ? evidence : null, parts: input.parts });
+  const cant = input.appeal && found === "not_argument" ? null : found;
+  if (cant) {
+    return {
+      status: "ok",
+      result: { ...cantJudgeResult(lang, cant, many), tier: "premium", lang, panel: { models: [] } },
+      input: text,
+      refused: true,
+      cantJudge: cant,
+      degraded: false,
+    };
+  }
+
+  const factCheck = input.parts
+    ? await runFactCheck(text, lang, many?.length ?? 2, input.parts)
+    : many
+      ? await runFactCheck(text, lang, many.length)
+      : await runFactCheck(text, lang);
   stats.factCheck = factCheck.status;
   stats.claims = factCheck.claims.length;
-  const factContext = factCheckBlock(factCheck);
-  const context = [input.context, factContext].filter((c): c is string => Boolean(c)).join("\n\n") || null;
+  const factPart = factCheckPart(factCheck);
+  // The evidence of each side and the fact-check are fenced apart: a transcript cannot pass for the fact-check.
+  const context: DocPart[] | null = evidence.length || factPart ? [...evidence, ...(factPart ? [factPart] : [])] : null;
 
   // Case options are only passed when set, so a plain premium run calls the
   // panel and the extra judges exactly as before.
@@ -343,6 +399,7 @@ export async function judgeAnonymized(
     ...(input.evidence ? { evidence: true } : {}),
     ...(input.appeal ? { appeal: input.appeal } : {}),
     ...(many ? { parties: many } : {}),
+    ...(input.parts ? { parts: input.parts } : {}),
   };
   const hasCaseOpts = Object.keys(caseOpts).length > 0;
 
@@ -362,9 +419,10 @@ export async function judgeAnonymized(
     if (panel.runs.every((r) => !r.ok && r.blocked)) {
       return {
         status: "ok",
-        result: { ...refusedPremiumResult(lang, many), ...premiumFields, panel: { models: [] } },
+        result: { ...cantJudgeResult(lang, "refused", many), ...premiumFields, panel: { models: [] } },
         input: text,
         refused: true,
+        cantJudge: "refused",
         degraded: false,
       };
     }
@@ -386,7 +444,7 @@ export async function judgeAnonymized(
     result.confidence <= intEnv("JUDGE_ESCALATE_AT", 2, 0, 5) &&
     now() - startedAt < ESCALATION_CUTOFF_MS
   ) {
-    const extraOpts: Pick<JudgeOptions, "context" | "premium" | "twoSided" | "evidence" | "appeal" | "parties"> = {
+    const extraOpts: Pick<JudgeOptions, "context" | "premium" | "twoSided" | "evidence" | "appeal" | "parties" | "parts"> = {
       premium: true,
       ...(context ? { context } : {}),
       ...caseOpts,
@@ -402,7 +460,7 @@ export async function judgeAnonymized(
 
   if (process.env.CRUX_TRIAL !== "0" && shouldTryCrux(result) && now() - startedAt < TRIAL_CUTOFF_MS) {
     // The attacker and adjudicator see the same evidence the judges saw.
-    const trial = await runCruxTrial(context ? `${text}\n\n${context}` : text, result, lang);
+    const trial = await runCruxTrial(text, result, lang, { context, ...(input.parts ? { parts: input.parts } : {}) });
     if (trial) {
       result = applyCruxTrial(result, trial);
       stats.trial = true;
@@ -427,7 +485,7 @@ export function premiumLogLine(
 ): string {
   const { usage, stats } = run;
   const byModel = Object.entries(usage.byModel)
-    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out`)
+    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out/${m.cacheRead}cr/${m.cacheWrite}cw`)
     .join(",");
   return [
     "[premium] verdict",
@@ -441,8 +499,10 @@ export function premiumLogLine(
     `calls=${usage.calls}`,
     `in=${usage.input}`,
     `out=${usage.output}`,
-    `total=${usage.input + usage.output}`,
+    `total=${usage.input + usage.output + usage.cacheRead + usage.cacheWrite}`,
     `searches=${usage.searches}`,
+    `cache_read=${usage.cacheRead}`,
+    `cache_write=${usage.cacheWrite}`,
     `models=${byModel || "-"}`,
   ].join(" ");
 }

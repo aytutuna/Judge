@@ -3,6 +3,7 @@ import { apiErrorBody } from "@/lib/api-errors";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
 import { hidesFrom, VERDICT_UPDATE } from "@/lib/cases/capability";
 import { clientIp } from "@/lib/client-ip";
+import { canRate as mayRate } from "@/lib/feedback/rater";
 import { ratingsFor } from "@/lib/feedback/db";
 import { getPublicVerdict } from "@/lib/originals/display";
 import type { VerdictMeta } from "@/lib/originals/db";
@@ -41,7 +42,7 @@ function unavailable(): NextResponse {
  * A verdict still judging or failed (async verdicts). Rate limited per IP;
  * a job judging past the stale mark is failed (and refunded) right here.
  */
-async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
+async function jobAnswer(req: Request, job: VerdictJob, viewerId: string | null): Promise<NextResponse> {
   try {
     const limit = await checkIpLimits(clientIp(req.headers), "verdict_poll");
     if (!limit.ok) {
@@ -56,10 +57,10 @@ async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
   } catch {
     return unavailable();
   }
-  let state: Pick<VerdictJob, "status" | "errorCode"> = job;
+  let state: Pick<VerdictJob, "status" | "errorCode" | "errorReason"> = job;
   if (isStale(job)) {
     await failVerdictJob(job.id, "unavailable", job.reservationId);
-    state = (await getVerdictJob(job.id)) ?? { status: "failed", errorCode: "unavailable" };
+    state = (await getVerdictJob(job.id)) ?? { status: "failed", errorCode: "unavailable", errorReason: null };
   }
   void maybeSweepVerdictJobs();
   if (state.status === "judging") {
@@ -69,7 +70,14 @@ async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
     });
   }
   const code = state.errorCode ?? "unavailable";
-  const body: VerdictPollResponse = { id: job.id, status: "failed", code, error: FAILED_MESSAGES[code] };
+  const body: VerdictPollResponse = {
+    id: job.id,
+    status: "failed",
+    code,
+    error: FAILED_MESSAGES[code],
+    // Like the appeal text, the reason is for the writer only.
+    ...(state.errorReason && viewerId !== null && viewerId === job.ownerUserId ? { reason: state.errorReason } : {}),
+  };
   return NextResponse.json(body, { headers: NO_STORE });
 }
 
@@ -137,7 +145,7 @@ export const GET = trialCompat(async (req: Request, ctx: RouteContext<"/api/v1/v
   try {
     // One primary-key read; a job that is ready falls through to the verdict.
     const job = await getVerdictJob(id);
-    if (job && job.status !== "ready") return await jobAnswer(req, job);
+    if (job && job.status !== "ready") return await jobAnswer(req, job, viewerId);
     found = await getPublicVerdict(id);
   } catch (e) {
     console.error("[verdicts] read failed:", e instanceof Error ? e.message : String(e));
@@ -159,6 +167,7 @@ export const GET = trialCompat(async (req: Request, ctx: RouteContext<"/api/v1/v
   const { appeals, appeal } = found.meta ? await verdictAppealState(found.meta, owner ?? null) : {};
   // The viewer's own "Fair verdict?" answer; left out when the lookup fails.
   const rating = viewerId ? await ratingsFor(viewerId, [id]).then((r) => r[id] ?? null, () => undefined) : undefined;
+  const canRate = viewerId ? await mayRate(found, viewerId).catch(() => undefined) : undefined;
   const body: StoredVerdictResponse & { status: "ready"; owner?: VerdictOwnerState } = {
     id: stored.id,
     result: stored.result,
@@ -167,6 +176,7 @@ export const GET = trialCompat(async (req: Request, ctx: RouteContext<"/api/v1/v
     display,
     status: "ready",
     ...(rating !== undefined ? { rating } : {}),
+    ...(canRate !== undefined ? { canRate } : {}),
     ...(appeals ? { appeals } : {}),
     ...(owner ? { owner: { ...owner.state, ...(appeal ? { appeal } : {}) } } : {}),
   };

@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.okjudge.judge.AppContainer
@@ -67,8 +69,13 @@ import com.okjudge.judge.core.model.ConsentState
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.auth.AgeGate
 import com.okjudge.judge.core.display.Errors
+import com.okjudge.judge.ui.age.AgeApprovalScreen
 import com.okjudge.judge.ui.age.AgeBlockedScreen
 import com.okjudge.judge.ui.age.AgeDateScreen
+import com.okjudge.judge.ui.age.AgeParentScreen
+import com.okjudge.judge.ui.age.AgeRegionScreen
+import com.okjudge.judge.core.auth.ParentConsent
+import com.okjudge.judge.core.model.AgeHint
 import com.okjudge.judge.core.data.Appearance
 import com.okjudge.judge.core.session.VerdictFlow
 import com.okjudge.judge.i18n.LangPref
@@ -79,6 +86,7 @@ import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.i18n.deviceLanguageTags
 import com.okjudge.judge.ui.components.LocalGamify
 import com.okjudge.judge.ui.history.HistoryEntry
+import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.ui.history.HistoryViewModel
 import com.okjudge.judge.ui.home.HomeScreen
 import com.okjudge.judge.ui.home.HomeViewModel
@@ -123,6 +131,7 @@ import com.okjudge.judge.core.analytics.Analytics
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.display.Venues
 import com.okjudge.judge.core.display.eventCode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -140,6 +149,12 @@ import java.time.LocalDate
 /** Sign-in; [thenVerdict] or [thenLink] when it was opened by "Get the verdict" or "Send them a link", which go on after signing in. */
 @Serializable data class SignInKey(val thenVerdict: Boolean, val thenLink: Boolean = false) : NavKey
 
+/** The account screen that was open when a session expired, and whose it was. */
+private class Reopen(val key: NavKey, val user: String?)
+
+/** Screens that hold one account's text; they leave with it, and their view models with them. */
+internal fun isAccountBound(key: NavKey) = key is CaseKey || key is VerdictKey
+
 internal enum class Tab { NEW, SETTINGS }
 
 /** App shell: language, theme, the back stack, the side menu and the sign-in gate. [onDark] hears the theme in use. */
@@ -149,6 +164,8 @@ fun JudgeRoot(
     links: StateFlow<Uri?> = MutableStateFlow(null),
     onLinkHandled: () -> Unit = {},
     onDark: (Boolean) -> Unit = {},
+    /** Hands the live back stack to a test. */
+    stackProbe: (List<NavKey>) -> Unit = {},
 ) {
     val langPref by container.settings.langPref.collectAsStateWithLifecycle(initialValue = LangPref.SYSTEM)
     val appearance by container.settings.appearance.collectAsStateWithLifecycle(initialValue = Appearance.SYSTEM)
@@ -167,6 +184,8 @@ fun JudgeRoot(
         ProvideLang(lang, strings) {
             JudgeTheme(dark = dark) {
                 val backStack = rememberNavBackStack(HomeKey)
+                var reopen by remember { mutableStateOf<Reopen?>(null) }
+                LaunchedEffect(backStack) { stackProbe(backStack) }
                 var clearDraft by rememberSaveable { mutableStateOf(false) }
                 var submitAfterSignIn by rememberSaveable { mutableStateOf(false) }
                 var linkAfterSignIn by rememberSaveable { mutableStateOf(false) }
@@ -220,6 +239,27 @@ fun JudgeRoot(
                         if (notice == Account.Notice.DELETE_FAILED && account.ageGate.value != AgeGate.NONE) return@collect
                         launch { snackbar.showSnackbar(noticeText(currentStrings, notice)) }
                     }
+                }
+                LaunchedEffect(container) {
+                    container.accountLeft.collect { user ->
+                        reopen = backStack.lastOrNull()?.takeIf(::isAccountBound)?.let { Reopen(it, user) }
+                        backStack.removeAll(::isAccountBound)
+                    }
+                }
+                // Leaving for good (sign-out, deletion) forgets where the person was; an expired session brings them back.
+                LaunchedEffect(container) { container.accountEnded.collect { reopen = null } }
+                val signedInUser by container.historyUser.collectAsStateWithLifecycle()
+                LaunchedEffect(signedInUser) {
+                    val back = reopen ?: return@LaunchedEffect
+                    if (signedInUser == null) return@LaunchedEffect
+                    // The server decides who may open a case; a saved verdict is only on the phone of the account that had it.
+                    if (back.key is VerdictKey && back.user != signedInUser) {
+                        reopen = null
+                        return@LaunchedEffect
+                    }
+                    snapshotFlow { backStack.none { it is SignInKey } }.first { it }
+                    reopen = null
+                    backStack.add(back.key)
                 }
                 val clarifyOpen = backStack.any { it is ClarifyKey }
                 LaunchedEffect(clarifyOpen) {
@@ -409,7 +449,10 @@ fun JudgeRoot(
                                             uploadEvidence = container.api::uploadEvidence,
                                             example = container.examples::next,
                                             drafts = container.drafts,
-                                            accountEnded = container.accountEnded,
+                                            accountEnded = container.formCleared,
+                                            generation = { container.formGeneration },
+                                            onForm = { container.liveForm = it },
+                                            restored = container.formRestored,
                                         )
                                     }
                                     val state by vm.state.collectAsStateWithLifecycle()
@@ -794,7 +837,8 @@ fun JudgeRoot(
                                             onExport = container.dataExport::start,
                                         ),
                                         // App scope: leaving the screen must not stop a deletion halfway.
-                                        onDelete = { container.appScope.launch { account.deleteAccount() } },
+                                        onDelete = { password -> container.appScope.launch { account.deleteAccount(password) } },
+                                        delete = deleteUi(account, accountState) { container.appScope.launch { account.signOut() } },
                                         onBack = { backStack.removeAll { it is AccountKey } },
                                         onManageSubscription = {
                                             openLink(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
@@ -870,8 +914,11 @@ fun JudgeRoot(
                     account = account,
                     signedIn = accountNow is Account.State.SignedIn,
                     onSignOut = { container.appScope.launch { account.signOut() } },
-                    onDelete = { container.appScope.launch { account.deleteAccount() } },
-                    onSubmitDob = { container.appScope.launch { account.submitDob(it) } },
+                    onDelete = { password -> container.appScope.launch { account.deleteAccount(password) } },
+                    delete = deleteUi(account, accountNow) { container.appScope.launch { account.signOut() } },
+                    parent = container.parentConsent,
+                    scope = container.appScope,
+                    onSubmitDob = { dob, country, quebec -> container.appScope.launch { account.submitDob(dob, country, quebec) } },
                     onContact = { sendEmail(context, AgeCheck.SUPPORT_EMAIL) },
                 )
                 }
@@ -880,9 +927,23 @@ fun JudgeRoot(
     }
 }
 
+private const val PARENT_POLL_MS = 30_000L
 private const val HELD_NONE = 0
 private const val HELD_SUBMIT = 1
 private const val HELD_LINK = 2
+
+@Composable
+private fun deleteUi(account: Account, state: Account.State, signInAgain: () -> Unit): DeleteUi {
+    val problem by account.deleteProblem.collectAsStateWithLifecycle()
+    val failed by account.deleteFailed.collectAsStateWithLifecycle()
+    return DeleteUi(
+        hasPassword = (state as? Account.State.SignedIn)?.me?.hasPassword == true,
+        problem = problem,
+        failed = failed,
+        onClearProblem = account::clearDeleteProblem,
+        onSignInAgain = signInAgain,
+    )
+}
 
 /** The age check over the whole app: the date step or the final refusal. Back leaves the app. */
 @Composable
@@ -891,27 +952,68 @@ private fun AgeOverlay(
     account: Account,
     signedIn: Boolean,
     onSignOut: () -> Unit,
-    onDelete: () -> Unit,
-    onSubmitDob: (LocalDate) -> Unit,
+    onDelete: (String?) -> Unit,
+    delete: DeleteUi,
+    parent: ParentConsent,
+    scope: CoroutineScope,
+    onSubmitDob: (LocalDate, String?, Boolean?) -> Unit,
     onContact: () -> Unit,
 ) {
     if (gate == AgeGate.NONE) return
     val context = LocalContext.current
     BackHandler { (context as? Activity)?.moveTaskToBack(true) }
     val busy by account.working.collectAsStateWithLifecycle()
-    val deleteFailed by account.deleteFailed.collectAsStateWithLifecycle()
+    val checking by account.ageChecking.collectAsStateWithLifecycle()
     when (gate) {
         AgeGate.DATE -> {
             val posting by account.agePosting.collectAsStateWithLifecycle()
             val failed by account.ageFailed.collectAsStateWithLifecycle()
+            var hint by remember { mutableStateOf<AgeHint?>(null) }
+            LaunchedEffect(Unit) { hint = account.ageHint() }
             AgeDateScreen(
                 busy = busy || posting,
                 failed = failed,
                 onSubmit = onSubmitDob,
                 onEdit = account::clearAgeFailed,
+                hint = hint,
                 onSignOut = onSignOut,
                 onDelete = onDelete,
-                deleteFailed = deleteFailed,
+                delete = delete,
+            )
+        }
+        AgeGate.RESTRICTED -> {
+            // Nothing to retry: it lifts on the birthday, so /me is read again on foreground.
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { account.refresh() } }
+            AgeRegionScreen(busy = busy, onSignOut = onSignOut, onDelete = onDelete, onContact = onContact, delete = delete)
+        }
+        AgeGate.PARENT -> {
+            val accountState by account.state.collectAsStateWithLifecycle()
+            val status = (accountState as? Account.State.SignedIn)?.me?.age?.parent ?: "pending"
+            val view by parent.state.collectAsStateWithLifecycle()
+            val lang = LocalLang.current
+            // The parent's yes lifts the cover by itself: read /me again every 30 seconds and on coming back.
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(Unit) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        parent.load()
+                        account.refresh()
+                        delay(PARENT_POLL_MS)
+                    }
+                }
+            }
+            AgeParentScreen(
+                status = status,
+                view = view.view,
+                busy = busy || view.busy,
+                error = view.error,
+                onSend = { scope.launch { parent.send(it, lang) } },
+                onResend = { scope.launch { parent.resend(lang) } },
+                onReload = { scope.launch { parent.load() } },
+                onSignOut = onSignOut,
+                onDelete = onDelete,
+                delete = delete,
             )
         }
         AgeGate.BLOCKED -> AgeBlockedScreen(
@@ -919,8 +1021,15 @@ private fun AgeOverlay(
             busy = busy,
             onSignOut = onSignOut,
             onDelete = onDelete,
-            deleteFailed = deleteFailed,
+            delete = delete,
             onContact = onContact,
+        )
+        AgeGate.APPROVAL -> AgeApprovalScreen(
+            busy = busy || checking,
+            onCheckAgain = { account.recheckPlatformAge(context) },
+            onSignOut = onSignOut,
+            onDelete = onDelete,
+            delete = delete,
         )
         AgeGate.NONE -> Unit
     }

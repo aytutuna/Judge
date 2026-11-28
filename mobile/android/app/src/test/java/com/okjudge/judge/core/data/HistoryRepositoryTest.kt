@@ -9,6 +9,11 @@ import com.okjudge.judge.core.model.MineVerdict
 import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.i18n.AppLang
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -290,5 +295,61 @@ class HistoryRepositoryTest {
         assertTrue(!inWindow("2026-09-30T00:00:00.000Z", "v:o", lower, upper))
         assertTrue(inWindow("2020-01-01T00:00:00.000Z", "v:o", null, upper))
         assertEquals("2026-10-20T09:00:00.000Z", isoMillis(Instant.parse("2026-10-20T09:00:00Z").toEpochMilli()))
+    }
+
+    @Test
+    fun aHeldVerdict_isKeptForTheAccountOnceItIsKnown() = runBlocking {
+        val outcome = Fixtures.sample("win_a_self")
+        repo.hold(outcome)
+        assertEquals(outcome.id, repo.observe(outcome.id).first()!!.id)
+        assertTrue(repo.observeAll().first().isEmpty())
+        repo.setAccount("u1")
+        assertEquals("u1", repo.observeAll().first().single().ownerUserId)
+        assertEquals(listOf("v:${outcome.id}"), repo.observeCached("u1").first().map { it.key })
+        repo.forgetAccounts()
+        assertTrue(repo.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun aHeldVerdict_takesARulingAndATranslationBeforeItIsKept() = runBlocking {
+        val first = Fixtures.sample("win_a_self")
+        val later = Fixtures.sample("lean_tie").copy(id = "ruling2")
+        val tr = WireJson.decodeTranslateResponse(Fixtures.verdicts["translateResponse"].toString()).result
+        repo.hold(first)
+        repo.saveRuling(first.id, later)
+        assertEquals("ruling2", repo.observe(first.id).first()!!.rulingId)
+        repo.cacheTranslation(first.id, AppLang.TR, tr)
+        assertEquals(setOf(AppLang.TR), repo.observe(first.id).first()!!.translations.keys)
+        repo.setAccount("u1")
+        val kept = db.history().get(first.id)!!
+        assertEquals("ruling2", kept.rulingId)
+        assertEquals("u1", kept.ownerUserId)
+        assertEquals(setOf(AppLang.TR), repo.observe(first.id).first()!!.translations.keys)
+    }
+
+    @Test
+    fun heldVerdicts_goWhenDropped() = runBlocking {
+        val outcome = Fixtures.sample("win_a_self")
+        repo.hold(outcome)
+        repo.dropHeld()
+        assertNull(repo.observe(outcome.id).first())
+        repo.setAccount("u1")
+        assertTrue(repo.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun aRulingThatLandsWhileHeldVerdictsAreBeingKept_isNotLost() = runBlocking {
+        val first = Fixtures.sample("win_a_self")
+        val later = Fixtures.sample("lean_tie").copy(id = "ruling2")
+        lateinit var slow: RoomHistoryRepository
+        lateinit var racing: Deferred<Unit>
+        slow = RoomHistoryRepository(db, afterHeldWritten = {
+            racing = CoroutineScope(Dispatchers.Default).async { slow.saveRuling(first.id, later) }
+            delay(200)
+        }) { now }
+        slow.hold(first)
+        slow.setAccount("u1")
+        racing.await()
+        assertEquals("ruling2", db.history().get(first.id)!!.rulingId)
     }
 }

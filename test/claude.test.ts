@@ -383,9 +383,11 @@ describe("withUsageMeter", () => {
       input: 1020,
       output: 140,
       searches: 2,
+      cacheRead: 0,
+      cacheWrite: 0,
       byModel: {
-        "claude-sonnet-5-5": { calls: 1, input: 10, output: 20, searches: 0 },
-        "claude-haiku-5-5": { calls: 2, input: 1010, output: 120, searches: 2 },
+        "claude-sonnet-5-5": { calls: 1, input: 10, output: 20, searches: 0, cacheRead: 0, cacheWrite: 0 },
+        "claude-haiku-5-5": { calls: 2, input: 1010, output: 120, searches: 2, cacheRead: 0, cacheWrite: 0 },
       },
     });
   });
@@ -541,5 +543,87 @@ ${CHILD_SAFETY_PROMPT}`);
     create.mockResolvedValue(message());
     await withChildSafety(true, () => withUsageMeter(() => claudeSearchJson({ ...CALL, maxSearches: 1 })));
     expect(systemOf(0)).toContain(CHILD_SAFETY_PROMPT);
+  });
+});
+
+describe("prompt caching", () => {
+  const LONG = "Rule. ".repeat(500);
+  const body = (i = 0) => create.mock.calls[i][0] as Record<string, unknown>;
+
+  beforeEach(() => create.mockResolvedValue(message()));
+
+  it("marks a long system prompt, and nothing else", async () => {
+    await claudeJson({ ...CALL, system: LONG });
+    const sent = body();
+    expect(sent.system).toEqual([{ type: "text", text: LONG, cache_control: { type: "ephemeral" } }]);
+    expect(JSON.stringify(sent).match(/cache_control/g)).toHaveLength(1);
+  });
+
+  it("cache: false sends the same blocks without the mark", async () => {
+    await claudeJson({ ...CALL, system: LONG, systemTail: "T" });
+    await claudeJson({ ...CALL, system: LONG, systemTail: "T", cache: false });
+    const marked = body(0).system as Record<string, unknown>[];
+    const plain = body(1).system as Record<string, unknown>[];
+    expect(plain).toEqual([{ type: "text", text: LONG }, { type: "text", text: "T" }]);
+    expect(JSON.stringify(plain)).not.toContain("cache_control");
+    expect(marked.map((b) => b.text)).toEqual(plain.map((b) => b.text));
+  });
+
+  it("logs the whole prompt in total, cached parts included", async () => {
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    create.mockResolvedValueOnce(
+      message({ usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 2000, cache_creation_input_tokens: 300 } }),
+    );
+    await claudeJson(CALL);
+    expect(String(log.mock.calls[0][0])).toContain("total=2410 cache_read=2000 cache_write=300");
+  });
+
+  it("leaves a short prompt a plain string without a mark", async () => {
+    await claudeJson(CALL);
+    expect(body().system).toBe("sys");
+    expect(JSON.stringify(body())).not.toContain("cache_control");
+  });
+
+  it("puts the tail and the child-safety note after the cached block", async () => {
+    await withChildSafety(true, () => claudeJson({ ...CALL, system: LONG, systemTail: "SEAT NOTE" }));
+    expect(body().system).toEqual([
+      { type: "text", text: LONG, cache_control: { type: "ephemeral" } },
+      { type: "text", text: `SEAT NOTE\n\n${CHILD_SAFETY_PROMPT}` },
+    ]);
+  });
+
+  it("keeps the cached prefix identical across seats and across requests", async () => {
+    await claudeJson({ ...CALL, system: LONG, user: "one" });
+    await claudeJson({ ...CALL, system: LONG, user: "two", systemTail: "analyze B first" });
+    await withChildSafety(true, () => claudeJson({ ...CALL, system: LONG, user: "three", systemTail: "other order" }));
+    const first = (i: number) => JSON.stringify((body(i).system as unknown[])[0]);
+    expect(first(1)).toBe(first(0));
+    expect(first(2)).toBe(first(0));
+  });
+
+  it("caches the system prompt of a search call, ahead of nothing it varies", async () => {
+    create.mockResolvedValue(message({ usage: { input_tokens: 5, output_tokens: 5, server_tool_use: null } }));
+    await claudeSearchJson({ ...CALL, system: LONG, maxSearches: 2 });
+    const sent = body();
+    expect(sent.system).toEqual([{ type: "text", text: LONG, cache_control: { type: "ephemeral" } }]);
+    expect(JSON.stringify(sent.tools)).not.toContain("cache_control");
+    expect(JSON.stringify(sent.messages)).not.toContain("cache_control");
+  });
+
+  it("totals cache reads and writes per model", async () => {
+    create.mockResolvedValueOnce(
+      message({ usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 } }),
+    );
+    create.mockResolvedValueOnce(
+      message({ usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 2000 } }),
+    );
+    const { usage } = await withUsageMeter(async () => {
+      await claudeJson({ ...CALL, system: LONG, model: "claude-sonnet-5-5" });
+      await claudeJson({ ...CALL, system: LONG, model: "claude-sonnet-5-5" });
+    });
+    expect(usage.cacheRead).toBe(2000);
+    expect(usage.cacheWrite).toBe(2000);
+    expect(usage.byModel["claude-sonnet-5-5"]).toMatchObject({ calls: 2, input: 200, cacheRead: 2000, cacheWrite: 2000 });
   });
 });

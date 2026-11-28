@@ -361,9 +361,9 @@ final class TextHelperTests: XCTestCase {
         XCTAssertTrue(home.isBlank)
 
         home.fillExample(lang: .en)
-        home.caseName = "Ada"
+        home.caseName = "Zed"
         home.judgeAnother()
-        XCTAssertEqual(home.caseName, "Ada")
+        XCTAssertEqual(home.caseName, "Zed")
         XCTAssertTrue(home.isBlank)
     }
 }

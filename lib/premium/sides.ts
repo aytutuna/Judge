@@ -10,7 +10,8 @@
 import { sideLabels, type PartyLabel } from "../anonymize";
 import { bareName, canonicalLabel, EN_SELF } from "../names";
 import { mergeNameMaps } from "../originals-types";
-import { composeSides, partiesFor } from "../multi";
+import { docText, type DocPart } from "../fence";
+import { partiesFor, sideParts } from "../multi";
 import type { Lang } from "../i18n";
 import type { Clarification, NameMapping, TypedSide } from "../types";
 import { withClarifications } from "./context";
@@ -19,6 +20,8 @@ import type { AnonymizedSubmission, KnownPerson, VerifiedEvidence } from "../evi
 
 export type SidesPrepared = {
   anonymized: string;
+  /** `anonymized` as its parts, for fencing each side on its own. */
+  parts: DocPart[];
   nameMap: NameMapping[];
   evidenceText: string | null;
   /** Images read per side, A first. */
@@ -132,8 +135,10 @@ export async function anonymizeSides(input: {
   const nameMap = maps.reduce<NameMapping[]>((acc, m) => mergeNameMaps(acc, m), []);
 
   const evidence = subs.map((s, i) => s.evidence.map((e, j) => ({ ...e, transcript: unified[i].more[j] })));
+  const parts = sideParts(parties.map((party, i) => ({ party, text: unified[i].text })));
   return {
-    anonymized: composeSides(parties.map((party, i) => ({ party, text: unified[i].text }))),
+    anonymized: docText(parts),
+    parts,
     nameMap,
     evidenceCounts: evidence.map((items) => items.length),
     evidenceText: evidenceBlock(sideEvidenceGroups(evidence)),

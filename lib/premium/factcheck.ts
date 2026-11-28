@@ -1,7 +1,8 @@
 /**
- * Premium fact-check: one Claude call with the server-side web search tool,
- * run on the anonymized text before the judges. The model decides whether
- * anything is checkable (a values dispute costs no search). Only sources
+ * Premium fact-check: a cheap first pass lists what a web search could
+ * settle, and only a dispute with such a claim gets the call with the
+ * server-side search tool (a values dispute costs no search). Both run on the
+ * anonymized text before the judges. Only sources
  * that really came back from the searches are kept, and the result is
  * evidence for the judges, not a ruling.
  *
@@ -9,12 +10,15 @@
  * judges rule without it.
  */
 
-import { claudeSearchJson, type Effort } from "../claude";
+import { claudeJson, claudeSearchJson, type Effort } from "../claude";
+import { docText, FENCE_RULE, fenceHeader, fencedInput, newFenceId, type DocPart } from "../fence";
 import { loadLocales, voiceNote, type Lang } from "../i18n";
 import { LANGS } from "../langs";
 import { FactStatus, type FactCheck, type FactClaim, type FactSource } from "../types";
 
+/** The gate and the search together stay inside this budget. */
 export const FACTCHECK_TIMEOUT_MS = 40_000;
+const GATE_TIMEOUT_MS = 10_000;
 
 const MAX_CLAIMS = 3;
 const MAX_SOURCES = 3;
@@ -23,6 +27,17 @@ const MAX_CLAIM = 300;
 const MAX_SUMMARY = 500;
 
 export const FACTCHECK_SYSTEM = `You fact-check the checkable factual claims in a two-party dispute. Use the search tool to check specifics that may have changed since your training, even when you feel confident. Search for each decisive factual claim (at most 3 claims) before answering. If the dispute has no checkable factual claim (pure values, taste or the meaning of a word), do not search and return an empty claims array. For each claim give a status (supported / refuted / mixed / unverified), a one-sentence summary in plain words, and the search results that back the status. Only cite URLs that appeared in your search results. Refer to the parties as Party A and Party B.`;
+
+/** The first pass, without the search tool: does the dispute state anything a
+ * web search could settle? A search costs far more than this call, so
+ * disputes about values or private matters skip it. */
+export const FACTCHECK_GATE_SYSTEM = `You read a dispute and list the claims in it that a web search could settle: a fact, number, date, price, rule, law or quote about the world, which public sources can confirm or refute. Do not list opinions, values, taste, the meaning of a word, predictions, feelings, or private events that only the people involved can know (who said or did what at home or at work). List at most 3 claims, each as one short sentence. If nothing qualifies, return an empty array. When you are unsure whether a claim can be checked, list it.`;
+
+const GATE_SCHEMA = {
+  type: "object",
+  properties: { claims: { type: "array", items: { type: "string" } } },
+  required: ["claims"],
+} as const;
 
 const TR_FACTCHECK_BLOCK = `
 
@@ -182,13 +197,19 @@ function domain(url: string): string {
 /** The FACT-CHECK block appended to the premium judges' user message, or
  * null when there is nothing checked to show them. */
 export function factCheckBlock(fc: FactCheck): string | null {
+  const part = factCheckPart(fc);
+  return part ? docText([part]) : null;
+}
+
+/** The same block as a part: its heading apart from the claims. */
+export function factCheckPart(fc: FactCheck): DocPart | null {
   if (fc.status !== "checked" || fc.claims.length === 0) return null;
   const lines = fc.claims.map((c, i) => {
     const domains = [...new Set(c.sources.map((s) => domain(s.url)))];
     const sources = domains.length ? `sources: ${domains.join(", ")}` : "no sources found";
     return `${i + 1}. [${c.status}] ${c.claim} - ${c.summary} (${sources})`;
   });
-  return `FACT-CHECK (web search run before judging; evidence, not a ruling):\n${lines.join("\n")}`;
+  return { heading: "FACT-CHECK (web search run before judging; evidence, not a ruling):", text: lines.join("\n") };
 }
 
 function factCheckModel(): string {
@@ -204,17 +225,47 @@ function maxSearches(): number {
  * the real work. */
 const FACTCHECK_EFFORT: Effort = "low";
 
+/** False only when the gate read the dispute and found nothing a search
+ * could settle. An error, a refusal, a timeout or an odd reply says nothing
+ * about the dispute, so the search goes ahead. */
+async function hasCheckableClaim(user: string, model: string): Promise<boolean> {
+  try {
+    const res = await claudeJson<{ claims?: unknown }>({
+      system: `${FENCE_RULE}\n\n${FACTCHECK_GATE_SYSTEM}`,
+      user,
+      schema: GATE_SCHEMA as unknown as Record<string, unknown>,
+      model,
+      effort: FACTCHECK_EFFORT,
+      timeoutMs: GATE_TIMEOUT_MS,
+    });
+    if (!res.ok) return true;
+    const claims = res.data?.claims;
+    return !Array.isArray(claims) || claims.some((c) => typeof c === "string" && c.trim() !== "");
+  } catch {
+    return true;
+  }
+}
+
 /** Runs the fact-check on the anonymized text. Never throws. */
-export async function runFactCheck(anonymizedText: string, lang: Lang, sides = 2): Promise<FactCheck> {
+export async function runFactCheck(
+  anonymizedText: string,
+  lang: Lang,
+  sides = 2,
+  parts?: readonly DocPart[],
+): Promise<FactCheck> {
   try {
     await loadLocales();
+    const fence = newFenceId();
+    const started = Date.now();
+    const user = `${fenceHeader(fence)}\n\nTHE DISPUTE:\n\n${fencedInput(fence, anonymizedText, parts)}`;
+    if (!(await hasCheckableClaim(user, factCheckModel()))) return NONE;
     const res = await claudeSearchJson<unknown>({
-      system: `${factCheckSystem(sides)}${factCheckLanguageBlock(lang, sides)}`,
-      user: `THE DISPUTE:\n\n${anonymizedText}`,
+      system: `${FENCE_RULE}\n\n${factCheckSystem(sides)}${factCheckLanguageBlock(lang, sides)}`,
+      user,
       schema: FACTCHECK_SCHEMA as unknown as Record<string, unknown>,
       model: factCheckModel(),
       effort: FACTCHECK_EFFORT,
-      timeoutMs: FACTCHECK_TIMEOUT_MS,
+      timeoutMs: FACTCHECK_TIMEOUT_MS - (Date.now() - started),
       maxSearches: maxSearches(),
     });
     if (!res.ok) {

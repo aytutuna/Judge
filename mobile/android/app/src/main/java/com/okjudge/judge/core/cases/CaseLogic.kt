@@ -22,6 +22,9 @@ interface CaseNamesStore {
     fun save(caseId: String, names: List<NameMapping>)
     fun forget(caseId: String)
 
+    /** The account left: every case's names go. */
+    fun clear()
+
     /** Who the case waits for, as typed on Home; the server never gets it. */
     fun otherName(caseId: String): String?
     fun saveOtherName(caseId: String, name: String)
@@ -41,6 +44,11 @@ class MemoryCaseNames : CaseNamesStore {
     @Synchronized override fun forget(caseId: String) {
         map.remove(caseId)
         others.remove(caseId)
+    }
+
+    @Synchronized override fun clear() {
+        map.clear()
+        others.clear()
     }
 
     @Synchronized override fun otherName(caseId: String): String? = others[caseId]
@@ -72,6 +80,10 @@ class PrefsCaseNames(context: Context) : CaseNamesStore {
 
     @Synchronized override fun forget(caseId: String) {
         prefs.edit().remove(key(caseId)).remove("other:$caseId").apply()
+    }
+
+    @Synchronized override fun clear() {
+        prefs.edit().clear().apply()
     }
 
     @Synchronized override fun otherName(caseId: String): String? = prefs.getString("other:$caseId", null)

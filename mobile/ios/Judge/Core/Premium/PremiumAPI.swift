@@ -125,12 +125,14 @@ extension JudgeAPI {
 
     /// POST /api/v1/evidence as multipart/form-data, one "image" part per
     /// prepared image. The answer has one item per image, by index.
-    func uploadEvidence(_ images: [PreparedImage]) async throws -> [EvidenceUploadItem] {
+    /// An invite's side takes its screenshots at /api/v1/respond/{token}/evidence.
+    func uploadEvidence(_ images: [PreparedImage], invite: String? = nil) async throws -> [EvidenceUploadItem] {
         struct Answer: Decodable {
             var items: [EvidenceUploadItem]
         }
         let boundary = "JudgeEvidence-\(UUID().uuidString)"
-        var request = makeRequest(url: endpoint("evidence"), method: "POST", timeout: PremiumTimeout.evidence)
+        let url = invite.map { endpoint("respond").appending(component: $0).appending(path: "evidence") } ?? endpoint("evidence")
+        var request = makeRequest(url: url, method: "POST", timeout: PremiumTimeout.evidence)
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.multipartBody(images, boundary: boundary)
         let data = try await send(request)

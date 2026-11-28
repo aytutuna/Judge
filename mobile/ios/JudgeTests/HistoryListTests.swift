@@ -536,23 +536,20 @@ final class HistoryListTests: XCTestCase {
         let entries = HistoryEntry.merge(cached: try app.history.cached(user: "u1"), saved: try app.history.all(), user: "u1")
         func entry(_ id: String) throws -> HistoryEntry { try XCTUnwrap(entries.first { $0.id == id }) }
 
-        var url = await app.openHistory(try entry("v:v1"))
-        XCTAssertNil(url)
-        url = await app.openHistory(try entry("v:phone1"))
-        XCTAssertNil(url)
-        url = await app.openHistory(try entry("c:c3"))
-        XCTAssertNil(url)
+        await app.openHistory(try entry("v:v1"))
+        await app.openHistory(try entry("v:phone1"))
+        await app.openHistory(try entry("c:c3"))
         XCTAssertEqual(app.home.path, [.saved(id: "v1"), .saved(id: "phone1"), .caseDetail(id: "c3")])
 
-        url = await app.openHistory(try entry("c:c2"))
-        XCTAssertEqual(url, app.config.siteURL("r").appending(component: "tok2"), "an invite is answered on the website")
-        XCTAssertEqual(app.home.path.count, 3)
+        await app.openHistory(try entry("c:c2"))
+        XCTAssertEqual(app.home.path.last, .invite(token: "tok2"), "an invite is answered in the app")
+        XCTAssertEqual(app.home.path.count, 4)
         XCTAssertEqual(try entry("v:v1").title(lang: .en), HistoryLabels.title(rows[0], lang: .en))
         withExtendedLifetime(container) {}
     }
 
     @MainActor
-    func testAnInviteRowLeavesTheNewTabAlone() async throws {
+    func testAnInviteRowOpensTheAnswerPage() async throws {
         let container = HistoryContainer.inMemory()
         let (app, _) = try model(container, router: StubRouter())
         var answered = item("c2", "2026-10-03T00:00:00.000Z", kind: "case")
@@ -565,10 +562,9 @@ final class HistoryListTests: XCTestCase {
         app.home.path = [.saved(id: "old")]
         app.tab = .settings
 
-        let url = await app.openRecent(entry)
-        XCTAssertEqual(url, app.config.siteURL("r").appending(component: "tok2"))
-        XCTAssertEqual(app.home.path, [.saved(id: "old")])
-        XCTAssertEqual(app.tab, .settings)
+        await app.openRecent(entry)
+        XCTAssertEqual(app.home.path, [.invite(token: "tok2")])
+        XCTAssertEqual(app.tab, .new)
         withExtendedLifetime(container) {}
     }
 
@@ -585,7 +581,7 @@ final class HistoryListTests: XCTestCase {
         XCTAssertEqual(app.home.path, [.saved(id: "v1"), .saved(id: "phone1")])
 
         app.dropAccountPages()
-        XCTAssertEqual(app.home.path, [.saved(id: "phone1")])
+        XCTAssertEqual(app.home.path, [], "a reopened verdict may be the account's whoever owns the row")
         withExtendedLifetime(container) {}
     }
 
@@ -600,8 +596,7 @@ final class HistoryListTests: XCTestCase {
         app.tab = .settings
         app.menuOpen = true
 
-        let url = await app.openRecent(entry)
-        XCTAssertNil(url)
+        await app.openRecent(entry)
         XCTAssertEqual(app.tab, .new)
         XCTAssertEqual(app.home.path, [.saved(id: "phone1")])
         withExtendedLifetime(container) {}

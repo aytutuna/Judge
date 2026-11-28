@@ -21,6 +21,7 @@ import { isLang, type Lang } from "@/lib/langs";
 import { getPublicVerdict } from "@/lib/originals/display";
 import { ensureOriginalsTables } from "@/lib/originals/db";
 import { checkUserLimits } from "@/lib/ratelimit";
+import { canRate } from "./rater";
 import { getVerdictJob } from "@/lib/verdict-jobs";
 import { recordSensitiveAgreement } from "./agreement";
 import { consentStatus } from "./ask";
@@ -163,7 +164,8 @@ export function agreementPostHandler(req: Request): Promise<NextResponse> {
 }
 
 /** PUT /api/v1/verdicts/{id}/rating { rating: "up" | "down" | null } -> { rating }.
- * null clears it. Any signed-in viewer of a shared verdict may rate it. */
+ * null clears it. Only the writer and the people on the case may rate it
+ * (403 not_party). */
 export function ratingPutHandler(req: Request, id: string): Promise<NextResponse> {
   return guarded("rating", async () => {
     const who = await signedIn(req, true);
@@ -178,6 +180,7 @@ export function ratingPutHandler(req: Request, id: string): Promise<NextResponse
     const found = await getPublicVerdict(id);
     if (!found) return fail("not_found");
     if (found.removed) return fail("removed");
+    if (!(await canRate(found, who.viewer.user.id))) return fail("not_party");
     await setRating(id, who.viewer.user.id, parsed.data.rating);
     return json({ rating: parsed.data.rating });
   });

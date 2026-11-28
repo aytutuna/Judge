@@ -4,6 +4,7 @@ import com.okjudge.judge.core.analytics.Delivery
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.evidence.PreparedImage
+import com.okjudge.judge.core.model.AgeHint
 import com.okjudge.judge.core.model.AgeStatus
 import com.okjudge.judge.core.model.CaseListResponse
 import com.okjudge.judge.core.model.CaseRemovalResponse
@@ -22,11 +23,13 @@ import com.okjudge.judge.core.model.LiveCasesResponse
 import com.okjudge.judge.core.model.ClarifyResponse
 import com.okjudge.judge.core.model.EvidenceUploadResponse
 import com.okjudge.judge.core.model.HistoryPage
+import com.okjudge.judge.core.model.ParentView
 import com.okjudge.judge.core.model.MeResponse
 import com.okjudge.judge.core.model.MineVerdict
 import com.okjudge.judge.core.model.WrittenSides
 import com.okjudge.judge.core.model.decodeWrittenSides
 import com.okjudge.judge.core.model.NameMapping
+import com.okjudge.judge.core.model.PurchaseSyncResponse
 import com.okjudge.judge.core.model.ServerConfig
 import com.okjudge.judge.core.model.SessionGrant
 import com.okjudge.judge.core.model.StoredVerdict
@@ -87,7 +90,7 @@ sealed interface ApiResult<out T> {
  *
  * Every call carries `Authorization: Bearer` while [tokenStore] holds a
  * session; a 401 `signin_required` to such a call clears it and calls
- * [onSignedOut]. A 403 `age_blocked` or `age_unconfirmed` to any call is
+ * [onSignedOut]. A 403 `age_blocked`, `age_unconfirmed`, `age_region` or `age_parent_pending` to any call is
  * passed to [onAgeGate]. A 403 `agreement_required` to a signed-in call waits
  * for [askAgreement] and, when the person agreed, sends the same request once
  * more. Sign-in requests also carry [deviceId] as `Device-Id`.
@@ -470,6 +473,12 @@ class JudgeApi(
         return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(MeResponse.serializer(), text) }
     }
 
+    /** POST /api/v1/me/purchases/sync: the server asks RevenueCat for the account's plans and answers with its balance. */
+    suspend fun syncPurchases(): ApiResult<PurchaseSyncResponse> {
+        val req = request(url("api", "v1", "me", "purchases", "sync")).post(EMPTY).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(PurchaseSyncResponse.serializer(), text) }
+    }
+
     /** POST /api/v1/me/age with the store's answer ([under13] only with `adult = false`). */
     suspend fun reportAge(adult: Boolean, under13: Boolean = false): ApiResult<AgeStatus> = postAge(
         buildJsonObject {
@@ -479,8 +488,51 @@ class JudgeApi(
         },
     )
 
-    /** POST /api/v1/me/age with the date of birth, `YYYY-MM-DD`, accepted once. */
-    suspend fun submitDob(dob: String): ApiResult<AgeStatus> = postAge(buildJsonObject { put("dob", dob) })
+    /**
+     * POST /api/v1/me/age with the date of birth, `YYYY-MM-DD`, accepted once. [country] and [quebec]
+     * only for the questions the date calls for; [storeCountry] whenever the store says it.
+     */
+    suspend fun submitDob(dob: String, storeCountry: String? = null, country: String? = null, quebec: Boolean? = null): ApiResult<AgeStatus> =
+        postAge(
+            buildJsonObject {
+                put("dob", dob)
+                storeCountry?.let { put("storeCountry", it) }
+                country?.let { put("country", it) }
+                quebec?.let { put("quebec", it) }
+            },
+        )
+
+    /** POST /api/v1/me/age with only the store's country; it can add the parent step or the Brazil refusal, never lift one. */
+    suspend fun reportStoreCountry(storeCountry: String): ApiResult<AgeStatus> =
+        postAge(buildJsonObject { put("storeCountry", storeCountry) })
+
+    /** GET /api/v1/me/age: the guess from the request's IP for the date step's questions. */
+    suspend fun ageHint(): ApiResult<AgeHint> {
+        val req = request(url("api", "v1", "me", "age")).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(AgeHint.serializer(), text) }
+    }
+
+    /** GET /api/v1/me/parent. */
+    suspend fun parent(): ApiResult<ParentView> {
+        val req = request(url("api", "v1", "me", "parent")).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(ParentView.serializer(), text) }
+    }
+
+    /** POST /api/v1/me/parent: gives the parent's address, changes it, or (the same address) sends the link again. The mail is written in [lang]. */
+    suspend fun sendParent(email: String, lang: AppLang): ApiResult<ParentView> {
+        val body = buildJsonObject { put("email", email) }.toString()
+        val req = request(parentUrl(lang)).post(body.toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(ParentView.serializer(), text) }
+    }
+
+    /** POST /api/v1/me/parent/resend: the link to the current address again. */
+    suspend fun resendParent(lang: AppLang): ApiResult<ParentView> {
+        val req = request(parentUrl(lang, "resend")).post("{}".toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(ParentView.serializer(), text) }
+    }
+
+    private fun parentUrl(lang: AppLang, vararg more: String): HttpUrl =
+        url("api", "v1", "me", "parent", *more).newBuilder().addQueryParameter("lang", lang.tag).build()
 
     private suspend fun postAge(body: JsonObject): ApiResult<AgeStatus> {
         val req = request(url("api", "v1", "me", "age")).post(body.toString().toRequestBody(JSON)).build()
@@ -545,13 +597,17 @@ class JudgeApi(
         signIn = true,
     ) { _, text -> decodeGrant(text) }
 
-    /** POST /api/v1/me/password: sets the password, or replaces it ([current] unless the sign-in is fresh). */
-    suspend fun setPassword(password: String, current: String?): ApiResult<Unit> {
+    /**
+     * POST /api/v1/me/password: sets the password, or replaces it ([current] unless the sign-in is fresh).
+     * The server writes the "password changed" email in `lang`; OkHttp sends no Accept-Language.
+     */
+    suspend fun setPassword(password: String, current: String?, lang: AppLang): ApiResult<Unit> {
         val body = buildJsonObject {
             put("password", password)
             if (current != null) put("current", current)
         }.toString()
-        val req = request(url("api", "v1", "me", "password")).post(body.toRequestBody(JSON)).build()
+        val url = url("api", "v1", "me", "password").newBuilder().addQueryParameter("lang", lang.tag).build()
+        val req = request(url).post(body.toRequestBody(JSON)).build()
         return execute(accountClient, req) { _, _ -> }
     }
 
@@ -574,10 +630,16 @@ class JudgeApi(
         return execute(exportClient, req) { _, text -> text }
     }
 
-    /** DELETE /api/v1/me: deletes the account (the server keeps verdict rows, anonymized). */
-    suspend fun deleteAccount(): ApiResult<Unit> {
-        val body = buildJsonObject { put("confirm", "delete") }.toString()
-        val req = request(url("api", "v1", "me")).delete(body.toRequestBody(JSON)).build()
+    /**
+     * DELETE /api/v1/me: deletes the account (the server keeps verdict rows, anonymized). Judge-Reauth
+     * tells the server this build can ask for a password; [password] goes along for an account that has one.
+     */
+    suspend fun deleteAccount(password: String? = null): ApiResult<Unit> {
+        val body = buildJsonObject {
+            put("confirm", "delete")
+            if (password != null) put("password", password)
+        }.toString()
+        val req = request(url("api", "v1", "me")).header("Judge-Reauth", "1").delete(body.toRequestBody(JSON)).build()
         return execute(deleteClient, req) { _, _ -> }
     }
 
@@ -648,7 +710,7 @@ class JudgeApi(
             tokenStore.clear()
             onSignedOut()
         }
-        val ageCode = error?.takeIf { it.status == 403 }?.code?.takeIf { it == AgeCheck.BLOCKED || it == AgeCheck.UNCONFIRMED }
+        val ageCode = error?.takeIf { it.status == 403 }?.code?.takeIf { it in AgeCheck.REFUSALS }
         if (stillCurrent && ageCode != null) onAgeGate(ageCode)
         return result
     }

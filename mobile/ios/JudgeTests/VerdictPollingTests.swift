@@ -474,6 +474,7 @@ final class HomeResumeTests: XCTestCase {
     func testTryAgainAfterFailedPollsResumesWithoutASecondPost() async throws {
         let container = HistoryContainer.inMemory()
         let app = try makeApp(container: container)
+        app.account.onUserKnown?("usr_alex001")
         let home = app.home
         let sample = try namedSample()
         let id = try XCTUnwrap(sample["id"] as? String)

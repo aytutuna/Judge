@@ -50,6 +50,7 @@ describe("GET /api/v1/config", () => {
       pricing: {
         currency: "USD",
         purchasesEnabled: false,
+        webCheckout: false,
         packs: [
           { id: "pack_1", credits: 1, priceUsd: 1 },
           { id: "pack_10", credits: 10, priceUsd: 7.5 },
@@ -141,7 +142,7 @@ describe("GET /api/v1/config", () => {
     }
     vi.stubEnv("PURCHASES_ENABLED", "1");
     const { body } = await call();
-    expect(body.pricing).toEqual({ ...PRICING, purchasesEnabled: true });
+    expect(body.pricing).toEqual({ ...PRICING, purchasesEnabled: true, webCheckout: false });
     expect(PRICING.purchasesEnabled).toBe(false);
   });
 

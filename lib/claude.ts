@@ -45,14 +45,18 @@ export function defaultJudgeEffort(): Effort {
 }
 
 /** Token and search totals of the calls made inside one withUsageMeter run,
- * overall and per model. Counts only, never content. */
-export type UsageTotals = {
+ * overall and per model. Counts only, never content. `input` is the part
+ * of the prompt that was neither read from nor written to the prompt cache;
+ * those two have their own counts. */
+export type ModelUsage = {
   calls: number;
   input: number;
   output: number;
   searches: number;
-  byModel: Record<string, { calls: number; input: number; output: number; searches: number }>;
+  cacheRead: number;
+  cacheWrite: number;
 };
+export type UsageTotals = ModelUsage & { byModel: Record<string, ModelUsage> };
 
 const usageMeter = new AsyncLocalStorage<UsageTotals>();
 
@@ -75,27 +79,56 @@ export function childSafetyOn(): boolean {
   return childSafety.getStore() === true;
 }
 
-function systemPrompt(system: string): string {
-  return childSafetyOn() ? `${system}\n\n${CHILD_SAFETY_PROMPT}` : system;
+export function emptyModelUsage(): ModelUsage {
+  return { calls: 0, input: 0, output: 0, searches: 0, cacheRead: 0, cacheWrite: 0 };
 }
 
-function emptyUsage(): UsageTotals {
-  return { calls: 0, input: 0, output: 0, searches: 0, byModel: {} };
+export function emptyUsage(): UsageTotals {
+  return { ...emptyModelUsage(), byModel: {} };
+}
+
+/** Adds one response's usage to `into`. */
+export function addUsage(into: ModelUsage, u: Omit<ModelUsage, "calls">): void {
+  into.calls += 1;
+  into.input += u.input;
+  into.output += u.output;
+  into.searches += u.searches;
+  into.cacheRead += u.cacheRead;
+  into.cacheWrite += u.cacheWrite;
 }
 
 /** Records one response's usage on the active meter, if there is one. */
-function meter(model: string, input: number, output: number, searches: number): void {
+function meter(model: string, u: Omit<ModelUsage, "calls">): void {
   const totals = usageMeter.getStore();
   if (!totals) return;
-  totals.calls += 1;
-  totals.input += input;
-  totals.output += output;
-  totals.searches += searches;
-  const m = (totals.byModel[model] ??= { calls: 0, input: 0, output: 0, searches: 0 });
-  m.calls += 1;
-  m.input += input;
-  m.output += output;
-  m.searches += searches;
+  addUsage(totals, u);
+  addUsage((totals.byModel[model] ??= emptyModelUsage()), u);
+}
+
+/** The cache counts of a response's usage (absent on a model or proxy that
+ * does not report them). */
+function cacheCounts(u: Anthropic.Usage): { cacheRead: number; cacheWrite: number } {
+  return { cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0 };
+}
+
+/** Prompts shorter than this many characters are sent without a cache
+ * breakpoint: the models' cache minimum is 512 tokens (1024 or 4096 on the
+ * older ones) and a shorter prompt is silently not cached, so the mark would
+ * only look like caching. About 4 characters a token in English. */
+const MIN_CACHE_CHARS = 2600;
+
+/** The system prompt as the API gets it. `tail` is what differs between
+ * requests that should share a cache entry (a seat's reading order, the
+ * teen note); it follows the cached part. A prompt too short to cache stays
+ * a plain string. */
+function systemParam(system: string, tail?: string, mark = true): string | Anthropic.TextBlockParam[] {
+  const extra = [tail, childSafetyOn() ? CHILD_SAFETY_PROMPT : ""].filter(Boolean).join("\n\n");
+  if (system.length < MIN_CACHE_CHARS) return extra ? `${system}\n\n${extra}` : system;
+  const blocks: Anthropic.TextBlockParam[] = [
+    mark ? { type: "text", text: system, cache_control: { type: "ephemeral" } } : { type: "text", text: system },
+  ];
+  if (extra) blocks.push({ type: "text", text: extra });
+  return blocks;
 }
 
 /** Runs `fn` and totals the usage of every Claude call it makes (including
@@ -119,6 +152,13 @@ export type ClaudeJsonCall = {
   /** Images placed before the user text. Absent or empty: the request is
    * exactly the text-only one. */
   images?: ClaudeImage[];
+  /** Appended after `system`, outside the cached part: what differs
+   * between requests that share `system`. */
+  systemTail?: string;
+  /** False sends the same request without the cache mark. Of several calls
+   * started together with one system prompt, only one should write the
+   * cache: none of them can read what the others write. */
+  cache?: boolean;
   /** Compact schema (see toClaudeSchema): JSON Schema plus `nullable: true`. */
   schema: Record<string, unknown>;
   /** Thinking depth and token spend. Defaults to JUDGE_EFFORT, else "medium".
@@ -288,7 +328,7 @@ export async function claudeJson<T>(
       {
         model: call.model ?? JUDGE_MODEL,
         max_tokens: MAX_TOKENS,
-        system: systemPrompt(call.system),
+        system: systemParam(call.system, call.systemTail, call.cache !== false),
         messages: [{ role: "user", content: userContent(call) }],
         output_config: {
           format: { type: "json_schema", schema: toClaudeSchema(call.schema) },
@@ -302,10 +342,11 @@ export async function claudeJson<T>(
   }
 
   const u = message.usage;
+  const cache = cacheCounts(u);
   console.log(
-    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens}`,
+    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens + cache.cacheRead + cache.cacheWrite} cache_read=${cache.cacheRead} cache_write=${cache.cacheWrite}`,
   );
-  meter(call.model ?? JUDGE_MODEL, u.input_tokens, u.output_tokens, 0);
+  meter(call.model ?? JUDGE_MODEL, { input: u.input_tokens, output: u.output_tokens, searches: 0, ...cache });
 
   // Branch on stop_reason before reading content: a refusal may not match
   // the schema, and a max_tokens stop leaves the JSON truncated.
@@ -373,7 +414,7 @@ export async function claudeSearchJson<T>(
       {
         model,
         max_tokens: MAX_TOKENS,
-        system: systemPrompt(call.system),
+        system: systemParam(call.system, call.systemTail, call.cache !== false),
         messages: [{ role: "user", content: call.user }],
         tools: [{ type: WEB_SEARCH_TOOL, name: "web_search", max_uses: call.maxSearches }],
         output_config: {
@@ -399,10 +440,11 @@ export async function claudeSearchJson<T>(
   // under-reports, so a search that returned results is never read as none.
   const u = message.usage;
   const searches = Math.max(u.server_tool_use?.web_search_requests ?? 0, searchCalls);
+  const cache = cacheCounts(u);
   console.log(
-    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens} searches=${searches} results=${results.size}`,
+    `[claude] tokens in=${u.input_tokens} out=${u.output_tokens} total=${u.input_tokens + u.output_tokens + cache.cacheRead + cache.cacheWrite} cache_read=${cache.cacheRead} cache_write=${cache.cacheWrite} searches=${searches} results=${results.size}`,
   );
-  meter(model, u.input_tokens, u.output_tokens, searches);
+  meter(model, { input: u.input_tokens, output: u.output_tokens, searches, ...cache });
 
   if (message.stop_reason === "refusal") {
     return { ok: false, blocked: true, reason: message.stop_details?.category ?? "refusal" };

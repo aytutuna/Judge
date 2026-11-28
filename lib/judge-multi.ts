@@ -120,17 +120,22 @@ function languageBlock(lang: Lang): string {
 LANGUAGE: Write every free-text output field (headline, why, crux, claims, bedrock premises, others lines, facts_relied_on, leaning_reason) in ${LANGS[lang].name}, following the VOICE rules below.${voice ? ` ${voice}` : ""} Name the sides by their labels "Party A", "Party B", "Party C" and "Party D" the way the language note names Party A and Party B, with the letter C or D in the same place. Keep all JSON enum values exactly as specified in the schema (English identifiers). headline stays at most 10 words.`;
 }
 
-/** The system prompt for judge seat `seat` on `parties`. The reading order
- * is rotated by seat; seat 0 reads in order and gets no process note. */
-export function multiSystemPrompt(parties: readonly PartyId[], seat: number, lang: Lang): string {
+/** The order note for judge seat `seat`: the reading order is rotated by
+ * seat, and seat 0 reads in order and gets none. Kept out of the system
+ * prompt so every seat shares one prompt (and one cache entry). */
+export function multiProcessNote(parties: readonly PartyId[], seat: number): string {
+  const order = readingOrder(parties, seat);
+  const rotated = order.some((p, i) => p !== parties[i]);
+  return rotated
+    ? `PROCESS NOTE: analyze the sides in this order: ${order.map(partyLabel).join(", ")}, to guard against order bias. Give every side the same care wherever it falls in the order.`
+    : "";
+}
+
+/** The system prompt for a dispute among `parties`, the same for every seat. */
+export function multiSystemPrompt(parties: readonly PartyId[], lang: Lang): string {
   const labels = parties.map(partyLabel);
   const list = labels.join(", ").replace(/, ([^,]*)$/, " and $1");
   const ids = parties.map((p) => `"${p}"`).join(", ");
-  const order = readingOrder(parties, seat);
-  const rotated = order.some((p, i) => p !== parties[i]);
-  const note = rotated
-    ? `\nPROCESS NOTE: analyze the sides in this order: ${order.map(partyLabel).join(", ")}, to guard against order bias. Give every side the same care wherever it falls in the order.`
-    : "";
   return `You are Verdict, an impartial adjudicator of arguments among ${parties.length} parties: ${list}.
 
 METHOD — follow these steps in order:
@@ -161,7 +166,7 @@ OUTPUT RULES:
 - sides: one entry for each of ${ids}, in that order, with its claims and its bedrock premise.
 - others: for EACH side that did not win, one entry with that side's letter and ONE short sentence (at most 20 words) saying where it fell short. The sentence must begin with that side's label ("Party C", written the way the language note names the sides), because it is shown without any other heading. An empty array when the verdict is "too_close".
 - All text concise and concrete, as it is displayed on small cards.
-- facts_relied_on: empty array if the verdict rests on no contested facts.${note}${languageBlock(lang)}
+- facts_relied_on: empty array if the verdict rests on no contested facts.${languageBlock(lang)}
 
 ${humanStyle(lang)}`;
 }

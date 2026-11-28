@@ -49,6 +49,8 @@ struct EvidenceItem: Identifiable, Equatable {
 @Observable
 final class EvidenceModel {
     let max: Int
+    /// An invite link's token: uploads go through the link instead of the account's own route.
+    var invite: String?
     private(set) var items: [EvidenceItem] = []
     /// The last whole-request failure, if any.
     private(set) var failure: APIError?
@@ -119,7 +121,7 @@ final class EvidenceModel {
 
         let results: [EvidenceUploadItem]?
         do {
-            results = try await api.uploadEvidence(send.map(\.image))
+            results = try await api.uploadEvidence(send.map(\.image), invite: invite)
         } catch let error as APIError {
             failure = error
             results = nil

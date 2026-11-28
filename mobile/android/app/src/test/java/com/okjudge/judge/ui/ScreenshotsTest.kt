@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.okjudge.judge.Fixtures
 import com.okjudge.judge.core.auth.Account
+import com.okjudge.judge.core.auth.DeleteProblem
+import com.okjudge.judge.ui.settings.DeleteAccountForm
+import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.core.auth.SignInError
 import com.okjudge.judge.core.auth.SignInMethod
 import com.okjudge.judge.core.data.Appearance
@@ -322,6 +325,33 @@ class ScreenshotsTest {
         }
     }
 
+    /** The sheet's content on its paper surface; the dialog window itself is not drawn by the screenshot rule. */
+    private fun deleteSheet(name: String, dark: Boolean, ui: DeleteUi, lang: AppLang = AppLang.EN, billing: Boolean = false) = capture(name) {
+        Themed(lang, dark = dark) {
+            androidx.compose.material3.Surface(color = Palette.paper) {
+                DeleteAccountForm(ui, busy = false, billing = billing, onDelete = {}, onManageSubscription = if (billing) ({}) else null, onDismiss = {}, modifier = Modifier.padding(24.dp))
+            }
+        }
+    }
+
+    @Test
+    fun account_delete_password_en() = deleteSheet("account_delete_password_en", false, DeleteUi(hasPassword = true, problem = DeleteProblem.PASSWORD_WRONG))
+
+    @Test
+    fun account_delete_password_en_dark() = deleteSheet("account_delete_password_en_dark", true, DeleteUi(hasPassword = true, problem = DeleteProblem.PASSWORD_WRONG))
+
+    @Test
+    fun account_delete_four_buttons_de() = deleteSheet(
+        "account_delete_four_buttons_de", false,
+        DeleteUi(hasPassword = true, problem = DeleteProblem.REAUTH_REQUIRED), lang = AppLang.DE, billing = true,
+    )
+
+    @Test
+    fun account_delete_reauth_en() = deleteSheet("account_delete_reauth_en", false, DeleteUi(problem = DeleteProblem.REAUTH_REQUIRED))
+
+    @Test
+    fun account_delete_reauth_en_dark() = deleteSheet("account_delete_reauth_en_dark", true, DeleteUi(problem = DeleteProblem.REAUTH_REQUIRED))
+
     @Test
     fun settings_tr() = capture("settings_tr") {
         Themed(AppLang.TR) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com") }
@@ -336,7 +366,7 @@ class ScreenshotsTest {
 
     private fun ageDate(dark: Boolean, confirm: Boolean = false) = @androidx.compose.runtime.Composable {
         Themed(AppLang.EN, dark = dark) {
-            AgeDateScreen(busy = false, failed = false, onSubmit = {}, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
+            AgeDateScreen(busy = false, failed = false, onSubmit = { _, _, _ -> }, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
         }
     }
 
@@ -349,7 +379,7 @@ class ScreenshotsTest {
     @Test
     fun age_date_tr() = capture("age_date_tr") {
         Themed(AppLang.TR) {
-            AgeDateScreen(busy = false, failed = false, onSubmit = {}, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
+            AgeDateScreen(busy = false, failed = false, onSubmit = { _, _, _ -> }, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
         }
     }
 
@@ -395,6 +425,30 @@ class ScreenshotsTest {
     fun age_blocked_en_tablet() = capture("age_blocked_en_tablet", tablet = true) {
         Themed(AppLang.EN) { AgeBlockedScreen(signedIn = true, busy = false, onSignOut = {}, onDelete = {}, onContact = {}) }
     }
+
+    @Test
+    fun age_region_en() = capture("age_region_en") {
+        Themed(AppLang.EN) { com.okjudge.judge.ui.age.AgeRegionScreen(busy = false, onSignOut = {}, onDelete = {}, onContact = {}) }
+    }
+
+    private fun parentView(sent: Boolean) = com.okjudge.judge.core.model.ParentView(
+        status = "pending", sent = sent, emailHint = "m***@example.com", resendsLeft = 3, changesLeft = 3, deleteAt = "2026-12-28T12:00:00.000Z",
+    )
+
+    private fun parentScreen(status: String, sent: Boolean) = @androidx.compose.runtime.Composable {
+        Themed(AppLang.EN) {
+            com.okjudge.judge.ui.age.AgeParentScreen(status, parentView(sent), busy = false, error = null, onSend = {}, onResend = {}, onReload = {}, onSignOut = {}, onDelete = {})
+        }
+    }
+
+    @Test
+    fun age_parent_email_en() = capture("age_parent_email_en", content = parentScreen("pending", sent = false))
+
+    @Test
+    fun age_parent_wait_en() = capture("age_parent_wait_en", content = parentScreen("pending", sent = true))
+
+    @Test
+    fun age_parent_declined_en() = capture("age_parent_declined_en", content = parentScreen("declined", sent = true))
 
     @Test
     fun settings_teen_en() = capture("settings_teen_en") {

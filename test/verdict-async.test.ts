@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   runCruxTrial: vi.fn(),
   runFactCheck: vi.fn(),
   judgePremiumPanel: vi.fn(),
+  screenInput: vi.fn(),
   scheduled: [] as (() => Promise<void>)[],
 }));
 
@@ -49,6 +50,7 @@ vi.mock("@/lib/premium/factcheck", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/premium/factcheck")>()),
   runFactCheck: m.runFactCheck,
 }));
+vi.mock("@/lib/premium/screen", () => ({ screenInput: m.screenInput }));
 vi.mock("@/lib/premium/panel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/premium/panel")>()),
   judgePremiumPanel: m.judgePremiumPanel,
@@ -69,7 +71,7 @@ const jobs = await import("../lib/verdict-jobs");
 const { removeUserData } = await import("../lib/originals/removal");
 const { getDb } = await import("../lib/db");
 // The real table comes from Better Auth, which these tests do not load.
-await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT)');
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 import { childSafetyOn } from "../lib/claude";
 import type { JudgeRunOutput } from "../lib/types";
 import type { VerdictAcceptedResponse } from "../lib/verdict-poll";
@@ -156,6 +158,7 @@ beforeEach(() => {
   m.judgeExtra.mockResolvedValue([]);
   m.runCruxTrial.mockResolvedValue(null);
   m.runFactCheck.mockResolvedValue({ status: "none", claims: [] });
+  m.screenInput.mockResolvedValue(null);
   m.judgePremiumPanel.mockResolvedValue({ runs: [ok(RUN), ok(RUN), ok(RUN)], models: PANEL_MODELS });
   for (const level of ["error", "warn", "info", "log"] as const) {
     vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
@@ -222,7 +225,7 @@ describe("async verdicts", () => {
       age: { confirmed: true, blocked: false, needsDob: true, teen: false },
     });
     const db = await getDb();
-    await db.execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT)');
+    await db.execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
     const accepted = (await (await post({}, { prefer: "respond-async" })).json()) as VerdictAcceptedResponse;
     await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_dob, age_dob_at) VALUES (?, ?, ?)', args: [id, "2030-01-01", "2026-11-26T00:00:00Z"] });
     await drain();
@@ -425,5 +428,149 @@ describe("sweeper", () => {
     await age(id, 12);
     expect(await (await get(id)).json()).toMatchObject({ id, status: "failed", code: "unavailable" });
     expect(await row("SELECT status FROM verdict_jobs WHERE id = ?", [id])).toMatchObject({ status: "failed" });
+  });
+});
+
+describe("can't judge this", () => {
+  const syncPost = (key: string, body: Record<string, unknown> = {}) => post({ tier: "premium", ...body }, { "idempotency-key": key });
+  const asyncPost = (key: string) => post({ tier: "premium" }, { prefer: "respond-async", "idempotency-key": key });
+
+  async function creditUser(n = 1): Promise<string> {
+    const id = uid();
+    await ent.grantCredits({ userId: id, credits: n, source: "admin", externalId: `g:${id}` });
+    signedIn(id);
+    return id;
+  }
+
+  async function usage(userId: string) {
+    return row<{ id: string; status: string; funded_by: string }>("SELECT id, status, funded_by FROM premium_usage WHERE user_id = ?", [userId]);
+  }
+
+  it("not an argument: the card, no judges, a paid credit back, the outcome stored on the verdict row", async () => {
+    const user = await creditUser(2);
+    m.screenInput.mockResolvedValue("not_argument");
+    const res = await syncPost("cj-1");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.result).toMatchObject({ cant_judge: "not_argument", model_refused: true, tier: "premium", verdict: "too_close" });
+    expect(body.entitlement.credits).toBe(2);
+    expect(await credits(user)).toBe(2);
+    expect(await usage(user)).toMatchObject({ status: "refunded", funded_by: "credits" });
+    expect(m.runFactCheck).not.toHaveBeenCalled();
+    expect(m.judgePremiumPanel).not.toHaveBeenCalled();
+    expect(m.screenInput).toHaveBeenCalledWith(ANON, expect.anything());
+    expect(body.result.headline).toBe("That's a bit thin. Tell us more about the argument.");
+    expect(JSON.stringify(body.result)).not.toContain("safety filter");
+
+    const stored = await row<{ result: string }>("SELECT result FROM verdicts WHERE id = ?", [body.id]);
+    expect(JSON.parse(String(stored?.result))).toMatchObject({ cant_judge: "not_argument", model_refused: true });
+    const read = await (await get(body.id, { authorization: "Bearer t" })).json();
+    expect(read.result.cant_judge).toBe("not_argument");
+  });
+
+  it("support: the same for every age, a teen included", async () => {
+    for (const teen of [false, true]) {
+      const user = await creditUser(1);
+      m.getViewer.mockResolvedValue({
+        user: { id: user, email: `${user}@x.y`, name: "Aytu Tuna", image: null },
+        sessionId: "s",
+        via: "bearer",
+        age: { confirmed: true, blocked: false, needsDob: false, teen },
+      });
+      m.screenInput.mockResolvedValue("support");
+      const body = await (await syncPost(`cj-support-${teen}`)).json();
+      expect(body.result.cant_judge).toBe("support");
+      expect(await credits(user)).toBe(1);
+      expect(m.judgePremiumPanel).not.toHaveBeenCalled();
+    }
+  });
+
+  it("the async path refunds in the same write as the stored verdict", async () => {
+    const user = await creditUser(1);
+    m.screenInput.mockResolvedValue("support");
+    const accepted = (await (await asyncPost("cj-async")).json()) as VerdictAcceptedResponse;
+    expect(await credits(user)).toBe(0);
+    await drain();
+    const ready = await (await get(accepted.id)).json();
+    expect(ready).toMatchObject({ status: "ready", result: { cant_judge: "support", model_refused: true } });
+    expect(await credits(user)).toBe(1);
+    expect(await usage(user)).toMatchObject({ status: "refunded" });
+  });
+
+  it("a panel that refused is the refused reason", async () => {
+    const user = await creditUser(1);
+    m.judgePremiumPanel.mockResolvedValue({ runs: [BLOCKED, BLOCKED, BLOCKED], models: [] });
+    const body = await (await syncPost("cj-refused")).json();
+    expect(body.result).toMatchObject({ cant_judge: "refused", model_refused: true });
+    expect(await credits(user)).toBe(1);
+  });
+
+  it("the screen refusing is the refused reason", async () => {
+    const user = await creditUser(1);
+    m.screenInput.mockResolvedValue("refused");
+    const body = await (await syncPost("cj-screen-refused")).json();
+    expect(body.result.cant_judge).toBe("refused");
+    expect(await credits(user)).toBe(1);
+  });
+
+  it("a plan's monthly count goes back", async () => {
+    const user = uid();
+    signedIn(user);
+    const now = Date.now();
+    await ent.grantSubscription({
+      userId: user,
+      source: "app_store",
+      externalId: `evt-${user}`,
+      originalTransactionId: `otid-${user}`,
+      productId: "monthly",
+      periodStart: new Date(now - 1000).toISOString(),
+      periodEnd: new Date(now + 30 * 86_400_000).toISOString(),
+      willRenew: true,
+      cap: 5,
+    });
+    m.screenInput.mockResolvedValue("not_argument");
+    const body = await (await syncPost("cj-plan")).json();
+    expect(body.result.cant_judge).toBe("not_argument");
+    expect(await usage(user)).toMatchObject({ status: "refunded", funded_by: "subscription" });
+    expect((await ent.getEntitlement(user)).subscription?.used).toBe(0);
+    expect(body.entitlement.subscription.used).toBe(0);
+  });
+
+  it("the free verdict goes back", async () => {
+    const user = uid();
+    signedIn(user);
+    await ent.grantWelcomeCredit(user, `claim-${user}`);
+    expect(await credits(user)).toBe(1);
+    m.screenInput.mockResolvedValue("not_argument");
+    const body = await (await syncPost("cj-free")).json();
+    expect(body.result.cant_judge).toBe("not_argument");
+    expect(await credits(user)).toBe(1);
+    expect(await usage(user)).toMatchObject({ status: "refunded", funded_by: "credits" });
+  });
+
+  it("refunding again, or a retry of the same key, never gives a second unit", async () => {
+    const user = await creditUser(1);
+    m.screenInput.mockResolvedValue("not_argument");
+    const first = await (await syncPost("cj-twice")).json();
+    const reservation = await usage(user);
+    await ent.refundPremiumVerdict(reservation!.id);
+    await ent.refundPremiumVerdict(reservation!.id);
+    expect(await credits(user)).toBe(1);
+
+    const retry = await (await syncPost("cj-twice")).json();
+    expect(retry.result.cant_judge).toBe("not_argument");
+    expect(retry.id).not.toBe(first.id);
+    expect(await credits(user)).toBe(1);
+    expect(await row("SELECT count(*) AS n FROM premium_usage WHERE user_id = ? AND status = 'refunded'", [user])).toMatchObject({ n: 2 });
+  });
+
+  it("an unavailable screen lets the judges go ahead and charges as usual", async () => {
+    const user = await creditUser(2);
+    m.screenInput.mockResolvedValue(null);
+    const body = await (await syncPost("cj-open")).json();
+    expect(body.result.cant_judge).toBeUndefined();
+    expect(body.result.verdict).toBe("side_b");
+    expect(await credits(user)).toBe(1);
+    expect(m.judgePremiumPanel).toHaveBeenCalledTimes(1);
   });
 });

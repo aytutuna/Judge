@@ -71,7 +71,7 @@ export type VerdictAppealResponse = {
 /** GET /api/v1/verdicts/{id}, always HTTP 200 for these three states. */
 export type VerdictPollResponse =
   | { id: string; status: "judging"; pollAfterMs: number }
-  | { id: string; status: "failed"; code: VerdictJobErrorCode; error: string }
+  | { id: string; status: "failed"; code: VerdictJobErrorCode; error: string; reason?: "support" }
   | (StoredVerdictResponse & { status: "ready"; owner?: VerdictOwnerState });
 
 export type ReadyPollResponse = Extract<VerdictPollResponse, { status: "ready" }>;

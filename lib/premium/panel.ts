@@ -6,6 +6,7 @@
  */
 
 import { defaultJudgeEffort, type Effort } from "../claude";
+import type { Material } from "../fence";
 import type { Lang } from "../i18n";
 import { judgeOnce, type JudgeOptions, type JudgeRun } from "../judge";
 
@@ -25,7 +26,7 @@ export const SEAT_RETRY_TIMEOUT_MS = 60_000;
 export type PanelSeat = { model: string; analyzeBFirst: boolean; effort: Effort };
 
 /** Case options every seat gets (two-sided schema, evidence and appeal notes). */
-export type PanelOptions = Pick<JudgeOptions, "twoSided" | "evidence" | "appeal" | "parties">;
+export type PanelOptions = Pick<JudgeOptions, "twoSided" | "evidence" | "appeal" | "parties" | "parts">;
 
 export function isHaiku(model: string): boolean {
   return model.includes("haiku");
@@ -66,7 +67,7 @@ export function premiumPanel(env: Record<string, string | undefined> = process.e
 export async function judgePremiumPanel(
   text: string,
   lang: Lang,
-  context: string | null,
+  context: Material | null,
   seats: PanelSeat[] = premiumPanel(),
   opts: PanelOptions = {},
   gate: { allowRetry: () => boolean } = { allowRetry: () => true },
@@ -81,6 +82,7 @@ export async function judgePremiumPanel(
     ...(opts.evidence ? { evidence: true } : {}),
     ...(opts.appeal ? { appeal: opts.appeal } : {}),
     ...(opts.parties ? { parties: opts.parties } : {}),
+    ...(opts.parts ? { parts: opts.parts } : {}),
   };
   // Seats read in a rotated order with several sides, B-first with two.
   const order = (seat: PanelSeat, i: number) =>
@@ -92,6 +94,8 @@ export async function judgePremiumPanel(
         ...order(seat, i),
         model: seat.model,
         effort: seat.effort,
+        // One seat per model writes the cache; the rest share its prefix.
+        ...(seats.findIndex((s) => s.model === seat.model) < i ? { cache: false } : {}),
       }).catch((e: unknown): JudgeRun => ({
         ok: false,
         blocked: false,

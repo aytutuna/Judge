@@ -575,6 +575,7 @@ final class PremiumFlowTests: XCTestCase {
         router.on("GET", "/api/v1/verdicts/premium001", try judging(), try ready())
         router.on("GET", Self.mePath, try me("subscriber"))
         let app = try premiumApp(router, container: container)
+        app.account.onUserKnown?("usr_jordan1")
         let home = app.home
 
         home.submit(app: app)

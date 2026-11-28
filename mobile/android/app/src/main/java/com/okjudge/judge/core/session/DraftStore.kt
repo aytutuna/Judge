@@ -13,6 +13,11 @@ data class Draft(
     val moreName: List<String> = emptyList(),
 )
 
+/** Something typed, not just a card opened. */
+val Draft.hasText: Boolean
+    get() = argument.isNotBlank() || other.isNotBlank() || otherName.isNotBlank() || !name.isNullOrBlank() ||
+        moreText.any { it.isNotBlank() } || moreName.any { it.isNotBlank() }
+
 interface DraftStore {
     fun load(): Draft?
 
@@ -50,7 +55,13 @@ class PrefsDraft(
         )
     }
 
-    override fun save(draft: Draft?) {
+    override fun save(draft: Draft?) = save(draft, null)
+
+    /** Whose draft this is, when it was put aside by an account that left. */
+    fun owner(): String? = prefs.getString(OWNER_TAG, null)
+
+    /** [owner] is written with the draft in one edit. */
+    fun save(draft: Draft?, owner: String?) {
         prefs.edit().clear().apply {
             if (draft != null) {
                 putString(ARGUMENT, draft.argument)
@@ -61,6 +72,7 @@ class PrefsDraft(
                 putString(MORE_TEXT, join(draft.moreText))
                 putString(MORE_NAME, join(draft.moreName))
                 putLong(SAVED_AT, clock())
+                if (owner != null) putString(OWNER_TAG, owner)
             }
         }.apply()
     }
@@ -74,6 +86,7 @@ class PrefsDraft(
         const val SEP = "\u0000"
         const val MAX_AGE_MS = 24L * 60 * 60 * 1000
         const val SAVED_AT = "saved_at"
+        const val OWNER_TAG = "owner_tag"
         const val ARGUMENT = "argument"
         const val OTHER = "other"
         const val OTHER_NAME = "other_name"

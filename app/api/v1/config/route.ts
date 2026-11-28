@@ -4,6 +4,7 @@ import { authProviders, premiumEnabled } from "@/lib/auth";
 import { WELCOME_CREDITS } from "@/lib/entitlements";
 import { analyticsEnabled, casesEnabled, evidenceEnabled, purchasesEnabled } from "@/lib/features";
 import { PRICING } from "@/lib/pricing";
+import { stripeEnabled } from "@/lib/stripe";
 
 export const runtime = "nodejs";
 // Per request: `signIn.dev` depends on the request's host.
@@ -17,6 +18,7 @@ export function GET(req: Request): NextResponse<AppConfig> {
     pricing: {
       ...PRICING,
       purchasesEnabled: purchasesEnabled(),
+      webCheckout: stripeEnabled(),
       packs: PRICING.packs.map((p) => ({ ...p })),
       monthly: { ...PRICING.monthly },
     },

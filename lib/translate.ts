@@ -15,6 +15,7 @@
  * failing cannot cost model calls on every view.
  */
 
+import { cantJudgeTexts } from "./premium/outcome-word";
 import { claudeJson, LITE_MODEL, type ClaudeJsonResult, type Effort } from "./claude";
 import { verdictLang } from "./content-lang";
 import { getTranslation, getVerdict, saveTranslation } from "./db";
@@ -625,16 +626,17 @@ export type TranslateDeps = {
  * the dictionary: no model call for text the model would not write. */
 function refusedCopy(r: VerdictResult, target: Lang): VerdictResult {
   const claim = t(target, "refused.claim");
+  const texts = cantJudgeTexts(target, r.cant_judge);
   return {
     ...r,
-    headline: t(target, "refused.headline"),
-    crux: t(target, "refused.crux"),
+    headline: texts.headline,
+    crux: texts.crux,
     argument_map: {
       ...r.argument_map,
       side_a: r.argument_map.side_a.map((c) => ({ ...c, claim })),
       side_b: r.argument_map.side_b.map((c) => ({ ...c, claim })),
     },
-    losing_side_best_point: t(target, "refused.bestPoint"),
+    losing_side_best_point: texts.best,
     ...(r.sides ? { sides: r.sides.map((s) => ({ ...s, claims: s.claims.map((c) => ({ ...c, claim })) })) } : {}),
     lang: target,
   };

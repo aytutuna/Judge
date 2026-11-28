@@ -52,6 +52,7 @@ const SCHEMA = [
     kind            TEXT NOT NULL CHECK (kind IN ('free','premium')),
     status          TEXT NOT NULL CHECK (status IN ('judging','ready','failed')),
     error_code      TEXT CHECK (error_code IN ('quota','unavailable','refused')),
+    error_reason    TEXT CHECK (error_reason IN ('support')),
     reservation_id  TEXT,
     owner_user_id   TEXT,
     created_at      TEXT NOT NULL,
@@ -77,7 +78,10 @@ export async function ensureVerdictJobTables(): Promise<void> {
   const client = await getDb();
   const cached = globalForJobs.__verdictJobsReady;
   if (cached?.client === client) return cached.ready;
-  const ready = client.batch(SCHEMA, "write").then(
+  const ready = client
+    .batch(SCHEMA, "write")
+    .then(() => addReasonColumn(client))
+    .then(
     () => undefined,
     (e: unknown) => {
       globalForJobs.__verdictJobsReady = undefined;
@@ -86,6 +90,18 @@ export async function ensureVerdictJobTables(): Promise<void> {
   );
   globalForJobs.__verdictJobsReady = { client, ready };
   return ready;
+}
+
+/** Adds verdict_jobs.error_reason to tables created before it existed. A
+ * concurrent process adding it first is fine. */
+async function addReasonColumn(db: Client): Promise<void> {
+  const info = await db.execute("PRAGMA table_info(verdict_jobs)");
+  if (info.rows.some((r) => String(r.name) === "error_reason")) return;
+  try {
+    await db.execute("ALTER TABLE verdict_jobs ADD COLUMN error_reason TEXT CHECK (error_reason IN ('support'))");
+  } catch (e) {
+    if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
 }
 
 async function jobsDb(): Promise<Client> {
@@ -98,6 +114,8 @@ export type VerdictJob = {
   kind: "free" | "premium";
   status: VerdictJobStatus;
   errorCode: VerdictJobErrorCode | null;
+  /** Why a refused job was refused, when it was a matter for support. */
+  errorReason: "support" | null;
   reservationId: string | null;
   ownerUserId: string | null;
   createdAt: string;
@@ -105,6 +123,7 @@ export type VerdictJob = {
 };
 
 const COLUMNS = "id, kind, status, error_code, reservation_id, owner_user_id, created_at, updated_at";
+const READ = `${COLUMNS}, error_reason`;
 
 function toJob(row: Row): VerdictJob {
   const str = (v: unknown) => (v == null ? null : String(v));
@@ -113,6 +132,7 @@ function toJob(row: Row): VerdictJob {
     kind: String(row.kind) as VerdictJob["kind"],
     status: String(row.status) as VerdictJobStatus,
     errorCode: str(row.error_code) as VerdictJobErrorCode | null,
+    errorReason: row.error_reason === "support" ? "support" : null,
     reservationId: str(row.reservation_id),
     ownerUserId: str(row.owner_user_id),
     createdAt: String(row.created_at),
@@ -142,7 +162,7 @@ export async function createVerdictJob(job: NewJob, now: Date = new Date()): Pro
 /** One primary-key read; null when there is no job with that id. */
 export async function getVerdictJob(id: string): Promise<VerdictJob | null> {
   const db = await jobsDb();
-  const rs = await db.execute({ sql: `SELECT ${COLUMNS} FROM verdict_jobs WHERE id = ?`, args: [id] });
+  const rs = await db.execute({ sql: `SELECT ${READ} FROM verdict_jobs WHERE id = ?`, args: [id] });
   return rs.rows[0] ? toJob(rs.rows[0]) : null;
 }
 
@@ -151,7 +171,7 @@ export async function getVerdictJob(id: string): Promise<VerdictJob | null> {
 export async function judgingJobForKey(userId: string, key: string): Promise<VerdictJob | null> {
   const db = await jobsDb();
   const rs = await db.execute({
-    sql: `SELECT ${COLUMNS.split(", ").map((c) => `j.${c}`).join(", ")}
+    sql: `SELECT ${READ.split(", ").map((c) => `j.${c}`).join(", ")}
           FROM verdict_jobs j JOIN premium_usage p ON p.id = j.reservation_id
           WHERE p.user_id = ? AND p.idempotency_key = ? AND p.status = 'reserved' AND j.status = 'judging'
           LIMIT 1`,
@@ -175,11 +195,12 @@ export function failJobStatements(
   reservationId: string | null,
   code: VerdictJobErrorCode,
   nowIso: string,
+  reason: "support" | null = null,
 ): InStatement[] {
   const stmts: InStatement[] = [
     {
-      sql: "UPDATE verdict_jobs SET status = 'failed', error_code = ?, updated_at = ? WHERE id = ? AND status = 'judging'",
-      args: [code, nowIso, id],
+      sql: "UPDATE verdict_jobs SET status = 'failed', error_code = ?, error_reason = ?, updated_at = ? WHERE id = ? AND status = 'judging'",
+      args: [code, reason, nowIso, id],
     },
   ];
   if (reservationId) {
@@ -199,9 +220,10 @@ export async function failVerdictJob(
   code: VerdictJobErrorCode,
   reservationId: string | null,
   now: Date = new Date(),
+  reason: "support" | null = null,
 ): Promise<boolean> {
   await ensureVerdictJobTables();
-  const rs = await entitlementWriteBatch(failJobStatements(id, reservationId, code, now.toISOString()));
+  const rs = await entitlementWriteBatch(failJobStatements(id, reservationId, code, now.toISOString(), reason));
   return rs[0].rowsAffected === 1;
 }
 

@@ -18,6 +18,7 @@ import { track } from "@/lib/analytics/track";
 import type { CaseMode, PartyLetter } from "@/lib/case-types";
 import { caseHasTeen, caseTeenExists } from "@/lib/age";
 import { claudeJson, LITE_MODEL, withChildSafety, withUsageMeter, type UsageTotals } from "@/lib/claude";
+import { docText, FENCE_RULE, fenceHeader, fenced, newFenceId } from "@/lib/fence";
 import type { InStatement } from "@libsql/client";
 import { STORED_FRAMEWORK } from "@/lib/db";
 import { consumeStatement, entitlementWriteBatch, refundStatements, type StatementGuard } from "@/lib/entitlements";
@@ -30,9 +31,10 @@ import { APPEAL_JUDGE_NOTE, APPEAL_ONE_SIDED_JUDGE_NOTE } from "@/lib/judge";
 import { multiAppealNote } from "@/lib/judge-multi";
 import { partiesFor } from "@/lib/multi";
 import { POLICY_VERSION } from "@/lib/policy";
+import { outcomeWord } from "@/lib/premium/outcome-word";
 import { judgeAnonymized, premiumLogLine, type JudgedOutcome, type PremiumStats } from "@/lib/premium/run";
 import type { AppealInfo, AppealOutcome, Dispute, DisputedFact, EvidenceUsed, VerdictResult } from "@/lib/types";
-import { composeForJudging, evidenceCounts, evidenceGroups, missingSides } from "./compose";
+import { evidenceCounts, evidenceGroups, judgingParts, missingSides } from "./compose";
 import { getCase, loadCaseBundle, type AppealRow, type CaseBundle } from "./db";
 import { notifyOwnerCaseReady } from "./notify";
 import { appealOutcome, confidenceChange } from "./outcome";
@@ -166,7 +168,10 @@ export async function appealSummary(
   outcome: AppealOutcome,
 ): Promise<string> {
   try {
+    const fence = newFenceId();
     const user = [
+      fenceHeader(fence),
+      "",
       `OUTCOME LABEL: ${OUTCOME_MEANING[outcome]}`,
       "",
       `EARLIER VERDICT: ${verdictWord(prev)}`,
@@ -180,11 +185,11 @@ export async function appealSummary(
       `Crux: ${next.crux}`,
       "",
       `NEW CONTEXT FROM PARTY ${appeal.party.toUpperCase()}:`,
-      appeal.text,
+      fenced(fence, appeal.text),
     ].join("\n");
     await loadLocales();
     const res = await claudeJson<{ summary?: unknown }>({
-      system: summarySystem(lang),
+      system: `${FENCE_RULE}\n\n${summarySystem(lang)}`,
       user,
       schema: SUMMARY_SCHEMA,
       effort: "low",
@@ -202,7 +207,7 @@ export async function appealSummary(
  * judging run (anonymizing a submission, the appeal summary). Counts only. */
 export function casesUsageLine(caseId: string, step: string, usage: UsageTotals, ms: number, outcome = "ok"): string {
   const byModel = Object.entries(usage.byModel)
-    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out`)
+    .map(([model, m]) => `${model}:${m.calls}x/${m.input}in/${m.output}out/${m.cacheRead}cr/${m.cacheWrite}cw`)
     .join(",");
   return [
     "[cases] usage",
@@ -213,7 +218,9 @@ export function casesUsageLine(caseId: string, step: string, usage: UsageTotals,
     `calls=${usage.calls}`,
     `in=${usage.input}`,
     `out=${usage.output}`,
-    `total=${usage.input + usage.output}`,
+    `cache_read=${usage.cacheRead}`,
+    `cache_write=${usage.cacheWrite}`,
+    `total=${usage.input + usage.output + usage.cacheRead + usage.cacheWrite}`,
     `models=${byModel || "-"}`,
   ].join(" ");
 }
@@ -251,7 +258,7 @@ async function judge(
 ): Promise<Judged> {
   const judgingFrom = Date.now();
   const stats = emptyStats();
-  let usage = { calls: 0, input: 0, output: 0, searches: 0, byModel: {} } as Parameters<typeof premiumLogLine>[2]["usage"];
+  let usage: UsageTotals = { calls: 0, input: 0, output: 0, searches: 0, cacheRead: 0, cacheWrite: 0, byModel: {} };
   let outcome: JudgedOutcome | null = null;
   let error: string | null = null;
   try {
@@ -351,11 +358,13 @@ export async function runCaseJudging(
   const twoSided = mode === "two_sided";
   const count = twoSided ? row.sides : 2;
   const noAppeals = { earlier: [], current: null };
-  const document = composeForJudging(bundle.sides, mode, noAppeals, count, missingSides(bundle));
+  const parts = judgingParts(bundle.sides, mode, noAppeals, count, missingSides(bundle));
+  const document = docText(parts);
   const evText = evidenceText(bundle, mode, noAppeals, count);
 
   const run = await judge(caseId, {
     text: document,
+    parts,
     context: evText,
     lang: row.lang,
     ...(twoSided ? { twoSided: true } : {}),
@@ -424,7 +433,7 @@ export async function runCaseJudging(
     run.log(null, "superseded");
     return;
   }
-  run.log(verdictId, outcome.refused ? "refused" : outcome.degraded ? "degraded" : "ok");
+  run.log(verdictId, outcomeWord(outcome));
   void track("verdict_ready", { userId: row.ownerId, props: { kind: "case", mode: count > 2 ? "many_sided" : mode } });
   if (twoSided) await notifyOwnerCaseReady(row, origin);
 }
@@ -453,8 +462,10 @@ export async function runAppealJudging(
   const appeal = bundle.appeals.find((a) => a.id === appealId);
   if (!appeal || appeal.status !== "judging" || appeal.attemptToken !== attemptToken) return;
   const nowIso = () => new Date().toISOString();
-  const fail = async (error: "quota" | "unavailable" | "refused") => {
-    await entitlementWriteBatch(failAppealStatements(appealId, attemptToken, appeal.reservationId, error, nowIso())).catch(
+  const fail = async (error: "quota" | "unavailable" | "refused", reason: "support" | null = null) => {
+    await entitlementWriteBatch(
+      failAppealStatements(appealId, attemptToken, appeal.reservationId, error, nowIso(), reason),
+    ).catch(
       (e: unknown) => console.error("[cases] failing an appeal failed:", e instanceof Error ? e.message : String(e)),
     );
   };
@@ -468,11 +479,13 @@ export async function runAppealJudging(
     .filter((a) => a.id !== appealId && a.status === "judged" && a.resultSeq !== null)
     .sort((x, y) => (x.resultSeq ?? 0) - (y.resultSeq ?? 0));
   const appeals = { earlier, current: appeal };
-  const document = composeForJudging(bundle.sides, mode, appeals, count, missingSides(bundle));
+  const parts = judgingParts(bundle.sides, mode, appeals, count, missingSides(bundle));
+  const document = docText(parts);
   const evText = evidenceText(bundle, mode, appeals, count);
 
   const run = await judge(caseId, {
     text: document,
+    parts,
     context: evText,
     lang: row.lang,
     ...(twoSided ? { twoSided: true } : {}),
@@ -489,9 +502,10 @@ export async function runAppealJudging(
     return fail(code);
   }
   if (outcome.refused) {
-    // A refused card would replace a real ruling: fail the appeal instead.
+    // A refused card would replace a real ruling: fail the appeal instead,
+    // and say when it was a matter for support.
     run.log(null, "appeal_refused");
-    return fail("refused");
+    return fail("refused", outcome.cantJudge === "support" ? "support" : null);
   }
 
   const counted = new Set([...earlier.map((a) => a.id), appeal.id]);

@@ -118,6 +118,7 @@ const SCHEMA = [
     text            TEXT NOT NULL,
     status          TEXT NOT NULL CHECK (status IN ('judging','judged','failed')),
     error           TEXT CHECK (error IN ('quota','unavailable','refused')),
+    error_reason    TEXT CHECK (error_reason IN ('support')),
     reservation_id  TEXT NOT NULL,
     attempt_token   TEXT NOT NULL,
     base_seq        INTEGER NOT NULL,
@@ -174,6 +175,7 @@ export async function ensureCaseTables(): Promise<void> {
     .then(() => addSeatSeenColumn(client))
     .then(() => dropLangCheck(client))
     .then(() => widenPartyChecks(client))
+    .then(() => addAppealReasonColumn(client))
     .then(
       () => undefined,
       (e: unknown) => {
@@ -195,6 +197,17 @@ async function addClaimColumn(db: Client): Promise<void> {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if (!/duplicate column name/i.test(message)) throw e;
+  }
+}
+
+/** Adds case_appeals.error_reason to tables created before it existed. */
+async function addAppealReasonColumn(db: Client): Promise<void> {
+  const info = await db.execute("PRAGMA table_info(case_appeals)");
+  if (info.rows.some((r) => String(r.name) === "error_reason")) return;
+  try {
+    await db.execute("ALTER TABLE case_appeals ADD COLUMN error_reason TEXT CHECK (error_reason IN ('support'))");
+  } catch (e) {
+    if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
   }
 }
 
@@ -376,6 +389,7 @@ export type AppealRow = {
   text: string;
   status: AppealStatus;
   error: "quota" | "unavailable" | "refused" | null;
+  errorReason?: "support" | null;
   reservationId: string;
   attemptToken: string;
   baseSeq: number;
@@ -490,6 +504,7 @@ function mapAppeal(r: Row): AppealRow {
     text: str(r.text),
     status: str(r.status) as AppealStatus,
     error: strOrNull(r.error) as AppealRow["error"],
+    errorReason: r.error_reason === "support" ? "support" : null,
     reservationId: str(r.reservation_id),
     attemptToken: str(r.attempt_token),
     baseSeq: Number(r.base_seq),
