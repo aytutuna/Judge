@@ -312,6 +312,11 @@ struct CaseView: Sendable, Equatable {
     var canRotate = true
     /// The place the court is drawn in, set when the case was made; nil is the court.
     var venue: String? = nil
+    /// An invite's view: the signed-in viewer is the case's owner.
+    var ownInvite = false
+    /// An invite's view: this side is linked to the signed-in account. Only
+    /// that account is spoken to as the side. Nil outside an invite.
+    var inAccount: Bool? = nil
 
     var isMany: Bool { parties != nil }
     var sideCount: Int { parties?.count ?? 2 }
@@ -428,11 +433,13 @@ private struct CaseViewWire: Decodable {
     var canJudgeAnswered: Bool
     var canRotate: Bool
     var venue: String?
+    var ownInvite: Bool
+    var inAccount: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case id, role, yourParty, status, mode, tier, lang, createdAt, expiresAt, judgedAt, respondentAnswered
         case ownerSideMissing, inviteUrl, sides, appeals, canJudgeNow, appeal, lastError, pollAfterMs, names, display, removed, yourOriginal
-        case parties, invites, live, canJudgeAnswered, canRotate, venue
+        case parties, invites, live, canJudgeAnswered, canRotate, venue, ownInvite, inAccount
     }
 
     init(from decoder: any Decoder) throws {
@@ -468,6 +475,8 @@ private struct CaseViewWire: Decodable {
         canJudgeAnswered = (try? c.decodeIfPresent(Bool.self, forKey: .canJudgeAnswered)) == true
         canRotate = (try? c.decodeIfPresent(Bool.self, forKey: .canRotate)) != false
         venue = try? c.decodeIfPresent(String.self, forKey: .venue)
+        ownInvite = (try? c.decodeIfPresent(Bool.self, forKey: .ownInvite)) == true
+        inAccount = try? c.decodeIfPresent(Bool.self, forKey: .inAccount)
     }
 }
 
@@ -519,7 +528,9 @@ enum CaseDecoding {
             live: wire.live,
             canJudgeAnswered: wire.canJudgeAnswered,
             canRotate: wire.canRotate,
-            venue: wire.venue
+            venue: wire.venue,
+            ownInvite: wire.ownInvite,
+            inAccount: wire.inAccount
         )
     }
 

@@ -7,6 +7,7 @@ enum HomeRoute: Hashable {
     case saved(id: String)
     case pricing
     case caseDetail(id: String)
+    case invite(token: String)
 }
 
 /// The mode on Home (components/case/CaseModeSwitch.tsx): a verdict

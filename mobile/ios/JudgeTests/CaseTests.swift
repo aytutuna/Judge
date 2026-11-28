@@ -770,7 +770,7 @@ final class CaseTests: XCTestCase {
     @MainActor
     func testLinks() throws {
         let base = AppConfig.production
-        XCTAssertEqual(AppLink.parse(URL(string: "https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A")!, site: base), .invite(URL(string: "https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A")!))
+        XCTAssertEqual(AppLink.parse(URL(string: "https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A")!, site: base), .invite(token: "Xk3pQ9vLm2Rt7YbN4cWd0A"))
         XCTAssertEqual(AppLink.parse(URL(string: "https://okjudge.com/c/case0000001")!, site: base), .caseDetail(id: "case0000001"))
         XCTAssertNil(AppLink.parse(URL(string: "https://example.com/c/case0000001")!, site: base), "other sites are not ours")
         XCTAssertNil(AppLink.parse(URL(string: "https://okjudge.com/v/abc")!, site: base))

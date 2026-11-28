@@ -1,4 +1,4 @@
-import SwiftData
+ || app.sheetOpenimport SwiftData
 import SwiftUI
 
 @main
@@ -48,7 +48,6 @@ enum RootTab: Hashable {
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @State private var showLaunchMark = true
-    @State private var webLink: WebLink?
     @State private var ageWindow = AgeGateWindow()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -65,8 +64,11 @@ struct RootView: View {
         .background(Brand.ivory.ignoresSafeArea())
         .accessibilityHidden(ageCovered)
         .dismissesKeyboard(closeLabel: L10n.appClose(lang))
-        .environment(\.pageCovered, app.menuOpen || account.isSignInPresented || webLink != nil || app.sheetOpen || ageCovered)
-        .sheet(isPresented: $account.isSignInPresented, onDismiss: { app.account.signInDismissed() }) {
+        .environment(\.pageCovered, app.menuOpen || account.isSignInPresented || app.sheetOpen || ageCovered)
+        .sheet(isPresented: $account.isSignInPresented, onDismiss: {
+            app.account.signInDismissed()
+            app.signInClosed()
+        }) {
             SignInView()
                 .environment(app)
                 .presentationDragIndicator(.visible)
@@ -91,9 +93,6 @@ struct RootView: View {
         .onOpenURL { url in open(url) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             if let url = activity.webpageURL { open(url) }
-        }
-        .sheet(item: $webLink) { link in
-            SafariView(url: link.url).ignoresSafeArea()
         }
         .sheet(isPresented: Binding(get: { app.agreement.asking }, set: { if !$0 { app.agreement.cancel() } })) {
             AgreementSheet()
@@ -146,11 +145,10 @@ struct RootView: View {
             && !app.account.needsPlatformAge(onSignIn: false)
     }
 
-    /// An okjudge.com link: an invite opens in Safari (answering happens on
-    /// the website), a case opens on its page.
+    /// An okjudge.com link: an invite opens its answer page, a case its page.
     private func open(_ url: URL) {
         guard let link = AppLink.parse(url, site: app.config.shareBaseURL) else { return }
-        if let web = app.open(link) { webLink = WebLink(url: web) }
+        app.open(link)
     }
 }
 
@@ -249,6 +247,8 @@ private struct HomeTab: View {
                         PricingView()
                     case .caseDetail(let id):
                         CaseScreen(id: id)
+                    case .invite(let token):
+                        InviteScreen(token: token)
                     }
                 }
         }

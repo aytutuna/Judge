@@ -101,6 +101,12 @@ final class AppModel {
     @ObservationIgnored private var caseOthers: [String: String] = [:]
     /// One model per case page, so a re-rendered screen keeps its state.
     @ObservationIgnored private var caseModels: [String: CaseModel] = [:]
+    /// One model per invite page, so a re-rendered screen or a sign-in sheet over it keeps what was typed.
+    @ObservationIgnored private var answerModels: [String: AnswerModel] = [:]
+    /// An invite page that left with its account and comes back after a sign-in.
+    @ObservationIgnored private var inviteReturn: InviteReturn?
+    /// The invite page whose "Not you? Switch account" is signing out.
+    @ObservationIgnored private var inviteSwitch: String?
     /// Verdicts opened from the account's menu rows; they leave with the account.
     @ObservationIgnored private var accountVerdicts: Set<String> = []
 
@@ -200,8 +206,10 @@ final class AppModel {
             self?.historyUser = nil
             self?.sessionEpoch += 1
             self?.removeExport()
+            let invite = self?.openInvite
             self?.dropAccountPages()
             self?.caseModels = [:]
+            self?.inviteLeft(invite, byUser: byUser, user: left)
             self?.home.clearEvidence()
             if byUser || self?.account.endedWhileSignedIn == true { self?.home.accountLeft(byUser: byUser, id: left) }
             purchases?.userSignedOut()
@@ -223,6 +231,7 @@ final class AppModel {
             self?.historyUser = id
             if let self, self.home.accountKnown(id) { self.home.resumeSaved(app: self) }
             self?.rememberUser(id)
+            self?.inviteBack(id)
         }
         if account.isSignedIn, let id = knownUser() {
             try? history.setAccount(id)
@@ -350,39 +359,102 @@ final class AppModel {
         accountVerdicts = []
         home.path.removeAll {
             switch $0 {
-            case .caseDetail, .saved: return true
+            case .caseDetail, .saved, .invite: return true
             default: return false
             }
         }
     }
 
-    /// The website address of a received invite, which is answered there.
-    func inviteURL(_ entry: HistoryEntry) -> URL? {
-        guard case .account(let item) = entry, item.isCase, item.isRespondent, let token = item.inviteToken else { return nil }
-        return config.siteURL("r").appending(component: token)
+    /// The invite page open on top of the New tab, if any.
+    var openInvite: String? {
+        for route in home.path.reversed() {
+            if case .invite(let token) = route { return token }
+        }
+        return nil
     }
 
-    /// Opens a menu row on its page in the New tab, on top of what is open
-    /// there. An invite answered on the website comes back as its address
-    /// instead.
-    func openHistory(_ entry: HistoryEntry) async -> URL? {
+    func makeAnswerModel(token: String) -> AnswerModel {
+        if let model = answerModels[token] { return model }
+        let model = AnswerModel(token: token, api: api, namesStore: caseNames, account: account)
+        model.usesNetwork = usesNetwork
+        answerModels[token] = model
+        return model
+    }
+
+    /// The case page of the person who answered an invite, read through the link.
+    func makeInviteCaseModel(token: String, first: CaseView?) -> CaseModel {
+        let key = "invite:" + token
+        if let model = caseModels[key] { return model }
+        let model = CaseModel(id: first?.id ?? token, api: api, namesStore: caseNames, account: account, initial: first, invite: token)
+        model.usesNetwork = usesNetwork
+        caseModels[key] = model
+        return model
+    }
+
+    /// An invite page that left with its account: an expired session brings it back for the same
+    /// account, "Switch account" for a different one. Typed text stays only for the expiry.
+    func inviteLeft(_ token: String?, byUser: Bool, user: String?) {
+        let switching = inviteSwitch
+        inviteSwitch = nil
+        let keep = byUser ? nil : token
+        for (key, model) in answerModels {
+            if key == keep { model.accountEnded() } else { answerModels[key] = nil }
+        }
+        inviteReturn = nil
+        if byUser, let switching {
+            inviteReturn = InviteReturn(token: switching, user: user, switched: true)
+        } else if let keep {
+            inviteReturn = InviteReturn(token: keep, user: user, switched: false)
+        }
+    }
+
+    /// /me named an account: the invite that left comes back if this account may have it.
+    func inviteBack(_ id: String) {
+        guard let back = inviteReturn else { return }
+        inviteReturn = nil
+        let allowed = back.switched ? back.user != id : (back.user == nil || back.user == id)
+        guard allowed else {
+            answerModels[back.token] = nil
+            return
+        }
+        tab = .new
+        if home.path.last != .invite(token: back.token) { home.path.append(.invite(token: back.token)) }
+    }
+
+    /// The sign-in sheet closed: with nobody signed in, the invite it was to return to is forgotten.
+    func signInClosed() {
+        guard !account.isSignedIn, let back = inviteReturn else { return }
+        inviteReturn = nil
+        answerModels[back.token] = nil
+    }
+
+    /// "Not you? Switch account": signs out and opens sign-in for the other account.
+    func switchAccount(from token: String) async {
+        guard account.isSignedIn else { return }
+        inviteSwitch = token
+        await account.signOut()
+        inviteSwitch = nil
+        if !account.isSignedIn { account.presentSignIn() }
+    }
+
+    /// Opens a menu row on its page in the New tab, on top of what is open there.
+    func openHistory(_ entry: HistoryEntry) async {
         switch entry {
         case .phone(let row):
             home.path.append(.saved(id: row.id))
         case .account(let item):
-            guard HistoryLabels.openable(item) else { return nil }
+            guard HistoryLabels.openable(item) else { return }
             if !item.isCase {
                 if await historyList.openVerdict(item, user: historyUser) {
                     accountVerdicts.insert(item.id)
                     home.path.append(.saved(id: item.id))
                 }
-            } else if let url = inviteURL(entry) {
-                return url
+            } else if item.isRespondent, let token = item.inviteToken {
+                home.path.append(.invite(token: token))
             } else {
                 home.path.append(.caseDetail(id: item.id))
             }
         }
-        return nil
     }
 
     /// "Start a new case": an empty form on the Home tab.
@@ -392,25 +464,32 @@ final class AppModel {
         tab = .new
     }
 
-    /// A link the app was opened with: an invite opens the website's answer
-    /// page in Safari (answering is done there); a case opens its page.
-    func open(_ link: AppLink) -> URL? {
+    /// A link the app was opened with: an invite opens its answer page, a case its page.
+    func open(_ link: AppLink) {
+        menuOpen = false
+        tab = .new
         switch link {
-        case .invite(let url):
-            return url
+        case .invite(let token):
+            if home.path.last != .invite(token: token) { home.path = [.invite(token: token)] }
         case .caseDetail(let id):
-            menuOpen = false
-            tab = .new
             home.path = [.caseDetail(id: id)]
-            return nil
         }
     }
 }
 
+/// An invite page that left with its account and may come back.
+struct InviteReturn {
+    let token: String
+    /// The account that left, if it was known.
+    let user: String?
+    /// True after "Switch account": only another account takes it back.
+    let switched: Bool
+}
+
 /// Links into the app (okjudge.com URLs).
 enum AppLink: Equatable {
-    /// /r/{token}: the other side's invite. Never handled natively.
-    case invite(URL)
+    /// /r/{token}: the other side's invite.
+    case invite(token: String)
     /// /c/{id}: the owner's case page.
     case caseDetail(id: String)
 
@@ -421,7 +500,7 @@ enum AppLink: Equatable {
         let parts = url.pathComponents.filter { $0 != "/" }
         guard parts.count == 2, !parts[1].isEmpty else { return nil }
         switch parts[0] {
-        case "r": return .invite(url)
+        case "r": return parts[1].wholeMatch(of: /[A-Za-z0-9_-]{1,64}/) == nil ? nil : .invite(token: parts[1])
         case "c": return .caseDetail(id: parts[1])
         default: return nil
         }

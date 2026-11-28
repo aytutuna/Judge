@@ -29,6 +29,8 @@ final class CaseModel {
     }
 
     let id: String
+    /// The invite link this case is read through, for the person who answered it; nil for the owner.
+    let invite: String?
     private(set) var load: Load
     private(set) var view: CaseView?
     /// The names this phone kept for the case (the fallback for `view.names`).
@@ -69,8 +71,9 @@ final class CaseModel {
     @ObservationIgnored private let namesStore: any CaseNamesStore
     @ObservationIgnored private weak var account: AccountModel?
 
-    init(id: String, api: JudgeAPI, namesStore: any CaseNamesStore, account: AccountModel?, initial: CaseView? = nil) {
+    init(id: String, api: JudgeAPI, namesStore: any CaseNamesStore, account: AccountModel?, initial: CaseView? = nil, invite: String? = nil) {
         self.id = id
+        self.invite = invite
         self.api = api
         self.namesStore = namesStore
         self.account = account
@@ -80,6 +83,9 @@ final class CaseModel {
         appealEvidence = EvidenceModel(max: CaseLogic.maxAppealEvidence)
         sideEvidence = EvidenceModel(max: HomeModel.maxEvidence)
     }
+
+    /// The name this viewer chose for the share pages.
+    var ownDisplayName: String? { view.flatMap { $0.display.name($0.yourParty) } }
 
     /// Party A's names for the verdicts: the server's copy, else this phone's.
     var names: [NameMapping] {
@@ -115,7 +121,7 @@ final class CaseModel {
     /// GET the case once. A failed refresh keeps the last view.
     func reload() async {
         do {
-            let fresh = try await api.fetchCase(id: id)
+            let fresh = try await fetchView()
             failures = 0
             view = fresh
             load = .ready
@@ -138,6 +144,11 @@ final class CaseModel {
             failures += 1
             if view == nil { load = .error }
         }
+    }
+
+    private func fetchView() async throws -> CaseView {
+        if let invite { return try await api.respondView(token: invite) }
+        return try await api.fetchCase(id: id)
     }
 
     private func apply(_ fresh: CaseView) {
@@ -177,7 +188,10 @@ final class CaseModel {
 
     /// Removes the owner's side: blanked, and every link of the case closes.
     func remove() async {
-        let removed = await act { api, id in try await api.removeCase(id: id) }
+        let removed = await act { api, id in
+            if let invite = self.invite { return try await api.respondRemoval(token: invite) }
+            return try await api.removeCase(id: id)
+        }
         guard removed else { return }
         namesStore.forget(caseID: id)
         localNames = []
@@ -228,7 +242,12 @@ final class CaseModel {
         appealError = nil
         defer { appealSending = false }
         do {
-            let answer = try await api.appealCase(id: id, text: text, evidence: evidence, idempotencyKey: key)
+            let answer: CaseSubmission
+            if let invite {
+                answer = try await api.respondAppeal(token: invite, text: text, evidence: evidence, idempotencyKey: key)
+            } else {
+                answer = try await api.appealCase(id: id, text: text, evidence: evidence, idempotencyKey: key)
+            }
             keys.clear(key)
             namesStore.save(caseID: id, answer.nameMap)
             localNames = namesStore.names(caseID: id)
@@ -293,7 +312,7 @@ final class CaseModel {
 
     /// Saves the owner's display name (empty clears it).
     func saveDisplayName() async {
-        let value = (displayNameDraft ?? view?.display.a ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = (displayNameDraft ?? ownDisplayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         await sendDisplay(name: value.isEmpty ? nil : value, clear: value.isEmpty, namesVisible: nil)
     }
 
@@ -308,7 +327,12 @@ final class CaseModel {
         displaySaved = false
         defer { displayBusy = false }
         do {
-            let fresh = try await api.updateCaseDisplay(id: id, displayName: name, clearName: clear, namesVisible: namesVisible)
+            let fresh: CaseView
+            if let invite {
+                fresh = try await api.respondDisplay(token: invite, displayName: name)
+            } else {
+                fresh = try await api.updateCaseDisplay(id: id, displayName: name, clearName: clear, namesVisible: namesVisible)
+            }
             apply(fresh)
             displayNameDraft = nil
             displaySaved = true
