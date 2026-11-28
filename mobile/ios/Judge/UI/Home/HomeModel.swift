@@ -126,7 +126,18 @@ final class HomeModel {
     @ObservationIgnored private var unblock: Task<Void, Never>?
     /// The account an expired session left the form and pending request
     /// to (.some(nil): never named).
-    @ObservationIgnored private var keptFor: String??
+    @ObservationIgnored private var keptFor: String?? {
+        didSet {
+            holdsDraft = keptFor != nil
+            if let keptFor { defaults?.set(keptFor ?? "", forKey: Self.ownerKey) } else { defaults?.removeObject(forKey: Self.ownerKey) }
+        }
+    }
+    /// A session ended without the user leaving: the form text and the
+    /// pending verdict wait until /me shows whose they are.
+    private(set) var holdsDraft = false
+    /// Counts the times the held text was dropped, so the views drop the saved drafts too.
+    private(set) var draftsDropped = 0
+    private static let ownerKey = "pendingVerdictOwner"
     @ObservationIgnored private var pending: PendingVerdict?
     /// What a request judges, fixed when it was submitted.
     @ObservationIgnored private var premiumInput: PremiumInput?
@@ -184,7 +195,7 @@ final class HomeModel {
     private static let savedLifetime: TimeInterval = 30 * 60
 
     private func loadSaved() -> SavedRequest? {
-        guard let defaults, let data = defaults.data(forKey: Self.savedKey) else { return nil }
+        guard !holdsDraft, let defaults, let data = defaults.data(forKey: Self.savedKey) else { return nil }
         guard let saved = try? JSONDecoder().decode(SavedRequest.self, from: data),
               Date.now.timeIntervalSince(saved.since) < Self.savedLifetime
         else {
@@ -248,6 +259,10 @@ final class HomeModel {
 
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
+        if let owner = defaults?.string(forKey: Self.ownerKey) {
+            keptFor = .some(owner.isEmpty ? nil : owner)
+            holdsDraft = true
+        }
         evidence = EvidenceModel(max: Self.maxEvidence)
         otherEvidence = (1..<Self.maxSides).map { _ in EvidenceModel(max: Self.maxEvidence) }
     }
@@ -879,6 +894,7 @@ final class HomeModel {
             keptFor = nil
             clearRequest()
             clearForm()
+            draftsDropped += 1
         } else {
             if keptFor == nil || id != nil { keptFor = .some(id) }
         }
@@ -892,6 +908,7 @@ final class HomeModel {
         guard owner != id else { return }
         clearRequest()
         clearForm()
+        draftsDropped += 1
     }
 
     private func clearRequest() {

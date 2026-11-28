@@ -180,4 +180,39 @@ final class VerdictSignOutTests: XCTestCase {
         XCTAssertTrue(try app.history.all().isEmpty)
         withExtendedLifetime(container) {}
     }
+
+    @MainActor
+    func testARelaunchAfterAnExpiredSessionHoldsTheDraftUntilTheAccountIsKnown() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        let first = HomeModel(defaults: defaults)
+        first.accountLeft(byUser: false, id: "usr_a")
+        XCTAssertTrue(first.holdsDraft)
+
+        let same = HomeModel(defaults: defaults)
+        XCTAssertTrue(same.holdsDraft, "nothing shows before the account is known")
+        same.accountKnown("usr_a")
+        XCTAssertFalse(same.holdsDraft)
+        XCTAssertEqual(same.draftsDropped, 0)
+
+        let other = HomeModel(defaults: defaults)
+        XCTAssertFalse(other.holdsDraft, "the check passed once and is not repeated")
+        other.accountLeft(byUser: false, id: "usr_a")
+        let another = HomeModel(defaults: defaults)
+        another.argument = "A's text"
+        another.accountKnown("usr_b")
+        XCTAssertEqual(another.argument, "")
+        XCTAssertEqual(another.draftsDropped, 1)
+        XCTAssertFalse(HomeModel(defaults: defaults).holdsDraft)
+    }
+
+    @MainActor
+    func testARelaunchAfterAnAccountThatWasNeverNamedClearsOnTheNextSignIn() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        HomeModel(defaults: defaults).accountLeft(byUser: false, id: nil)
+        let next = HomeModel(defaults: defaults)
+        XCTAssertTrue(next.holdsDraft)
+        next.accountKnown("usr_b")
+        XCTAssertEqual(next.draftsDropped, 1)
+        XCTAssertFalse(next.holdsDraft)
+    }
 }

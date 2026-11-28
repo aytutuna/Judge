@@ -224,6 +224,7 @@ final class AppModel {
         if account.isSignedIn, let id = knownUser() {
             try? history.setAccount(id)
             historyUser = id
+            home.accountKnown(id)
         }
     }
 
