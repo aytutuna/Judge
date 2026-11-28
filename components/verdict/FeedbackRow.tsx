@@ -11,7 +11,8 @@ const THUMB_UP = "M7 11v9H4v-9h3Zm0 0 4-8c1.7 0 2.7 1.3 2.4 3L13 9h5.5a2 2 0 0 1
 const THUMB_DOWN = "M7 13V4H4v9h3Zm0 0 4 8c1.7 0 2.7-1.3 2.4-3L13 15h5.5a2 2 0 0 0 2-2.4l-1.2-6A2 2 0 0 0 17.3 5H7";
 
 /** "Fair verdict?" at the very end of a finished verdict. Tapping the
- * chosen thumb again clears it. Only the writer and the case's sides see it. */
+ * chosen thumb again clears it; signed out, a tap asks for sign-in. A signed-in
+ * viewer sees it only when they may rate (the writer and the case's sides). */
 export function RatingRow({ id, lang, hidden = false }: { id: string; lang: Lang; hidden?: boolean }) {
   const viewer = useViewer();
   const signedIn = Boolean(viewer.me?.user);
@@ -57,7 +58,7 @@ export function RatingRow({ id, lang, hidden = false }: { id: string; lang: Lang
     </button>
   );
 
-  if (!canRate) return null;
+  if (signedIn && !canRate) return null;
   return (
     <div className={`${styles.collapse} ${hidden ? styles.collapsed : ""}`} inert={hidden}>
       <div className={styles.collapseClip}>
