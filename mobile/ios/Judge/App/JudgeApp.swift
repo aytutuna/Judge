@@ -1,4 +1,4 @@
- || app.sheetOpenimport SwiftData
+import SwiftData
 import SwiftUI
 
 @main
