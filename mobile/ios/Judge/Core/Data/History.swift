@@ -124,7 +124,6 @@ final class HistoryStore {
     private let container: ModelContainer
     /// The signed-in account, once known: a verdict saved now is listed for it at once.
     private(set) var account: String?
-    private var unclaimed: Set<String> = []
 
     init(container: ModelContainer) {
         self.container = container
@@ -132,11 +131,8 @@ final class HistoryStore {
     }
 
     /// Saves (or replaces) a verdict right after it arrives.
-    /// `awaitingOwner`: signed in, but /me has not named the account yet; the
-    /// row is claimed when it does, and goes with the account if that never happens.
-    func save(_ session: VerdictSession, now: Date = .now, awaitingOwner: Bool = false) throws {
+    func save(_ session: VerdictSession, now: Date = .now) throws {
         try keepVerdict(session, createdAt: now, owner: account)
-        if account == nil, awaitingOwner { unclaimed.insert(session.id) }
         // Listed at once; the next load of the list confirms it.
         guard let account, try cachedRow(user: account, key: "v:" + session.id) == nil else { return }
         let result = session.original.result
@@ -255,13 +251,8 @@ final class HistoryStore {
     /// out, the rows stay (unlisted) for when the same person signs back in.
     func setAccount(_ user: String?) throws {
         account = user
-        let waiting = unclaimed
-        unclaimed = []
         guard let user else { return }
         let owner: String? = user
-        for id in waiting {
-            if let row = try find(id: id), row.ownerUserID == nil { row.ownerUserID = user }
-        }
         try deleteEach(FetchDescriptor<HistoryCacheRow>(predicate: #Predicate<HistoryCacheRow> { $0.userID != user }))
         try deleteEach(FetchDescriptor<SavedVerdict>(predicate: #Predicate<SavedVerdict> { $0.ownerUserID != nil && $0.ownerUserID != owner }))
         try context.save()
@@ -272,10 +263,6 @@ final class HistoryStore {
     /// account has stay.
     func forgetAccounts() throws {
         account = nil
-        for id in unclaimed {
-            if let row = try find(id: id), row.ownerUserID == nil { context.delete(row) }
-        }
-        unclaimed = []
         try deleteEach(FetchDescriptor<HistoryCacheRow>())
         try deleteEach(FetchDescriptor<SavedVerdict>(predicate: #Predicate<SavedVerdict> { $0.ownerUserID != nil }))
         try context.save()

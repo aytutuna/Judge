@@ -82,6 +82,8 @@ final class AppModel {
     /// launch, until /me answers, the account /me last named for the same
     /// session token, so it shows offline. Nil signed out.
     var historyUser: String?
+    /// The data export being shared; its file goes when the sheet closes or the account leaves.
+    @ObservationIgnored var exportedFile: URL?
     /// Off for screenshot states: case pages neither load nor poll.
     @ObservationIgnored var usesNetwork = true {
         didSet { consent.usesNetwork = usesNetwork }
@@ -192,11 +194,13 @@ final class AppModel {
             consent?.reset()
             agreement?.cancel()
             list?.reset()
+            let left = self?.historyUser
             self?.historyUser = nil
+            self?.removeExport()
             self?.dropAccountPages()
             self?.caseModels = [:]
             self?.home.clearEvidence()
-            self?.home.accountLeft(byUser: byUser)
+            self?.home.accountLeft(byUser: byUser, id: left)
             purchases?.userSignedOut()
             self?.forgetUser()
             // Real names kept for this account's cases go with it, and so do
@@ -214,6 +218,7 @@ final class AppModel {
             purchases?.userSignedIn(id)
             try? store.setAccount(id)
             self?.historyUser = id
+            self?.home.accountKnown(id)
             self?.rememberUser(id)
         }
         if account.isSignedIn, let id = knownUser() {
@@ -317,6 +322,12 @@ final class AppModel {
         if target == .new { home.path.removeAll() }
         if target == tab, target == .settings { settingsPath.removeAll() }
         tab = target
+    }
+
+    func removeExport() {
+        guard let file = exportedFile else { return }
+        exportedFile = nil
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
     func dropAccountPages() {

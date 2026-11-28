@@ -124,6 +124,9 @@ final class HomeModel {
     @ObservationIgnored private var arrivedID: String?
     @ObservationIgnored private var request: Task<Void, Never>?
     @ObservationIgnored private var unblock: Task<Void, Never>?
+    /// The account an expired session left the form and pending request
+    /// to (.some(nil): never named).
+    @ObservationIgnored private var keptFor: String??
     @ObservationIgnored private var pending: PendingVerdict?
     /// What a request judges, fixed when it was submitted.
     @ObservationIgnored private var premiumInput: PremiumInput?
@@ -824,7 +827,9 @@ final class HomeModel {
         sessions[session.id] = session
         heldVenue = nil
         persist()
-        try? history.save(session, awaitingOwner: account?.isSignedIn == true)
+        // Signed in but not yet named by /me: no owner to write, and the
+        // account's list brings the verdict back.
+        if account?.isSignedIn != true || history.account != nil { try? history.save(session) }
         arrivedID = session.id
         arrived = Names.personalizeResult(payload.result.result, nameMap: payload.nameMap, selfLang: session.sourceLang)
     }
@@ -861,7 +866,7 @@ final class HomeModel {
     /// The account left (signed out, deleted or expired): nothing it was
     /// shown stays up for whoever comes next. The form text stays, so a
     /// request cut off by an expired session can go out again after sign-in.
-    func accountLeft(byUser: Bool) {
+    func accountLeft(byUser: Bool, id: String? = nil) {
         cancel()
         unblock?.cancel()
         unblock = nil
@@ -871,10 +876,28 @@ final class HomeModel {
         sessions = [:]
         path.removeAll { if case .verdict = $0 { return true } else { return false } }
         if byUser {
-            pending = nil
-            heldVenue = nil
-            persist()
+            keptFor = nil
+            clearRequest()
+            clearForm()
+        } else {
+            if keptFor == nil || id != nil { keptFor = .some(id) }
         }
+    }
+
+    /// /me named an account: what an expired session left in the form and
+    /// the pending request is that account's, so anyone else starts clean.
+    func accountKnown(_ id: String) {
+        guard let owner = keptFor else { return }
+        keptFor = nil
+        guard owner != id else { return }
+        clearRequest()
+        clearForm()
+    }
+
+    private func clearRequest() {
+        pending = nil
+        heldVenue = nil
+        persist()
     }
 
     /// "Clear" and "Start a new case": back to an empty form.

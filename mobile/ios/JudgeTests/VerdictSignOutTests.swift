@@ -42,7 +42,10 @@ final class VerdictSignOutTests: XCTestCase {
         app.home.submit(app: app)
         try await PremiumFixtures.waitUntil("the verdict") { app.home.arrived != nil }
         app.home.judgingFinished()
-        guard case .verdict(let id)? = app.home.path.last else { throw XCTSkip("no verdict route") }
+        guard case .verdict(let id)? = app.home.path.last else {
+            XCTFail("no verdict route")
+            return ""
+        }
         return id
     }
 
@@ -76,30 +79,88 @@ final class VerdictSignOutTests: XCTestCase {
     }
 
     @MainActor
-    func testAVerdictSavedBeforeTheAccountWasKnownLeavesWithIt() async throws {
+    func testAVerdictBeforeTheAccountIsKnownIsShownButNotSaved() async throws {
         let container = HistoryContainer.inMemory()
         _ = try routes(poll: "ready")
         let app = try PremiumFixtures.app(container: container)
         XCTAssertNil(app.history.account)
         let id = try await verdictOnScreen(app)
-        XCTAssertNotNil(try app.history.find(id: id))
+        XCTAssertNotNil(app.home.session(id))
+        XCTAssertTrue(try app.history.all().isEmpty, "no row without an owner")
 
-        await app.account.signOut()
-        XCTAssertNil(try app.history.find(id: id))
+        app.account.sessionExpired()
+        XCTAssertTrue(try app.history.all().isEmpty)
         withExtendedLifetime(container) {}
     }
 
     @MainActor
-    func testAVerdictSavedBeforeTheAccountWasKnownIsClaimedWhenItIs() async throws {
+    func testSigningOutClearsTheForm() async throws {
         let container = HistoryContainer.inMemory()
         _ = try routes(poll: "ready")
         let app = try PremiumFixtures.app(container: container)
-        let id = try await verdictOnScreen(app)
+        app.home.otherSide = "Sam is wrong."
+        app.home.theirsOpen = true
+        app.home.otherName = "Sam"
 
-        try app.history.setAccount("usr_alex001")
-        XCTAssertEqual(try app.history.find(id: id)?.ownerUserID, "usr_alex001")
-        try app.history.setAccount("usr_other")
-        XCTAssertNil(try app.history.find(id: id), "another account's verdict leaves the phone")
+        await app.account.signOut()
+        XCTAssertEqual(app.home.argument, "")
+        XCTAssertEqual(app.home.otherSide, "")
+        XCTAssertNil(app.home.otherName)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAnotherAccountAfterAnExpiredSessionStartsClean() async throws {
+        let container = HistoryContainer.inMemory()
+        _ = try routes(poll: "judging")
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.home.submit(app: app)
+        try await PremiumFixtures.waitUntil("the running request") { app.home.acceptedAt != nil }
+        app.account.sessionExpired()
+        XCTAssertFalse(app.home.argument.isEmpty, "the same person can send it again")
+        XCTAssertTrue(app.home.hasSavedVerdict)
+
+        app.account.onUserKnown?("usr_b")
+        XCTAssertEqual(app.home.argument, "")
+        XCTAssertFalse(app.home.hasSavedVerdict, "B cannot resume A's accepted verdict")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testTheSameAccountKeepsItsFormAfterAnExpiredSession() throws {
+        let container = HistoryContainer.inMemory()
+        let app = try PremiumFixtures.app(container: container)
+        app.account.onUserKnown?("usr_a")
+        app.account.sessionExpired()
+        app.account.onUserKnown?("usr_a")
+        XCTAssertFalse(app.home.argument.isEmpty)
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testAnAccountNeverNamedLeavesNothingForTheNextOne() throws {
+        let container = HistoryContainer.inMemory()
+        let app = try PremiumFixtures.app(container: container)
+        app.account.sessionExpired()
+        app.account.onUserKnown?("usr_b")
+        XCTAssertEqual(app.home.argument, "")
+        withExtendedLifetime(container) {}
+    }
+
+    @MainActor
+    func testTheExportFileGoesWhenTheAccountLeaves() async throws {
+        let container = HistoryContainer.inMemory()
+        _ = try routes(poll: "ready")
+        let app = try PremiumFixtures.app(container: container)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "judge-data.json")
+        try Data("{}".utf8).write(to: file)
+        app.exportedFile = file
+
+        await app.account.signOut()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
         withExtendedLifetime(container) {}
     }
 
