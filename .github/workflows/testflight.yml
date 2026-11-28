@@ -99,6 +99,7 @@ jobs:
           dry-run: ${{ inputs.dry_run }}
 
       - name: Upload dSYMs to Sentry
+        if: ${{ !inputs.dry_run }}
         # The build is already on TestFlight (skipped in a dry run, where nothing was sent); missing
         # symbols shouldn't fail the run.
         continue-on-error: true
