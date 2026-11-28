@@ -41,7 +41,7 @@ function unavailable(): NextResponse {
  * A verdict still judging or failed (async verdicts). Rate limited per IP;
  * a job judging past the stale mark is failed (and refunded) right here.
  */
-async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
+async function jobAnswer(req: Request, job: VerdictJob, viewerId: string | null): Promise<NextResponse> {
   try {
     const limit = await checkIpLimits(clientIp(req.headers), "verdict_poll");
     if (!limit.ok) {
@@ -74,7 +74,8 @@ async function jobAnswer(req: Request, job: VerdictJob): Promise<NextResponse> {
     status: "failed",
     code,
     error: FAILED_MESSAGES[code],
-    ...(state.errorReason ? { reason: state.errorReason } : {}),
+    // Like the appeal text, the reason is for the writer only.
+    ...(state.errorReason && viewerId !== null && viewerId === job.ownerUserId ? { reason: state.errorReason } : {}),
   };
   return NextResponse.json(body, { headers: NO_STORE });
 }
@@ -143,7 +144,7 @@ export const GET = trialCompat(async (req: Request, ctx: RouteContext<"/api/v1/v
   try {
     // One primary-key read; a job that is ready falls through to the verdict.
     const job = await getVerdictJob(id);
-    if (job && job.status !== "ready") return await jobAnswer(req, job);
+    if (job && job.status !== "ready") return await jobAnswer(req, job, viewerId);
     found = await getPublicVerdict(id);
   } catch (e) {
     console.error("[verdicts] read failed:", e instanceof Error ? e.message : String(e));

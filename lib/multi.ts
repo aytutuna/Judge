@@ -50,7 +50,32 @@ export function composeSides(sides: readonly SideText[]): string {
   return docText(sideParts(sides));
 }
 
-/** The same document as parts: each side's heading apart from its text. */
+const sideHeading = (party: PartyId) => `${partyLabel(party).toUpperCase()}'S SIDE:`;
+
+/** The same document as parts: each side's heading apart from its text. A
+ * line of a side's text that reads like a side heading gets a zero-width
+ * space in front, so splitSides never mistakes it for a real one. */
 export function sideParts(sides: readonly SideText[]): DocPart[] {
-  return sides.map((s) => ({ heading: `${partyLabel(s.party).toUpperCase()}'S SIDE:`, text: s.text }));
+  return sides.map((s) => ({
+    heading: sideHeading(s.party),
+    text: s.text.replace(/^(PARTY [A-D]'S SIDE:)/gim, "​$1"),
+  }));
+}
+
+/** The parts of a stored three- or four-sided account (composeSides output),
+ * or null when it does not have exactly those headings in that order. */
+export function splitSides(account: string, parties: readonly PartyId[]): DocPart[] | null {
+  const parts: DocPart[] = [];
+  let at = 0;
+  for (const [i, party] of parties.entries()) {
+    const start = `${sideHeading(party)}\n`;
+    if (!account.startsWith(start, at)) return null;
+    const from = at + start.length;
+    const next = parties[i + 1];
+    const end = next ? account.indexOf(`\n\n${sideHeading(next)}\n`, from) : account.length;
+    if (end < 0) return null;
+    parts.push({ heading: sideHeading(party), text: account.slice(from, end) });
+    at = end + 2;
+  }
+  return parts;
 }

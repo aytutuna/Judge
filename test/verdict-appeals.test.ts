@@ -1,3 +1,4 @@
+import { docText } from "../lib/fence";
 import { createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -371,6 +372,15 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     expect(call.parties).toEqual(["a", "b", "c"]);
     expect(call.appeal).toBe(multiAppealNote("a"));
     expect(call.text.startsWith(doc)).toBe(true);
+    // Each side is fenced apart from the heading the code wrote.
+    expect(call.parts.slice(0, 3)).toEqual([
+      { heading: "PARTY A'S SIDE:", text: "Party A paid." },
+      { heading: "PARTY B'S SIDE:", text: "Party B says no." },
+      { heading: "PARTY C'S SIDE:", text: "Party C saw it." },
+    ]);
+    expect(call.parts).toHaveLength(4);
+    expect(call.parts[3].heading).toMatch(/^NEW CONTEXT FROM/);
+    expect(docText(call.parts)).toBe(call.text);
     const ready = await get(body.appeal.id, { sides: true });
     expect(ready.body.result.appeal?.outcome).toBe("overturned");
     expect(ready.body.result.winner).toBe("a");
@@ -477,8 +487,13 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true, cant_judge: "support" }), { refused: true, cantJudge: "support" }));
     const support = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
     await drain();
-    expect((await get(support.appeal.id)).body).toMatchObject({ status: "failed", code: "refused", reason: "support" });
-    expect((await get(id)).body.appeals!.find((a) => a.id === support.appeal.id)).toMatchObject({ error: "refused", reason: "support" });
+    expect((await get(support.appeal.id, { user: o })).body).toMatchObject({ status: "failed", code: "refused", reason: "support" });
+    expect((await get(id, { user: o })).body.appeals!.find((a) => a.id === support.appeal.id)).toMatchObject({ error: "refused", reason: "support" });
+    // Anyone else, signed out or signed in, sees the failure without the reason.
+    expect((await get(support.appeal.id)).body).not.toHaveProperty("reason");
+    expect((await get(support.appeal.id, { user: "someone-else" })).body).not.toHaveProperty("reason");
+    expect((await get(id)).body.appeals!.find((a) => a.id === support.appeal.id)).toMatchObject({ error: "refused" });
+    expect((await get(id)).body.appeals!.find((a) => a.id === support.appeal.id)).not.toHaveProperty("reason");
     expect((await get(id)).body.appeals!.find((a) => a.id === refused.appeal.id)).not.toHaveProperty("reason");
     expect(await credits(o)).toBe(3);
 

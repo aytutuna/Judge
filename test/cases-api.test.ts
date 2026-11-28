@@ -1159,7 +1159,7 @@ describe("appeals", () => {
   });
 
   it("a re-judge that is a matter for support fails with its reason, refunds, and a retry clears it", async () => {
-    const { o, id } = await judgedCase();
+    const { o, id, token, r } = await judgedCase();
     m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true, cantJudge: "support" }));
     await ownerAppeal(o, id);
     await drain();
@@ -1167,6 +1167,10 @@ describe("appeals", () => {
     expect(view.appeals[0]).toMatchObject({ status: "failed", error: "refused", reason: "support" });
     expect(view.verdicts).toHaveLength(1);
     expect(await usage(o)).toEqual(["consumed", "refunded"]);
+    // The other party reads the failure, not why.
+    const seen = await getRespondent(token, r);
+    expect(seen.view!.appeals[0]).toMatchObject({ party: "a", status: "failed", error: "refused" });
+    expect(seen.view!.appeals[0]).not.toHaveProperty("reason");
 
     m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ confidence: 5 })));
     expect((await ownerAppeal(o, id)).status).toBe(202);

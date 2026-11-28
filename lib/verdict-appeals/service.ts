@@ -19,6 +19,7 @@ import { isTeen, teenNow } from "@/lib/age";
 import { MAX_VERDICT_APPEALS, type AppealStatus } from "@/lib/case-types";
 import { composeForJudging, evidenceGroups, judgingParts } from "@/lib/cases/compose";
 import { docText } from "@/lib/fence";
+import { splitSides } from "@/lib/multi";
 import { appealSummary, normalizeCaseResult } from "@/lib/cases/judging";
 import { appealOutcome, confidenceChange } from "@/lib/cases/outcome";
 import { scheduleJudging } from "@/lib/cases/schedule";
@@ -134,7 +135,7 @@ export function appealView(a: VerdictAppealRow, writer: boolean): VerdictAppealV
     id: a.id,
     status: a.status,
     error: a.error,
-    ...(a.reason ? { reason: a.reason } : {}),
+    ...(writer && a.reason ? { reason: a.reason } : {}),
     outcome: a.outcome,
     baseId: a.baseId,
     createdAt: a.createdAt,
@@ -359,7 +360,10 @@ export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
     const earlier = appeals.filter((a) => a.status === "judged");
     const rounds = { earlier: earlier.map(contextOf), current: contextOf(current) };
     const { account, evidence: baseEvidence } = splitStoredInput(root);
-    const parts = judgingParts([{ party: "a", text: account }], "one_sided", rounds);
+    const whole = judgingParts([{ party: "a", text: account }], "one_sided", rounds);
+    // A verdict typed as several sides keeps each side apart under its heading.
+    const sides = root.result.parties ? splitSides(account, root.result.parties) : null;
+    const parts = sides ? [...sides, ...whole.slice(1)] : whole;
     const document = docText(parts);
     const added = evidenceBlock(evidenceGroups(evidenceRows([...earlier, current]), "one_sided", rounds));
     const evText = [baseEvidence, added].filter(Boolean).join("\n\n") || null;
