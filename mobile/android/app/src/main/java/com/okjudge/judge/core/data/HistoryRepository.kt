@@ -9,6 +9,7 @@ import com.okjudge.judge.core.model.MineVerdict
 import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.model.ParsedResult
 import com.okjudge.judge.core.model.VerdictOutcome
+import com.okjudge.judge.core.model.VerdictResult
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.flow.Flow
@@ -130,20 +131,53 @@ class RoomHistoryRepository(
         write(outcome, existing, existing?.createdAt ?: clock(), existing?.ownerUserId ?: account)
         // Listed at once; the next load of the list confirms it.
         val user = account ?: return
-        if (dao.cachedRow(user, "v:${outcome.id}") != null) return
-        val result = outcome.result.result
+        listAtOnce(user, outcome.id, outcome.result.result, outcome.nameMap)
+    }
+
+    private suspend fun listAtOnce(user: String, id: String, result: VerdictResult, nameMap: List<NameMapping>) {
+        if (dao.cachedRow(user, "v:$id") != null) return
         val item = HistoryItem(
             kind = "verdict",
-            id = outcome.id,
+            id = id,
             at = isoMillis(clock()),
             createdAt = isoMillis(clock()),
             state = "ready",
             verdict = result.verdict,
             headline = result.headline,
-            nameMap = outcome.nameMap,
+            nameMap = nameMap,
             removable = true,
         )
         dao.upsertCached(listOf(cacheRow(user, item)))
+    }
+
+    /** The account is known: what was shown from memory is kept for it now. */
+    private suspend fun flushHeld(user: String) {
+        while (true) {
+            val kept = held.value.values.toList()
+            if (kept.isEmpty()) return
+            for (v in kept) {
+                val result = v.original.result
+                val translations = buildJsonObject { v.translations.forEach { (lang, p) -> put(lang.tag, WireJson.json.parseToJsonElement(p.rawJson)) } }
+                dao.upsert(
+                    SavedVerdictRow(
+                        id = v.id,
+                        createdAt = v.createdAt,
+                        headline = result.headline,
+                        verdict = result.verdict,
+                        lang = ContentLang.verdictLang(result).tag,
+                        confidence = result.confidence,
+                        tier = result.tier ?: "free",
+                        resultJson = v.original.rawJson,
+                        nameMapJson = WireJson.encodeNameMap(v.nameMap),
+                        translationsJson = translations.takeIf { it.isNotEmpty() }?.toString(),
+                        rulingId = v.rulingId.takeIf { it != v.id },
+                        ownerUserId = user,
+                    ),
+                )
+                listAtOnce(user, v.id, result, v.nameMap)
+            }
+            held.update { it - kept.map { v -> v.id }.toSet() }
+        }
     }
 
     private suspend fun write(outcome: VerdictOutcome, existing: SavedVerdictRow?, createdAt: Long, owner: String?) {
@@ -169,6 +203,12 @@ class RoomHistoryRepository(
     }
 
     override suspend fun saveRuling(id: String, ruling: VerdictOutcome) {
+        held.value[id]?.let { kept ->
+            val have = kept.nameMap.map { it.replacement }.toSet()
+            val names = kept.nameMap + ruling.nameMap.filter { it.replacement !in have }
+            held.update { it + (id to kept.copy(original = ruling.result, nameMap = names, translations = emptyMap(), rulingId = ruling.id)) }
+            return
+        }
         val row = dao.get(id) ?: return
         val result = ruling.result.result
         // The round's own people join the writer's names (withRoundNames).
@@ -195,6 +235,10 @@ class RoomHistoryRepository(
     }
 
     override suspend fun cacheTranslation(id: String, lang: AppLang, translation: ParsedResult) {
+        held.value[id]?.let { kept ->
+            held.update { it + (id to kept.copy(translations = kept.translations + (lang to translation))) }
+            return
+        }
         val row = dao.get(id) ?: return
         val current = parseTranslations(row.translationsJson)
         val merged = buildJsonObject {
@@ -218,6 +262,7 @@ class RoomHistoryRepository(
             dao.deleteCachedOfOthers(user)
             dao.deleteSavedOfOthers(user)
         }
+        flushHeld(user)
     }
 
     override suspend fun forgetAccounts() {
