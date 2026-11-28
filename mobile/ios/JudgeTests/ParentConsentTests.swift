@@ -305,6 +305,30 @@ final class ParentConsentTests: XCTestCase {
     }
 
     @MainActor
+    func testAReadStartedDuringASendThatFailsDoesNotWipeItsError() async throws {
+        router.on("GET", "/api/v1/me", try me(state(parent: "pending")))
+        router.on("GET", "/api/v1/me/parent", try PremiumFixtures.json(200, parentJSON(resends: 3)))
+        let (account, _) = makeAccount()
+        await account.refresh()
+        await account.parent.load()
+        let post = StubURLProtocol.Gate()
+        let read = StubURLProtocol.Gate()
+        router.on("POST", "/api/v1/me/parent", try held(400, ["error": "x", "code": "parent_email"], until: post))
+        router.on("GET", "/api/v1/me/parent", try held(200, parentJSON(resends: 1), until: read))
+        account.parent.email = "me@example.com"
+        let sending = Task { await account.parent.send() }
+        try await PremiumFixtures.waitUntil("the send to go out") { self.router.count("POST", "/api/v1/me/parent") == 1 }
+        let reading = Task { await account.parent.load() }
+        try await PremiumFixtures.waitUntil("the read to go out") { self.router.count("GET", "/api/v1/me/parent") == 2 }
+        post.open()
+        await sending.value
+        read.open()
+        await reading.value
+        XCTAssertEqual(account.parent.error?.code, "parent_email")
+        XCTAssertEqual(account.parent.view?.resendsLeft, 3)
+    }
+
+    @MainActor
     func testASecondSendWaitsOutTheReloadOfTheFirst() async throws {
         router.on("GET", "/api/v1/me", try me(state(parent: "pending")))
         let gate = StubURLProtocol.Gate()
