@@ -627,18 +627,36 @@ describe("account deletion", () => {
     expect(await query("SELECT * FROM stripe_customers WHERE user_id = ?", [user.id])).toHaveLength(0);
   });
 
-  it("stops with 503 and keeps the account when Stripe cannot cancel", async () => {
+  it("deletes the account anyway when Stripe cannot cancel, keeps the customer id and retries it", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { token, user } = await newUser();
     const session = packSession(user.id);
-    fakeStripe({
+    const gone = `DELETE /v1/customers/${session.customer}`;
+    const stripe = fakeStripe({
       [`GET /v1/checkout/sessions/${session.id}`]: session,
-      [`DELETE /v1/customers/${session.customer}`]: new Response(JSON.stringify({ error: { message: "boom" } }), { status: 500 }),
+      [gone]: new Response(JSON.stringify({ error: { message: "boom" } }), { status: 500 }),
     });
     await send(evt("checkout.session.completed", session.id));
-    expect((await del(token)).status).toBe(503);
-    expect(await query("SELECT * FROM stripe_customers WHERE user_id = ?", [user.id])).toHaveLength(1);
-    expect(await credits(user.id)).toBe(10);
+    expect((await del(token)).status).toBe(200);
+    expect(await query("SELECT * FROM stripe_customers WHERE user_id = ?", [user.id])).toHaveLength(0);
+    expect(await query("SELECT customer_id FROM stripe_pending_cancels WHERE customer_id = ?", [session.customer as string])).toHaveLength(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("[signal:stripe_cancel_pending]"));
+
+    const { retryPendingStripeCancels } = await import("../lib/stripe-billing");
+    expect(await retryPendingStripeCancels()).toBe(0);
+    stripe.objects[gone] = { id: session.customer, deleted: true };
+    expect(await retryPendingStripeCancels()).toBe(1);
+    expect(await query("SELECT * FROM stripe_pending_cancels WHERE customer_id = ?", [session.customer as string])).toHaveLength(0);
+  });
+
+  it("cancelling needs only the secret key", async () => {
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "");
+    const { token, user } = await newUser();
+    const { saveCustomer } = await import("../lib/stripe-billing");
+    await saveCustomer(user.id, "cus_only_key", true);
+    const stripe = fakeStripe({ "DELETE /v1/customers/cus_only_key": { deleted: true } });
+    expect((await del(token)).status).toBe(200);
+    expect(stripe.calls.map((c) => c.path)).toEqual(["/v1/customers/cus_only_key"]);
   });
 
   it("an account that never paid on the web deletes without calling Stripe, and so does an off switch", async () => {

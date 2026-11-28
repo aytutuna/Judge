@@ -8,11 +8,13 @@
 import { ensureEntitlementTables, entitlementWriteBatch } from "./entitlements";
 import { getDb } from "./db";
 import { STORE_PRODUCTS } from "./pricing";
+import { signal } from "./signals";
 import {
   priceLookupKey,
   stripeEnabled,
   stripeKeyIsTest,
   stripeRequest,
+  stripeSecretKey,
   stripeTaxEnabled,
   StripeError,
   taxModeFor,
@@ -148,17 +150,46 @@ export async function createPortalUrl(userId: string): Promise<string | null> {
   return session.url ?? null;
 }
 
-/** Deleting a Stripe customer cancels its plan at once. Run before the
- * account's rows go; throws when Stripe cannot be reached, so the deletion
- * can be tried again. Without Stripe set up there is nothing to cancel. */
-export async function cancelStripePlan(userId: string): Promise<void> {
-  if (!stripeEnabled()) return;
-  const customer = await customerIdOf(userId);
-  if (!customer) return;
+async function deleteCustomer(customerId: string): Promise<boolean> {
   try {
-    await stripeRequest("DELETE", `/v1/customers/${encodeURIComponent(customer)}`);
+    await stripeRequest("DELETE", `/v1/customers/${encodeURIComponent(customerId)}`);
+    return true;
   } catch (e) {
-    if (e instanceof StripeError && e.code === "resource_missing") return;
-    throw e;
+    return e instanceof StripeError && e.code === "resource_missing";
   }
+}
+
+/** Deleting a Stripe customer cancels its plan at once. Run before the
+ * account's rows go. Account deletion never waits on Stripe: a customer that
+ * cannot be deleted now is kept (the id only) for retryPendingStripeCancels. */
+export async function cancelStripePlan(userId: string): Promise<void> {
+  await ensureEntitlementTables();
+  const rs = await (await getDb()).execute({ sql: "SELECT customer_id FROM stripe_customers WHERE user_id = ?", args: [userId] });
+  for (const row of rs.rows) {
+    const customer = String(row.customer_id);
+    if (stripeSecretKey() !== null && (await deleteCustomer(customer))) continue;
+    await entitlementWriteBatch([
+      { sql: "INSERT INTO stripe_pending_cancels (customer_id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING", args: [customer, new Date().toISOString()] },
+    ]);
+    signal("stripe_cancel_pending", `customer=${customer}`);
+  }
+}
+
+/** The daily retry of the cancels above. Returns how many went through; each
+ * one still pending raises the alert again. */
+export async function retryPendingStripeCancels(): Promise<number> {
+  await ensureEntitlementTables();
+  const db = await getDb();
+  const rs = await db.execute("SELECT customer_id FROM stripe_pending_cancels");
+  let cleared = 0;
+  for (const row of rs.rows) {
+    const customer = String(row.customer_id);
+    if (stripeSecretKey() !== null && (await deleteCustomer(customer))) {
+      await entitlementWriteBatch([{ sql: "DELETE FROM stripe_pending_cancels WHERE customer_id = ?", args: [customer] }]);
+      cleared += 1;
+    } else {
+      signal("stripe_cancel_pending", `customer=${customer}`);
+    }
+  }
+  return cleared;
 }

@@ -124,6 +124,12 @@ const SCHEMA = [
     created_at   TEXT NOT NULL,
     PRIMARY KEY (user_id, livemode)
   )`,
+  // Customers of deleted accounts whose plan Stripe would not cancel yet: the
+  // id only, retried by the daily cleanup.
+  `CREATE TABLE IF NOT EXISTS stripe_pending_cancels (
+    customer_id  TEXT PRIMARY KEY,
+    created_at   TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS stripe_events (
     event_id    TEXT PRIMARY KEY,
     created_at  TEXT NOT NULL
