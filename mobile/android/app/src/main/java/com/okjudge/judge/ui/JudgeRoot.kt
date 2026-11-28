@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -130,6 +131,7 @@ import com.okjudge.judge.core.analytics.Analytics
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.display.Venues
 import com.okjudge.judge.core.display.eventCode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -146,6 +148,9 @@ import java.time.LocalDate
 
 /** Sign-in; [thenVerdict] or [thenLink] when it was opened by "Get the verdict" or "Send them a link", which go on after signing in. */
 @Serializable data class SignInKey(val thenVerdict: Boolean, val thenLink: Boolean = false) : NavKey
+
+/** The account screen that was open when a session expired, and whose it was. */
+private class Reopen(val key: NavKey, val user: String?)
 
 /** Screens that hold one account's text; they leave with it, and their view models with them. */
 internal fun isAccountBound(key: NavKey) = key is CaseKey || key is VerdictKey
@@ -179,6 +184,7 @@ fun JudgeRoot(
         ProvideLang(lang, strings) {
             JudgeTheme(dark = dark) {
                 val backStack = rememberNavBackStack(HomeKey)
+                var reopen by remember { mutableStateOf<Reopen?>(null) }
                 LaunchedEffect(backStack) { stackProbe(backStack) }
                 var clearDraft by rememberSaveable { mutableStateOf(false) }
                 var submitAfterSignIn by rememberSaveable { mutableStateOf(false) }
@@ -209,7 +215,6 @@ fun JudgeRoot(
                         }
                     }
                 }
-                val epoch by container.accountEpoch.collectAsStateWithLifecycle()
                 val link by links.collectAsStateWithLifecycle()
                 LaunchedEffect(link) {
                     when (val target = link?.let { DeepLinks.parse(it.toString()) }) {
@@ -236,7 +241,25 @@ fun JudgeRoot(
                     }
                 }
                 LaunchedEffect(container) {
-                    container.accountEnded.collect { backStack.removeAll(::isAccountBound) }
+                    container.accountLeft.collect { user ->
+                        reopen = backStack.lastOrNull()?.takeIf(::isAccountBound)?.let { Reopen(it, user) }
+                        backStack.removeAll(::isAccountBound)
+                    }
+                }
+                // Leaving for good (sign-out, deletion) forgets where the person was; an expired session brings them back.
+                LaunchedEffect(container) { container.accountEnded.collect { reopen = null } }
+                val signedInUser by container.historyUser.collectAsStateWithLifecycle()
+                LaunchedEffect(signedInUser) {
+                    val back = reopen ?: return@LaunchedEffect
+                    if (signedInUser == null) return@LaunchedEffect
+                    // The server decides who may open a case; a saved verdict is only on the phone of the account that had it.
+                    if (back.key is VerdictKey && back.user != signedInUser) {
+                        reopen = null
+                        return@LaunchedEffect
+                    }
+                    snapshotFlow { backStack.none { it is SignInKey } }.first { it }
+                    reopen = null
+                    backStack.add(back.key)
                 }
                 val clarifyOpen = backStack.any { it is ClarifyKey }
                 LaunchedEffect(clarifyOpen) {
@@ -427,6 +450,8 @@ fun JudgeRoot(
                                             example = container.examples::next,
                                             drafts = container.drafts,
                                             accountEnded = container.formCleared,
+                                            generation = { container.formGeneration },
+                                            onForm = { container.liveForm = it },
                                             restored = container.formRestored,
                                         )
                                     }
@@ -602,7 +627,7 @@ fun JudgeRoot(
                                     )
                                 }
                                 entry<VerdictKey> { key ->
-                                    val vm = viewModel(key = "verdict-${key.id}-$epoch") {
+                                    val vm = viewModel(key = "verdict-${key.id}") {
                                         VerdictViewModel(key.id, container.history, container.api)
                                     }
                                     val accountState by account.state.collectAsStateWithLifecycle()
@@ -615,7 +640,7 @@ fun JudgeRoot(
                                     }
                                     // Only the signed-in writer is told they may add context.
                                     val appeal = if (accountState is Account.State.SignedIn) {
-                                        viewModel(key = "verdict-appeal-${key.id}-$epoch") {
+                                        viewModel(key = "verdict-appeal-${key.id}") {
                                             VerdictAppealViewModel(
                                                 key.id, container.api, container.history,
                                                 onEntitlement = { account.applyEntitlement(it) },
@@ -650,7 +675,7 @@ fun JudgeRoot(
                                     )
                                 }
                                 entry<CaseKey> { key ->
-                                    val vm = viewModel(key = "case-${key.id}-$epoch") {
+                                    val vm = viewModel(key = "case-${key.id}") {
                                         CaseViewModel(
                                             key.id, container.api, container.caseNames,
                                             onEntitlement = { account.applyEntitlement(it) },

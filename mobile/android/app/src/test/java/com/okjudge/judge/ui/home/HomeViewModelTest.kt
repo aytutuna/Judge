@@ -22,6 +22,7 @@ import com.okjudge.judge.core.model.MeResponse
 import com.okjudge.judge.core.model.Side
 import com.okjudge.judge.core.model.ServerConfig
 import com.okjudge.judge.core.model.Viewer
+import com.okjudge.judge.core.session.Draft
 import com.okjudge.judge.core.session.MemoryDraft
 import com.okjudge.judge.core.session.VerdictFlow
 import com.okjudge.judge.i18n.AppLang
@@ -338,6 +339,45 @@ class HomeViewModelTest {
         } finally {
             server.close()
         }
+    }
+
+    @Test
+    fun aFormSavedBeforeTheLastClear_isIgnoredAfterProcessDeath() {
+        val stale = SavedStateHandle(mapOf("argument" to "A's old side", "other_side" to "theirs", "generation" to 1))
+        val vm = HomeViewModel(stale, flow, flowOf(Account.State.SignedOut), flowOf(Account.Providers.Loading), generation = { 2 })
+        assertEquals("", vm.state.value.argument)
+        assertEquals("", vm.state.value.otherSide)
+        val same = SavedStateHandle(mapOf("argument" to "kept", "generation" to 2))
+        assertEquals("kept", HomeViewModel(same, flow, flowOf(Account.State.SignedOut), flowOf(Account.Providers.Loading), generation = { 2 }).state.value.argument)
+    }
+
+    @Test
+    fun theFormTellsWhatItShowsNow_evenWhenTheStoredDraftIsGone() {
+        val seen = mutableListOf<Draft?>()
+        val ended = MutableSharedFlow<Unit>()
+        val vm = HomeViewModel(SavedStateHandle(), flow, flowOf(Account.State.SignedOut), flowOf(Account.Providers.Loading), drafts = MemoryDraft(), accountEnded = ended, onForm = { seen += it })
+        vm.onArgumentChange(argument)
+        assertEquals(argument, seen.last()?.argument)
+        runBlocking { ended.emit(Unit) }
+        assertNull(seen.last())
+    }
+
+    @Test
+    fun screenshotsOnly_areClearedWhenTheFormIsEmptied() = runBlocking {
+        val ended = MutableSharedFlow<Unit>()
+        var n = 0
+        val ready = Account.Providers.Ready(ServerConfig(features = Features(cases = true, evidence = true)))
+        val seen = mutableListOf<Draft?>()
+        val vm = HomeViewModel(
+            SavedStateHandle(), flow, flowOf(signedIn(null)), flowOf(ready),
+            uploadEvidence = { images -> ApiResult.Ok(EvidenceUploadResponse(images.map { EvidenceItemResult(index = n++ % images.size, status = "ok", kind = "chat", token = "tok-$n") })) },
+            accountEnded = ended, onForm = { seen += it },
+        )
+        vm.onAddEvidence(Side.A, listOf(shot()))
+        assertEquals(1, vm.settled().evidence.items.size)
+        assertNull("nothing typed: nothing to put aside", seen.lastOrNull())
+        ended.emit(Unit)
+        assertTrue(vm.state.value.evidence.items.isEmpty())
     }
 
     private fun evidenceVm(): HomeViewModel {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import mockwebserver3.MockWebServer
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -77,6 +78,12 @@ class AccountExitStackTest {
         await { container.historyUser.value == id }
     }
 
+    /** What the sign-in screen does by itself when its sign-in is done; here the sign-in goes through the API. */
+    private fun closeSignInScreen() {
+        await { stack.any { it is SignInKey } }
+        (stack as MutableList<NavKey>).removeAll { it is SignInKey }
+    }
+
     /** The app opened on a case link, as a push does. */
     private fun openWithCaseLink() {
         val link = MutableStateFlow<Uri?>(Uri.parse("https://okjudge.com/c/abc"))
@@ -85,23 +92,53 @@ class AccountExitStackTest {
     }
 
     @Test
-    fun signingOut_popsTheAccountScreens() {
+    fun signingOut_popsTheAccountScreens_andDoesNotBringThemBack() {
         signIn("a")
         openWithCaseLink()
         container.appScope.launch { container.account.signOut() }
         await { stack.none { it is CaseKey } }
         assertTrue(stack.first() is HomeKey)
+        signIn("a")
+        compose.waitForIdle()
+        assertTrue(stack.none { it is CaseKey })
     }
 
     @Test
-    fun anExpiredSession_keepsTheCaseLink_forTheNextSignIn() {
+    fun anExpiredSession_popsTheScreens_andTheCaseLinkOpensAgainAfterSignIn() {
         signIn("a")
         openWithCaseLink()
         container.account.onSessionExpired()
-        await { stack.any { it is SignInKey } }
-        assertTrue(stack.any { it is CaseKey })
+        await { stack.none { it is CaseKey } }
+        closeSignInScreen()
+        signIn("b")
+        await { stack.any { it is CaseKey } }
+        assertEquals("abc", stack.filterIsInstance<CaseKey>().single().id)
+    }
+
+    @Test
+    fun aSavedVerdict_isPoppedOnExpiry_andNeverShownToAnotherAccount() {
+        signIn("a")
+        openWithCaseLink()
+        (stack as MutableList<NavKey>).add(VerdictKey("v1"))
+        compose.waitForIdle()
+        container.account.onSessionExpired()
+        await { stack.none { it is VerdictKey } }
+        closeSignInScreen()
         signIn("b")
         compose.waitForIdle()
-        assertTrue(stack.any { it is CaseKey })
+        assertTrue(stack.none { it is VerdictKey })
+    }
+
+    @Test
+    fun aSavedVerdict_comesBackForTheSameAccount() {
+        signIn("a")
+        openWithCaseLink()
+        (stack as MutableList<NavKey>).apply { remove(single { it is CaseKey }); add(VerdictKey("v1")) }
+        compose.waitForIdle()
+        container.account.onSessionExpired()
+        await { stack.none { it is VerdictKey } }
+        closeSignInScreen()
+        signIn("a")
+        await { stack.any { it is VerdictKey } }
     }
 }

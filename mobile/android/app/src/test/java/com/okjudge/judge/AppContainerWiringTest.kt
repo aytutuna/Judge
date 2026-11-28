@@ -259,11 +259,33 @@ class AppContainerWiringTest {
     }
 
     @Test
-    fun everyExitBumpsTheAccountEpoch() = runBlocking {
+    fun everyExitCountsAsAClearOfTheForm() = runBlocking {
         val container = container()
-        val before = container.accountEpoch.value
+        val before = container.formGeneration
         container.account.onLeaving()
-        assertEquals(before + 1, container.accountEpoch.value)
+        assertEquals(before + 1, container.formGeneration)
+    }
+
+    @Test
+    fun whatHomeShowsNow_isWhatIsPutAside_notTheStoredDraft() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        container.liveForm = Draft(argument = "still on screen")
+        expire(container)
+        signIn(container, "a")
+        assertEquals("still on screen", container.drafts.load()?.argument)
+    }
+
+    @Test
+    fun aFormWithoutText_isClearedButNotPutAside() = runBlocking {
+        val container = container()
+        signIn(container, "a")
+        val cleared = async(Dispatchers.Unconfined) { container.formCleared.first() }
+        container.liveForm = Draft(theirsOpen = true)
+        expire(container)
+        assertEquals(Unit, cleared.await())
+        signIn(container, "a")
+        assertNull(container.drafts.load())
     }
 
     @Test
@@ -307,16 +329,16 @@ class AppContainerWiringTest {
     }
 
     @Test
-    fun atLaunch_aStalePutAsideDraftLosesItsOwnerMarker() = runBlocking {
+    fun atLaunch_aStalePutAsideDraftIsDeleted() = runBlocking {
         val container = container()
         signIn(container, "a")
         container.drafts.save(Draft(argument = "A's side"))
         expire(container)
         ageTheStash(25)
         val context: Context = ApplicationProvider.getApplicationContext()
-        val owner = context.getSharedPreferences("draft_owner", Context.MODE_PRIVATE)
-        assertTrue(owner.contains("stash_owner"))
-        container().start()
-        assertFalse(owner.contains("stash_owner"))
+        val stash = context.getSharedPreferences("draft_stash", Context.MODE_PRIVATE)
+        assertFalse(stash.all.isEmpty())
+        container()
+        assertTrue(stash.all.isEmpty())
     }
 }

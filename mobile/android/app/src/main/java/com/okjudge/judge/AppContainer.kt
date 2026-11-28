@@ -29,6 +29,7 @@ import com.okjudge.judge.core.purchases.PurchaseController
 import com.okjudge.judge.core.purchases.PurchaseGateway
 import com.okjudge.judge.core.purchases.RevenueCatGateway
 import com.okjudge.judge.core.session.Draft
+import com.okjudge.judge.core.session.hasText
 import com.okjudge.judge.core.session.PrefsDraft
 import com.okjudge.judge.core.session.PrefsPending
 import com.okjudge.judge.core.session.VerdictFlow
@@ -38,7 +39,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -157,16 +157,19 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     /** Emits when Home's form is emptied: sign-out, deletion, or an expired session whose draft is put aside. */
     val formCleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** What Home shows right now, text or not, kept by Home itself; null when it is empty or not there. */
+    @Volatile var liveForm: Draft? = null
+
     /** The draft that came back for the person who is known again. */
     val formRestored = MutableSharedFlow<Draft>(extraBufferCapacity = 1)
 
-    private val _accountEpoch = MutableStateFlow(0)
+    /** Emits the account id (null when not known) each time an account is left, expiry included. */
+    val accountLeft = MutableSharedFlow<String?>(extraBufferCapacity = 1)
 
-    /** Counts every exit from an account; screens kept across an expiry key their state with it, so the next account starts fresh. */
-    val accountEpoch: StateFlow<Int> = _accountEpoch.asStateFlow()
-
-    // OWNER is the account last known; STASH_OWNER the one the put-aside draft came from.
+    // OWNER is the account last known; GEN counts every time Home's form was emptied, so a form saved before that is not brought back.
     private val draftOwner = appContext.getSharedPreferences("draft_owner", Context.MODE_PRIVATE)
+
+    val formGeneration: Int get() = draftOwner.getInt(GEN, 0)
 
     private val stash = PrefsDraft(appContext.getSharedPreferences("draft_stash", Context.MODE_PRIVATE))
 
@@ -203,14 +206,14 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     /** Keeps the Verdicts cache with the session: signing out (or deleting the account) takes the account's rows off the phone. */
     fun start() {
         // A put-aside draft older than a day is gone, like any draft; its owner marker goes with it.
-        if (draftOwner.contains(STASH_OWNER) && stash.load() == null) draftOwner.edit().remove(STASH_OWNER).apply()
+        stash.load()
         account.onEndedByUser = {
             agreement.cancel()
             history.forgetAccounts()
             drafts.save(null)
             caseNames.clear()
             stash.save(null)
-            draftOwner.edit().clear().apply()
+            draftOwner.edit().remove(OWNER).putInt(GEN, formGeneration + 1).apply()
             formCleared.tryEmit(Unit)
             accountEnded.tryEmit(Unit)
         }
@@ -221,8 +224,8 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             dataExport.clear()
             verdictFlow.cancel()
             history.dropHeld()
-            putDraftAside()
-            _accountEpoch.update { it + 1 }
+            accountLeft.tryEmit(_historyUser.value)
+            putAside(liveForm ?: drafts.load())
         }
         account.onSignedIn = { analytics.track("sign_in_completed") }
         appScope.launch { account.ageChecking.collect { if (!it) purchases.ageHoldEnded() } }
@@ -264,28 +267,26 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     }
 
     /**
-     * The session ended without the person leaving: what Home holds goes aside, tagged with the account it came
-     * from ("?" when none was known), and Home starts empty. What is typed from then on belongs to whoever is here.
+     * The session ended without the person leaving: what Home shows goes aside if it holds text, tagged with the
+     * account it came from ("?" when none was known), and Home starts empty. What is typed from then on belongs
+     * to whoever is here.
      */
-    private fun putDraftAside() {
-        val draft = drafts.load() ?: return
-        stash.save(draft)
-        draftOwner.edit().putString(STASH_OWNER, draftOwner.getString(OWNER, null) ?: "?").remove(OWNER).apply()
+    fun putAside(draft: Draft?) {
+        if (draft != null && draft.hasText) stash.save(draft, draftOwner.getString(OWNER, null) ?: "?")
+        draftOwner.edit().remove(OWNER).putInt(GEN, formGeneration + 1).apply()
         drafts.save(null)
         formCleared.tryEmit(Unit)
     }
 
     /** The account is known: its own draft comes back if Home is still empty; any other put-aside draft is dropped. */
     internal fun accountKnown(id: String) {
-        val owner = draftOwner.getString(STASH_OWNER, null)
-        if (owner != null) {
-            val draft = stash.load()
-            if (owner == id && draft != null && drafts.load() == null) {
+        val draft = stash.load()
+        if (draft != null) {
+            if (stash.owner() == id && drafts.load() == null) {
                 drafts.save(draft)
                 formRestored.tryEmit(draft)
             }
             stash.save(null)
-            draftOwner.edit().remove(STASH_OWNER).apply()
         }
         draftOwner.edit().putString(OWNER, id).apply()
     }
@@ -305,6 +306,6 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
 
     private companion object {
         const val OWNER = "owner"
-        const val STASH_OWNER = "stash_owner"
+        const val GEN = "generation"
     }
 }
