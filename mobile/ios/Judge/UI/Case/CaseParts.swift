@@ -4,7 +4,6 @@ import UIKit
 
 /// and "Make a new link". The link opens the answer page, in the app when it is
 /// installed.
-/// never handles it itself.
 struct InviteLinkView: View {
     @Environment(AppModel.self) private var app
     let url: String?
