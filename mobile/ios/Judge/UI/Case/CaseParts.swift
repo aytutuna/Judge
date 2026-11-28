@@ -2,8 +2,8 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// The owner's one link for the case (components/case/InviteLink.tsx): Share
-/// and "Make a new link". The link opens the website's answer page; the app
+/// and "Make a new link". The link opens the answer page, in the app when it is
+/// installed.
 /// never handles it itself.
 struct InviteLinkView: View {
     @Environment(AppModel.self) private var app
