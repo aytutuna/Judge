@@ -101,7 +101,7 @@ export function PricingTable({
       <button
         type="button"
         className={`${styles.btn} ${styles.secondary}`}
-        disabled={buying !== null || (id === "monthly" && sub?.source === "web")}
+        disabled={buying !== null || (id === "monthly" && sub !== null)}
         onClick={() => onBuy(id)}
       >
         {label}

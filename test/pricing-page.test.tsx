@@ -161,5 +161,7 @@ describe("PricingTable: web checkout", () => {
     expect(count(html, "disabled")).toBe(1);
     const store = render({ pricing: web, signedIn: true, onBuy, onManage: () => {}, entitlement: { ...entitlement, subscription: { ...entitlement.subscription, source: "app_store" as const } } });
     expect(store).not.toContain(t("en", "settings.manageSubscription"));
+    // Any active plan, store ones too, blocks a second monthly purchase.
+    expect(count(store, "disabled")).toBe(1);
   });
 });
