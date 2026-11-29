@@ -268,7 +268,16 @@ describe("leaving and deleting", () => {
     expect(data.usernameChangedAt).not.toBeNull();
     expect(data.heldUntil).toHaveLength(1);
     expect(JSON.stringify(data)).not.toMatch(/export_me\b(?!_two)/);
-    expect(await friendsExport(await account())).toEqual({ username: null, usernameChangedAt: null, code: null, leftAt: null, heldUntil: [] });
+    expect(await friendsExport(await account())).toEqual({
+      username: null,
+      usernameChangedAt: null,
+      friends: [],
+      requestsReceived: [],
+      requestsSent: [],
+      code: null,
+      leftAt: null,
+      heldUntil: [],
+    });
   });
 });
 

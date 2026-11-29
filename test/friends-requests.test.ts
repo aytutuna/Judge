@@ -27,6 +27,7 @@ await (await getDb()).execute(
 const http = await import("../lib/friends/http");
 const rq = await import("../lib/friends/requests-http");
 const { createCode } = await import("../lib/friends/codes");
+const { friendsExport } = await import("../lib/friends/export");
 const { ensureBlockTables } = await import("../lib/blocks/db");
 const { removeUserData } = await import("../lib/originals/removal");
 
@@ -538,6 +539,18 @@ describe("events", () => {
 });
 
 describe("leaving and deleting", () => {
+  it("exports friends and requests by username, never an id", async () => {
+    const [a, b, c, d] = [await member("snd"), await member("rcv"), await member("oth"), await member("thr")];
+    await accept(b.id, (await sendTo(a, b)).id);
+    await sendTo(a, c);
+    await sendTo(d, a);
+    const data = await friendsExport(a.id);
+    expect(data.friends).toEqual([{ username: b.name, since: expect.any(String) }]);
+    expect(data.requestsSent).toEqual([{ username: c.name, createdAt: expect.any(String) }]);
+    expect(data.requestsReceived).toEqual([{ username: d.name, createdAt: expect.any(String) }]);
+    expect(JSON.stringify(data)).not.toContain(a.id);
+  });
+
   it("removes friendships and requests when an account leaves Friends", async () => {
     const [a, b, c] = [await member("snd"), await member("rcv"), await member("oth")];
     await accept(b.id, (await sendTo(a, b)).id);
