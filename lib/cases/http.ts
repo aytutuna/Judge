@@ -93,6 +93,7 @@ import {
   type CaseRow,
   type SeatRow,
 } from "./db";
+import { isBlocked } from "@/lib/blocks/db";
 import { acceptsManySides } from "./capability";
 import { claimMatches, inviteHash, inviteUrl, isInviteToken, publicOrigin } from "./invite";
 import { provenParty } from "./party";
@@ -818,6 +819,10 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
     }
     if (!limit.ok) return limitRefusal(limit);
     if (viewer.user.id === row.ownerId) return fail("own_case");
+    // A block answers like a wrong link, so the blocked person learns no more.
+    if (held === null && !retry && (await isBlocked(row.ownerId, viewer.user.id))) {
+      return fail("not_found", "No invite with that link.");
+    }
 
     const now = new Date();
     const status = effectiveStatus(row, now);
@@ -998,6 +1003,8 @@ export function respondOpenHandler(req: Request, token: string): Promise<NextRes
     } else if (found.retired) {
       return fail("not_found", "No invite with that link.");
     } else {
+      // A block answers like a wrong link, so the blocked person learns no more.
+      if (await isBlocked(row.ownerId, viewerId)) return fail("not_found", "No invite with that link.");
       // An older per-side link takes its own side while it is free (or idle).
       if (status !== "awaiting_respondent") return fail("case_closed");
       const seat = await claimSeat(bundle, viewerId, now, found.shared ? undefined : found.party);
