@@ -682,6 +682,7 @@ class Account(
     private fun expire() {
         val wasSignedIn = _state.value is State.SignedIn
         tokens.clear()
+        _appleResumed.value = false
         forgetAgeAnswers()
         forgetDeleteState()
         if (wasSignedIn) onLeaving()
@@ -692,6 +693,7 @@ class Account(
     private suspend fun endLocally(notice: Notice) {
         withContext(io) { tokens.clear() }
         dropApple()
+        _appleResumed.value = false
         forgetAgeAnswers()
         forgetDeleteState()
         onLeaving()
