@@ -8,7 +8,7 @@
  */
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { derivedSecret } from "./auth";
+import { configuredOrigin, derivedSecret } from "./auth";
 import { getDb } from "./db";
 
 const CODE_TTL_MS = 2 * 60 * 1000;
@@ -26,32 +26,35 @@ export const challengeOf = (verifier: string): string =>
 
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 
-const MARK_TTL_MS = 10 * 60 * 1000;
+// Better Auth's state lives 10 minutes from the moment the start step makes it,
+// a little after the mark; the extra minutes keep the mark good for a callback
+// that arrives right at the state's limit.
+const MARK_TTL_MS = 15 * 60 * 1000;
 
 const markMac = (challenge: string, at: string): string | null => {
   const key = derivedSecret("apple-handoff");
   return key && createHmac("sha256", key).update(`${challenge}.${at}`).digest("base64url");
 };
 
-/** What the start step leaves in the browser: the start time and a MAC of it
- * with the challenge, so only a browser that started for this challenge can
+/** What the start step leaves in the browser: the start time, the challenge and
+ * a MAC of both, so only a browser that started for this challenge can
  * finish for it, and the done step can tell which session is newer than the
  * start. Null when accounts are not configured. */
 export function startMark(challenge: string, now = Date.now()): string | null {
   const mac = markMac(challenge, String(now));
-  return mac && `${now}.${mac}`;
+  return mac && `${now}.${challenge}.${mac}`;
 }
 
 /** When the start step ran, if [mark] is its mark for this challenge and still fresh. */
 export function markStartedAt(challenge: string, mark: string | undefined, now = Date.now()): number | null {
-  if (!mark) return null;
-  const dot = mark.indexOf(".");
-  const at = mark.slice(0, dot);
-  if (dot < 1 || !/^[0-9]{1,15}$/.test(at)) return null;
+  const parts = mark?.split(".");
+  if (!parts || parts.length !== 3 || parts[1] !== challenge) return null;
+  const [at, , sig] = parts;
+  if (!/^[0-9]{1,15}$/.test(at)) return null;
   const want = markMac(challenge, at);
   if (!want) return null;
   const x = Buffer.from(want);
-  const y = Buffer.from(mark.slice(dot + 1));
+  const y = Buffer.from(sig);
   if (x.length !== y.length || !timingSafeEqual(x, y)) return null;
   const started = Number(at);
   return started <= now + 5000 && now - started <= MARK_TTL_MS ? started : null;
@@ -145,11 +148,18 @@ export function readMark(req: Request, secure: boolean): string | undefined {
   return undefined;
 }
 
-/** True for the request Better Auth's Apple callback runs in when it belongs to this flow. */
-export function isHandoffCallback(headers: Headers | undefined, path: string | undefined): boolean {
-  if (!headers || !path?.startsWith("/callback/")) return false;
-  return (headers.get("cookie") ?? "").split(";").some((c) => {
-    const name = c.split("=")[0].trim();
-    return name === MARK_COOKIE || name === `__Secure-${MARK_COOKIE}`;
-  });
+/** True for the request Better Auth's Apple callback runs in when it carries a
+ * valid, fresh start mark of this flow (the cookie name for this deployment only). */
+export function isHandoffCallback(headers: Headers | undefined, path: string | undefined, now = Date.now()): boolean {
+  if (!headers || path !== "/callback/apple") return false;
+  const origin = configuredOrigin(process.env);
+  const name = markCookieName(!!origin?.startsWith("https:"));
+  for (const part of (headers.get("cookie") ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      const mark = part.slice(i + 1).trim();
+      return markStartedAt(mark.split(".")[1] ?? "", mark, now) !== null;
+    }
+  }
+  return false;
 }

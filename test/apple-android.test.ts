@@ -108,6 +108,25 @@ describe("start", () => {
     expect(handoff.isHandoffCallback(new Headers({ cookie: "other=1" }), "/callback/apple")).toBe(false);
   });
 
+  it("counts a callback as this flow's only with a valid fresh mark, on the Apple path, under this deployment's cookie name", () => {
+    const { challenge } = pkce();
+    const mark = handoff.startMark(challenge)!;
+    const at = (cookie: string, path = "/callback/apple") => handoff.isHandoffCallback(new Headers({ cookie }), path);
+    expect(at(`verdict.apple_handoff=${mark}`)).toBe(true);
+    expect(at(`verdict.apple_handoff=${mark}`, "/callback/google")).toBe(false);
+    expect(at(`verdict.apple_handoff=junk`)).toBe(false);
+    expect(at(`verdict.apple_handoff=${mark}x`)).toBe(false);
+    expect(at(`verdict.apple_handoff=${handoff.startMark(challenge, Date.now() - 16 * 60 * 1000)}`)).toBe(false);
+    expect(at(`verdict.apple_handoff=${mark.replace(challenge, pkce().challenge)}`)).toBe(false);
+    // http here, so the __Secure- name is not this deployment's
+    expect(at(`__Secure-verdict.apple_handoff=${mark}`)).toBe(false);
+  });
+
+  it("keeps the mark good past Better Auth's 10 minute state", () => {
+    const { challenge } = pkce();
+    expect(handoff.markStartedAt(challenge, handoff.startMark(challenge, Date.now() - 11 * 60 * 1000)!)).not.toBeNull();
+  });
+
   it("refuses a missing or malformed challenge without starting Apple", async () => {
     for (const q of ["", "?challenge=short", `?challenge=${"a".repeat(44)}`, `?challenge=${"a".repeat(42)}%0d`]) {
       const res = await start.GET(startReq(q));
@@ -206,12 +225,12 @@ describe("done", () => {
   it("refuses a mark that is stale, from the future, or has its time changed", async () => {
     const userId = await makeUser("done-mark");
     const { challenge } = pkce();
-    const stale = handoff.startMark(challenge, Date.now() - 11 * 60 * 1000)!;
+    const stale = handoff.startMark(challenge, Date.now() - 16 * 60 * 1000)!;
     expect(returnedError(await done.GET((await doneReq(challenge, userId, { mark: stale })).req))).toBe("failed");
     const future = handoff.startMark(challenge, Date.now() + 60_000)!;
     expect(returnedError(await done.GET((await doneReq(challenge, userId, { mark: future })).req))).toBe("failed");
-    const [, mac] = handoff.startMark(challenge)!.split(".");
-    const moved = `${Date.now() - 1000}.${mac}`;
+    const [, , mac] = handoff.startMark(challenge)!.split(".");
+    const moved = `${Date.now() - 1000}.${challenge}.${mac}`;
     expect(returnedError(await done.GET((await doneReq(challenge, userId, { mark: moved })).req))).toBe("failed");
   });
 
