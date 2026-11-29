@@ -1,0 +1,219 @@
+/**
+ * Friends storage: profiles (the username is the only thing another person
+ * sees), the holds that keep an old username away from everyone for a while,
+ * and friend codes. Ids are random and opaque; no foreign keys, as elsewhere.
+ * Server only.
+ */
+
+import { randomBytes } from "node:crypto";
+import type { Client, InStatement } from "@libsql/client";
+import { getDb } from "@/lib/db";
+import { entitlementWriteBatch } from "@/lib/entitlements";
+import { DAY_MS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
+import { KEY_VERSION } from "./username";
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS friend_profiles (
+    user_id             TEXT PRIMARY KEY,
+    username            TEXT NOT NULL,
+    username_key        TEXT NOT NULL,
+    key_version         INTEGER NOT NULL,
+    report_key          TEXT NOT NULL,
+    username_changed_at TEXT,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS friend_profiles_key ON friend_profiles (username_key)",
+  `CREATE TABLE IF NOT EXISTS friend_username_holds (
+    username_key TEXT PRIMARY KEY,
+    user_id      TEXT,
+    until        TEXT
+  )`,
+  "CREATE INDEX IF NOT EXISTS friend_holds_until ON friend_username_holds (until)",
+  `CREATE TABLE IF NOT EXISTS friend_codes (
+    id         TEXT PRIMARY KEY,
+    owner_id   TEXT NOT NULL,
+    hash       TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    max_uses   INTEGER NOT NULL,
+    uses       INTEGER NOT NULL DEFAULT 0,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS friend_codes_hash ON friend_codes (hash)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS friend_codes_live ON friend_codes (owner_id) WHERE revoked_at IS NULL",
+  `CREATE TABLE IF NOT EXISTS friend_code_uses (
+    code_id    TEXT NOT NULL,
+    user_id    TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (code_id, user_id)
+  )`,
+];
+
+const globalForFriends = globalThis as unknown as { __judgeFriendsReady?: { client: Client; ready: Promise<void> } };
+
+export async function ensureFriendTables(): Promise<void> {
+  const client = await getDb();
+  const cached = globalForFriends.__judgeFriendsReady;
+  if (cached?.client === client) return cached.ready;
+  const ready = client.batch(SCHEMA, "write").then(
+    () => undefined,
+    (e: unknown) => {
+      globalForFriends.__judgeFriendsReady = undefined;
+      throw e;
+    },
+  );
+  globalForFriends.__judgeFriendsReady = { client, ready };
+  return ready;
+}
+
+export type Profile = {
+  userId: string;
+  username: string;
+  key: string;
+  reportKey: string;
+  changedAt: string | null;
+  createdAt: string;
+};
+
+export function mapProfile(r: Record<string, unknown>): Profile {
+  return {
+    userId: String(r.user_id),
+    username: String(r.username),
+    key: String(r.username_key),
+    reportKey: String(r.report_key),
+    changedAt: r.username_changed_at == null ? null : String(r.username_changed_at),
+    createdAt: String(r.created_at),
+  };
+}
+
+export async function getProfile(userId: string): Promise<Profile | null> {
+  await ensureFriendTables();
+  const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE user_id = ?", args: [userId] });
+  return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
+}
+
+/** The account whose folded username is exactly `name`. */
+export async function profileByUsername(name: string): Promise<Profile | null> {
+  await ensureFriendTables();
+  const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE username = ?", args: [name] });
+  return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
+}
+
+/** When the username may be changed again, or null when it may be now. */
+export function canChangeAt(profile: Profile, now: Date): string | null {
+  if (!profile.changedAt) return null;
+  const at = new Date(profile.changedAt).getTime() + NAME_WAIT_DAYS * DAY_MS;
+  return at > now.getTime() ? new Date(at).toISOString() : null;
+}
+
+const activeHold = "(until IS NULL OR until > ?)";
+
+/** Whether the key is in use by another account or on hold. */
+export async function keyUnavailable(key: string, userId: string, now: Date): Promise<boolean> {
+  await ensureFriendTables();
+  const db = await getDb();
+  const rs = await db.execute({
+    sql: `SELECT EXISTS (SELECT 1 FROM friend_profiles WHERE username_key = ? AND user_id <> ?)
+            OR EXISTS (SELECT 1 FROM friend_username_holds WHERE username_key = ? AND ${activeHold}) AS taken`,
+    args: [key, userId, key, now.toISOString()],
+  });
+  return Number(rs.rows[0]?.taken) === 1;
+}
+
+/** Hold a key for HOLD_DAYS from `nowIso`; a permanent hold stays permanent. */
+function holdStatement(key: string, userId: string | null, nowIso: string, guard?: { sql: string; args: string[] }): InStatement {
+  const until = new Date(new Date(nowIso).getTime() + HOLD_DAYS * DAY_MS).toISOString();
+  return {
+    sql: `INSERT INTO friend_username_holds (username_key, user_id, until) SELECT ?, ?, ? WHERE ${guard?.sql ?? "1"}
+          ON CONFLICT (username_key) DO UPDATE SET user_id = excluded.user_id,
+            until = CASE WHEN friend_username_holds.until IS NULL THEN NULL ELSE max(friend_username_holds.until, excluded.until) END`,
+    args: [key, userId, until, ...(guard?.args ?? [])],
+  };
+}
+
+export type SaveResult =
+  | { ok: true; profile: Profile }
+  | { ok: false; code: "username_taken" }
+  | { ok: false; code: "username_wait"; retryAfterSec: number };
+
+export const isUnique = (e: unknown) => /UNIQUE constraint failed/i.test(e instanceof Error ? e.message : String(e));
+
+/**
+ * Creates the profile or changes its username. The first choice is free; a
+ * change waits NAME_WAIT_DAYS after the last one, and the old name goes on
+ * hold for nobody, its owner included. Settled in one batch, so two requests
+ * for the same name have one winner.
+ */
+export async function saveUsername(userId: string, name: string, key: string, now: Date = new Date()): Promise<SaveResult> {
+  await ensureFriendTables();
+  const cur = await getProfile(userId);
+  if (cur?.username === name) return { ok: true, profile: cur };
+  if (cur) {
+    const at = canChangeAt(cur, now);
+    if (at) return { ok: false, code: "username_wait", retryAfterSec: Math.max(1, Math.ceil((new Date(at).getTime() - now.getTime()) / 1000)) };
+  }
+  if (key !== cur?.key && (await keyUnavailable(key, userId, now))) return { ok: false, code: "username_taken" };
+  const nowIso = now.toISOString();
+  const noHold = { sql: `NOT EXISTS (SELECT 1 FROM friend_username_holds WHERE username_key = ? AND ${activeHold})`, args: [key, nowIso] };
+  try {
+    if (!cur) {
+      const [done] = await entitlementWriteBatch([
+        {
+          sql: `INSERT INTO friend_profiles (user_id, username, username_key, key_version, report_key, username_changed_at, created_at, updated_at)
+                SELECT ?, ?, ?, ?, ?, NULL, ?, ? WHERE ${noHold.sql} AND NOT EXISTS (SELECT 1 FROM friend_profiles WHERE user_id = ?)`,
+          args: [userId, name, key, KEY_VERSION, randomBytes(12).toString("base64url"), nowIso, nowIso, ...noHold.args, userId],
+        },
+      ]);
+      if (done.rowsAffected === 0) return { ok: false, code: "username_taken" };
+    } else {
+      const sameKey = key === cur.key;
+      const [done] = await entitlementWriteBatch([
+        {
+          sql: `UPDATE friend_profiles SET username = ?, username_key = ?, key_version = ?, username_changed_at = ?, updated_at = ?
+                WHERE user_id = ? AND username_key = ? AND username_changed_at IS ?${sameKey ? "" : ` AND ${noHold.sql}`}`,
+          args: [name, key, KEY_VERSION, nowIso, nowIso, userId, cur.key, cur.changedAt, ...(sameKey ? [] : noHold.args)],
+        },
+        ...(sameKey
+          ? []
+          : [
+              holdStatement(cur.key, userId, nowIso, {
+                sql: "EXISTS (SELECT 1 FROM friend_profiles WHERE user_id = ? AND username_key = ? AND updated_at = ?)",
+                args: [userId, key, nowIso],
+              }),
+            ]),
+      ]);
+      if (done.rowsAffected === 0) return { ok: false, code: "username_taken" };
+    }
+  } catch (e) {
+    if (isUnique(e)) return { ok: false, code: "username_taken" };
+    throw e;
+  }
+  return { ok: true, profile: (await getProfile(userId))! };
+}
+
+/**
+ * What leaving Friends and every account deletion remove: the profile (its
+ * key held for HOLD_DAYS with no account behind it), the friend code and its
+ * uses, and the account's own uses of other people's codes.
+ */
+export function deleteFriendsStatements(userId: string, nowIso: string): InStatement[] {
+  const until = new Date(new Date(nowIso).getTime() + HOLD_DAYS * DAY_MS).toISOString();
+  return [
+    {
+      sql: `INSERT INTO friend_username_holds (username_key, user_id, until) SELECT username_key, NULL, ? FROM friend_profiles WHERE user_id = ?
+            ON CONFLICT (username_key) DO UPDATE SET user_id = NULL,
+              until = CASE WHEN friend_username_holds.until IS NULL THEN NULL ELSE max(friend_username_holds.until, excluded.until) END`,
+      args: [until, userId],
+    },
+    { sql: "UPDATE friend_username_holds SET user_id = NULL WHERE user_id = ?", args: [userId] },
+    { sql: "DELETE FROM friend_profiles WHERE user_id = ?", args: [userId] },
+    { sql: "DELETE FROM friend_code_uses WHERE user_id = ? OR code_id IN (SELECT id FROM friend_codes WHERE owner_id = ?)", args: [userId, userId] },
+    { sql: "DELETE FROM friend_codes WHERE owner_id = ?", args: [userId] },
+  ];
+}
+
+export async function leaveFriends(userId: string, now: Date = new Date()): Promise<void> {
+  await ensureFriendTables();
+  await entitlementWriteBatch(deleteFriendsStatements(userId, now.toISOString()));
+}
