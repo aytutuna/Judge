@@ -109,7 +109,7 @@ export function codePostHandler(req: Request): Promise<NextResponse> {
 
 /** GET /api/v1/friends/code: when the live code runs out and how many uses are left. */
 export function codeGetHandler(req: Request): Promise<NextResponse> {
-  return friendRoute("code get", { write: false, user: "friend_code" }, async ({ userId }) => {
+  return friendRoute("code get", { write: false, user: "friend_read" }, async ({ userId }) => {
     if (!(await getProfile(userId))) return fail("username_required");
     const live = await liveCode(userId);
     return json(live ?? { expiresAt: null, usesLeft: 0 });
@@ -118,7 +118,7 @@ export function codeGetHandler(req: Request): Promise<NextResponse> {
 
 /** DELETE /api/v1/friends/code */
 export function codeDeleteHandler(req: Request): Promise<NextResponse> {
-  return friendRoute("code revoke", { write: true, user: "friend_code" }, async ({ userId }) => {
+  return friendRoute("code revoke", { write: true, user: "friend_read" }, async ({ userId }) => {
     await revokeCode(userId);
     return json({ revoked: true });
   }, req);
