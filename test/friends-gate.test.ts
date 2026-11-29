@@ -135,9 +135,22 @@ describe("every Friends route", () => {
   });
 
   for (const { url, method, handler } of calls) {
+    const send = (user?: string) =>
+      handler(request(method, url, { user, body: method === "GET" ? undefined : {} }), { params: Promise.resolve({}) });
+    if (method === "DELETE") {
+      it(`DELETE ${url} needs a sign-in but stays open to undated and held accounts`, async () => {
+        expect((await send()).status).toBe(401);
+        for (const row of [
+          { age_confirmed_at: NOW },
+          { age_blocked_at: NOW, age_block_final: "1", age_dob_at: NOW },
+          { age_confirmed_at: NOW, age_dob_at: NOW, age_dob: yearsAgo(13), age_quebec: "1" },
+        ]) {
+          expect((await send(await account(row))).status).toBe(200);
+        }
+      });
+      continue;
+    }
     it(`${method} ${url} refuses a signed-out request, an undated account and a held one`, async () => {
-      const ctx = { params: Promise.resolve({}) };
-      const send = (user?: string) => handler(request(method, url, { user, body: method === "GET" ? undefined : {} }), ctx);
       expect((await send()).status).toBe(401);
       const undated = await send(await account({ age_confirmed_at: NOW }));
       expect(undated.status).toBe(403);

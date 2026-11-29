@@ -54,6 +54,9 @@ export async function friendsGate(req: Request, write: boolean): Promise<{ viewe
   if (refused) return { response: refused };
   if (!viewer) return { response: fail("signin_required") };
   if (write && viewer.via === "cookie" && !isSameOrigin(req)) return { response: fail("bad_origin") };
+  // Leaving Friends and revoking a code stay open to every account, held ones
+  // included: an account held after it joined must still be able to take itself out.
+  if (req.method === "DELETE") return { viewer };
   const age = await readAge(viewer.user.id);
   // needsDob is false for any account that gave a date, and is only true here for one that did not.
   const gate = ageRefusal(req.method, requestPath(req), age) ?? (age.needsDob ? "age_unconfirmed" : undefined);

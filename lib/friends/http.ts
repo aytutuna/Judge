@@ -67,7 +67,7 @@ export function profileDeleteHandler(req: Request): Promise<NextResponse> {
 
 /** GET /api/v1/friends/username?name=: taken or free, and nothing about why. */
 export function usernameGetHandler(req: Request): Promise<NextResponse> {
-  return friendRoute("username", { write: false, user: "friend_username" }, async ({ userId }) => {
+  return friendRoute("username", { write: false, user: "friend_username", ip: "friend_search_ip" }, async ({ userId }) => {
     const name = new URL(req.url).searchParams.get("name");
     if (name === null || name.length > NAME_PARAM_MAX) return fail("invalid", "Send ?name=<a username>.");
     const checked = checkUsername(name);
