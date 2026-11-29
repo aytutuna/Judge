@@ -594,6 +594,57 @@ describe("block: closing a seat and refusing invites", () => {
     expect((await get(made.token, dan)).status).toBe(200);
   });
 
+  it("answers a blocked person like a wrong link on a removed case and on an expired link", async () => {
+    const { removeCaseSide } = await import("../lib/originals/removal");
+    const { getCase } = await import("../lib/cases/db");
+    const db = await getDb();
+    const wrong = "x".repeat(20);
+    const check = async (token: string, bob: string) => {
+      const asBlocked = [
+        await http.respondGetHandler(req("GET", `/api/v1/respond/${token}`, { user: bob }), token),
+        await open(token, bob),
+        await answer(token, bob),
+      ];
+      const asWrong = [
+        await http.respondGetHandler(req("GET", `/api/v1/respond/${wrong}`, { user: bob }), wrong),
+        await open(wrong, bob),
+        await answer(wrong, bob),
+      ];
+      for (let i = 0; i < 3; i++) {
+        expect([asBlocked[i].status, await body(asBlocked[i])]).toEqual([404, await body(asWrong[i])]);
+      }
+    };
+
+    const o = await owner();
+    const bob = uid("bob");
+    const removed = await create(o);
+    await open(removed.token, bob);
+    await block(o, { case: removed.id, party: "b" });
+    await removeCaseSide((await getCase(removed.id))!, "a", "owner");
+    expect((await open(removed.token, uid("dan"))).status).toBe(410);
+    await check(removed.token, bob);
+
+    const expired = await create(o);
+    await db.execute({ sql: "UPDATE cases SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?", args: [expired.id] });
+    expect((await open(expired.token, uid("dan"))).status).toBe(410);
+    await check(expired.token, bob);
+  });
+
+  it("frees the blocker's own seats on the blocked person's cases when an invitee blocks the owner", async () => {
+    const o = await owner();
+    const bob = uid("bob");
+    const done = await judgedCase(o, bob);
+    const waiting = await create(o);
+    const other = await create(await owner());
+    expect((await open(waiting.token, bob)).status).toBe(200);
+    expect((await open(other.token, bob)).status).toBe(200);
+    expect((await block(bob, { case: done.id, party: "a" })).status).toBe(200);
+    expect((await rows("SELECT case_id FROM case_seats WHERE user_id = ?", [bob])).map((r) => r.case_id).sort()).toEqual([done.id, other.id].sort());
+    expect(await blockDb.isBlocked(o, bob)).toBe(true);
+    const res = await open(waiting.token, bob);
+    expect([res.status, (await body(res)).code]).toEqual([404, "not_found"]);
+  });
+
   it("refuses a seat that is taken in a race with the block, and its answer", async () => {
     const o = await owner();
     const bob = uid("bob");

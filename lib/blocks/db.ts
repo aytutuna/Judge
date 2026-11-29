@@ -76,13 +76,17 @@ export async function addBlock(
       sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?, ?)",
       args: [id, blockerId, blockedId, source, nowIso],
     },
-    {
-      // A side that was answered stays theirs: only the open seat goes.
+    ...[
+      [blockedId, blockerId],
+      [blockerId, blockedId],
+    ].map(([seatUser, caseOwner]) => ({
+      // Both ways: the blocked person's open seats on the blocker's cases, and the
+      // blocker's own on the blocked person's. A side that was answered stays theirs.
       sql: `DELETE FROM case_seats WHERE user_id = ?
               AND NOT EXISTS (SELECT 1 FROM case_sides s WHERE s.case_id = case_seats.case_id AND s.party = case_seats.party)
               AND case_id IN (SELECT id FROM cases WHERE owner_id = ? AND status = 'awaiting_respondent')`,
-      args: [blockedId, blockerId],
-    },
+      args: [seatUser, caseOwner],
+    })),
   ]);
   const db = await getDb();
   const rs = await db.execute({

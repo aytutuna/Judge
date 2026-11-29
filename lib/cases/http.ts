@@ -792,13 +792,10 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
     const found = await caseByToken(token, req);
     if (!found) return fail("not_found", "No invite with that link.");
     const { row } = found;
-    if (row.removedAt) return fail("removed");
 
     const gate = await signedIn(req);
-    if ("response" in gate) return gate.response;
+    if ("response" in gate) return row.removedAt ? fail("removed") : gate.response;
     const { viewer } = gate;
-    const unagreed = await agreementRefusal(viewer.user.id);
-    if (unagreed) return unagreed;
     const proof = await heldProof(found, viewer.user.id);
     const held = proof?.party ?? null;
     let party: "b" | "c" | "d" = held ?? found.party;
@@ -812,6 +809,14 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
         retry = true;
       }
     }
+    // A block answers like a wrong link, whatever state the case is in. A seat taken
+    // in a race with the block holds nothing until it is answered.
+    if (!retry && (held === null || !(await hasSide(row.id, held))) && (await isBlocked(row.ownerId, viewer.user.id))) {
+      return fail("not_found", "No invite with that link.");
+    }
+    if (row.removedAt) return fail("removed");
+    const unagreed = await agreementRefusal(viewer.user.id);
+    if (unagreed) return unagreed;
     if (found.retired && held === null && !retry) return fail("not_found", "No invite with that link.");
     const ip = clientIp(req.headers);
     if (viewer.via !== "bearer") {
@@ -827,11 +832,6 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
     }
     if (!limit.ok) return limitRefusal(limit);
     if (viewer.user.id === row.ownerId) return fail("own_case");
-    // A block answers like a wrong link, so the blocked person learns no more.
-    // A seat taken in a race with the block holds nothing until it is answered.
-    if (!retry && (held === null || !(await hasSide(row.id, held))) && (await isBlocked(row.ownerId, viewer.user.id))) {
-      return fail("not_found", "No invite with that link.");
-    }
 
     const now = new Date();
     const status = effectiveStatus(row, now);
@@ -988,6 +988,13 @@ export function respondOpenHandler(req: Request, token: string): Promise<NextRes
     const gate = await signedIn(req);
     if ("response" in gate) return gate.response;
     const viewerId = gate.viewer.user.id;
+    // A blocked person gets the wrong-link answer whatever state the case is in.
+    if (viewerId !== row.ownerId) {
+      const b = await loadCaseBundle(row);
+      if (heldSide(row, b.invites, b.seats, viewerId, null) === null && (await isBlocked(row.ownerId, viewerId))) {
+        return fail("not_found", "No invite with that link.");
+      }
+    }
     if (row.removedAt) return fail("removed");
     if (viewerId === row.ownerId) {
       const body: OpenResponse = { case: await respondentView(row, "b", viewerId), respondent_claim: null };
@@ -1012,8 +1019,6 @@ export function respondOpenHandler(req: Request, token: string): Promise<NextRes
     } else if (found.retired) {
       return fail("not_found", "No invite with that link.");
     } else {
-      // A block answers like a wrong link, so the blocked person learns no more.
-      if (await isBlocked(row.ownerId, viewerId)) return fail("not_found", "No invite with that link.");
       // An older per-side link takes its own side while it is free (or idle).
       if (status !== "awaiting_respondent") return fail("case_closed");
       const seat = await claimSeat(bundle, viewerId, now, found.shared ? undefined : found.party);
