@@ -396,6 +396,52 @@ describe("report: repeats, the daily cap and the email", () => {
   });
 });
 
+describe("report email: evidence and resending", () => {
+  it("puts the reported side's own evidence in the email, not appeal or other sides' evidence", async () => {
+    const c = await judgedCase();
+    const db = await getDb();
+    const ev = (id: string, party: string, appeal: string | null, t: string) =>
+      db.execute({
+        sql: "INSERT INTO case_evidence (id, case_id, party, appeal_id, seq, kind, transcript, created_at) VALUES (?, ?, ?, ?, 1, 'chat', ?, '2026-11-01T00:00:00.000Z')",
+        args: [id, c.id, party, appeal, t],
+      });
+    await ev(uid("e"), "b", null, "BSIDE-EVIDENCE");
+    await ev(uid("e"), "b", "appeal-1", "BAPPEAL-EVIDENCE");
+    await ev(uid("e"), "a", null, "ASIDE-EVIDENCE");
+    await report(c.owner, sideTarget(c.id, "b"));
+    const text = sent[sent.length - 1].text;
+    expect(text).toContain("BSIDE-EVIDENCE");
+    expect(text).not.toContain("BAPPEAL-EVIDENCE");
+    expect(text).not.toContain("ASIDE-EVIDENCE");
+    const { reportContent } = await import("../lib/reports/text");
+    expect((await reportContent({ kind: "side", caseId: c.id, party: "b" })).text).toContain("BSIDE-EVIDENCE");
+  });
+
+  it("sends a failed email to Sentry and resends it from the sweep, urgent first", async () => {
+    const captured = vi.fn();
+    vi.doMock("@sentry/nextjs", () => ({ captureException: captured }));
+    vi.stubEnv("SENTRY_DSN", "https://k@o0.ingest.sentry.io/1");
+    const { resendUnsentReports } = await import("../lib/reports/mail");
+    await (await getDb()).execute("UPDATE reports SET emailed_at = created_at WHERE emailed_at IS NULL");
+    const v = await oneSided(uid("w"));
+    const u1 = uid();
+    const u2 = uid();
+    mailFails = true;
+    await report(u1, verdictTarget(v), "spam");
+    await report(u2, verdictTarget(v), "intimate_image");
+    expect(captured).toHaveBeenCalledTimes(2);
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id IN (?, ?) AND emailed_at IS NULL", [u1, u2])).toHaveLength(2);
+    expect(await resendUnsentReports()).toBe(0);
+    mailFails = false;
+    sent.length = 0;
+    expect(await resendUnsentReports()).toBeGreaterThanOrEqual(2);
+    const ours = sent.filter((s) => s.text.includes(`Target: ${v}`));
+    expect(ours.map((s) => s.subject.startsWith("URGENT 48h"))).toEqual([true, false]);
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id IN (?, ?) AND emailed_at IS NULL", [u1, u2])).toHaveLength(0);
+    vi.doUnmock("@sentry/nextjs");
+  });
+});
+
 describe("removal by support", () => {
   it("removes a reported verdict through the removal path and resolves every report of it", async () => {
     const v = await oneSided(uid("w"));

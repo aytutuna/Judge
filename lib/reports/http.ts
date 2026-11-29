@@ -20,16 +20,14 @@ import { isSameOrigin, type ViewerSession } from "@/lib/auth";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
 import { getCase, getInvites, loadCaseBundle } from "@/lib/cases/db";
 import { partyOfViewer } from "@/lib/cases/party";
-import { sendReportEmail } from "@/lib/email";
 import { getVerdictJob } from "@/lib/verdict-jobs";
 import { getPublicVerdict } from "@/lib/originals/display";
 import { checkUserLimits } from "@/lib/ratelimit";
+import { deliverReport } from "./mail";
 import {
   addReport,
   findReport,
-  markEmailed,
   REPORT_REASONS,
-  type ReportRow,
   type ReportTarget,
 } from "./db";
 
@@ -80,9 +78,9 @@ async function signedIn(req: Request): Promise<{ viewer: ViewerSession } | { res
   return { viewer };
 }
 
-type Resolved = { target: ReportTarget; label: string; text: string } | { response: NextResponse };
+type Resolved = { target: ReportTarget } | { response: NextResponse };
 
-/** The target, if this account may report it, with its stored text for the email. */
+/** The target, if this account may report it. */
 async function resolve(body: z.infer<typeof ReportRequest>["target"], userId: string): Promise<Resolved> {
   if (body.type === "verdict") {
     if (!ID_PATTERN.test(body.id)) return { response: fail("not_found") };
@@ -91,12 +89,7 @@ async function resolve(body: z.infer<typeof ReportRequest>["target"], userId: st
     const found = await getPublicVerdict(body.id);
     if (!found) return { response: fail("not_found") };
     if (found.removed) return { response: fail("removed") };
-    const { result, input } = found.stored;
-    return {
-      target: { kind: "verdict", verdictId: body.id },
-      label: body.id,
-      text: `${input}\n\n${result.headline}\n${result.crux}`,
-    };
+    return { target: { kind: "verdict", verdictId: body.id } };
   }
   if (!CASE_ID.test(body.case)) return { response: fail("not_found") };
   const row = await getCase(body.case);
@@ -107,24 +100,7 @@ async function resolve(body: z.infer<typeof ReportRequest>["target"], userId: st
   if (mine === body.party) return { response: fail("invalid", "That is your own side.") };
   const side = (await loadCaseBundle(row)).sides.find((s) => s.party === body.party);
   if (!side) return { response: fail("not_found") };
-  return { target: { kind: "side", caseId: row.id, party: body.party }, label: `${row.id}/${body.party}`, text: side.text };
-}
-
-async function mail(report: ReportRow, label: string, text: string): Promise<void> {
-  try {
-    await sendReportEmail({
-      id: report.id,
-      reason: report.reason,
-      note: report.note,
-      reporterId: report.reporterId,
-      target: label,
-      text,
-    });
-    await markEmailed(report.id);
-  } catch (e) {
-    // The row is kept; a repeat of the report tries the email again.
-    console.error("[reports] email failed:", e instanceof Error ? e.message : String(e));
-  }
+  return { target: { kind: "side", caseId: row.id, party: body.party } };
 }
 
 export async function reportPostHandler(req: Request): Promise<NextResponse> {
@@ -146,12 +122,12 @@ export async function reportPostHandler(req: Request): Promise<NextResponse> {
 
     const existing = await findReport(userId, found.target);
     if (existing) {
-      if (!existing.emailed) await mail(existing, found.label, found.text);
+      if (!existing.emailed) await deliverReport(existing);
       return NextResponse.json({ reported: true }, { headers: NO_STORE });
     }
     const note = parsed.data.note?.trim() || null;
     const report = await addReport(userId, found.target, parsed.data.reason, note);
-    if (report) await mail(report, found.label, found.text);
+    if (report) await deliverReport(report);
     // Nothing stored and no earlier report: the day's cap was reached.
     else if (!(await findReport(userId, found.target))) return fail("rate_limited", "Too many reports today.", 3600);
     return NextResponse.json({ reported: true }, { headers: NO_STORE });

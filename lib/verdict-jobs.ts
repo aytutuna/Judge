@@ -314,7 +314,12 @@ export async function maybeSweepVerdictJobs(now: Date = new Date()): Promise<voi
 export function startVerdictJobSweeper(): void {
   if (globalForJobs.__verdictJobsSweeper) return;
   globalForJobs.__verdictJobsSweeper = true;
-  void maybeSweepVerdictJobs();
-  const timer = setInterval(() => void maybeSweepVerdictJobs(), SWEEP_INTERVAL_MS);
+  const tick = () => {
+    void maybeSweepVerdictJobs();
+    // Reports whose email to support failed ride on this sweep, so none waits for the daily ones.
+    void import("./reports/mail").then((m) => m.resendUnsentReports()).catch(() => undefined);
+  };
+  tick();
+  const timer = setInterval(tick, SWEEP_INTERVAL_MS);
   timer.unref?.();
 }
