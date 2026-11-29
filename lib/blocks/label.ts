@@ -9,7 +9,7 @@ import { caseHasTeen } from "@/lib/age";
 import type { PartyLetter } from "@/lib/case-types";
 import { getCase, loadCaseBundle, respondentOf } from "@/lib/cases/db";
 import { openCaseDisplayName } from "@/lib/originals/display";
-import { listBlockRows } from "./db";
+import { FRIENDS_SOURCE, listBlockRows } from "./db";
 
 export const sideSource = (caseId: string, party: PartyLetter) => `side:${caseId}:${party}`;
 
@@ -30,5 +30,11 @@ export type BlockEntry = { id: string; label: string | null; createdAt: string }
 
 export async function listBlocks(blockerId: string): Promise<BlockEntry[]> {
   const rows = await listBlockRows(blockerId);
-  return Promise.all(rows.map(async (r) => ({ id: r.id, label: await labelFor(r.source, r.blockedId), createdAt: r.createdAt })));
+  return Promise.all(
+    rows.map(async (r) => ({
+      id: r.id,
+      label: r.source === FRIENDS_SOURCE ? r.label : await labelFor(r.source, r.blockedId),
+      createdAt: r.createdAt,
+    })),
+  );
 }

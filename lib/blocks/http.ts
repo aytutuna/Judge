@@ -1,6 +1,6 @@
 /**
  * Blocking, for a signed-in account (cookie or bearer):
- *   POST   /api/v1/blocks       { case, party } -> { blocked: true, id }
+ *   POST   /api/v1/blocks       { case, party } | { friend } | { username } -> { blocked: true, id }
  *   GET    /api/v1/blocks       -> { blocks: [{ id, label, createdAt }] }
  *   DELETE /api/v1/blocks/{id}  -> { removed: true }
  *
@@ -11,9 +11,12 @@
  * its own id, and `label` is the name the blocker already saw (null when the
  * side had none). Blocking closes the person's open seats on the blocker's
  * cases that still wait for an answer; answered sides and judged cases stay.
- * Cookie writes need the same origin. Server only.
+ * A block can also be made from Friends, by friendship id or exact username:
+ * it ends the friendship and every request between the two. Cookie writes need
+ * the same origin. Server only.
  */
 
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { API_ERROR_STATUS, apiErrorBody, type ApiErrorCode } from "@/lib/api-errors";
@@ -24,7 +27,11 @@ import { getCase, loadCaseBundle, respondentOf } from "@/lib/cases/db";
 import { partyOfViewer } from "@/lib/cases/party";
 import { heldSide } from "@/lib/cases/seats";
 import { checkUserLimits } from "@/lib/ratelimit";
-import { addBlock, blockFromPlace, removeBlock } from "./db";
+import { extraLimits, friendsGate } from "@/lib/friends/gate";
+import { getProfile, type Profile } from "@/lib/friends/db";
+import { personByFriend, personByUsername } from "@/lib/friends/people";
+import { friendshipId } from "@/lib/friends/requests";
+import { addBlock, addFriendBlock, blockFromPlace, friendsBlockById, removeBlock } from "./db";
 import { listBlocks, sideSource } from "./label";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -32,7 +39,11 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const CASE_ID = /^[A-Za-z0-9_-]{12}$/;
 const PARTY = z.enum(["a", "b", "c", "d"]);
 
-const BlockRequest = z.strictObject({ case: z.string(), party: PARTY });
+const BlockRequest = z.union([
+  z.strictObject({ case: z.string(), party: PARTY }),
+  z.strictObject({ friend: z.string().max(64) }),
+  z.strictObject({ username: z.string().max(64) }),
+]);
 
 const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   invalid: "Invalid request",
@@ -41,6 +52,7 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   bad_origin: "Cross-site request refused.",
   unavailable: "Try again in a minute.",
   removed: "This was removed.",
+  username_required: "Choose a username first.",
 };
 
 function fail(code: ApiErrorCode, error?: string, retryAfterSec?: number): NextResponse {
@@ -100,6 +112,37 @@ async function sideAccount(caseId: string, party: PartyLetter, viewerId: string)
   return { userId, source: sideSource(row.id, party) };
 }
 
+/**
+ * A block from Friends, by friendship id or exact username. Any live account
+ * can be blocked, whatever its state, and the answer is the same for all.
+ * Finding someone by name goes through the Friends gate and search limits.
+ */
+async function blockPerson(req: Request, viewerId: string, body: { friend: string } | { username: string }): Promise<NextResponse> {
+  let target: Profile | null;
+  let friendship: string | undefined;
+  if ("friend" in body) {
+    target = await personByFriend(viewerId, body.friend);
+    if (!target) {
+      // The friendship ended with the first block: a repeat finds that block.
+      const earlier = await friendsBlockById(viewerId, body.friend);
+      return earlier ? json({ blocked: true, id: earlier }) : fail("not_found");
+    }
+    friendship = body.friend;
+  } else {
+    const gate = await friendsGate(req, true);
+    if ("response" in gate) return gate.response;
+    const limited = await extraLimits(req, viewerId, "friend_search", "friend_search_ip");
+    if (limited) return limited;
+    if (!(await getProfile(viewerId))) return fail("username_required");
+    target = await personByUsername(body.username);
+    if (!target) return fail("not_found");
+    // Blocking yourself answers like a block and keeps nothing.
+    if (target.userId === viewerId) return json({ blocked: true, id: randomBytes(9).toString("base64url") });
+    friendship = (await friendshipId(viewerId, target.userId)) ?? undefined;
+  }
+  return json({ blocked: true, id: await addFriendBlock(viewerId, target.userId, target.username, friendship) });
+}
+
 /** POST /api/v1/blocks */
 export function blockPostHandler(req: Request): Promise<NextResponse> {
   return guarded("block", async () => {
@@ -112,11 +155,12 @@ export function blockPostHandler(req: Request): Promise<NextResponse> {
       raw = undefined;
     }
     const parsed = BlockRequest.safeParse(raw);
-    if (!parsed.success) return fail("invalid", 'Send { "case": <id>, "party": "a".."d" }.');
+    if (!parsed.success) return fail("invalid", 'Send { "case": <id>, "party": "a".."d" }, { "friend": <id> } or { "username": <name> }.');
     const viewerId = who.viewer.user.id;
     const refused = await underLimit(viewerId);
     if (refused) return refused;
     const body = parsed.data;
+    if (!("case" in body)) return blockPerson(req, viewerId, body);
     const target = await sideAccount(body.case, body.party, viewerId);
     if ("response" in target) return target.response;
     if (!target.userId) {

@@ -830,7 +830,8 @@ describe("block: closing a seat and refusing invites", () => {
     await drain();
     const id = (await body<{ id: string }>(await block(o, { case: made.id, party: "b" }))).id;
     const label = async () => (await body<{ blocks: { id: string; label: string | null }[] }>(await listBlocks(o))).blocks.find((x) => x.id === id)!.label;
-    expect(Object.keys((await rows("SELECT * FROM user_blocks WHERE id = ?", [id]))[0])).not.toContain("label");
+    // A case-side block never stores the name; only Friends blocks keep a label.
+    expect((await rows("SELECT * FROM user_blocks WHERE id = ?", [id]))[0].label).toBeNull();
     expect(await label()).toBe("Bobby");
     const db = await getDb();
     await db.execute({ sql: "UPDATE cases SET names_visible = 0 WHERE id = ?", args: [made.id] });

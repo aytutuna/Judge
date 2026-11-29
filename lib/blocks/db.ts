@@ -1,16 +1,18 @@
 /**
  * Blocks between accounts. A block closes the blocked person's open seats on
  * the blocker's cases and keeps them off its future ones. A row belongs to the
- * place it was made from (`source`: "side:<case>:<party>" or "verdict:<id>"),
+ * place it was made from (`source`: "side:<case>:<party>", "verdict:<id>" or "friends"),
  * with its own opaque id, so two ids never show that two places are the same
  * person; isBlocked still matches on the account pair. The label shown in the
- * list is worked out from the source (lib/blocks/label), never stored. Server only.
+ * list is worked out from the source (lib/blocks/label); only a Friends block
+ * stores one, the username at block time. Server only.
  */
 
 import { randomBytes } from "node:crypto";
 import type { Client } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
+import { ensureFriendTables } from "@/lib/friends/db";
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS user_blocks (
@@ -19,6 +21,7 @@ const SCHEMA = [
     blocked_id  TEXT NOT NULL,
     source      TEXT NOT NULL,
     created_at  TEXT NOT NULL,
+    label       TEXT,
     UNIQUE (blocker_id, source, blocked_id)
   )`,
   "CREATE INDEX IF NOT EXISTS user_blocks_pair ON user_blocks (blocker_id, blocked_id)",
@@ -31,13 +34,21 @@ export async function ensureBlockTables(): Promise<void> {
   const client = await getDb();
   const cached = globalForBlocks.__judgeBlocksReady;
   if (cached?.client === client) return cached.ready;
-  const ready = client.batch(SCHEMA, "write").then(
-    () => undefined,
-    (e: unknown) => {
+  const ready = client
+    .batch(SCHEMA, "write")
+    .then(async () => {
+      // Tables made before Friends have no label. On D1 this is a migration instead.
+      const cols = await client.execute("PRAGMA table_info(user_blocks)");
+      if (!cols.rows.some((c) => c.name === "label")) {
+        await client.execute("ALTER TABLE user_blocks ADD COLUMN label TEXT").catch((e: unknown) => {
+          if (!/duplicate column/i.test(String(e))) throw e;
+        });
+      }
+    })
+    .catch((e: unknown) => {
       globalForBlocks.__judgeBlocksReady = undefined;
       throw e;
-    },
-  );
+    });
   globalForBlocks.__judgeBlocksReady = { client, ready };
   return ready;
 }
@@ -72,7 +83,58 @@ export async function blockedByOwner(ownerId: string, viewerId: string): Promise
   return rs.rows.length > 0;
 }
 
-export type BlockRow = { id: string; source: string; blockedId: string; createdAt: string };
+export type BlockRow = { id: string; source: string; blockedId: string; createdAt: string; label: string | null };
+
+/** The one place a Friends block comes from. */
+export const FRIENDS_SOURCE = "friends";
+
+/**
+ * Blocks someone from Friends: one row per person, whichever way it was made.
+ * The label is their username now and does not follow a rename. In the same
+ * batch the friendship and the blocker's own request go and the other's request
+ * is hidden from the blocker (it stays "sent" for them), with no event and no
+ * notice; unblocking restores nothing. No
+ * case seat is touched. A repeat keeps the earlier row. `id` is the friendship
+ * id when there was one, so a repeat by that id still finds the block after
+ * the friendship is gone. Returns the row's id.
+ */
+export async function addFriendBlock(
+  blockerId: string,
+  blockedId: string,
+  label: string,
+  id: string = randomBytes(9).toString("base64url"),
+  now: Date = new Date(),
+): Promise<string> {
+  await ensureBlockTables();
+  await ensureFriendTables();
+  const [lo, hi] = blockerId < blockedId ? [blockerId, blockedId] : [blockedId, blockerId];
+  await entitlementWriteBatch([
+    {
+      sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at, label) VALUES (?, ?, ?, ?, ?, ?)",
+      args: [id, blockerId, blockedId, FRIENDS_SOURCE, now.toISOString(), label],
+    },
+    { sql: "DELETE FROM friendships WHERE user_lo = ? AND user_hi = ?", args: [lo, hi] },
+    { sql: "DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?", args: [blockerId, blockedId] },
+    // The blocked person's own request stays in their sent list, out of the blocker's sight.
+    { sql: "UPDATE friend_requests SET hidden = 1 WHERE from_id = ? AND to_id = ?", args: [blockedId, blockerId] },
+    // TODO: slice 6 also deletes case_deliveries between the two here.
+  ]);
+  const rs = await (await getDb()).execute({
+    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? AND blocked_id = ?",
+    args: [blockerId, FRIENDS_SOURCE, blockedId],
+  });
+  return String(rs.rows[0].id);
+}
+
+/** The Friends block with this id, if the blocker has one (the friendship it was made from is gone by then). */
+export async function friendsBlockById(blockerId: string, id: string): Promise<string | null> {
+  await ensureBlockTables();
+  const rs = await (await getDb()).execute({
+    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? AND id = ?",
+    args: [blockerId, FRIENDS_SOURCE, id],
+  });
+  return rs.rows[0] ? String(rs.rows[0].id) : null;
+}
 
 /** Blocks `blockedId` from the place `source` and closes their unanswered seat
  * there if that case is the blocker's and still waits for an answer. Seats on
@@ -134,10 +196,16 @@ export async function listBlockRows(blockerId: string): Promise<BlockRow[]> {
   await ensureBlockTables();
   const db = await getDb();
   const rs = await db.execute({
-    sql: "SELECT id, source, blocked_id, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at DESC, id",
+    sql: "SELECT id, source, blocked_id, created_at, label FROM user_blocks WHERE blocker_id = ? ORDER BY created_at DESC, id",
     args: [blockerId],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), source: String(r.source), blockedId: String(r.blocked_id), createdAt: String(r.created_at) }));
+  return rs.rows.map((r) => ({
+    id: String(r.id),
+    source: String(r.source),
+    blockedId: String(r.blocked_id),
+    createdAt: String(r.created_at),
+    label: r.label == null ? null : String(r.label),
+  }));
 }
 
 /** Account deletion: the blocks the account made and the ones made against it. */

@@ -59,7 +59,7 @@ async function liveRowId(fromId: string, toId: string, nowIso: string): Promise<
   return rs.rows[0] ? String(rs.rows[0].id) : null;
 }
 
-async function friendshipId(a: string, b: string): Promise<string | null> {
+export async function friendshipId(a: string, b: string): Promise<string | null> {
   const [lo, hi] = pair(a, b);
   const rs = await (await getDb()).execute({ sql: "SELECT id FROM friendships WHERE user_lo = ? AND user_hi = ?", args: [lo, hi] });
   return rs.rows[0] ? String(rs.rows[0].id) : null;
