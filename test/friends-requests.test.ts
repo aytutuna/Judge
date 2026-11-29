@@ -391,7 +391,7 @@ describe("expiry", () => {
 describe("hidden targets", () => {
   type Hide = (sender: Member, target: Member) => Promise<void>;
   const hides: [string, Hide][] = [
-    ["blocked by the sender", async (s, t) => void (await addBlock(s.id, t.id, "verdict:h1"))],
+    ["blocked by the sender", async (s, t) => void (await addBlock(s.id, t.id, "friends"))],
     ["blocking the sender", async (s, t) => void (await addBlock(t.id, s.id, "verdict:h2"))],
     ["blocked by their age", async (_, t) => setUser(t.id, hold.blocked)],
     ["refused for their region", async (_, t) => setUser(t.id, hold.region)],
@@ -575,7 +575,7 @@ describe("the same answer for every target", () => {
   type Hide = (sender: Member, target: Member) => Promise<void>;
   const scenarios: [string, Hide][] = [
     ["visible", async () => {}],
-    ["blocked by the sender", async (s, t) => void (await addBlock(s.id, t.id, "verdict:i1"))],
+    ["blocked by the sender", async (s, t) => void (await addBlock(s.id, t.id, "friends"))],
     ["blocking the sender", async (s, t) => void (await addBlock(t.id, s.id, "verdict:i2"))],
     ["blocked by age", async (_, t) => setUser(t.id, hold.blocked)],
     ["region", async (_, t) => setUser(t.id, hold.region)],
@@ -818,5 +818,61 @@ describe("retention", () => {
     expect(left).toHaveLength(2);
     expect(left.map((r) => r.id)).toContain(live.id);
     expect(await rows("SELECT user_id FROM friend_leaves WHERE user_id IN (?, ?)", [stale, fresh])).toEqual([{ user_id: fresh }]);
+  });
+});
+
+describe("case-side blocks in Friends", () => {
+  it("leaves the blocker's own request standing for the blocked person", async () => {
+    const [a, b] = [await member("blk"), await member("tgt")];
+    const sent = await sendTo(a, b);
+    await addBlock(a.id, b.id, "side:case-9:b");
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: sent.id, username: a.name }]);
+    expect((await home(b.id)).counts.incoming).toBe(1);
+    expect(await relationOf(b.id, a.id)).toBe("received");
+    expect(await search(b.id, a.name)).toBe("received");
+    await run("DELETE FROM user_blocks WHERE blocker_id = ?", [a.id]);
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: sent.id }]);
+    expect(await relationOf(b.id, a.id)).toBe("received");
+  });
+
+  it("lets the blocked person accept the blocker's request", async () => {
+    const [a, b] = [await member("blk"), await member("tgt")];
+    const sent = await sendTo(a, b);
+    await addBlock(a.id, b.id, "verdict:case-10");
+    expect((await accept(b.id, sent.id)).status).toBe(200);
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(1);
+  });
+
+  it("lets the blocker send to the blocked person as usual", async () => {
+    const [a, b] = [await member("blk"), await member("tgt")];
+    await addBlock(a.id, b.id, "side:case-11:c");
+    const sent = await sendTo(a, b);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [sent.id])).toEqual([{ hidden: 0 }]);
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: sent.id }]);
+  });
+
+  it("hides the blocked person's requests to the blocker and answers like a normal send", async () => {
+    const [a, b, c] = [await member("blk"), await member("tgt"), await member("oth")];
+    await addBlock(a.id, b.id, "side:case-12:b");
+    const hidden = await sendTo(b, a);
+    const normal = await sendTo(c, a);
+    expect(hidden.state).toBe(normal.state);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [hidden.id])).toEqual([{ hidden: 1 }]);
+    expect((await lists(a.id)).incoming).toMatchObject([{ id: normal.id }]);
+    expect(await search(b.id, a.name)).toBe("sent");
+  });
+
+  it("keeps a Friends block two-way", async () => {
+    const [a, b] = [await member("blk"), await member("tgt")];
+    const sent = await sendTo(a, b);
+    await addBlock(a.id, b.id, "friends");
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect(await relationOf(b.id, a.id)).toBe("none");
+    expect((await accept(b.id, sent.id)).status).toBe(404);
+    const c = await member("oth");
+    await addBlock(c.id, a.id, "friends");
+    const toBlocker = await sendTo(a, c);
+    const fromBlocker = await sendTo(c, a);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id IN (?, ?)", [toBlocker.id, fromBlocker.id])).toEqual([{ hidden: 1 }, { hidden: 1 }]);
   });
 });

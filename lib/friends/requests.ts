@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import type { InStatement } from "@libsql/client";
 import { readAge } from "@/lib/age";
-import { ensureBlockTables, isBlocked } from "@/lib/blocks/db";
+import { ensureBlockTables, FRIENDS_SOURCE } from "@/lib/blocks/db";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { DAY_MS, MAX_FRIENDS, MAX_INCOMING, MAX_OUTGOING, REQUEST_DAYS } from "./constants";
@@ -28,10 +28,26 @@ const CANCELLED_DECLINE = "status = 'cancelled' AND decided_at IS NOT NULL AND e
 /** Rows a sender still counts and cannot repeat: pending and declined, until they expire. */
 const LIVE = "status IN ('pending','declined') AND expires_at > ?";
 const INBOX = "status = 'pending' AND hidden = 0 AND expires_at > ?";
-const NO_BLOCK = "NOT EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?))";
-/** Not blocked either way; `r` is the request row. */
-const UNBLOCKED = "NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = r.to_id AND b.blocked_id = r.from_id) OR (b.blocker_id = r.from_id AND b.blocked_id = r.to_id))";
+/**
+ * Whether a sender is stopped from reaching a receiver: the receiver blocked
+ * them from anywhere, or the sender blocked the receiver in Friends. A block
+ * made from a case side only works the first way, like case invites.
+ * Args: receiver, sender, sender, receiver.
+ */
+const NO_BLOCK = `NOT EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ? AND source = '${FRIENDS_SOURCE}'))`;
+/** The same rule for the request row `r`. */
+const UNBLOCKED = `NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = r.to_id AND b.blocked_id = r.from_id) OR (b.blocker_id = r.from_id AND b.blocked_id = r.to_id AND b.source = '${FRIENDS_SOURCE}'))`;
 const FRIEND_COUNT = "(SELECT COUNT(*) FROM friendships WHERE user_lo = ? OR user_hi = ?)";
+
+async function stopped(fromId: string, toId: string): Promise<boolean> {
+  if (fromId === toId) return false;
+  await ensureBlockTables();
+  const rs = await (await getDb()).execute({
+    sql: `SELECT ${NO_BLOCK} AS free`,
+    args: [toId, fromId, fromId, toId],
+  });
+  return Number(rs.rows[0].free) === 0;
+}
 
 /** Blocked, held by the region rule or waiting for a parent: such an account can be reached by nobody. */
 export async function ageHeld(userId: string): Promise<boolean> {
@@ -138,7 +154,7 @@ export async function sendRequest(
 
   // The other person already asked: both are friends now, whatever became of an earlier request of ours.
   const mutual = async (): Promise<SendResult | null> => {
-    if ((await isBlocked(fromId, toId)) || (await ageHeld(toId))) return null;
+    if ((await stopped(fromId, toId)) || (await ageHeld(toId))) return null;
     const reverse = await (await getDb()).execute({
       sql: `SELECT id FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX}`,
       args: [toId, fromId, nowIso],
@@ -163,10 +179,11 @@ export async function sendRequest(
 
   // Only a new row is hidden by an earlier decline the sender cancelled.
   const hidden =
-    (await isBlocked(fromId, toId)) ||
+    (await stopped(fromId, toId)) ||
     (await ageHeld(toId)) ||
     inbox.rows.length >= MAX_INCOMING ||
     (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
+
   const notHeld = inbox.held.length ? ` AND r.from_id NOT IN (${inbox.held.map(() => "?").join(", ")})` : "";
 
   const expires = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
@@ -178,7 +195,7 @@ export async function sendRequest(
       : {
           sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests r WHERE r.to_id = ? AND ${INBOX} AND ${UNBLOCKED}${notHeld}) < ?
                  AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
-          args: [fromId, toId, toId, fromId, toId, nowIso, ...inbox.held, MAX_INCOMING, toId, fromId, nowIso],
+          args: [toId, fromId, fromId, toId, toId, nowIso, ...inbox.held, MAX_INCOMING, toId, fromId, nowIso],
         };
     const viaCode = codeId && !hide
       ? {
@@ -257,7 +274,7 @@ export async function acceptRequest(receiverId: string, requestId: string, now: 
   const senderId = String(rs.rows[0].from_id);
   if ((await count(`SELECT ${FRIEND_COUNT} AS n`, [receiverId, receiverId])) >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
   const sender = await getProfile(senderId);
-  if (!sender || (await isBlocked(receiverId, senderId)) || (await ageHeld(senderId))) return { ok: false, code: "not_found" };
+  if (!sender || (await stopped(senderId, receiverId)) || (await ageHeld(senderId))) return { ok: false, code: "not_found" };
   const id = await makeFriends(requestId, receiverId, senderId, now);
   if (!id) return { ok: false, code: "not_found" };
   await emitFriendEvent({ event: "friend_request_accepted", toUserId: senderId, fromUserId: receiverId, ref: id });
