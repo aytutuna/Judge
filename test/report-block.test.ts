@@ -160,9 +160,8 @@ const answer = (token: string, user: string, text = SIDE_B) =>
   http.respondPostHandler(req("POST", `/api/v1/respond/${token}`, { user, body: { text, turnstileToken: "t" } }), token);
 
 /** A judged two-sided case: owner is A, `respondent` is B. */
-async function judgedCase() {
-  const o = await owner();
-  const bob = uid("bob");
+async function judgedCase(o?: string, bob = uid("bob")) {
+  o ??= await owner();
   const made = await create(o);
   expect((await answer(made.token, bob)).status).toBe(202);
   await drain();
@@ -604,7 +603,7 @@ describe("block: closing a seat and refusing invites", () => {
     const { claimSeat } = await import("../lib/cases/seats");
     const bundle = await loadCaseBundle((await getCase(made.id))!);
     // The block lands after the handler's check and before the seat insert.
-    await db.execute({ sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'verdict:v', ?)", args: [uid("b"), bob, o, "2026-11-28T00:00:00.000Z"] });
+    await db.execute({ sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'side:cccccccccccc:b', ?)", args: [uid("b"), bob, o, "2026-11-28T00:00:00.000Z"] });
     expect(await claimSeat(bundle, bob, new Date())).toBeNull();
     expect(await rows("SELECT 1 FROM case_seats WHERE case_id = ?", [made.id])).toHaveLength(0);
     expect(await claimSeat(bundle, uid("dan"), new Date())).not.toBeNull();
@@ -613,7 +612,7 @@ describe("block: closing a seat and refusing invites", () => {
     const later = await create(o);
     const erin = uid("erin");
     expect((await open(later.token, erin)).status).toBe(200);
-    await db.execute({ sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'verdict:w', ?)", args: [uid("b"), o, erin, "2026-11-28T00:00:00.000Z"] });
+    await db.execute({ sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'side:dddddddddddd:b', ?)", args: [uid("b"), o, erin, "2026-11-28T00:00:00.000Z"] });
     const res = await answer(later.token, erin);
     expect([res.status, (await body(res)).code]).toEqual([404, "not_found"]);
     expect(await rows("SELECT 1 FROM case_sides WHERE case_id = ? AND party = 'b'", [later.id])).toHaveLength(0);
@@ -630,20 +629,14 @@ describe("block: closing a seat and refusing invites", () => {
     expect(theirs.status).toBe(200);
   });
 
-  it("blocks from a verdict: the writer of a one-sided one, a side of a case one", async () => {
-    const writer = uid("writer");
-    const v = await oneSided(writer);
+  it("does not block from a verdict at all", async () => {
+    const v = await oneSided(uid("writer"));
     const viewer = uid("viewer");
-    expect((await block(viewer, { verdict: v })).status).toBe(200);
-    expect(await blockDb.isBlocked(viewer, writer)).toBe(true);
-    expect((await block(writer, { verdict: v })).status).toBe(400);
-    expect((await block(viewer, { verdict: "nope-nope" })).status).toBe(404);
-
-    const c = await judgedCase();
-    const noParty = await block(c.bob, { verdict: c.verdictId });
-    expect((await body(noParty)).code).toBe("invalid");
-    expect((await block(c.bob, { verdict: c.verdictId, party: "a" })).status).toBe(200);
-    expect(await blockDb.isBlocked(c.bob, c.owner)).toBe(true);
+    for (const b of [{ verdict: v }, { verdict: v, party: "a" }, { case: "abcdefghijkl", party: "a", verdict: v }]) {
+      const res = await block(viewer, b);
+      expect([res.status, (await body(res)).code]).toEqual([400, "invalid"]);
+    }
+    expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ?", [viewer])).toHaveLength(0);
   });
 
   it("only lets people on a case block its sides, and not themselves", async () => {
@@ -677,10 +670,10 @@ describe("block: closing a seat and refusing invites", () => {
     const o = await owner();
     const bob = uid("bob");
     const first = await create(o);
-    const theirs = await oneSided(bob);
+    const second = await judgedCase(o, bob);
     await open(first.token, bob);
     const one = await body<{ id: string }>(await block(o, { case: first.id, party: "b" }));
-    const two = await body<{ id: string }>(await block(o, { verdict: theirs }));
+    const two = await body<{ id: string }>(await block(o, { case: second.id, party: "b" }));
     expect(two.id).not.toBe(one.id);
     // The seat is closed by now; the same place still answers with its own id.
     expect((await body<{ id: string }>(await block(o, { case: first.id, party: "b" }))).id).toBe(one.id);
@@ -689,7 +682,7 @@ describe("block: closing a seat and refusing invites", () => {
     expect(await rows("SELECT source FROM user_blocks WHERE blocker_id = ? ORDER BY source", [o])).toHaveLength(2);
     const x = uid("x");
     expect(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b")).toBe(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b"));
-    expect(await blockDb.addBlock(o, x, "verdict:v1")).not.toBe(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b"));
+    expect(await blockDb.addBlock(o, x, "side:bbbbbbbbbbbb:b")).not.toBe(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b"));
     expect(await blockDb.isBlocked(o, bob)).toBe(true);
   });
 
@@ -712,6 +705,11 @@ describe("block: closing a seat and refusing invites", () => {
     expect(await label()).toBe("Bobby");
     const { removeCaseSide } = await import("../lib/originals/removal");
     const { getCase } = await import("../lib/cases/db");
+    // A side now held by someone else never shows the blocked person's name.
+    await db.execute({ sql: "UPDATE cases SET respondent_user_id = ? WHERE id = ?", args: [uid("other"), made.id] });
+    expect(await label()).toBeNull();
+    await db.execute({ sql: "UPDATE cases SET respondent_user_id = ? WHERE id = ?", args: [bob, made.id] });
+    expect(await label()).toBe("Bobby");
     await removeCaseSide((await getCase(made.id))!, "b", "party_b");
     expect(await label()).toBeNull();
   });
@@ -720,7 +718,7 @@ describe("block: closing a seat and refusing invites", () => {
     const a = uid("a");
     const b = uid("b");
     expect(await blockDb.isBlocked(a, b)).toBe(false);
-    await blockDb.addBlock(a, b, "verdict:v1");
+    await blockDb.addBlock(a, b, "side:eeeeeeeeeeee:b");
     expect(await blockDb.isBlocked(a, b)).toBe(true);
     expect(await blockDb.isBlocked(b, a)).toBe(true);
     expect(await blockDb.isBlocked(a, a)).toBe(false);
@@ -734,7 +732,7 @@ describe("account export", () => {
     const me = uid("me");
     const w = await oneSided(uid("w"));
     await report(me, verdictTarget(w), "hate", "my note");
-    await blockDb.addBlock(me, uid("x"), "verdict:zz");
+    await blockDb.addBlock(me, uid("x"), "side:hhhhhhhhhhhh:b");
     const out = await safetyExport(me);
     expect(out.reports).toEqual([
       { id: expect.any(String), kind: "verdict", reason: "hate", note: "my note", status: "open", createdAt: expect.any(String) },
@@ -756,10 +754,10 @@ describe("account deletion", () => {
     await report(gone, verdictTarget(v3));
     await reportDb.resolveReports({ kind: "verdict", verdictId: v3 }, "dismissed");
     await report(other, verdictTarget(v2));
-    await blockDb.addBlock(gone, other, "verdict:v1");
-    await blockDb.addBlock(other, gone, "verdict:v2");
+    await blockDb.addBlock(gone, other, "side:eeeeeeeeeeee:b");
+    await blockDb.addBlock(other, gone, "side:ffffffffffff:b");
     const third = uid("third");
-    await blockDb.addBlock(other, third, "verdict:v3");
+    await blockDb.addBlock(other, third, "side:gggggggggggg:b");
 
     await removeUserData(gone);
 

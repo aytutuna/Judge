@@ -57,7 +57,7 @@ export async function isBlocked(a: string, b: string): Promise<boolean> {
   return rs.rows.length > 0;
 }
 
-export type BlockRow = { id: string; source: string; createdAt: string };
+export type BlockRow = { id: string; source: string; blockedId: string; createdAt: string };
 
 /** Blocks `blockedId` from the place `source` and closes their unanswered seats
  * on the blocker's cases that still wait for an answer. A repeat from the same
@@ -116,10 +116,10 @@ export async function listBlockRows(blockerId: string): Promise<BlockRow[]> {
   await ensureBlockTables();
   const db = await getDb();
   const rs = await db.execute({
-    sql: "SELECT id, source, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at DESC, id",
+    sql: "SELECT id, source, blocked_id, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at DESC, id",
     args: [blockerId],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), source: String(r.source), createdAt: String(r.created_at) }));
+  return rs.rows.map((r) => ({ id: String(r.id), source: String(r.source), blockedId: String(r.blocked_id), createdAt: String(r.created_at) }));
 }
 
 /** Account deletion: the blocks the account made and the ones made against it. */

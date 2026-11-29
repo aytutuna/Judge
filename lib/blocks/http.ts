@@ -1,12 +1,13 @@
 /**
  * Blocking, for a signed-in account (cookie or bearer):
- *   POST   /api/v1/blocks       { case, party } or { verdict, party? } -> { blocked: true, id }
+ *   POST   /api/v1/blocks       { case, party } -> { blocked: true, id }
  *   GET    /api/v1/blocks       -> { blocks: [{ id, label, createdAt }] }
  *   DELETE /api/v1/blocks/{id}  -> { removed: true }
  *
  * The person is named by where the blocker met them: a side of a case the
- * blocker owns or holds a side of, or a verdict (a case verdict also needs the
- * side's `party`). The blocker never gets the other account's id: a block has
+ * blocker owns or holds a side of. There is no blocking from a verdict: any
+ * effect of a block the blocker could see elsewhere would tell a stranger who
+ * wrote a public one. The blocker never gets the other account's id: a block has
  * its own id, and `label` is the name the blocker already saw (null when the
  * side had none). Blocking closes the person's open seats on the blocker's
  * cases that still wait for an answer; answered sides and judged cases stay.
@@ -22,23 +23,16 @@ import type { PartyLetter } from "@/lib/case-types";
 import { getCase, loadCaseBundle, respondentOf } from "@/lib/cases/db";
 import { partyOfViewer } from "@/lib/cases/party";
 import { heldSide } from "@/lib/cases/seats";
-import { getPublicVerdict } from "@/lib/originals/display";
-import { getVerdictMeta } from "@/lib/originals/db";
-import { roundRoot } from "@/lib/originals/removed";
 import { checkUserLimits } from "@/lib/ratelimit";
-import { getVerdictJob } from "@/lib/verdict-jobs";
 import { addBlock, blockFromPlace, removeBlock } from "./db";
-import { listBlocks, sideSource, verdictSource } from "./label";
+import { listBlocks, sideSource } from "./label";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const CASE_ID = /^[A-Za-z0-9_-]{12}$/;
 const PARTY = z.enum(["a", "b", "c", "d"]);
 
-const BlockRequest = z.union([
-  z.strictObject({ case: z.string(), party: PARTY }),
-  z.strictObject({ verdict: z.string(), party: PARTY.optional() }),
-]);
+const BlockRequest = z.strictObject({ case: z.string(), party: PARTY });
 
 const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   invalid: "Invalid request",
@@ -103,26 +97,6 @@ async function sideAccount(caseId: string, party: PartyLetter, viewerId: string)
   return { userId, source: sideSource(row.id, party) };
 }
 
-async function verdictAuthor(verdictId: string, party: PartyLetter | undefined, viewerId: string): Promise<Who> {
-  if (!ID_PATTERN.test(verdictId)) return { response: fail("not_found") };
-  const job = await getVerdictJob(verdictId);
-  if (job && job.status !== "ready") return { response: fail("not_found") };
-  const found = await getPublicVerdict(verdictId);
-  if (!found) return { response: fail("not_found") };
-  if (found.removed) return { response: fail("removed") };
-  // A round's verdict belongs to its first verdict.
-  const root = await roundRoot(verdictId);
-  const meta = root ? await getVerdictMeta(root) : found.meta;
-  if (!meta) return { response: fail("not_found") };
-  if (meta.kind === "case") {
-    if (!meta.caseId || !party) return { response: fail("invalid", "Say which side.") };
-    return sideAccount(meta.caseId, party, viewerId);
-  }
-  if (!meta.ownerUserId) return { response: fail("not_found") };
-  if (meta.ownerUserId === viewerId) return { response: fail("invalid", "That is you.") };
-  return { userId: meta.ownerUserId, source: verdictSource(root ?? verdictId) };
-}
-
 /** POST /api/v1/blocks */
 export function blockPostHandler(req: Request): Promise<NextResponse> {
   return guarded("block", async () => {
@@ -135,12 +109,12 @@ export function blockPostHandler(req: Request): Promise<NextResponse> {
       raw = undefined;
     }
     const parsed = BlockRequest.safeParse(raw);
-    if (!parsed.success) return fail("invalid", 'Send { "case": <id>, "party": "a".."d" } or { "verdict": <id>, "party"?: "a".."d" }.');
+    if (!parsed.success) return fail("invalid", 'Send { "case": <id>, "party": "a".."d" }.');
     const viewerId = who.viewer.user.id;
     const refused = await underLimit(viewerId);
     if (refused) return refused;
     const body = parsed.data;
-    const target = "case" in body ? await sideAccount(body.case, body.party, viewerId) : await verdictAuthor(body.verdict, body.party, viewerId);
+    const target = await sideAccount(body.case, body.party, viewerId);
     if ("response" in target) return target.response;
     if (!target.userId) {
       // The seat was closed by an earlier block from this place: that block is the answer.
