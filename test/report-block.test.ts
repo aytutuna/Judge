@@ -468,7 +468,12 @@ describe("removal by support", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await script.run({ kind: "remove", id: String(id) })).toBe(1);
     expect(String(err.mock.calls.at(-1)?.[0])).toContain(`remove-case ${c.id}`);
+    expect(String(err.mock.calls.at(-1)?.[0])).toContain(`reports.ts resolve ${String(id)}`);
     expect((await rows("SELECT status FROM reports WHERE id = ?", [String(id)]))[0].status).toBe("open");
+    // Once the side is dealt with through originals.ts, resolve records it without acting.
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await script.run({ kind: "resolve", id: String(id) })).toBe(0);
+    expect(await rows("SELECT status, resolution FROM reports WHERE id = ?", [String(id)])).toEqual([{ status: "resolved", resolution: "removed" }]);
     expect((await rows("SELECT removed_at FROM verdict_meta WHERE verdict_id = ?", [c.verdictId]))[0].removed_at).toBeNull();
   });
 
@@ -483,10 +488,16 @@ describe("removal by support", () => {
       args: [round, root, root],
     });
     expect((await report(uid(), verdictTarget(round), "hate")).status).toBe(200);
+    expect((await report(uid(), verdictTarget(root), "spam")).status).toBe(200);
     const [{ id }] = await rows("SELECT id FROM reports WHERE verdict_id = ?", [round]);
     vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await script.run({ kind: "remove", id: String(id) })).toBe(0);
     expect((await rows("SELECT removed_at FROM verdict_meta WHERE verdict_id = ?", [root]))[0].removed_at).not.toBeNull();
+    // Reports on the root and on the round are both settled.
+    expect(await rows("SELECT status, resolution FROM reports WHERE verdict_id IN (?, ?)", [root, round])).toEqual([
+      { status: "resolved", resolution: "removed" },
+      { status: "resolved", resolution: "removed" },
+    ]);
     const { sweepErasures } = await import("../lib/erasure");
     await sweepErasures(new Date(Date.now() + 31 * 24 * 60 * 60_000));
     const wiped = await rows("SELECT id, input, erased_at FROM verdicts WHERE id IN (?, ?)", [root, round]);
@@ -801,7 +812,7 @@ describe("account deletion", () => {
     const v1 = await oneSided(uid("w"));
     const v2 = await oneSided(gone);
     const v3 = await oneSided(uid("w"));
-    await report(gone, verdictTarget(v1));
+    await report(gone, verdictTarget(v1), "other", "a private note");
     await report(gone, verdictTarget(v3));
     await reportDb.resolveReports({ kind: "verdict", verdictId: v3 }, "dismissed");
     await report(other, verdictTarget(v2));
@@ -818,6 +829,7 @@ describe("account deletion", () => {
     expect(await rows("SELECT reporter_id, status FROM reports WHERE target_key = ?", [`verdict:${v1}`])).toEqual([
       { reporter_id: expect.stringMatching(/^deleted:/), status: "open" },
     ]);
+    expect(await rows("SELECT note FROM reports WHERE target_key = ?", [`verdict:${v1}`])).toEqual([{ note: null }]);
     expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?", [gone, gone])).toHaveLength(0);
     expect(await blockDb.isBlocked(other, third)).toBe(true);
     expect(await reportDb.findReport(gone, { kind: "verdict", verdictId: v1 })).toBeNull();
