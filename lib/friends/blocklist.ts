@@ -11,23 +11,29 @@ import { englishDataset, englishRecommendedTransformers, RegExpMatcher } from "o
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g" };
 
-/** Lower case, digits read as the letters they stand for, l read as i, no underscores. */
-export function fold(name: string): string {
+/** Lower case, digits read as the letters they stand for, no underscores. */
+function foldDigits(name: string): string {
   return name
     .toLowerCase()
     .replace(/[0-9]/g, (d) => LEET[d] ?? d)
-    .replace(/l/g, "i")
     .replace(/_/g, "");
+}
+
+/** The digit fold with l also read as i. */
+export function fold(name: string): string {
+  return foldDigits(name).replace(/l/g, "i");
 }
 
 /** The fold with repeated letters collapsed. */
 export function skeleton(name: string): string {
-  return fold(name).replace(/(.)+/g, "$1");
+  return fold(name).replace(/(.)\1+/g, "$1");
 }
 
-/** A term that also matches the same letters repeated: "ass" hits "asss" but not "as". */
-const stretchy = (term: string) => new RegExp([...fold(term)].map((c) => `${c}+`).join(""));
-const stretchyWhole = (term: string) => new RegExp(`^${stretchy(term).source}$`);
+/** A whole-token term also matches its letters repeated: "ass" hits "asss" but not "as". */
+const stretchyWhole = (term: string) => new RegExp(`^${[...foldDigits(term)].map((c) => `${c}+`).join("")}$`);
+
+/** A strong term matches however its letters are doubled, so a missing or extra one does not get past it. */
+const loose = (term: string) => new RegExp([...skeleton(term)].map((c) => `${c}+`).join(""));
 
 /** Whole-token words are too short or too common inside other words to match as a substring. */
 const TOKEN_TERMS = [
@@ -42,12 +48,12 @@ const STRONG_TERMS = [
   "paedophile", "hitler", "killyourself", "whitepower", "genocide", "beheading", "orospu", "siktir", "sikerim",
   "yarrak", "pezevenk", "gotveren", "scheisse", "arschloch", "wichser", "fotze", "hurensohn", "mierda", "cabron",
   "pendejo", "putain", "merde", "salope", "connard", "encule", "caralho", "buceta", "stronzo", "vaffanculo", "kanker",
-].map(stretchy);
+].map(loose);
 
 /** Innocent words that contain a bad one; taken out before any check. */
 const INNOCENT = [
   "scunthorpe", "assassin", "classic", "cocktail", "analysis", "penistone", "essex", "shiitake", "shitake",
-  "therapist", "snigger", "sniggering",
+  "therapist", "snigger", "sniggering", "nigeria", "niger",
 ];
 const INNOCENT_RE = new RegExp(INNOCENT.join("|"), "g");
 const INNOCENT_FOLDS = INNOCENT.map(fold);
@@ -57,7 +63,7 @@ const matcher = new RegExpMatcher({ ...englishDataset.build(), ...englishRecomme
 function tokensOf(name: string): string[] {
   const lower = name.toLowerCase();
   const pieces = [...lower.split("_"), ...lower.split(/_+|(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/)];
-  return [...new Set([fold(lower), ...pieces.map(fold)])].filter(Boolean);
+  return [...new Set([foldDigits(lower), ...pieces.map(foldDigits)])].filter(Boolean);
 }
 
 /** True when the (already shape-checked) name should be refused as offensive. */
