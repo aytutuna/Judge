@@ -40,6 +40,9 @@ export const SERVER_EVENTS = [
   "case_claimed",
   "purchase_granted",
   "sign_in",
+  "friend_request_received",
+  "friend_request_accepted",
+  "case_from_friend",
 ] as const;
 export type ServerEvent = (typeof SERVER_EVENTS)[number];
 

@@ -196,7 +196,8 @@ export type UserBucket =
   | "friend_username"
   | "friend_profile"
   | "friend_code"
-  | "friend_code_redeem";
+  | "friend_code_redeem"
+  | "friend_request";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -329,6 +330,11 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
     { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fcr1h" },
     { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fcrday" },
   ],
+  /** Sending friend requests. */
+  friend_request: [
+    { limit: 5, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fq1h" },
+    { limit: 20, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fqday" },
+  ],
 };
 
 /** Per-IP buckets for the no-account endpoints (keyed by visitorKey):
@@ -352,7 +358,8 @@ export type IpBucket =
   | "apple_web_start"
   | "apple_web_exchange"
   | "friend_search_ip"
-  | "friend_code_ip";
+  | "friend_code_ip"
+  | "friend_request_ip";
 
 export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   respond_submit: [
@@ -423,6 +430,11 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   friend_code_ip: [
     { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fc1h" },
     { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fcday" },
+  ],
+  /** Friend requests from one address, whichever accounts send them. */
+  friend_request_ip: [
+    { limit: 15, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fq1h" },
+    { limit: 60, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fqday" },
   ],
 };
 

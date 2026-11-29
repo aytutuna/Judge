@@ -12,3 +12,8 @@ export const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const CODE_LENGTH = 8;
 export const CODE_DAYS = 7;
 export const CODE_USES = 10;
+
+export const MAX_FRIENDS = 100;
+export const MAX_OUTGOING = 20;
+export const MAX_INCOMING = 100;
+export const REQUEST_DAYS = 30;
