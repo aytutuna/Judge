@@ -2,7 +2,7 @@
 
 import { getDb } from "@/lib/db";
 import { liveCode } from "./codes";
-import { ensureFriendTables, getProfile } from "./db";
+import { ensureFriendTables, getProfile, leftAt } from "./db";
 
 /** The code itself is not stored, so only its expiry and uses left are exported. */
 export async function friendsExport(userId: string) {
@@ -16,6 +16,7 @@ export async function friendsExport(userId: string) {
     username: profile?.username ?? null,
     usernameChangedAt: profile?.changedAt ?? null,
     code: await liveCode(userId),
+    leftAt: await leftAt(userId),
     heldUntil: holds.rows.map((r) => (r.until == null ? null : String(r.until))),
   };
 }

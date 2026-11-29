@@ -20,7 +20,7 @@ import type { NextResponse } from "next/server";
 import { z } from "zod";
 import { publicOrigin } from "@/lib/cases/invite";
 import { createCode, liveCode, ownerOfCode, revokeCode, showCode } from "./codes";
-import { canChangeAt, getProfile, keyUnavailable, leaveFriends, profileByUsername, saveUsername, type Profile } from "./db";
+import { canChangeAt, canJoinAt, getProfile, keyUnavailable, leaveFriends, profileByUsername, saveUsername, type Profile } from "./db";
 import { fail, friendRoute, json, readJson } from "./gate";
 import { checkUsername, foldUsername, hasValidShape } from "./username";
 
@@ -40,7 +40,8 @@ function view(profile: Profile) {
 export function friendsGetHandler(req: Request): Promise<NextResponse> {
   return friendRoute("home", { write: false, user: "friend_read" }, async ({ userId }) => {
     const profile = await getProfile(userId);
-    return json({ profile: profile ? view(profile) : null, friends: [], counts: { incoming: 0, casesWaiting: 0 } });
+    const canJoin = profile ? null : await canJoinAt(userId, new Date());
+    return json({ profile: profile ? view(profile) : null, ...(profile ? {} : { canJoinAt: canJoin }), friends: [], counts: { incoming: 0, casesWaiting: 0 } });
   }, req);
 }
 

@@ -211,6 +211,19 @@ describe("leaving and deleting", () => {
     expect((await put(never, "never_joined")).status).toBe(200);
   });
 
+  it("a second leave keeps the wait, and the home says when the person may rejoin", async () => {
+    const user = await account();
+    await put(user, "first_name");
+    await put(user, "second_name");
+    await http.profileDeleteHandler(request("DELETE", "/api/v1/friends/profile", user));
+    await http.profileDeleteHandler(request("DELETE", "/api/v1/friends/profile", user));
+    expect(await errorCode(await put(user, "third_name"))).toBe("username_wait");
+    const home = (await (await http.friendsGetHandler(request("GET", "/api/v1/friends", user))).json()) as { canJoinAt: string | null };
+    expect(new Date(home.canJoinAt!).getTime()).toBeGreaterThan(Date.now() + 13 * DAY);
+    const free = (await (await http.friendsGetHandler(request("GET", "/api/v1/friends", await account()))).json()) as { canJoinAt: string | null };
+    expect(free.canJoinAt).toBeNull();
+  });
+
   it("an exact search reads through the key index", async () => {
     const plan = await rows("EXPLAIN QUERY PLAN SELECT * FROM friend_profiles WHERE username_key = ? AND username = ?", ["k", "k"]);
     expect(JSON.stringify(plan)).toContain("friend_profiles_key");
@@ -238,6 +251,14 @@ describe("leaving and deleting", () => {
     await friendsDb.leaveFriends(user);
     expect((await rows("SELECT until FROM friend_username_holds WHERE username_key = ?", [key]))[0].until).toBeNull();
   });
+  it("the data download lists the leave time", async () => {
+    const user = await account();
+    await put(user, "leave_export");
+    await friendsDb.leaveFriends(user);
+    expect((await friendsExport(user)).leftAt).not.toBeNull();
+    await removeUserData(user);
+    expect((await friendsExport(user)).leftAt).toBeNull();
+  });
   it("the data download lists the username, its dates and held names without their keys", async () => {
     const user = await account();
     await put(user, "export_me");
@@ -247,7 +268,7 @@ describe("leaving and deleting", () => {
     expect(data.usernameChangedAt).not.toBeNull();
     expect(data.heldUntil).toHaveLength(1);
     expect(JSON.stringify(data)).not.toMatch(/export_me\b(?!_two)/);
-    expect(await friendsExport(await account())).toEqual({ username: null, usernameChangedAt: null, code: null, heldUntil: [] });
+    expect(await friendsExport(await account())).toEqual({ username: null, usernameChangedAt: null, code: null, leftAt: null, heldUntil: [] });
   });
 });
 

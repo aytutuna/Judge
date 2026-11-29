@@ -24,6 +24,7 @@ await (await getDb()).execute(
   'CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)',
 );
 const { friendsGetHandler } = await import("../lib/friends/http");
+const { friendsGate } = await import("../lib/friends/gate");
 
 afterAll(() => {
   const g = globalThis as unknown as { __verdictLibsql?: { close(): void } };
@@ -118,7 +119,19 @@ describe("the Friends gate", () => {
   it("gives a gated account the empty home", async () => {
     const user = await account({ age_confirmed_at: NOW, age_dob_at: NOW });
     const res = await friendsGetHandler(request("GET", "/api/v1/friends", { user }));
-    expect(await res.json()).toEqual({ profile: null, friends: [], counts: { incoming: 0, casesWaiting: 0 } });
+    expect(await res.json()).toEqual({ profile: null, canJoinAt: null, friends: [], counts: { incoming: 0, casesWaiting: 0 } });
+  });
+});
+
+describe("DELETE on other Friends paths", () => {
+  it("stays behind the age gate", async () => {
+    const undated = await account({ age_confirmed_at: NOW });
+    for (const url of ["/api/v1/friends/other", "/api/v1/friends/profile/x", "/api/v1/friends"]) {
+      const who = await friendsGate(request("DELETE", url, { user: undated }), true);
+      expect("response" in who, url).toBe(true);
+    }
+    const open = await friendsGate(request("DELETE", "/api/v1/friends/code", { user: undated }), true);
+    expect("viewer" in open).toBe(true);
   });
 });
 

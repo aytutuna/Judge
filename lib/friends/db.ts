@@ -143,6 +143,21 @@ export type SaveResult =
 
 export const isUnique = (e: unknown) => /UNIQUE constraint failed/i.test(e instanceof Error ? e.message : String(e));
 
+/** When an account that left may join again, or null when it may now. */
+export async function canJoinAt(userId: string, now: Date): Promise<string | null> {
+  const left = await leftAt(userId);
+  if (!left) return null;
+  const until = new Date(left).getTime() + NAME_WAIT_DAYS * DAY_MS;
+  return until > now.getTime() ? new Date(until).toISOString() : null;
+}
+
+/** When the account last left Friends, kept so leaving and rejoining does not skip the wait. */
+export async function leftAt(userId: string): Promise<string | null> {
+  await ensureFriendTables();
+  const left = await (await getDb()).execute({ sql: "SELECT left_at FROM friend_leaves WHERE user_id = ?", args: [userId] });
+  return left.rows[0] ? String(left.rows[0].left_at) : null;
+}
+
 /**
  * Creates the profile or changes its username. The first choice is free; a
  * change waits NAME_WAIT_DAYS after the last one, and the old name goes on
@@ -157,11 +172,7 @@ export async function saveUsername(userId: string, name: string, key: string, no
   if (cur) at = canChangeAt(cur, now);
   else {
     // Leaving counts as a change, so leaving and rejoining does not skip the wait.
-    const left = await (await getDb()).execute({ sql: "SELECT left_at FROM friend_leaves WHERE user_id = ?", args: [userId] });
-    if (left.rows[0]) {
-      const until = new Date(String(left.rows[0].left_at)).getTime() + NAME_WAIT_DAYS * DAY_MS;
-      if (until > now.getTime()) at = new Date(until).toISOString();
-    }
+    at = await canJoinAt(userId, now);
   }
   if (at) return { ok: false, code: "username_wait", retryAfterSec: Math.max(1, Math.ceil((new Date(at).getTime() - now.getTime()) / 1000)) };
   if (key !== cur?.key && (await keyUnavailable(key, userId, now))) return { ok: false, code: "username_taken" };
@@ -208,7 +219,7 @@ export async function saveUsername(userId: string, name: string, key: string, no
  * key held for HOLD_DAYS with no account behind it), the friend code and its
  * uses, and the account's own uses of other people's codes.
  */
-export function deleteFriendsStatements(userId: string, nowIso: string): InStatement[] {
+function leaveStatements(userId: string, nowIso: string): InStatement[] {
   const until = new Date(new Date(nowIso).getTime() + HOLD_DAYS * DAY_MS).toISOString();
   return [
     {
@@ -221,8 +232,12 @@ export function deleteFriendsStatements(userId: string, nowIso: string): InState
     { sql: "DELETE FROM friend_profiles WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_code_uses WHERE user_id = ? OR code_id IN (SELECT id FROM friend_codes WHERE owner_id = ?)", args: [userId, userId] },
     { sql: "DELETE FROM friend_codes WHERE owner_id = ?", args: [userId] },
-    { sql: "DELETE FROM friend_leaves WHERE user_id = ?", args: [userId] },
   ];
+}
+
+/** Everything account removal takes, the leave time included. */
+export function deleteFriendsStatements(userId: string, nowIso: string): InStatement[] {
+  return [...leaveStatements(userId, nowIso), { sql: "DELETE FROM friend_leaves WHERE user_id = ?", args: [userId] }];
 }
 
 export async function leaveFriends(userId: string, now: Date = new Date()): Promise<void> {
@@ -230,8 +245,11 @@ export async function leaveFriends(userId: string, now: Date = new Date()): Prom
   const nowIso = now.toISOString();
   const had = (await getProfile(userId)) !== null;
   await entitlementWriteBatch([
-    ...deleteFriendsStatements(userId, nowIso),
-    // Only a profile that existed starts the wait.
-    { sql: "INSERT INTO friend_leaves (user_id, left_at) SELECT ?, ? WHERE ?", args: [userId, nowIso, had ? 1 : 0] },
+    ...leaveStatements(userId, nowIso),
+    // Only a profile that existed starts the wait, and a second leave never clears it.
+    {
+      sql: "INSERT INTO friend_leaves (user_id, left_at) SELECT ?, ? WHERE ? ON CONFLICT (user_id) DO UPDATE SET left_at = excluded.left_at",
+      args: [userId, nowIso, had ? 1 : 0],
+    },
   ]);
 }
