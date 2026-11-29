@@ -14,6 +14,9 @@ import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
 import { clientIp } from "@/lib/client-ip";
 import { checkIpLimits, checkUserLimits, type IpBucket, type LimitDecision, type UserBucket } from "@/lib/ratelimit";
 
+/** The only DELETEs that skip the age gate. */
+const OPEN_DELETES = ["/api/v1/friends/profile", "/api/v1/friends/code"];
+
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
@@ -56,7 +59,7 @@ export async function friendsGate(req: Request, write: boolean): Promise<{ viewe
   if (write && viewer.via === "cookie" && !isSameOrigin(req)) return { response: fail("bad_origin") };
   // Leaving Friends and revoking a code stay open to every account, held ones
   // included: an account held after it joined must still be able to take itself out.
-  if (req.method === "DELETE") return { viewer };
+  if (req.method === "DELETE" && OPEN_DELETES.includes(requestPath(req))) return { viewer };
   const age = await readAge(viewer.user.id);
   // needsDob is false for any account that gave a date, and is only true here for one that did not.
   const gate = ageRefusal(req.method, requestPath(req), age) ?? (age.needsDob ? "age_unconfirmed" : undefined);
