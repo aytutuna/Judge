@@ -1,9 +1,10 @@
 /**
  * Blocks between accounts. A block closes the blocked person's open seats on
- * the blocker's cases and keeps them off its future ones. Rows are keyed by an
- * opaque id so a client can unblock without ever holding the other account's
- * user id; `label` is the name the blocker saw for that person (a case display
- * name), never the account name. Server only.
+ * the blocker's cases and keeps them off its future ones. A row belongs to the
+ * place it was made from (`source`: "side:<case>:<party>" or "verdict:<id>"),
+ * with its own opaque id, so two ids never show that two places are the same
+ * person; isBlocked still matches on the account pair. The label shown in the
+ * list is worked out from the source (lib/blocks/label), never stored. Server only.
  */
 
 import { randomBytes } from "node:crypto";
@@ -16,10 +17,11 @@ const SCHEMA = [
     id          TEXT PRIMARY KEY,
     blocker_id  TEXT NOT NULL,
     blocked_id  TEXT NOT NULL,
-    label       TEXT,
+    source      TEXT NOT NULL,
     created_at  TEXT NOT NULL,
-    UNIQUE (blocker_id, blocked_id)
+    UNIQUE (blocker_id, source, blocked_id)
   )`,
+  "CREATE INDEX IF NOT EXISTS user_blocks_pair ON user_blocks (blocker_id, blocked_id)",
   "CREATE INDEX IF NOT EXISTS user_blocks_blocked ON user_blocks (blocked_id)",
 ];
 
@@ -55,15 +57,15 @@ export async function isBlocked(a: string, b: string): Promise<boolean> {
   return rs.rows.length > 0;
 }
 
-export type BlockEntry = { id: string; label: string | null; createdAt: string };
+export type BlockRow = { id: string; source: string; createdAt: string };
 
-/** Blocks `blockedId` and closes their unanswered seats on the blocker's cases
- * that still wait for an answer. Blocking twice keeps the first row. Returns
- * the block's id. */
+/** Blocks `blockedId` from the place `source` and closes their unanswered seats
+ * on the blocker's cases that still wait for an answer. A repeat from the same
+ * place keeps its row. Returns the row's id. */
 export async function addBlock(
   blockerId: string,
   blockedId: string,
-  label: string | null,
+  source: string,
   now: Date = new Date(),
 ): Promise<string> {
   await ensureBlockTables();
@@ -71,8 +73,8 @@ export async function addBlock(
   const id = randomBytes(9).toString("base64url");
   await entitlementWriteBatch([
     {
-      sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, label, created_at) VALUES (?, ?, ?, ?, ?)",
-      args: [id, blockerId, blockedId, label, nowIso],
+      sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?, ?)",
+      args: [id, blockerId, blockedId, source, nowIso],
     },
     {
       // A side that was answered stays theirs: only the open seat goes.
@@ -84,13 +86,24 @@ export async function addBlock(
   ]);
   const db = await getDb();
   const rs = await db.execute({
-    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?",
-    args: [blockerId, blockedId],
+    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? AND blocked_id = ?",
+    args: [blockerId, source, blockedId],
   });
   return String(rs.rows[0].id);
 }
 
-/** Removes the blocker's block with this id. False when there is none. */
+/** The block already made from this place, if any (the person may have left it since). */
+export async function blockFromPlace(blockerId: string, source: string): Promise<string | null> {
+  await ensureBlockTables();
+  const db = await getDb();
+  const rs = await db.execute({
+    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? ORDER BY created_at DESC LIMIT 1",
+    args: [blockerId, source],
+  });
+  return rs.rows[0] ? String(rs.rows[0].id) : null;
+}
+
+/** Removes the blocker's block row with this id. False when there is none. */
 export async function removeBlock(blockerId: string, id: string): Promise<boolean> {
   await ensureBlockTables();
   const rs = await entitlementWriteBatch([
@@ -99,18 +112,14 @@ export async function removeBlock(blockerId: string, id: string): Promise<boolea
   return rs[0].rowsAffected === 1;
 }
 
-export async function listBlocks(blockerId: string): Promise<BlockEntry[]> {
+export async function listBlockRows(blockerId: string): Promise<BlockRow[]> {
   await ensureBlockTables();
   const db = await getDb();
   const rs = await db.execute({
-    sql: "SELECT id, label, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at DESC, id",
+    sql: "SELECT id, source, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at DESC, id",
     args: [blockerId],
   });
-  return rs.rows.map((r) => ({
-    id: String(r.id),
-    label: r.label == null ? null : String(r.label),
-    createdAt: String(r.created_at),
-  }));
+  return rs.rows.map((r) => ({ id: String(r.id), source: String(r.source), createdAt: String(r.created_at) }));
 }
 
 /** Account deletion: the blocks the account made and the ones made against it. */

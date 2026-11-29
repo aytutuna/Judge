@@ -537,23 +537,54 @@ describe("block: closing a seat and refusing invites", () => {
     expect((await body<{ blocks: unknown[] }>(await listBlocks(o))).blocks).toEqual([]);
   });
 
-  it("keeps one block per pair, and a seat that was closed can no longer be named", async () => {
+  it("gives each place its own id and row, and a repeat from the same place the same id", async () => {
     const o = await owner();
-    const made = await create(o);
-    await open(made.token, uid("bob"));
-    const a = await body<{ id: string }>(await block(o, { case: made.id, party: "b" }));
-    expect((await block(o, { case: made.id, party: "b" })).status).toBe(404);
+    const bob = uid("bob");
+    const first = await create(o);
+    const theirs = await oneSided(bob);
+    await open(first.token, bob);
+    const one = await body<{ id: string }>(await block(o, { case: first.id, party: "b" }));
+    const two = await body<{ id: string }>(await block(o, { verdict: theirs }));
+    expect(two.id).not.toBe(one.id);
+    // The seat is closed by now; the same place still answers with its own id.
+    expect((await body<{ id: string }>(await block(o, { case: first.id, party: "b" }))).id).toBe(one.id);
+    const list = await body<{ blocks: { id: string }[] }>(await listBlocks(o));
+    expect(list.blocks.map((x) => x.id).sort()).toEqual([one.id, two.id].sort());
+    expect(await rows("SELECT source FROM user_blocks WHERE blocker_id = ? ORDER BY source", [o])).toHaveLength(2);
     const x = uid("x");
-    expect(await blockDb.addBlock(o, x, null)).toBe(await blockDb.addBlock(o, x, "again"));
-    expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ?", [o])).toHaveLength(2);
-    expect(a.id).toEqual(expect.any(String));
+    expect(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b")).toBe(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b"));
+    expect(await blockDb.addBlock(o, x, "verdict:v1")).not.toBe(await blockDb.addBlock(o, x, "side:aaaaaaaaaaaa:b"));
+    expect(await blockDb.isBlocked(o, bob)).toBe(true);
+  });
+
+  it("works the label out when listing: the name seen, null once removed or with names off", async () => {
+    const o = await owner();
+    const bob = uid("bob");
+    const made = await create(o);
+    expect(
+      (await http.respondPostHandler(req("POST", `/api/v1/respond/${made.token}`, { user: bob, body: { text: SIDE_B, displayName: "Bobby", turnstileToken: "t" } }), made.token)).status,
+    ).toBe(202);
+    await drain();
+    const id = (await body<{ id: string }>(await block(o, { case: made.id, party: "b" }))).id;
+    const label = async () => (await body<{ blocks: { id: string; label: string | null }[] }>(await listBlocks(o))).blocks.find((x) => x.id === id)!.label;
+    expect(Object.keys((await rows("SELECT * FROM user_blocks WHERE id = ?", [id]))[0])).not.toContain("label");
+    expect(await label()).toBe("Bobby");
+    const db = await getDb();
+    await db.execute({ sql: "UPDATE cases SET names_visible = 0 WHERE id = ?", args: [made.id] });
+    expect(await label()).toBeNull();
+    await db.execute({ sql: "UPDATE cases SET names_visible = 1 WHERE id = ?", args: [made.id] });
+    expect(await label()).toBe("Bobby");
+    const { removeCaseSide } = await import("../lib/originals/removal");
+    const { getCase } = await import("../lib/cases/db");
+    await removeCaseSide((await getCase(made.id))!, "b", "party_b");
+    expect(await label()).toBeNull();
   });
 
   it("covers both directions in isBlocked", async () => {
     const a = uid("a");
     const b = uid("b");
     expect(await blockDb.isBlocked(a, b)).toBe(false);
-    await blockDb.addBlock(a, b, null);
+    await blockDb.addBlock(a, b, "verdict:v1");
     expect(await blockDb.isBlocked(a, b)).toBe(true);
     expect(await blockDb.isBlocked(b, a)).toBe(true);
     expect(await blockDb.isBlocked(a, a)).toBe(false);
@@ -569,10 +600,10 @@ describe("account deletion", () => {
     const v2 = await oneSided(gone);
     await report(gone, verdictTarget(v1));
     await report(other, verdictTarget(v2));
-    await blockDb.addBlock(gone, other, null);
-    await blockDb.addBlock(other, gone, null);
+    await blockDb.addBlock(gone, other, "verdict:v1");
+    await blockDb.addBlock(other, gone, "verdict:v2");
     const third = uid("third");
-    await blockDb.addBlock(other, third, null);
+    await blockDb.addBlock(other, third, "verdict:v3");
 
     await removeUserData(gone);
 

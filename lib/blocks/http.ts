@@ -15,7 +15,6 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { caseHasTeen } from "@/lib/age";
 import { API_ERROR_STATUS, apiErrorBody, type ApiErrorCode } from "@/lib/api-errors";
 import { isSameOrigin, type ViewerSession } from "@/lib/auth";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
@@ -23,12 +22,13 @@ import type { PartyLetter } from "@/lib/case-types";
 import { getCase, loadCaseBundle, respondentOf } from "@/lib/cases/db";
 import { partyOfViewer } from "@/lib/cases/party";
 import { heldSide } from "@/lib/cases/seats";
-import { getPublicVerdict, openCaseDisplayName } from "@/lib/originals/display";
+import { getPublicVerdict } from "@/lib/originals/display";
 import { getVerdictMeta } from "@/lib/originals/db";
 import { roundRoot } from "@/lib/originals/removed";
 import { checkUserLimits } from "@/lib/ratelimit";
 import { getVerdictJob } from "@/lib/verdict-jobs";
-import { addBlock, listBlocks, removeBlock } from "./db";
+import { addBlock, blockFromPlace, removeBlock } from "./db";
+import { listBlocks, sideSource, verdictSource } from "./label";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -82,7 +82,7 @@ async function underLimit(userId: string): Promise<NextResponse | null> {
   return fail("rate_limited", "Too many requests: take a breather and try again later.", limit.retryAfterSec);
 }
 
-type Who = { userId: string; label: string | null } | { response: NextResponse };
+type Who = { userId: string | null; source: string } | { response: NextResponse };
 
 /** The account on `party` of a case the viewer is on, and the name the viewer saw for it. */
 async function sideAccount(caseId: string, party: PartyLetter, viewerId: string): Promise<Who> {
@@ -99,9 +99,8 @@ async function sideAccount(caseId: string, party: PartyLetter, viewerId: string)
     party === "a"
       ? row.ownerId
       : (respondentOf(row, bundle.invites, party).userId ?? bundle.seats.find((s) => s.party === party)?.userId ?? null);
-  if (!userId || userId === viewerId) return { response: fail("not_found") };
-  const showsNames = row.namesVisible && !(await caseHasTeen(row.id));
-  return { userId, label: showsNames ? openCaseDisplayName(row, party) : null };
+  if (userId === viewerId) return { response: fail("not_found") };
+  return { userId, source: sideSource(row.id, party) };
 }
 
 async function verdictAuthor(verdictId: string, party: PartyLetter | undefined, viewerId: string): Promise<Who> {
@@ -121,7 +120,7 @@ async function verdictAuthor(verdictId: string, party: PartyLetter | undefined, 
   }
   if (!meta.ownerUserId) return { response: fail("not_found") };
   if (meta.ownerUserId === viewerId) return { response: fail("invalid", "That is you.") };
-  return { userId: meta.ownerUserId, label: (root ? null : found.display?.a) ?? null };
+  return { userId: meta.ownerUserId, source: verdictSource(root ?? verdictId) };
 }
 
 /** POST /api/v1/blocks */
@@ -143,7 +142,12 @@ export function blockPostHandler(req: Request): Promise<NextResponse> {
     const body = parsed.data;
     const target = "case" in body ? await sideAccount(body.case, body.party, viewerId) : await verdictAuthor(body.verdict, body.party, viewerId);
     if ("response" in target) return target.response;
-    const id = await addBlock(viewerId, target.userId, target.label);
+    if (!target.userId) {
+      // The seat was closed by an earlier block from this place: that block is the answer.
+      const earlier = await blockFromPlace(viewerId, target.source);
+      return earlier ? json({ blocked: true, id: earlier }) : fail("not_found");
+    }
+    const id = await addBlock(viewerId, target.userId, target.source);
     return json({ blocked: true, id });
   });
 }
