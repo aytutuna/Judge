@@ -691,6 +691,23 @@ describe("block: closing a seat and refusing invites", () => {
   });
 });
 
+describe("account export", () => {
+  it("lists the account's blocks and its own reports, and nothing of other people's content", async () => {
+    const { safetyExport } = await import("../lib/account-export");
+    const me = uid("me");
+    const w = await oneSided(uid("w"));
+    await report(me, verdictTarget(w), "hate", "my note");
+    await blockDb.addBlock(me, uid("x"), "verdict:zz");
+    const out = await safetyExport(me);
+    expect(out.reports).toEqual([
+      { id: expect.any(String), kind: "verdict", reason: "hate", note: "my note", status: "open", createdAt: expect.any(String) },
+    ]);
+    expect(out.blocks).toEqual([{ id: expect.any(String), label: null, createdAt: expect.any(String) }]);
+    expect(JSON.stringify(out)).not.toContain("ladder");
+    expect(JSON.stringify(out.reports)).not.toContain(w);
+  });
+});
+
 describe("account deletion", () => {
   it("removes the account's blocks and resolved reports, unlinks its open ones, and keeps reports about it", async () => {
     const gone = uid("gone");
