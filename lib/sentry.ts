@@ -12,6 +12,7 @@ import type { BrowserOptions, Breadcrumb, ErrorEvent, NodeOptions } from "@sentr
 // against app/). A /r/<token> link alone opens a case, a /parent/<token> link answers for a teen.
 export const DYNAMIC_ROUTES = [
   "/api/auth/[...all]",
+  "/api/v1/blocks/[id]",
   "/api/v1/cases/[id]",
   "/api/v1/parent/[token]",
   "/api/v1/respond/[token]",
