@@ -545,6 +545,8 @@ fun JudgeRoot(
                                     shareVerdict(context, currentStrings.appShareTitle, headline, currentStrings.shareText, shareUrl(shareBase, id))
                                 },
                                 onCopyVerdict = { id -> copyLink(context, shareUrl(shareBase, id)) },
+                                onLoadRating = vm::loadRating,
+                                onRate = vm::rate,
                             ),
                         )
                     }

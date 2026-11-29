@@ -17,6 +17,7 @@ import com.okjudge.judge.core.model.ConsentStatus
 import com.okjudge.judge.core.model.EmailLookup
 import com.okjudge.judge.core.model.EmailMethod
 import com.okjudge.judge.core.model.Rating
+import com.okjudge.judge.core.model.RatingInfo
 import com.okjudge.judge.core.model.ClarifyRequest
 import com.okjudge.judge.core.model.InviteResponse
 import com.okjudge.judge.core.model.LiveCasesResponse
@@ -55,6 +56,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -504,12 +506,15 @@ class JudgeApi(
         return execute(accountClient, req) { _, text -> decodeConsent(text) }
     }
 
-    /** The signed-in viewer's rating, from GET /api/v1/verdicts/{id} (absent when signed out). */
-    suspend fun rating(id: String): ApiResult<Rating?> {
+    /** The signed-in viewer's rating and whether they may rate, from GET /api/v1/verdicts/{id} (absent when signed out). */
+    suspend fun rating(id: String): ApiResult<RatingInfo> {
         val req = request(verdictUrl(id)).cacheControl(CacheControl.FORCE_NETWORK).get().build()
         return execute(getClient, req) { _, text ->
-            val field = (WireJson.json.parseToJsonElement(text) as? JsonObject)?.get("rating")
-            Rating.fromWire((field as? JsonPrimitive)?.contentOrNull)
+            val body = WireJson.json.parseToJsonElement(text) as? JsonObject
+            RatingInfo(
+                Rating.fromWire((body?.get("rating") as? JsonPrimitive)?.contentOrNull),
+                (body?.get("canRate") as? JsonPrimitive)?.booleanOrNull == true,
+            )
         }
     }
 

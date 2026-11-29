@@ -73,11 +73,11 @@ extension JudgeAPI {
         return try consentState(from: try await send(request))
     }
 
-    /// The signed-in viewer's own rating of a verdict.
-    func rating(id: String) async throws -> Rating? {
+    /// The signed-in viewer's own rating of a verdict and whether they may rate it.
+    func ratingInfo(id: String) async throws -> (rating: Rating?, canRate: Bool) {
         let request = makeRequest(url: endpoint("verdicts").appending(component: id), method: "GET", timeout: Timeout.get)
         let object = try? WireDecoding.topLevelObject(try await send(request))
-        return (object?["rating"] as? String).flatMap(Rating.init)
+        return ((object?["rating"] as? String).flatMap(Rating.init), object?["canRate"] as? Bool == true)
     }
 
     /// Nil clears the rating.

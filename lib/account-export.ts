@@ -257,6 +257,31 @@ async function consent(userId: string) {
   };
 }
 
+/** The people the account blocked (by the name it saw, never an account id)
+ * and the reports it made, without the reported content. */
+export async function safetyExport(userId: string) {
+  const { ensureBlockTables } = await import("./blocks/db");
+  const { listBlocks } = await import("./blocks/label");
+  const { ensureReportTables } = await import("./reports/db");
+  await ensureBlockTables();
+  await ensureReportTables();
+  const reports = await query(
+    "SELECT id, kind, reason, note, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at, id",
+    [userId],
+  );
+  return {
+    blocks: await listBlocks(userId),
+    reports: reports.map((r) => ({
+      id: String(r.id),
+      kind: String(r.kind),
+      reason: String(r.reason),
+      note: text(r.note),
+      status: String(r.status),
+      createdAt: String(r.created_at),
+    })),
+  };
+}
+
 async function usage(userId: string) {
   const devices = await query(
     "SELECT device_id, platform, country, first_seen, last_seen FROM account_devices WHERE user_id = ? ORDER BY first_seen",
@@ -352,6 +377,7 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     cases: await cases(userId),
     ratings: await ratings(userId),
     consent: await consent(userId),
+    ...(await safetyExport(userId)),
     usage: await usage(userId),
     purchases: await purchases(userId),
   };

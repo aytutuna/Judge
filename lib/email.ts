@@ -306,3 +306,34 @@ export async function sendWriteYoursEmail({ to, url, lang }: { to: string; url: 
   await loadLocales();
   await deliver(to, writeYoursEmailContent(url, lang), "case email", "email is not configured");
 }
+
+export type ReportMail = {
+  id: string;
+  reason: string;
+  note: string | null;
+  reporterId: string;
+  /** verdict id, or "case/party" for a side. */
+  target: string;
+  /** The reported text as stored (anonymized). */
+  text: string;
+};
+
+/** The report that goes to support. Plain text; intimate images are marked
+ * urgent: the UK asks for them to be handled within 48 hours. */
+export function reportEmailContent(r: ReportMail): EmailContent {
+  const subject = `${r.reason === "intimate_image" ? "URGENT 48h: " : ""}Judge report ${r.id}: ${r.reason}`;
+  const text = `Report ${r.id}
+Reason: ${r.reason}
+Target: ${r.target}
+Reporter: ${r.reporterId}
+Note: ${r.note ?? "(none)"}
+
+${r.text}
+`;
+  return { subject, text, html: `<pre style="white-space:pre-wrap;font-family:monospace">${escapeHtml(text)}</pre>` };
+}
+
+/** Sends a report to support. Throws on failure; the message never contains the text. */
+export async function sendReportEmail(r: ReportMail): Promise<void> {
+  await deliver(SUPPORT_EMAIL, reportEmailContent(r), "report email", "email is not configured");
+}

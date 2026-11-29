@@ -210,6 +210,10 @@ private struct CaseScreenContent: View {
                     appeal: (draft: model, area: area, evidenceOn: evidenceOn)
                 )
                 .id("\(current.id)-\(model.names.count)")
+                if view.removed == nil {
+                    RatingRow(id: current.id, lang: lang, afterConsent: false)
+                        .id(current.id)
+                }
                 // The judging, busy and used lines; the form is in the sheet.
                 if !area.inSheet {
                     AppealSection(model: model, area: area, evidenceOn: evidenceOn, lang: lang) {
