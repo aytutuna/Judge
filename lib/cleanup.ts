@@ -6,7 +6,8 @@
  * days old (lib/minor-deletion), accounts that waited 30 days for a parent,
  * and parent consent records 12 months after their account went
  * (lib/parent-consent), and device claims for the free verdict older than
- * two days. Runs at startup and then
+ * two days, expired friend requests and leave marks past the rename wait
+ * (lib/friends/db). Runs at startup and then
  * daily; a step that fails is logged and the others still run. (Name
  * fingerprints are blanked with the case in lib/erasure, usage events and
  * old device links in lib/analytics/db.) Server only.
@@ -17,6 +18,7 @@ import { getDb } from "@/lib/db";
 import { pruneFreeDeviceClaims } from "@/lib/entitlements";
 import { ensureCaseTables } from "@/lib/cases/db";
 import { ensureFeedbackTables } from "@/lib/feedback/db";
+import { pruneFriends } from "@/lib/friends/db";
 import { retryPendingStripeCancels } from "@/lib/stripe-billing";
 import { deleteBlockedAccounts, deleteParentAccounts } from "@/lib/minor-deletion";
 import { pruneParentRecords } from "@/lib/parent-consent";
@@ -80,10 +82,11 @@ export type CleanupCounts = {
   parentRecords: number;
   deviceClaims: number;
   stripeCancels: number;
+  friends: number;
 };
 
 export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts> {
-  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0, stripeCancels: 0 };
+  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0, stripeCancels: 0, friends: 0 };
   const steps: [keyof CleanupCounts, () => Promise<number>][] = [
     ["verification", () => purgeVerification(now.toISOString())],
     ["ledger", () => pruneLedger()],
@@ -95,6 +98,7 @@ export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts>
     ["parentRecords", () => pruneParentRecords(now)],
     ["deviceClaims", () => pruneFreeDeviceClaims(now)],
     ["stripeCancels", () => retryPendingStripeCancels()],
+    ["friends", () => pruneFriends(now)],
   ];
   for (const [name, step] of steps) {
     try {
