@@ -22,6 +22,7 @@ const SCHEMA = [
     source      TEXT NOT NULL,
     created_at  TEXT NOT NULL,
     label       TEXT,
+    friend_id   TEXT,
     UNIQUE (blocker_id, source, blocked_id)
   )`,
   "CREATE INDEX IF NOT EXISTS user_blocks_pair ON user_blocks (blocker_id, blocked_id)",
@@ -37,10 +38,11 @@ export async function ensureBlockTables(): Promise<void> {
   const ready = client
     .batch(SCHEMA, "write")
     .then(async () => {
-      // Tables made before Friends have no label. On D1 this is a migration instead.
+      // Tables made before Friends have no label or friend_id. On D1 this is a migration instead.
       const cols = await client.execute("PRAGMA table_info(user_blocks)");
-      if (!cols.rows.some((c) => c.name === "label")) {
-        await client.execute("ALTER TABLE user_blocks ADD COLUMN label TEXT").catch((e: unknown) => {
+      for (const col of ["label", "friend_id"]) {
+        if (cols.rows.some((c) => c.name === col)) continue;
+        await client.execute(`ALTER TABLE user_blocks ADD COLUMN ${col} TEXT`).catch((e: unknown) => {
           if (!/duplicate column/i.test(String(e))) throw e;
         });
       }
@@ -94,15 +96,16 @@ export const FRIENDS_SOURCE = "friends";
  * batch the friendship and the blocker's own request go and the other's request
  * is hidden from the blocker (it stays "sent" for them), with no event and no
  * notice; unblocking restores nothing. No
- * case seat is touched. A repeat keeps the earlier row. `id` is the friendship
- * id when there was one, so a repeat by that id still finds the block after
- * the friendship is gone. Returns the row's id.
+ * case seat is touched. A repeat keeps the earlier row. `friendId` is the
+ * friendship it was made from, kept beside the row so a repeat by that id still
+ * finds the block after the friendship is gone; the row's own id is fresh, since
+ * both friends can block each other from the same friendship. Returns the row's id.
  */
 export async function addFriendBlock(
   blockerId: string,
   blockedId: string,
   label: string,
-  id: string = randomBytes(9).toString("base64url"),
+  friendId: string | null = null,
   now: Date = new Date(),
 ): Promise<string> {
   await ensureBlockTables();
@@ -110,8 +113,8 @@ export async function addFriendBlock(
   const [lo, hi] = blockerId < blockedId ? [blockerId, blockedId] : [blockedId, blockerId];
   await entitlementWriteBatch([
     {
-      sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at, label) VALUES (?, ?, ?, ?, ?, ?)",
-      args: [id, blockerId, blockedId, FRIENDS_SOURCE, now.toISOString(), label],
+      sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at, label, friend_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      args: [randomBytes(9).toString("base64url"), blockerId, blockedId, FRIENDS_SOURCE, now.toISOString(), label, friendId],
     },
     { sql: "DELETE FROM friendships WHERE user_lo = ? AND user_hi = ?", args: [lo, hi] },
     { sql: "DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?", args: [blockerId, blockedId] },
@@ -126,12 +129,12 @@ export async function addFriendBlock(
   return String(rs.rows[0].id);
 }
 
-/** The Friends block with this id, if the blocker has one (the friendship it was made from is gone by then). */
-export async function friendsBlockById(blockerId: string, id: string): Promise<string | null> {
+/** The Friends block made from this friendship, if the blocker has one (the friendship is gone by then). */
+export async function friendsBlockById(blockerId: string, friendId: string): Promise<string | null> {
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
-    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? AND id = ?",
-    args: [blockerId, FRIENDS_SOURCE, id],
+    sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? AND friend_id = ?",
+    args: [blockerId, FRIENDS_SOURCE, friendId],
   });
   return rs.rows[0] ? String(rs.rows[0].id) : null;
 }

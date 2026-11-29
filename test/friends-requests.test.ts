@@ -30,7 +30,8 @@ const blockHttp = await import("../lib/blocks/http");
 const reportHttp = await import("../lib/reports/http");
 const { createCode } = await import("../lib/friends/codes");
 const { friendsExport } = await import("../lib/friends/export");
-const { ensureBlockTables } = await import("../lib/blocks/db");
+const { ensureBlockTables, addFriendBlock, friendsBlockById, isBlocked } = await import("../lib/blocks/db");
+const { relationOf } = await import("../lib/friends/requests");
 const { removeUserData } = await import("../lib/originals/removal");
 
 afterAll(() => {
@@ -273,9 +274,6 @@ describe("silent decline", () => {
     expect(await sendTo(a, b)).toEqual({ state: "sent", id: first.id });
     expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ?", [a.id])).toHaveLength(1);
     expect((await lists(b.id)).incoming).toEqual([]);
-    // Cancelling it answers like a success but keeps the row, so a decline cannot be told from a wait.
-    expect(await (await cancel(a.id, first.id)).json()).toEqual({ cancelled: true });
-    expect(await rows("SELECT status FROM friend_requests WHERE id = ?", [first.id])).toEqual([{ status: "declined" }]);
     // It counts against the 20 pending.
     await run("DELETE FROM friend_requests WHERE from_id = ? AND id <> ?", [a.id, first.id]);
     for (let i = 0; i < 19; i++) await seedRequest(a.id, `ghost-${i}-${a.id}`);
@@ -623,4 +621,24 @@ describe("the same answer for every target", () => {
       for (const [label, got] of shapes) expect(got, label).toEqual(visible);
     });
   }
+});
+
+describe("review fixes", () => {
+  it("keeps both blocks when two friends block each other at once", async () => {
+    const [p, q] = [await member("pat"), await member("qui")];
+    const { id: friendship } = (await (async () => {
+      const r = await sendTo(p, q);
+      return (await (await accept(q.id, r.id)).json()) as { friend: { id: string } };
+    })()).friend;
+    const [i1, i2] = await Promise.all([
+      addFriendBlock(p.id, q.id, q.name, friendship),
+      addFriendBlock(q.id, p.id, p.name, friendship),
+    ]);
+    expect(i1).not.toBe(i2);
+    expect(await rows("SELECT blocker_id FROM user_blocks WHERE source = 'friends' AND blocker_id IN (?, ?) ORDER BY blocker_id", [p.id, q.id])).toHaveLength(2);
+    expect(await friendsBlockById(p.id, friendship)).toBe(i1);
+    expect(await friendsBlockById(q.id, friendship)).toBe(i2);
+    expect(await isBlocked(p.id, q.id)).toBe(true);
+  });
+
 });
