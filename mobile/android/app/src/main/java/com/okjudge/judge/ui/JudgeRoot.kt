@@ -79,6 +79,7 @@ import com.okjudge.judge.ui.age.AgeDateScreen
 import com.okjudge.judge.ui.age.AgeParentScreen
 import com.okjudge.judge.ui.age.AgeRegionScreen
 import com.okjudge.judge.core.auth.ParentConsent
+import com.okjudge.judge.core.auth.SignInMethod
 import com.okjudge.judge.core.model.AgeHint
 import com.okjudge.judge.core.data.Appearance
 import com.okjudge.judge.core.session.VerdictFlow
@@ -972,8 +973,9 @@ fun JudgeRoot(
                                     ScreenView(container.analytics, "sign_in")
                                     val appleResumed by account.appleResumed.collectAsStateWithLifecycle()
                                     LaunchedEffect(appleResumed) {
-                                        if (appleResumed) {
+                                        if (appleResumed && account.isSignedIn) {
                                             account.appleResumeShown()
+                                            container.lastSignIn.save(SignInMethod.APPLE, account.grantEmail)
                                             backStack.removeAll { it is SignInKey }
                                             if (key.thenVerdict) submitAfterSignIn = true
                                             if (key.thenLink) linkAfterSignIn = true

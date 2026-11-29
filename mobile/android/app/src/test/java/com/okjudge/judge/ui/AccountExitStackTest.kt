@@ -8,8 +8,10 @@ import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
 import com.okjudge.judge.AppConfig
 import com.okjudge.judge.AppContainer
+import com.okjudge.judge.core.auth.ApplePendingStore
 import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.auth.Routes.Companion.json
+import com.okjudge.judge.core.auth.SignInMethod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import mockwebserver3.MockWebServer
@@ -142,5 +144,21 @@ class AccountExitStackTest {
         signIn("a")
         closeSignInScreen()
         await { stack.any { it is VerdictKey } }
+    }
+
+    @Test
+    fun aRebuiltProcessAppleSignIn_closesTheScreenAndRemembersTheMethod() {
+        val link = MutableStateFlow<Uri?>(null)
+        compose.setContent { JudgeRoot(container, link, stackProbe = { stack = it }) }
+        await { stack.isNotEmpty() }
+        (stack as MutableList<NavKey>).add(SignInKey(thenVerdict = false))
+        await { stack.any { it is SignInKey } }
+        routes.on(Routes.APPLE_EXCHANGE, Routes.grant("session-apple", "a@example.com"))
+        ApplePendingStore.Prefs(
+            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences(ApplePendingStore.FILE, Context.MODE_PRIVATE),
+        ).save("verifier", System.currentTimeMillis())
+        container.account.resumeApple(Uri.parse("https://okjudge.com/api/v1/auth/apple/android/return?code=late"))
+        await { stack.none { it is SignInKey } }
+        assertEquals(SignInMethod.APPLE, container.lastSignIn.method)
     }
 }
