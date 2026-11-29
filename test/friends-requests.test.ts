@@ -26,6 +26,8 @@ await (await getDb()).execute(
 );
 const http = await import("../lib/friends/http");
 const rq = await import("../lib/friends/requests-http");
+const blockHttp = await import("../lib/blocks/http");
+const reportHttp = await import("../lib/reports/http");
 const { createCode } = await import("../lib/friends/codes");
 const { friendsExport } = await import("../lib/friends/export");
 const { ensureBlockTables } = await import("../lib/blocks/db");
@@ -603,6 +605,9 @@ describe("the same answer for every target", () => {
       await send(s.id, { username: t.name });
       return send(s.id, { username: t.name });
     }],
+    ["block by username", (s, t) => blockHttp.blockPostHandler(request("POST", "/api/v1/blocks", s.id, { username: t.name }))],
+    ["report by username", (s, t) =>
+      reportHttp.reportPostHandler(request("POST", "/api/v1/reports", s.id, { target: { type: "person", username: t.name }, reason: "harassment" }))],
     ["availability", (s, t) => http.usernameGetHandler(request("GET", `/api/v1/friends/username?name=${t.name}`, s.id))],
   ];
 

@@ -1,9 +1,12 @@
 /**
- * POST /api/v1/reports: a signed-in account reports a verdict it can see or
- * another side's text on a case it owns or holds a side of.
+ * POST /api/v1/reports: a signed-in account reports a verdict it can see,
+ * another side's text on a case it owns or holds a side of, or a Friends
+ * profile (a friend, a request it received or an exact username).
  *
- *   { target: { type: "verdict", id } | { type: "side", case, party },
- *     reason: "harassment" | "hate" | "sexual" | "intimate_image" | "self_harm" | "violence" | "spam" | "other",
+ *   { target: { type: "verdict", id } | { type: "side", case, party }
+ *       | { type: "person", friend } | { type: "person", request } | { type: "person", username },
+ *     reason: "harassment" | "hate" | "sexual" | "intimate_image" | "self_harm" | "violence" | "spam" | "other"
+ *       | "username" (people only),
  *     note?: string (up to 1000) }
  *   -> { reported: true }
  *
@@ -22,6 +25,9 @@ import { getCase, getInvites, loadCaseBundle } from "@/lib/cases/db";
 import { partyOfViewer } from "@/lib/cases/party";
 import { getVerdictJob } from "@/lib/verdict-jobs";
 import { getPublicVerdict } from "@/lib/originals/display";
+import { getProfile, type Profile } from "@/lib/friends/db";
+import { extraLimits, friendsGate } from "@/lib/friends/gate";
+import { personByFriend, personByRequest, personByUsername } from "@/lib/friends/people";
 import { checkUserLimits } from "@/lib/ratelimit";
 import { deliverReport } from "./mail";
 import {
@@ -40,6 +46,13 @@ const ReportRequest = z.strictObject({
   target: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("verdict"), id: z.string() }),
     z.strictObject({ type: z.literal("side"), case: z.string(), party: z.enum(["a", "b", "c", "d"]) }),
+    // Exactly one of friend, request or username names the person; resolve() checks.
+    z.strictObject({
+      type: z.literal("person"),
+      friend: z.string().max(64).optional(),
+      request: z.string().max(64).optional(),
+      username: z.string().max(64).optional(),
+    }),
   ]),
   reason: z.enum(REPORT_REASONS),
   note: z.string().max(NOTE_MAX).optional(),
@@ -48,6 +61,7 @@ const ReportRequest = z.strictObject({
 const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   invalid: "Invalid request",
   not_found: "Nothing to report there.",
+  username_required: "Choose a username first.",
   signin_required: "Sign in first.",
   bad_origin: "Cross-site request refused.",
   unavailable: "Try again in a minute.",
@@ -78,10 +92,31 @@ async function signedIn(req: Request): Promise<{ viewer: ViewerSession } | { res
   return { viewer };
 }
 
-type Resolved = { target: ReportTarget } | { response: NextResponse };
+type Resolved = { target: ReportTarget; reportedUserId?: string } | { response: NextResponse };
+
+/** A Friends profile, by friendship, received request or exact username. */
+async function resolvePerson(req: Request, body: Extract<z.infer<typeof ReportRequest>["target"], { type: "person" }>, userId: string): Promise<Resolved> {
+  const given = [body.friend, body.request, body.username].filter((v) => v !== undefined);
+  if (given.length !== 1) return { response: fail("invalid", 'Name the person with one of "friend", "request" or "username".') };
+  let profile: Profile | null;
+  if (body.friend !== undefined) profile = await personByFriend(userId, body.friend);
+  else if (body.request !== undefined) profile = await personByRequest(userId, body.request);
+  else {
+    // Finding someone by name goes through the Friends gate and the search limits.
+    const gate = await friendsGate(req, true);
+    if ("response" in gate) return { response: gate.response };
+    const limited = await extraLimits(req, userId, "friend_search", "friend_search_ip");
+    if (limited) return { response: limited };
+    if (!(await getProfile(userId))) return { response: fail("username_required") };
+    profile = await personByUsername(body.username!);
+  }
+  if (!profile || profile.userId === userId) return { response: fail("not_found") };
+  return { target: { kind: "person", key: profile.reportKey }, reportedUserId: profile.userId };
+}
 
 /** The target, if this account may report it. */
-async function resolve(body: z.infer<typeof ReportRequest>["target"], userId: string): Promise<Resolved> {
+async function resolve(req: Request, body: z.infer<typeof ReportRequest>["target"], userId: string): Promise<Resolved> {
+  if (body.type === "person") return resolvePerson(req, body, userId);
   if (body.type === "verdict") {
     if (!ID_PATTERN.test(body.id)) return { response: fail("not_found") };
     const job = await getVerdictJob(body.id);
@@ -117,7 +152,9 @@ export async function reportPostHandler(req: Request): Promise<NextResponse> {
         ? fail("unavailable")
         : fail("rate_limited", "Too many requests — take a breather and try again later.", burst.retryAfterSec);
     }
-    const found = await resolve(parsed.data.target, userId);
+    // The username reason is for people only.
+    if (parsed.data.reason === "username" && parsed.data.target.type !== "person") return fail("invalid", "That reason is for a person.");
+    const found = await resolve(req, parsed.data.target, userId);
     if ("response" in found) return found.response;
 
     const existing = await findReport(userId, found.target);
@@ -126,7 +163,7 @@ export async function reportPostHandler(req: Request): Promise<NextResponse> {
       return NextResponse.json({ reported: true }, { headers: NO_STORE });
     }
     const note = parsed.data.note?.trim() || null;
-    const report = await addReport(userId, found.target, parsed.data.reason, note);
+    const report = await addReport(userId, found.target, parsed.data.reason, note, new Date(), found.reportedUserId ?? null);
     if (report) await deliverReport(report);
     // Nothing stored and no earlier report: the day's cap was reached.
     else if (!(await findReport(userId, found.target))) return fail("rate_limited", "Too many reports today.", 3600);

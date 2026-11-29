@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import type { Client } from "@libsql/client";
 import type { PartyLetter } from "@/lib/case-types";
 import { getDb } from "@/lib/db";
+import { rebuildTable } from "@/lib/db-rebuild";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 
 export const REPORT_REASONS = [
@@ -20,21 +21,24 @@ export const REPORT_REASONS = [
   "violence",
   "spam",
   "other",
+  "username",
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export type ReportTarget =
   | { kind: "verdict"; verdictId: string }
-  | { kind: "side"; caseId: string; party: PartyLetter };
+  | { kind: "side"; caseId: string; party: PartyLetter }
+  /** A Friends profile, by its random report key (never an account id). */
+  | { kind: "person"; key: string };
 
 export const targetKey = (t: ReportTarget): string =>
-  t.kind === "verdict" ? `verdict:${t.verdictId}` : `side:${t.caseId}:${t.party}`;
+  t.kind === "verdict" ? `verdict:${t.verdictId}` : t.kind === "side" ? `side:${t.caseId}:${t.party}` : `person:${t.key}`;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS reports (
     id           TEXT PRIMARY KEY,
     reporter_id  TEXT NOT NULL,
-    kind         TEXT NOT NULL CHECK (kind IN ('verdict','side')),
+    kind         TEXT NOT NULL CHECK (kind IN ('verdict','side','person')),
     verdict_id   TEXT,
     case_id      TEXT,
     party        TEXT,
@@ -46,6 +50,7 @@ const SCHEMA = [
     created_at   TEXT NOT NULL,
     emailed_at   TEXT,
     resolved_at  TEXT,
+    reported_user_id TEXT,
     UNIQUE (reporter_id, target_key)
   )`,
   "CREATE INDEX IF NOT EXISTS reports_target ON reports (target_key)",
@@ -58,13 +63,23 @@ export async function ensureReportTables(): Promise<void> {
   const client = await getDb();
   const cached = globalForReports.__judgeReportsReady;
   if (cached?.client === client) return cached.ready;
-  const ready = client.batch(SCHEMA, "write").then(
-    () => undefined,
-    (e: unknown) => {
+  const ready = client
+    .batch(SCHEMA, "write")
+    .then(async () => {
+      // Tables made before Friends: add the column, then widen the kind CHECK by rebuilding.
+      // On D1 both are a migration instead.
+      const cols = await client.execute("PRAGMA table_info(reports)");
+      if (!cols.rows.some((c) => c.name === "reported_user_id")) {
+        await client.execute("ALTER TABLE reports ADD COLUMN reported_user_id TEXT").catch((e: unknown) => {
+          if (!/duplicate column/i.test(String(e))) throw e;
+        });
+      }
+      await rebuildTable(client, "reports", /kind\s+IN\s*\(\s*'verdict'\s*,\s*'side'\s*\)/i, "kind IN ('verdict','side','person')");
+    })
+    .catch((e: unknown) => {
       globalForReports.__judgeReportsReady = undefined;
       throw e;
-    },
-  );
+    });
   globalForReports.__judgeReportsReady = { client, ready };
   return ready;
 }
@@ -78,16 +93,29 @@ export type ReportRow = {
   status: "open" | "resolved";
   createdAt: string;
   emailed: boolean;
+  /** Who was reported, for a person report; cleared when that account is deleted. */
+  reportedUserId: string | null;
 };
 
-function mapReport(r: Record<string, unknown>): ReportRow {
+function mapTarget(r: Record<string, unknown>): ReportTarget {
+  switch (r.kind) {
+    case "verdict":
+      return { kind: "verdict", verdictId: String(r.verdict_id) };
+    case "side":
+      return { kind: "side", caseId: String(r.case_id), party: String(r.party) as PartyLetter };
+    case "person":
+      return { kind: "person", key: String(r.target_key).slice("person:".length) };
+    default:
+      throw new Error(`unknown report kind: ${String(r.kind)}`);
+  }
+}
+
+export function mapReport(r: Record<string, unknown>): ReportRow {
   return {
     id: String(r.id),
     reporterId: String(r.reporter_id),
-    target:
-      r.kind === "side"
-        ? { kind: "side", caseId: String(r.case_id), party: String(r.party) as PartyLetter }
-        : { kind: "verdict", verdictId: String(r.verdict_id) },
+    target: mapTarget(r),
+    reportedUserId: r.reported_user_id == null ? null : String(r.reported_user_id),
     reason: String(r.reason) as ReportReason,
     note: r.note == null ? null : String(r.note),
     status: String(r.status) as ReportRow["status"],
@@ -136,13 +164,14 @@ export async function addReport(
   reason: ReportReason,
   note: string | null,
   now: Date = new Date(),
+  reportedUserId: string | null = null,
 ): Promise<ReportRow | null> {
   await ensureReportTables();
   const id = randomBytes(9).toString("base64url");
   const rs = await entitlementWriteBatch([
     {
-      sql: `INSERT OR IGNORE INTO reports (id, reporter_id, kind, verdict_id, case_id, party, target_key, reason, note, created_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      sql: `INSERT OR IGNORE INTO reports (id, reporter_id, kind, verdict_id, case_id, party, target_key, reason, note, created_at, reported_user_id)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             WHERE (SELECT COUNT(*) FROM reports WHERE reporter_id = ? AND created_at > ?) < ?`,
       args: [
         id,
@@ -155,6 +184,7 @@ export async function addReport(
         reason,
         note,
         now.toISOString(),
+        reportedUserId,
         reporterId,
         new Date(now.getTime() - 24 * 60 * 60_000).toISOString(),
         REPORTS_PER_DAY,
@@ -192,6 +222,8 @@ export async function resolveReports(target: ReportTarget, resolution: "removed"
  * their link to the account and their note once it was emailed and stay. */
 export const deleteReportsStatements = (userId: string) => [
   { sql: "DELETE FROM reports WHERE reporter_id = ? AND status = 'resolved'", args: [userId] },
+  // A report of this person stays with its key; only the link to the account goes.
+  { sql: "UPDATE reports SET reported_user_id = NULL WHERE reported_user_id = ?", args: [userId] },
   {
     // An unsent report keeps its note until the sweep has delivered it.
     sql: "UPDATE reports SET reporter_id = 'deleted:' || id, note = CASE WHEN emailed_at IS NOT NULL THEN NULL ELSE note END WHERE reporter_id = ?",

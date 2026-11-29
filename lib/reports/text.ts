@@ -1,11 +1,12 @@
 /**
  * What support reads about a report: the reported text as stored (anonymized),
  * and for a side only that side's own evidence transcripts (never an appeal's
- * evidence, never another side's). Server only.
+ * evidence, never another side's). For a person, the username and profile dates. Server only.
  */
 
 import { getCase, caseDb } from "@/lib/cases/db";
-import { getVerdict } from "@/lib/db";
+import { getDb, getVerdict } from "@/lib/db";
+import { ensureFriendTables } from "@/lib/friends/db";
 import type { ReportTarget } from "./db";
 
 export async function reportContent(target: ReportTarget): Promise<{ label: string; text: string }> {
@@ -14,6 +15,20 @@ export async function reportContent(target: ReportTarget): Promise<{ label: stri
     return {
       label: target.verdictId,
       text: v ? `${v.input}\n\n${v.result.headline}\n${v.result.crux}` : "(verdict not found)",
+    };
+  }
+  if (target.kind === "person") {
+    await ensureFriendTables();
+    const rs = await (await getDb()).execute({
+      sql: "SELECT username, username_changed_at, created_at FROM friend_profiles WHERE report_key = ?",
+      args: [target.key],
+    });
+    const p = rs.rows[0];
+    return {
+      label: `person:${target.key}`,
+      text: p
+        ? `Username: ${String(p.username)}\nProfile created: ${String(p.created_at)}\nUsername changed: ${p.username_changed_at == null ? "never" : String(p.username_changed_at)}`
+        : "(profile not found)",
     };
   }
   const label = `${target.caseId}/${target.party}`;

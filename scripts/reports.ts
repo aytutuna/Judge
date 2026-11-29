@@ -80,6 +80,9 @@ export async function run(cmd: ReportsCommand): Promise<number> {
       for (const id of [root, ...rounds.rows.map((r) => String(r.id))]) {
         await resolveReports({ kind: "verdict", verdictId: id }, "removed");
       }
+    } else if (target.kind === "person") {
+      console.error("A profile report is settled with dismiss or resolve; a rename is a separate step.");
+      return 1;
     } else {
       const row = await getCase(target.caseId);
       if (!row) {
