@@ -190,4 +190,30 @@ class AppleReturnsTest {
         assertTrue(ctl.get().isFinishing)
         assertNull(shadowOf(ctl.get()).nextStartedActivity)
     }
+
+    @Test
+    fun swipedOutOfRecentsWithNothingHandedOverCancelsAndForgetsTheVerifier() = runBlocking {
+        val result = begin()
+        val pending = pendingStore()
+        pending.save("verifier", System.currentTimeMillis())
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create().start().resume()
+        assertFalse(ctl.get().isFinishing)
+        ctl.get().finish()
+        ctl.pause().stop().destroy()
+        assertEquals(AppleWebResult.Cancelled, withTimeout(5_000) { result.await() })
+        assertNull(pending.take(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun aStartReachingALeftoverInstanceOpensAFreshTabAndKeepsItsVerifier() {
+        begin()
+        val pending = pendingStore()
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create().start().resume()
+        assertNotNull(shadowOf(ctl.get()).nextStartedActivity)
+        pending.save("fresh", System.currentTimeMillis())
+        ctl.pause().newIntent(Intent(host, AppleAuthActivity::class.java)).resume()
+        assertFalse(ctl.get().isFinishing)
+        assertNotNull(shadowOf(ctl.get()).nextStartedActivity)
+        assertEquals("fresh", pending.take(System.currentTimeMillis()))
+    }
 }

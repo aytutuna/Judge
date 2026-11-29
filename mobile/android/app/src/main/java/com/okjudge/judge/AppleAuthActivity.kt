@@ -18,6 +18,7 @@ import com.okjudge.judge.core.auth.AppleReturns
 class AppleAuthActivity : Activity() {
     private val container get() = (application as JudgeApp).container
     private var started = false
+    private var settled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +33,17 @@ class AppleAuthActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // A new start reaching a leftover instance gets its own tab.
+        if (!AppleReturns.isReturn(intent.data)) started = false
+    }
+
+    override fun onDestroy() {
+        // Swiped out of Recents: nothing came back, so end the wait here.
+        if (isFinishing && !settled) {
+            container.appleReturns.back()
+            container.account.dropApple()
+        }
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -41,6 +53,7 @@ class AppleAuthActivity : Activity() {
             link != null -> {
                 // Nobody waiting means the process was rebuilt while the browser was open.
                 if (!container.appleReturns.link(link)) container.account.resumeApple(link)
+                settled = true
                 finish()
             }
             !started -> {
@@ -50,6 +63,7 @@ class AppleAuthActivity : Activity() {
             else -> {
                 container.appleReturns.back()
                 container.account.dropApple()
+                settled = true
                 finish()
             }
         }
@@ -58,6 +72,7 @@ class AppleAuthActivity : Activity() {
     private fun openTab() {
         val url = container.appleReturns.startUrl
         if (url == null) {
+            settled = true
             finish()
             return
         }
@@ -65,6 +80,7 @@ class AppleAuthActivity : Activity() {
             CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
         } catch (_: ActivityNotFoundException) {
             container.appleReturns.unavailable()
+            settled = true
             finish()
         }
     }
