@@ -151,6 +151,7 @@ export async function addBlock(
   now: Date = new Date(),
 ): Promise<string> {
   await ensureBlockTables();
+  await ensureFriendTables();
   const nowIso = now.toISOString();
   const id = randomBytes(9).toString("base64url");
   const [, caseId = "", party = ""] = source.split(":");
@@ -159,6 +160,8 @@ export async function addBlock(
       sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?, ?)",
       args: [id, blockerId, blockedId, source, nowIso],
     },
+    // Hidden for good, so unblocking brings nothing back. The blocker's own request is left alone: removing it would tell the blocked person who blocked them.
+    { sql: "UPDATE friend_requests SET hidden = 1 WHERE from_id = ? AND to_id = ?", args: [blockedId, blockerId] },
     {
       // A side that was answered stays theirs: only the open seat goes.
       sql: `DELETE FROM case_seats WHERE user_id = ? AND case_id = ? AND party = ?

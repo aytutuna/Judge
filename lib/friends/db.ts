@@ -173,6 +173,17 @@ export async function canJoinAt(userId: string, now: Date): Promise<string | nul
   return until > now.getTime() ? new Date(until).toISOString() : null;
 }
 
+/** Daily cleanup: requests past their expiry and leave marks past the rename wait. Returns the rows dropped. */
+export async function pruneFriends(now: Date): Promise<number> {
+  await ensureFriendTables();
+  const db = await getDb();
+  const [requests, leaves] = await Promise.all([
+    db.execute({ sql: "DELETE FROM friend_requests WHERE expires_at <= ?", args: [now.toISOString()] }),
+    db.execute({ sql: "DELETE FROM friend_leaves WHERE left_at <= ?", args: [new Date(now.getTime() - NAME_WAIT_DAYS * DAY_MS).toISOString()] }),
+  ]);
+  return requests.rowsAffected + leaves.rowsAffected;
+}
+
 /** When the account last left Friends, kept so leaving and rejoining does not skip the wait. */
 export async function leftAt(userId: string): Promise<string | null> {
   await ensureFriendTables();

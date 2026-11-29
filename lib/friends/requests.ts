@@ -29,6 +29,8 @@ const CANCELLED_DECLINE = "status = 'cancelled' AND decided_at IS NOT NULL AND e
 const LIVE = "status IN ('pending','declined') AND expires_at > ?";
 const INBOX = "status = 'pending' AND hidden = 0 AND expires_at > ?";
 const NO_BLOCK = "NOT EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?))";
+/** Not blocked either way; `r` is the request row. */
+const UNBLOCKED = "NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = r.to_id AND b.blocked_id = r.from_id) OR (b.blocker_id = r.from_id AND b.blocked_id = r.to_id))";
 const FRIEND_COUNT = "(SELECT COUNT(*) FROM friendships WHERE user_lo = ? OR user_hi = ?)";
 
 /** Blocked, held by the region rule or waiting for a parent: such an account can be reached by nobody. */
@@ -102,7 +104,17 @@ async function makeFriends(requestId: string, receiverId: string, senderId: stri
   return done[0].rowsAffected === 1 ? id : null;
 }
 
-export type SendResult = { ok: true; state: "sent" | "friends"; id: string } | { ok: false; code: "friend_limit" };
+export type SendResult = { ok: true; state: "sent" | "friends"; id: string } | { ok: false; code: "friend_limit" | "not_found" };
+
+async function codeLive(codeId: string, userId: string, nowIso: string): Promise<boolean> {
+  return (
+    (await count(
+      `SELECT COUNT(*) AS n FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+         AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?))`,
+      [codeId, nowIso, codeId, userId],
+    )) > 0
+  );
+}
 
 /**
  * Sends a request, or does what looks the same. `codeId` is the friend code
@@ -123,25 +135,10 @@ export async function sendRequest(
 
   const friends = await friendshipId(fromId, toId);
   if (friends) return { ok: true, state: "friends", id: friends };
-  const repeat = await liveRowId(fromId, toId, nowIso);
-  if (repeat) return { ok: true, state: "sent", id: repeat };
 
-  const [out, mine, theirs, incoming] = await Promise.all([
-    count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND ${LIVE}`, [fromId, nowIso]),
-    count(`SELECT ${FRIEND_COUNT} AS n`, [fromId, fromId]),
-    count(`SELECT ${FRIEND_COUNT} AS n`, [toId, toId]),
-    count(`SELECT COUNT(*) AS n FROM friend_requests WHERE to_id = ? AND ${INBOX}`, [toId, nowIso]),
-  ]);
-  if (out >= MAX_OUTGOING || mine >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
-
-  const hidden =
-    (await isBlocked(fromId, toId)) ||
-    (await ageHeld(toId)) ||
-    incoming >= MAX_INCOMING ||
-    (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
-
-  // The other person already asked: both are friends now.
+  // The other person already asked: both are friends now, whatever became of an earlier request of ours.
   const mutual = async (): Promise<SendResult | null> => {
+    if ((await isBlocked(fromId, toId)) || (await ageHeld(toId))) return null;
     const reverse = await (await getDb()).execute({
       sql: `SELECT id FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX}`,
       args: [toId, fromId, nowIso],
@@ -151,10 +148,26 @@ export async function sendRequest(
     await emitFriendEvent({ event: "friend_request_accepted", toUserId: toId, fromUserId: fromId, ref: made });
     return { ok: true, state: "friends", id: made };
   };
-  if (!hidden && theirs < MAX_FRIENDS) {
-    const done = await mutual();
-    if (done) return done;
-  }
+  const first = await mutual();
+  if (first) return first;
+
+  const repeat = await liveRowId(fromId, toId, nowIso);
+  if (repeat) return { ok: true, state: "sent", id: repeat };
+
+  const [out, mine, inbox] = await Promise.all([
+    count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND ${LIVE}`, [fromId, nowIso]),
+    count(`SELECT ${FRIEND_COUNT} AS n`, [fromId, fromId]),
+    visibleIncoming(toId, nowIso),
+  ]);
+  if (out >= MAX_OUTGOING || mine >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
+
+  // Only a new row is hidden by an earlier decline the sender cancelled.
+  const hidden =
+    (await isBlocked(fromId, toId)) ||
+    (await ageHeld(toId)) ||
+    inbox.rows.length >= MAX_INCOMING ||
+    (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
+  const notHeld = inbox.held.length ? ` AND r.from_id NOT IN (${inbox.held.map(() => "?").join(", ")})` : "";
 
   const expires = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
   // Writes the row unless a guard refuses it; gives the stored id or null.
@@ -163,9 +176,9 @@ export async function sendRequest(
     const visible = hide
       ? { sql: "", args: [] as (string | number)[] }
       : {
-          sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests WHERE to_id = ? AND ${INBOX}) < ?
+          sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests r WHERE r.to_id = ? AND ${INBOX} AND ${UNBLOCKED}${notHeld}) < ?
                  AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
-          args: [fromId, toId, toId, fromId, toId, nowIso, MAX_INCOMING, toId, fromId, nowIso],
+          args: [fromId, toId, toId, fromId, toId, nowIso, ...inbox.held, MAX_INCOMING, toId, fromId, nowIso],
         };
     const viaCode = codeId && !hide
       ? {
@@ -215,14 +228,14 @@ export async function sendRequest(
   if (winner) return { ok: true, state: "sent", id: winner };
   const together = await friendshipId(fromId, toId);
   if (together) return { ok: true, state: "friends", id: together };
-  if (!hidden) {
-    const done = await mutual();
-    if (done) return done;
-  }
+  const done = await mutual();
+  if (done) return done;
   if ((await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND ${LIVE}`, [fromId, nowIso])) >= MAX_OUTGOING) {
     return { ok: false, code: "friend_limit" };
   }
-  // A block, a full inbox or a used-up code landed in between: keep the row for the sender only, as for any hidden target.
+  // The code died between lookup and insert: the same answer as a dead code, and nothing stored.
+  if (codeId && !hidden && !(await codeLive(codeId, fromId, nowIso))) return { ok: false, code: "not_found" };
+  // A block, a full inbox or an age hold landed in between: keep the row for the sender only, as for any hidden target.
   const quiet = await insert(true);
   if (quiet) return { ok: true, state: "sent", id: quiet };
   const late = await liveRowId(fromId, toId, nowIso);
@@ -302,20 +315,31 @@ export type OutgoingView = { id: string; username: string; createdAt: string; ex
 
 /** Pending requests to the account; a sender who is held by their age is dormant and not listed. */
 export async function listIncoming(userId: string, now: Date = new Date()): Promise<IncomingView[]> {
+  const { rows } = await visibleIncoming(userId, now.toISOString());
+  return rows.slice(0, MAX_INCOMING);
+}
+
+/**
+ * The one definition of a request in an inbox, for the list, the count and the
+ * cap: pending, shown, not expired, no block either way and a sender who is not
+ * held by their age. `held` names the senders that were left out for their age.
+ */
+async function visibleIncoming(userId: string, nowIso: string): Promise<{ rows: IncomingView[]; held: string[] }> {
   await ensureFriendTables();
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
     sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.from_id
-          WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ?
-            AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = r.to_id AND b.blocked_id = r.from_id) OR (b.blocker_id = r.from_id AND b.blocked_id = r.to_id))
-          ORDER BY r.created_at DESC, r.id LIMIT ?`,
-    args: [userId, now.toISOString(), MAX_INCOMING],
+          WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ? AND ${UNBLOCKED}
+          ORDER BY r.created_at DESC, r.id`,
+    args: [userId, nowIso],
   });
-  const held = await Promise.all(rs.rows.map((r) => ageHeld(String(r.from_id))));
-  return rs.rows
-    .filter((_, i) => !held[i])
+  const heldFlags = await Promise.all(rs.rows.map((r) => ageHeld(String(r.from_id))));
+  const held = rs.rows.filter((_, i) => heldFlags[i]).map((r) => String(r.from_id));
+  const rows = rs.rows
+    .filter((_, i) => !heldFlags[i])
     .map((r) => ({ id: String(r.id), username: String(r.username), via: String(r.via), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
+  return { rows, held };
 }
 
 /** Every request the account sent that has not expired, whatever became of it. */

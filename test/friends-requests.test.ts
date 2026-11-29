@@ -675,6 +675,68 @@ describe("review fixes", () => {
     expect(await (await cancel(a.id, sent.id)).json()).toEqual({ cancelled: true });
   });
 
+  it("makes friends when the other side asked after your request was declined, cancelled or not", async () => {
+    for (const cancelIt of [false, true]) {
+      const [a, b] = [await member("snd"), await member("rcv")];
+      const first = await sendTo(a, b);
+      await decline(b.id, first.id);
+      if (cancelIt) await cancel(a.id, first.id);
+      expect((await sendTo(b, a)).state).toBe("sent");
+      expect((await sendTo(a, b)).state).toBe("friends");
+      expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(1);
+      expect(await rows("SELECT 1 FROM friend_requests WHERE from_id IN (?, ?)", [a.id, b.id])).toEqual([]);
+    }
+  });
+
+  it("answers a code that died before the insert like a dead code and stores nothing", async () => {
+    const { sendRequest } = await import("../lib/friends/requests");
+    const { getProfile } = await import("../lib/friends/db");
+    const [owner, a] = [await member("own"), await member("snd")];
+    await makeCode(owner.id);
+    const codeId = String((await rows("SELECT id FROM friend_codes WHERE owner_id = ?", [owner.id]))[0].id);
+    await run("UPDATE friend_codes SET revoked_at = ? WHERE id = ?", [NOW, codeId]);
+    const target = (await getProfile(owner.id))!;
+    expect(await sendRequest(a.id, target, "code", codeId)).toEqual({ ok: false, code: "not_found" });
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ?", [a.id])).toEqual([]);
+    expect(await rows("SELECT 1 FROM friend_code_uses WHERE user_id = ?", [a.id])).toEqual([]);
+  });
+
+  it("does not count blocked or age-held senders against an inbox", async () => {
+    const t = await member("tgt");
+    for (let i = 0; i < 100; i++) {
+      const s = await member("far");
+      await seedRequest(s.id, t.id);
+      if (i % 2) await addBlock(t.id, s.id, `verdict:cap${i}`);
+      else await setUser(s.id, hold.blocked);
+    }
+    expect((await home(t.id)).counts.incoming).toBe(0);
+    expect((await lists(t.id)).incoming).toEqual([]);
+    const a = await member("snd");
+    const sent = await sendTo(a, t);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [sent.id])).toEqual([{ hidden: 0 }]);
+    expect((await lists(t.id)).incoming).toHaveLength(1);
+  });
+
+  it("does not bring a request back when a case-side block is removed", async () => {
+    const { addBlock: realAddBlock, removeBlock } = await import("../lib/blocks/db");
+    const [owner, y] = [await member("own"), await member("yol")];
+    const ry = await sendTo(y, owner);
+    const id = await realAddBlock(owner.id, y.id, "verdict:case-9:b");
+    expect((await lists(owner.id)).incoming).toEqual([]);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [ry.id])).toEqual([{ hidden: 1 }]);
+    expect(await removeBlock(owner.id, id)).toBe(true);
+    expect((await lists(owner.id)).incoming).toEqual([]);
+    expect((await home(owner.id)).counts.incoming).toBe(0);
+  });
+
+  it("leaves the blocker's own outgoing request alone on a case-side block", async () => {
+    const { addBlock: realAddBlock } = await import("../lib/blocks/db");
+    const [owner, y] = [await member("own"), await member("yol")];
+    const out = await sendTo(owner, y);
+    await realAddBlock(owner.id, y.id, "verdict:case-8:b");
+    expect(await rows("SELECT status, hidden FROM friend_requests WHERE id = ?", [out.id])).toEqual([{ status: "pending", hidden: 0 }]);
+  });
+
   it("keeps both blocks when two friends block each other at once", async () => {
     const [p, q] = [await member("pat"), await member("qui")];
     const { id: friendship } = (await (async () => {
@@ -692,4 +754,69 @@ describe("review fixes", () => {
     expect(await isBlocked(p.id, q.id)).toBe(true);
   });
 
+});
+
+describe("the same answer whatever the history", () => {
+  type History = (s: Member, t: Member) => Promise<void>;
+  const histories: [string, History][] = [
+    ["normal", async () => {}],
+    ["declined", async (s, t) => void (await decline(t.id, (await sendTo(s, t)).id))],
+    ["declined and cancelled", async (s, t) => {
+      const { id } = await sendTo(s, t);
+      await decline(t.id, id);
+      await cancel(s.id, id);
+    }],
+  ];
+  const holds: [string, History][] = [
+    ["blocked", async (s, t) => void (await addBlock(s.id, t.id, "verdict:hh1"))],
+    ["age-held", async (_, t) => setUser(t.id, hold.blocked)],
+  ];
+  const outcome = async (res: Response) => {
+    const body = (await res.json()) as { state: string; id: unknown };
+    return { status: res.status, state: body.state, id: typeof body.id };
+  };
+
+  it("a send looks the same after any earlier request, and to a held target", async () => {
+    const got: [string, unknown][] = [];
+    for (const [label, past] of [...histories, ...holds]) {
+      const [s, t] = [await member("snd"), await member("tgt")];
+      await past(s, t);
+      got.push([label, await outcome(await send(s.id, { username: t.name }))]);
+    }
+    for (const [label, x] of got) expect(x, label).toEqual(got[0][1]);
+  });
+
+  it("a mutual send after any earlier request answers the same", async () => {
+    const got: [string, unknown][] = [];
+    for (const [label, past] of histories) {
+      const [s, t] = [await member("snd"), await member("tgt")];
+      await past(s, t);
+      await send(t.id, { username: s.name });
+      got.push([label, (await outcome(await send(s.id, { username: t.name }))).state]);
+    }
+    for (const [label, x] of got) expect(x, label).toBe("friends");
+  });
+});
+
+describe("retention", () => {
+  it("drops expired requests and old leave marks, and keeps live ones", async () => {
+    const { pruneFriends } = await import("../lib/friends/db");
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const past = new Date(Date.now() - 1000).toISOString();
+    const live = await sendTo(a, b);
+    await seedRequest(a.id, `gone1-${a.id}`, { expires: past });
+    await seedRequest(a.id, `gone2-${a.id}`, { status: "declined", expires: past });
+    await seedRequest(a.id, `gone3-${a.id}`, { status: "cancelled", expires: past });
+    await seedRequest(a.id, `gone4-${a.id}`, { hidden: 1, expires: past });
+    await seedRequest(a.id, `kept-${a.id}`, { status: "cancelled" });
+    const stale = `leave-old-${a.id}`;
+    const fresh = `leave-new-${a.id}`;
+    await run("INSERT INTO friend_leaves (user_id, left_at) VALUES (?, ?)", [stale, new Date(Date.now() - 15 * DAY).toISOString()]);
+    await run("INSERT INTO friend_leaves (user_id, left_at) VALUES (?, ?)", [fresh, new Date(Date.now() - 13 * DAY).toISOString()]);
+    expect(await pruneFriends(new Date())).toBeGreaterThanOrEqual(5);
+    const left = await rows("SELECT id FROM friend_requests WHERE from_id = ?", [a.id]);
+    expect(left).toHaveLength(2);
+    expect(left.map((r) => r.id)).toContain(live.id);
+    expect(await rows("SELECT user_id FROM friend_leaves WHERE user_id IN (?, ?)", [stale, fresh])).toEqual([{ user_id: fresh }]);
+  });
 });
