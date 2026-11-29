@@ -57,6 +57,21 @@ export async function isBlocked(a: string, b: string): Promise<boolean> {
   return rs.rows.length > 0;
 }
 
+/** Whether `ownerId` blocked `viewerId`: the only direction invites look at. The
+ * other way round would make a blocker's own links stop working for the person
+ * they blocked right after the block, which would tie an unnamed side (names
+ * off, a teen, an unanswered seat) to a real account. */
+export async function blockedByOwner(ownerId: string, viewerId: string): Promise<boolean> {
+  if (ownerId === viewerId) return false;
+  await ensureBlockTables();
+  const db = await getDb();
+  const rs = await db.execute({
+    sql: "SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ? LIMIT 1",
+    args: [ownerId, viewerId],
+  });
+  return rs.rows.length > 0;
+}
+
 export type BlockRow = { id: string; source: string; blockedId: string; createdAt: string };
 
 /** Blocks `blockedId` from the place `source` and closes their unanswered seats
@@ -76,17 +91,13 @@ export async function addBlock(
       sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?, ?)",
       args: [id, blockerId, blockedId, source, nowIso],
     },
-    ...[
-      [blockedId, blockerId],
-      [blockerId, blockedId],
-    ].map(([seatUser, caseOwner]) => ({
-      // Both ways: the blocked person's open seats on the blocker's cases, and the
-      // blocker's own on the blocked person's. A side that was answered stays theirs.
+    {
+      // A side that was answered stays theirs: only the open seat goes.
       sql: `DELETE FROM case_seats WHERE user_id = ?
               AND NOT EXISTS (SELECT 1 FROM case_sides s WHERE s.case_id = case_seats.case_id AND s.party = case_seats.party)
               AND case_id IN (SELECT id FROM cases WHERE owner_id = ? AND status = 'awaiting_respondent')`,
-      args: [seatUser, caseOwner],
-    })),
+      args: [blockedId, blockerId],
+    },
   ]);
   const db = await getDb();
   const rs = await db.execute({

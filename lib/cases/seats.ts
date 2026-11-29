@@ -128,10 +128,9 @@ export async function claimSeat(
     const bound = ` AND NOT EXISTS (SELECT 1 FROM case_seats WHERE case_id = ? AND user_id = ?)
       AND NOT EXISTS (SELECT 1 FROM cases WHERE id = ? AND respondent_user_id = ?)
       AND NOT EXISTS (SELECT 1 FROM case_invites WHERE case_id = ? AND user_id = ?)`;
-    // A block between the account and the case's owner (either way) takes the seat too, even one made after the check that let this call start.
-    const unblocked = ` AND NOT EXISTS (SELECT 1 FROM user_blocks
-      WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?))`;
-    const boundArgs = [row.id, viewerId, row.id, viewerId, row.id, viewerId, row.ownerId, viewerId, viewerId, row.ownerId];
+    // The owner's block of this account refuses the seat too, even one made after the check that let this call start (one way only: see blockedByOwner).
+    const unblocked = ` AND NOT EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?)`;
+    const boundArgs = [row.id, viewerId, row.id, viewerId, row.id, viewerId, row.ownerId, viewerId];
     let won = false;
     if (!seat) {
       const rs = await db.execute({

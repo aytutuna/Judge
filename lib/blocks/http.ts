@@ -87,7 +87,10 @@ async function sideAccount(caseId: string, party: PartyLetter, viewerId: string)
   const bundle = await loadCaseBundle(row);
   // A seat that opened the link and has not answered yet counts as holding a side.
   const mine = partyOfViewer(row, bundle.invites, viewerId) ?? heldSide(row, bundle.invites, bundle.seats, viewerId, null);
-  if (!mine) return { response: fail("not_found") };
+  if (!mine) {
+    // Someone who holds no side here may still be repeating a block made from this place.
+    return (await blockFromPlace(viewerId, sideSource(row.id, party))) ? { userId: null, source: sideSource(row.id, party) } : { response: fail("not_found") };
+  }
   if (mine === party) return { response: fail("invalid", "That is your own side.") };
   const userId =
     party === "a"

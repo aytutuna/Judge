@@ -183,8 +183,12 @@ export async function resolveReports(target: ReportTarget, resolution: "removed"
 }
 
 /** Account deletion: reports that support has dealt with go; open ones lose
- * their link to the account and their note (support has both in the email) and stay. */
+ * their link to the account and their note once it was emailed and stay. */
 export const deleteReportsStatements = (userId: string) => [
   { sql: "DELETE FROM reports WHERE reporter_id = ? AND status = 'resolved'", args: [userId] },
-  { sql: "UPDATE reports SET reporter_id = 'deleted:' || id, note = NULL WHERE reporter_id = ?", args: [userId] },
+  {
+    // An unsent report keeps its note until the sweep has delivered it.
+    sql: "UPDATE reports SET reporter_id = 'deleted:' || id, note = CASE WHEN emailed_at IS NOT NULL THEN NULL ELSE note END WHERE reporter_id = ?",
+    args: [userId],
+  },
 ];
