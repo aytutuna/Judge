@@ -52,7 +52,7 @@ data class SignInUiState(
 ) {
     private val providerFlags get() = (providers as? Account.Providers.Ready)?.config?.signIn
 
-    val showApple: Boolean get() = providerFlags?.apple == true
+    val showApple: Boolean get() = providerFlags?.appleWeb == true
     val showGoogle: Boolean get() = providerFlags?.google == true
     val showEmail: Boolean get() = providerFlags?.emailCode == true
     val noneAvailable: Boolean get() = providers is Account.Providers.Ready && !showApple && !showGoogle && !showEmail

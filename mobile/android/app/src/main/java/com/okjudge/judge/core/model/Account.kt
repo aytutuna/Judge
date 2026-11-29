@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SignInProviders(
     val apple: Boolean = false,
+    /** Apple through the web flow in a browser tab (the app's only Apple route); absent on older servers. */
+    val appleWeb: Boolean = false,
     val google: Boolean = false,
     /** Email sign-in is configured (the codes: see [emailCode]). */
     val email: Boolean = false,
@@ -53,7 +55,7 @@ data class ServerConfig(
     val features: Features = Features(),
 ) {
     /** At least one sign-in method this app can use (signInOffered: the dev login is web only). */
-    val signInOffered: Boolean get() = signIn.apple || signIn.google || signIn.emailCode
+    val signInOffered: Boolean get() = signIn.appleWeb || signIn.google || signIn.emailCode
 
     /** A password needs the emailed code to make the account first. */
     val passwordSignIn: Boolean get() = signIn.password && signIn.emailCode

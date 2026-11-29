@@ -21,6 +21,7 @@ const start = await import("../app/api/v1/auth/apple/android/start/route");
 const done = await import("../app/api/v1/auth/apple/android/done/route");
 const exchange = await import("../app/api/v1/auth/apple/android/exchange/route");
 const ret = await import("../app/api/v1/auth/apple/android/return/route");
+const { analyticsDb } = await import("../lib/analytics/db");
 
 afterAll(() => {
   const g = globalThis as unknown as { __verdictLibsql?: { close(): void } };
@@ -51,11 +52,19 @@ async function makeUser(name: string) {
   return found!.user.id;
 }
 
+const noHeaders = () => new Headers();
+
 /** A done request as the browser would send it after Apple's callback: the start mark and a session cookie. */
-async function doneReq(challenge: string, userId: string, opts: { mark?: string | null; extra?: string } = {}) {
-  const session = (await auth.createSessionFor(userId))!;
-  const cookies = [cookiePair(await auth.sessionCookieHeader(session.token))];
+async function doneReq(
+  challenge: string,
+  userId: string,
+  opts: { mark?: string | null; extra?: string; sessionAgeMs?: number; apple?: boolean } = {},
+) {
+  const ctx = await (await auth.getAuth()).$context;
+  if (opts.apple !== false) await ctx.internalAdapter.createAccount({ userId, providerId: "apple", accountId: `apple-${userId}` });
   const mark = opts.mark === undefined ? handoff.startMark(challenge) : opts.mark;
+  const session = await ctx.internalAdapter.createSession(userId, false, { createdAt: new Date(Date.now() - (opts.sessionAgeMs ?? 0)) }, true);
+  const cookies = [cookiePair(await auth.sessionCookieHeader(session.token))];
   if (mark) cookies.push(cookiePair(handoff.markCookie(mark, false)));
   const req = new Request(`${ORIGIN}/api/v1/auth/apple/android/done?c=${challenge}${opts.extra ?? ""}`, {
     headers: { cookie: cookies.join("; ") },
@@ -73,6 +82,15 @@ const exchangeReq = (body: unknown, ip = nextIp()) =>
 const returnedCode = (res: Response) => new URL(res.headers.get("location")!).searchParams.get("code")!;
 const returnedError = (res: Response) => new URL(res.headers.get("location")!).searchParams.get("error");
 
+describe("providers", () => {
+  it("offers the Android web flow only when Apple is configured", () => {
+    const r = new Request(`${ORIGIN}/api/v1/config`);
+    expect(auth.authProviders(r).appleWeb).toBe(true);
+    const bare = { NODE_ENV: "production", BETTER_AUTH_SECRET: "s".repeat(32) };
+    expect(auth.authProviders(r, bare).appleWeb).toBe(false);
+  });
+});
+
 describe("start", () => {
   it("sends the browser to Apple with the website's Services ID and return URL", async () => {
     const { challenge } = pkce();
@@ -86,6 +104,8 @@ describe("start", () => {
     expect(cookies).toContain("verdict.state=");
     expect(cookies).toContain("verdict.apple_handoff=");
     expect(cookies).toContain("HttpOnly");
+    expect(handoff.isHandoffCallback(new Headers({ cookie: cookiePair(res.headers.getSetCookie().find((c) => c.startsWith("verdict.apple_handoff="))!) }), "/callback/apple")).toBe(true);
+    expect(handoff.isHandoffCallback(new Headers({ cookie: "other=1" }), "/callback/apple")).toBe(false);
   });
 
   it("refuses a missing or malformed challenge without starting Apple", async () => {
@@ -163,6 +183,56 @@ describe("done", () => {
     expect(res.headers.get("location")).not.toContain("invalid_code");
   });
 
+  it("will not turn an older website session into a code", async () => {
+    const userId = await makeUser("done-old");
+    const { challenge } = pkce();
+    const { req, session } = await doneReq(challenge, userId, { sessionAgeMs: 60_000 });
+    expect(returnedError(await done.GET(req))).toBe("failed");
+    const ctx = await (await auth.getAuth()).$context;
+    expect(await ctx.internalAdapter.findSession(session.token)).not.toBeNull();
+  });
+
+  it("will not take a session of an account that never signed in with Apple", async () => {
+    const userId = await makeUser("done-noapple");
+    const { challenge } = pkce();
+    const { req, session } = await doneReq(challenge, userId, { apple: false });
+    const res = await done.GET(req);
+    expect(returnedError(res)).toBe("failed");
+    expect(res.headers.getSetCookie().some((c) => c.startsWith("verdict.session_token="))).toBe(false);
+    const ctx = await (await auth.getAuth()).$context;
+    expect(await ctx.internalAdapter.findSession(session.token)).not.toBeNull();
+  });
+
+  it("refuses a mark that is stale, from the future, or has its time changed", async () => {
+    const userId = await makeUser("done-mark");
+    const { challenge } = pkce();
+    const stale = handoff.startMark(challenge, Date.now() - 11 * 60 * 1000)!;
+    expect(returnedError(await done.GET((await doneReq(challenge, userId, { mark: stale })).req))).toBe("failed");
+    const future = handoff.startMark(challenge, Date.now() + 60_000)!;
+    expect(returnedError(await done.GET((await doneReq(challenge, userId, { mark: future })).req))).toBe("failed");
+    const [, mac] = handoff.startMark(challenge)!.split(".");
+    const moved = `${Date.now() - 1000}.${mac}`;
+    expect(returnedError(await done.GET((await doneReq(challenge, userId, { mark: moved })).req))).toBe("failed");
+  });
+
+  it("still ends the browser session when the code cannot be made", async () => {
+    const userId = await makeUser("done-dbfail");
+    const { challenge } = pkce();
+    const { req, session } = await doneReq(challenge, userId);
+    const db = await (await import("../lib/db")).getDb();
+    await handoff.createHandoff(userId, pkce().challenge); // makes sure the table exists
+    await db.execute("DROP TABLE apple_handoffs");
+    try {
+      const res = await done.GET(req);
+      expect(returnedError(res)).toBe("unavailable");
+      expect(res.headers.getSetCookie().some((c) => c.startsWith("verdict.session_token=") && c.includes("Max-Age=0"))).toBe(true);
+      const ctx = await (await auth.getAuth()).$context;
+      expect(await ctx.internalAdapter.findSession(session.token)).toBeNull();
+    } finally {
+      (globalThis as unknown as { __verdictAppleHandoffReady?: unknown }).__verdictAppleHandoffReady = undefined;
+    }
+  });
+
   it("fails without a session", async () => {
     const { challenge } = pkce();
     const req = new Request(`${ORIGIN}/api/v1/auth/apple/android/done?c=${challenge}`, {
@@ -191,6 +261,23 @@ describe("exchange", () => {
       new Request(`${ORIGIN}/api/v1/me`, { headers: { authorization: `Bearer ${body.token}` } }),
     );
     expect(lookup.viewer?.user.id).toBe(userId);
+  });
+
+  it("marks the session as an app session and counts one sign-in", async () => {
+    const { userId, code, verifier } = await codeFor("ex-analytics");
+    const device = "a".repeat(16);
+    const req = new Request(`${ORIGIN}/api/v1/auth/apple/android/exchange`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": nextIp(), "device-id": device, "device-platform": "android" },
+      body: JSON.stringify({ code, verifier }),
+    });
+    const res = await exchange.POST(req);
+    const { token } = (await res.json()) as { token: string };
+    const ctx = await (await auth.getAuth()).$context;
+    expect((await ctx.internalAdapter.findSession(token))?.session.userAgent).toBe("app");
+    const db = await analyticsDb();
+    const rows = (await db.execute({ sql: "SELECT platform, device_id FROM events WHERE user_id = ? AND name = 'sign_in'", args: [userId] })).rows;
+    expect(rows.map((r) => [r.platform, r.device_id])).toEqual([["android", device]]);
   });
 
   it("is single use", async () => {
@@ -251,7 +338,9 @@ describe("exchange", () => {
     const { verifier, challenge } = pkce();
     const started = await start.GET(startReq(`?challenge=${challenge}`));
     const mark = started.headers.getSetCookie().find((c) => c.startsWith("verdict.apple_handoff="))!;
-    const session = (await auth.createSessionFor(userId))!;
+    const ctx = await (await auth.getAuth()).$context;
+    await ctx.internalAdapter.createAccount({ userId, providerId: "apple", accountId: `apple-${userId}` });
+    const session = (await auth.createSessionFor(userId, noHeaders()))!;
     const req = new Request(`${ORIGIN}/api/v1/auth/apple/android/done?c=${challenge}`, {
       headers: { cookie: `${cookiePair(mark)}; ${cookiePair(await auth.sessionCookieHeader(session.token))}` },
     });

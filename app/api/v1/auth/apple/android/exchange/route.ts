@@ -40,10 +40,8 @@ export async function POST(req: Request): Promise<NextResponse> {
 
   try {
     const userId = await consumeHandoff(code, verifier);
-    const session = userId ? await createSessionFor(userId) : null;
+    const session = userId ? await createSessionFor(userId, req.headers) : null;
     if (!userId || !session) return fail("invalid", "This sign-in code did not work. Start again.", 400);
-    const { noteSignIn } = await import("@/lib/analytics/devices");
-    await noteSignIn(userId, req.headers);
     return NextResponse.json(session, { headers: NO_STORE });
   } catch (e) {
     console.error("[apple-android] exchange failed:", e instanceof Error ? e.message : String(e));

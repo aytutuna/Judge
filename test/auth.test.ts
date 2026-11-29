@@ -74,6 +74,7 @@ describe("authProviders", () => {
     };
     expect(auth.authProviders(req({ host: "localhost:3600" }), env)).toEqual({
       apple: false,
+      appleWeb: false,
       google: false,
       email: false,
       emailCode: false,
@@ -87,6 +88,7 @@ describe("authProviders", () => {
     const r = req({ host: "verdict.example.org" });
     expect(auth.authProviders(r, base)).toEqual({
       apple: false,
+      appleWeb: false,
       google: false,
       email: false,
       emailCode: false,

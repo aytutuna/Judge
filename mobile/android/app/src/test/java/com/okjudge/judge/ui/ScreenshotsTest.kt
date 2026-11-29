@@ -511,7 +511,7 @@ class ScreenshotsTest {
         }
     }
 
-    private val bothProviders = Account.Providers.Ready(ServerConfig(SignInProviders(apple = true, google = true, email = true, emailCode = true)))
+    private val bothProviders = Account.Providers.Ready(ServerConfig(SignInProviders(apple = true, appleWeb = true, google = true, email = true, emailCode = true)))
 
     @Test
     fun signin_en() = capture("signin_en") {

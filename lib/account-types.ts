@@ -96,6 +96,10 @@ export type MeResponse = {
 /** Which sign-in methods are usable on this deployment right now. */
 export type AuthProviders = {
   apple: boolean;
+  /** Apple through the website's web flow in a browser tab, for the Android
+   * app (routes under /api/v1/auth/apple/android). Absent on older servers:
+   * don't offer Apple there, whatever `apple` says. */
+  appleWeb?: boolean;
   google: boolean;
   /** Email sign-in is configured. */
   email: boolean;

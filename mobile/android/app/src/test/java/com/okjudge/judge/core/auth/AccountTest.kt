@@ -113,14 +113,14 @@ class AccountTest {
 
         val emailOnly = SignInUiState(providers = Account.Providers.Ready(WireJson.json.decodeFromString(
             com.okjudge.judge.core.model.ServerConfig.serializer(),
-            """{"signIn":{"apple":true,"google":false,"email":true,"emailCode":true,"dev":false},"premiumEnabled":false}""",
+            """{"signIn":{"apple":true,"appleWeb":true,"google":false,"email":true,"emailCode":true,"dev":false},"premiumEnabled":false}""",
         )))
         assertFalse(emailOnly.showGoogle)
         assertTrue(emailOnly.showEmail)
 
         // Apple alone is enough, and a server that does not offer it hides the button.
         val appleOnly = SignInUiState(providers = Account.Providers.Ready(
-            com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(apple = true)),
+            com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(appleWeb = true)),
         ))
         assertTrue(appleOnly.showApple)
         assertFalse(appleOnly.noneAvailable)
@@ -128,6 +128,14 @@ class AccountTest {
             com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(google = true)),
         ))
         assertFalse(noApple.showApple)
+        // A server that has the website's Apple but not the Android hand-off routes says apple without appleWeb.
+        val olderServer = WireJson.json.decodeFromString(
+            com.okjudge.judge.core.model.ServerConfig.serializer(),
+            """{"signIn":{"apple":true,"google":false,"email":true,"emailCode":true,"dev":false},"premiumEnabled":false}""",
+        )
+        assertFalse(SignInUiState(providers = Account.Providers.Ready(olderServer)).showApple)
+        val appleNoOthers = com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(apple = true))
+        assertFalse(appleNoOthers.signInOffered)
         val none = SignInUiState(providers = Account.Providers.Ready(com.okjudge.judge.core.model.ServerConfig()))
         assertTrue(none.noneAvailable)
         assertFalse(SignInUiState(providers = Account.Providers.Loading).noneAvailable)

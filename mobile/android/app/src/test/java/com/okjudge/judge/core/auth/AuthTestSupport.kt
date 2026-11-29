@@ -58,7 +58,7 @@ class Routes : Dispatcher() {
 
         fun config(google: Boolean, emailCode: Boolean, apple: Boolean = false, password: Boolean = false) = json(
             200,
-            """{"signIn":{"apple":$apple,"google":$google,"email":$emailCode,"emailCode":$emailCode,"password":$password,"dev":false},
+            """{"signIn":{"apple":$apple,"appleWeb":$apple,"google":$google,"email":$emailCode,"emailCode":$emailCode,"password":$password,"dev":false},
                "premiumEnabled":false,"pricing":{"currency":"USD","purchasesEnabled":false,"packs":[],
                "monthly":{"id":"monthly","priceUsd":4.99,"fairUseCap":100,"periodDays":30}},
                "features":{"cases":false,"evidence":false}}""",

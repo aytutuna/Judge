@@ -26,19 +26,35 @@ export const challengeOf = (verifier: string): string =>
 
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 
-/** What the start step leaves in the browser, so only a browser that started
- * for this challenge can finish for it. Null when accounts are not configured. */
-export function startMark(challenge: string): string | null {
+const MARK_TTL_MS = 10 * 60 * 1000;
+
+const markMac = (challenge: string, at: string): string | null => {
   const key = derivedSecret("apple-handoff");
-  return key && createHmac("sha256", key).update(challenge).digest("base64url");
+  return key && createHmac("sha256", key).update(`${challenge}.${at}`).digest("base64url");
+};
+
+/** What the start step leaves in the browser: the start time and a MAC of it
+ * with the challenge, so only a browser that started for this challenge can
+ * finish for it, and the done step can tell which session is newer than the
+ * start. Null when accounts are not configured. */
+export function startMark(challenge: string, now = Date.now()): string | null {
+  const mac = markMac(challenge, String(now));
+  return mac && `${now}.${mac}`;
 }
 
-export function markMatches(challenge: string, mark: string | undefined): boolean {
-  const want = startMark(challenge);
-  if (!want || !mark) return false;
-  const a = Buffer.from(want);
-  const b = Buffer.from(mark);
-  return a.length === b.length && timingSafeEqual(a, b);
+/** When the start step ran, if [mark] is its mark for this challenge and still fresh. */
+export function markStartedAt(challenge: string, mark: string | undefined, now = Date.now()): number | null {
+  if (!mark) return null;
+  const dot = mark.indexOf(".");
+  const at = mark.slice(0, dot);
+  if (dot < 1 || !/^[0-9]{1,15}$/.test(at)) return null;
+  const want = markMac(challenge, at);
+  if (!want) return null;
+  const x = Buffer.from(want);
+  const y = Buffer.from(mark.slice(dot + 1));
+  if (x.length !== y.length || !timingSafeEqual(x, y)) return null;
+  const started = Number(at);
+  return started <= now + 5000 && now - started <= MARK_TTL_MS ? started : null;
 }
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS apple_handoffs (
@@ -104,15 +120,18 @@ export function returnUrl(origin: string, result: { code: string } | { error: Re
 }
 
 const MARK_COOKIE = "verdict.apple_handoff";
+// Wide enough to reach Better Auth's callback under /api/auth as well, so the
+// sign-in that callback opens can be told apart (isHandoffCallback).
+const MARK_PATH = "/api";
 
 export function markCookieName(secure: boolean): string {
   return secure ? `__Secure-${MARK_COOKIE}` : MARK_COOKIE;
 }
 
-/** Set-Cookie for the start mark (value null clears it). Only the done step reads it. */
+/** Set-Cookie for the start mark (value null clears it). */
 export function markCookie(value: string | null, secure: boolean): string {
-  const parts = [`${markCookieName(secure)}=${value ?? ""}`, `Path=${DONE_PATH}`, "HttpOnly", "SameSite=Lax"];
-  parts.push(value === null ? "Max-Age=0" : "Max-Age=600");
+  const parts = [`${markCookieName(secure)}=${value ?? ""}`, `Path=${MARK_PATH}`, "HttpOnly", "SameSite=Lax"];
+  parts.push(value === null ? "Max-Age=0" : `Max-Age=${MARK_TTL_MS / 1000}`);
   if (secure) parts.push("Secure");
   return parts.join("; ");
 }
@@ -124,4 +143,13 @@ export function readMark(req: Request, secure: boolean): string | undefined {
     if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return undefined;
+}
+
+/** True for the request Better Auth's Apple callback runs in when it belongs to this flow. */
+export function isHandoffCallback(headers: Headers | undefined, path: string | undefined): boolean {
+  if (!headers || !path?.startsWith("/callback/")) return false;
+  return (headers.get("cookie") ?? "").split(";").some((c) => {
+    const name = c.split("=")[0].trim();
+    return name === MARK_COOKIE || name === `__Secure-${MARK_COOKIE}`;
+  });
 }
