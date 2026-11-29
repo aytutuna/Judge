@@ -1,6 +1,7 @@
 /**
  * Friend requests and friendships. A request to someone who cannot be reached
- * (blocked either way, held by their age, or with a full inbox) is stored for
+ * (blocked by them, a Friends block either way, held by their age, or with a
+ * full inbox) is stored for
  * the sender only, hidden, and answers exactly like a normal one. A declined
  * request stays "sent" for the sender until it expires. Every multi-step
  * change is one guarded batch, so concurrent accept, cancel, block and mutual
@@ -154,7 +155,8 @@ export async function sendRequest(
 
   // The other person already asked: both are friends now, whatever became of an earlier request of ours.
   const mutual = async (): Promise<SendResult | null> => {
-    if ((await stopped(fromId, toId)) || (await ageHeld(toId))) return null;
+    // This accepts their request, so it is their reach to us that counts.
+    if ((await stopped(toId, fromId)) || (await ageHeld(toId))) return null;
     const reverse = await (await getDb()).execute({
       sql: `SELECT id FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX}`,
       args: [toId, fromId, nowIso],
@@ -336,7 +338,7 @@ export async function listIncoming(userId: string, now: Date = new Date()): Prom
 
 /**
  * The one definition of a request in an inbox, for the list, the count and the
- * cap: pending, shown, not expired, no block either way and a sender who is not
+ * cap: pending, shown, not expired, a sender not stopped from reaching us and not
  * held by their age. `held` names the senders that were left out for their age.
  */
 async function visibleIncoming(userId: string, nowIso: string): Promise<{ rows: IncomingView[]; held: string[] }> {

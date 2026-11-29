@@ -55,9 +55,8 @@ export async function ensureBlockTables(): Promise<void> {
   return ready;
 }
 
-/** Whether either account has blocked the other. The Friends work (requests,
- * username search, sending a case) calls this before it shows or reaches
- * anyone. */
+/** Whether either account has blocked the other. Friends does not use it: a
+ * block from a case side is one-way there (stopped in lib/friends/requests.ts). */
 export async function isBlocked(a: string, b: string): Promise<boolean> {
   if (a === b) return false;
   await ensureBlockTables();

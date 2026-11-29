@@ -444,10 +444,10 @@ describe("hidden targets", () => {
     expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toEqual([]);
   });
 
-  it("makes no friendship by mutual request while one side is blocked", async () => {
+  it("makes no friendship by mutual request across a Friends block", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     await sendTo(a, b);
-    await addBlock(a.id, b.id, "verdict:h3");
+    await addBlock(a.id, b.id, "friends");
     const back = await sendTo(b, a);
     expect(back.state).toBe("sent");
     expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toEqual([]);
@@ -841,6 +841,16 @@ describe("case-side blocks in Friends", () => {
     await addBlock(a.id, b.id, "verdict:case-10");
     expect((await accept(b.id, sent.id)).status).toBe(200);
     expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(1);
+  });
+
+  it("makes friends when the blocked person asks back, as with no block", async () => {
+    for (const source of ["side:case-13:b", "verdict:case-14"]) {
+      const [a, b] = [await member("blk"), await member("tgt")];
+      await sendTo(a, b);
+      await addBlock(a.id, b.id, source);
+      expect((await sendTo(b, a)).state, source).toBe("friends");
+      expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(1);
+    }
   });
 
   it("lets the blocker send to the blocked person as usual", async () => {
