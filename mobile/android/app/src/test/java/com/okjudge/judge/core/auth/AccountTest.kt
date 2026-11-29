@@ -268,12 +268,23 @@ class AccountTest {
         reborn.resumeApple(returnLink)
         reborn.awaitMe()
         assertEquals("session-late", store().get())
+        kotlinx.coroutines.withTimeout(5_000) { reborn.appleResumed.first { it } }
         val body = bodyOf(APPLE_EXCHANGE)
         assertEquals("late-code", body["code"]!!.jsonPrimitive.content)
         assertEquals(challenge, Pkce.challenge(body["verifier"]!!.jsonPrimitive.content))
 
         reborn.resumeApple(returnLink)
         assertEquals(1, routes.requestsTo(APPLE_EXCHANGE).size)
+    }
+
+    @Test
+    fun apple_signOutAndDeletionForgetAKeptVerifier() = runBlocking {
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending).also { old -> scope.launch { old.signInWithApple(context) } }
+        account(pending = pending).signOut()
+        account(pending = pending).resumeApple(returnLink)
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
     }
 
     @Test

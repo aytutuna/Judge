@@ -6,54 +6,57 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.browser.customtabs.CustomTabsIntent
+import com.okjudge.judge.core.auth.AppleReturns
 
 /**
  * Opens Apple's sign-in tab and is where its https return link comes back.
- * It is singleTask under the app's own affinity, so the tab always lives in the
- * app's task (never in the task of a messenger that opened a case link) and
- * the return link finds this instance wherever MainActivity is. Coming back
- * to it clears the tab off the task, and finishing hands the screen back to
- * whatever was there before. MainActivity and its sign-in are never touched.
+ * Whether the tab was started lives in the saved state, so a rebuilt instance
+ * reads the same story: back in front with the link means hand it over, back
+ * in front without one means the tab was closed. It has no affinity, so it
+ * sits in a task of its own that finishes back to whichever task started it.
  */
 class AppleAuthActivity : Activity() {
     private val container get() = (application as JudgeApp).container
-    private var paused = false
+    private var started = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handle(intent) else if (!container.appleReturns.isWaiting) finish()
+        started = savedInstanceState?.getBoolean(STARTED) == true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STARTED, started)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handle(intent)
     }
 
-    override fun onPause() {
-        super.onPause()
-        paused = true
-    }
-
-    // Back here without a link: the tab was closed, or a chooser over it was dismissed.
     override fun onResume() {
         super.onResume()
-        if (paused && !isFinishing) {
-            container.appleReturns.back()
-            finish()
+        val link = intent?.data?.takeIf { AppleReturns.isReturn(it) }
+        when {
+            link != null -> {
+                // Nobody waiting means the process was rebuilt while the browser was open.
+                if (!container.appleReturns.link(link)) container.account.resumeApple(link)
+                finish()
+            }
+            !started -> {
+                started = true
+                openTab()
+            }
+            else -> {
+                container.appleReturns.back()
+                container.account.dropApple()
+                finish()
+            }
         }
     }
 
-    private fun handle(intent: Intent?) {
-        val returns = container.appleReturns
-        val link: Uri? = intent?.data
-        if (link != null) {
-            // Nobody waiting means the process was rebuilt while the browser was open.
-            if (!returns.link(link)) container.account.resumeApple(link)
-            finish()
-            return
-        }
-        val url = returns.startUrl
+    private fun openTab() {
+        val url = container.appleReturns.startUrl
         if (url == null) {
             finish()
             return
@@ -61,8 +64,12 @@ class AppleAuthActivity : Activity() {
         try {
             CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
         } catch (_: ActivityNotFoundException) {
-            returns.unavailable()
+            container.appleReturns.unavailable()
             finish()
         }
+    }
+
+    private companion object {
+        const val STARTED = "started"
     }
 }

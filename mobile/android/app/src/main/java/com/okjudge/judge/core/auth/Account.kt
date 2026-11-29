@@ -123,6 +123,15 @@ class Account(
     private val _providers = MutableStateFlow<Providers>(Providers.Loading)
     val providers: StateFlow<Providers> = _providers.asStateFlow()
 
+    private val _appleResumed = MutableStateFlow(false)
+
+    /** An Apple sign-in finished in a rebuilt process, so no sign-in screen is waiting to close itself. */
+    val appleResumed: StateFlow<Boolean> = _appleResumed
+
+    fun appleResumeShown() {
+        _appleResumed.value = false
+    }
+
     private val _notices = Channel<Notice>(Channel.BUFFERED)
     val notices: Flow<Notice> = _notices.receiveAsFlow()
 
@@ -509,10 +518,18 @@ class Account(
         val code = link.getQueryParameter("code") ?: return
         scope.launch {
             when (val res = api.exchangeApple(code, verifier)) {
-                is ApiResult.Ok -> complete(res.value)
+                is ApiResult.Ok -> {
+                    complete(res.value)
+                    _appleResumed.value = true
+                }
                 is ApiResult.Err -> Unit
             }
         }
+    }
+
+    /** The browser came back with nothing to trade: the pending verifier is not kept. */
+    fun dropApple() {
+        applePending.take(clock())
     }
 
     /**
@@ -674,6 +691,7 @@ class Account(
 
     private suspend fun endLocally(notice: Notice) {
         withContext(io) { tokens.clear() }
+        dropApple()
         forgetAgeAnswers()
         forgetDeleteState()
         onLeaving()

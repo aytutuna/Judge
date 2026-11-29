@@ -970,6 +970,15 @@ fun JudgeRoot(
                                     val vm = viewModel { SignInViewModel(account, container.lastSignIn) }
                                     val state by vm.state.collectAsStateWithLifecycle()
                                     ScreenView(container.analytics, "sign_in")
+                                    val appleResumed by account.appleResumed.collectAsStateWithLifecycle()
+                                    LaunchedEffect(appleResumed) {
+                                        if (appleResumed) {
+                                            account.appleResumeShown()
+                                            backStack.removeAll { it is SignInKey }
+                                            if (key.thenVerdict) submitAfterSignIn = true
+                                            if (key.thenLink) linkAfterSignIn = true
+                                        }
+                                    }
                                     LaunchedEffect(state.done) {
                                         if (state.done) {
                                             backStack.removeAll { it is SignInKey }

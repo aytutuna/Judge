@@ -46,12 +46,13 @@ class AppleReturnsTest {
     }
 
     @Test
-    fun theAuthActivityIsSingleTaskSoTheReturnReachesItWhereverMainActivityIs() {
-        val info = host.packageManager.getActivityInfo(
-            android.content.ComponentName(host, AppleAuthActivity::class.java), 0,
-        )
-        assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, info.launchMode)
-        assertEquals(host.packageManager.getActivityInfo(android.content.ComponentName(host, "com.okjudge.judge.MainActivity"), 0).taskAffinity, info.taskAffinity)
+    fun theAuthActivityHasItsOwnTaskThatLeavesRecentsWhenDone() {
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        val tag = Regex("<activity[^>]*.AppleAuthActivity\"[^>]*>").find(manifest)!!.value
+        assertTrue(tag.contains("android:launchMode=\"singleTask\""))
+        assertTrue(tag.contains("android:taskAffinity=\"\""))
+        assertTrue(tag.contains("android:autoRemoveFromRecents=\"true\""))
+        assertFalse(tag.contains("excludeFromRecents"))
     }
 
     @Test
@@ -74,7 +75,6 @@ class AppleReturnsTest {
     fun theReturnLinkGivesTheCode() = runBlocking {
         val result = waiting()
         returns.link(Uri.parse("$link?code=abc"))
-        returns.back()
         assertEquals(AppleWebResult.Code("abc"), withTimeout(5_000) { result.await() })
     }
 
@@ -104,6 +104,10 @@ class AppleReturnsTest {
 
     private val container get() = ApplicationProvider.getApplicationContext<JudgeApp>().container
 
+    private fun pendingStore() = ApplePendingStore.Prefs(
+        ApplicationProvider.getApplicationContext<JudgeApp>().getSharedPreferences(ApplePendingStore.FILE, android.content.Context.MODE_PRIVATE),
+    )
+
     private fun begin() = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) {
         CustomTabApple(container.appleReturns).run(host, "https://okjudge.com/api/v1/auth/apple/android/start?challenge=x")
     }
@@ -112,12 +116,12 @@ class AppleReturnsTest {
     fun theActivityOpensTheTabAndStaysUntilTheLink() = runBlocking {
         val result = begin()
         shadowOf(host).nextStartedActivity // the caller's own launch of the activity
-        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create()
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create().start().resume()
         val tab = shadowOf(ctl.get()).nextStartedActivity
         assertEquals("https://okjudge.com/api/v1/auth/apple/android/start?challenge=x", tab.data.toString())
         assertFalse(ctl.get().isFinishing)
 
-        ctl.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("$link?code=xyz")))
+        ctl.pause().newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("$link?code=xyz"))).resume()
         assertEquals(AppleWebResult.Code("xyz"), withTimeout(5_000) { result.await() })
         assertTrue(ctl.get().isFinishing)
         // It only finishes: the app's own screen and its sign-in are not restarted.
@@ -125,9 +129,10 @@ class AppleReturnsTest {
     }
 
     @Test
-    fun comingBackWithoutALinkIsBack_evenIfTheCallerNeverStopped() = runBlocking {
+    fun comingBackWithoutALinkIsCancelled() = runBlocking {
         val result = begin()
         val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create().start().resume()
+        assertFalse(ctl.get().isFinishing)
         ctl.pause()
         ctl.resume()
         assertEquals(AppleWebResult.Cancelled, withTimeout(5_000) { result.await() })
@@ -135,15 +140,53 @@ class AppleReturnsTest {
     }
 
     @Test
-    fun aLinkWithNobodyWaitingIsHandedToTheResume_notDropped() {
-        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java, Intent(Intent.ACTION_VIEW, Uri.parse("$link?code=late"))).create()
+    fun aConfigChangeKeepsTheStartedState() {
+        begin()
+        shadowOf(host).nextStartedActivity // the caller's own launch of the activity
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create().start().resume()
+        assertNotNull(shadowOf(ctl.get()).nextStartedActivity)
+        val saved = android.os.Bundle()
+        ctl.pause().saveInstanceState(saved).stop().destroy()
+        val again = Robolectric.buildActivity(AppleAuthActivity::class.java).create(saved).start().resume()
+        // The tab is still out: the new instance must not open a second one.
+        assertNull(shadowOf(again.get()).nextStartedActivity)
+    }
+
+    @Test
+    fun aRestoredInstanceStillTakesTheLinkAfterTheProcessWasRebuilt() {
+        val state = android.os.Bundle().apply { putBoolean("started", true) }
+        // No sign-in is waiting in this process; the verifier is on disk.
+        val pending = pendingStore()
+        pending.save("verifier", System.currentTimeMillis())
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create(state).start()
+        assertFalse(ctl.get().isFinishing)
+        ctl.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("$link?code=late")))
+        ctl.resume()
         assertTrue(ctl.get().isFinishing)
-        assertNotNull(container)
+        assertNull(pending.take(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun aRestoredInstanceWithNoLinkGivesUpAndForgetsTheVerifier() {
+        val state = android.os.Bundle().apply { putBoolean("started", true) }
+        val pending = pendingStore()
+        pending.save("verifier", System.currentTimeMillis())
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create(state).start().resume()
+        assertTrue(ctl.get().isFinishing)
+        assertNull(pending.take(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun aCraftedLinkWithNothingPendingDoesNothing() {
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java, Intent(Intent.ACTION_VIEW, Uri.parse("$link?code=evil"))).create().start().resume()
+        assertTrue(ctl.get().isFinishing)
+        assertTrue(container.account.state.value !is com.okjudge.judge.core.auth.Account.State.SignedIn)
+        assertFalse(container.account.appleResumed.value)
     }
 
     @Test
     fun anActivityWithNoSignInWaitingJustFinishes() {
-        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create()
+        val ctl = Robolectric.buildActivity(AppleAuthActivity::class.java).create().start().resume()
         assertTrue(ctl.get().isFinishing)
         assertNull(shadowOf(ctl.get()).nextStartedActivity)
     }

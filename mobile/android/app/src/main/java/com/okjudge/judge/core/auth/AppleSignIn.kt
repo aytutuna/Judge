@@ -64,7 +64,7 @@ class AppleReturns {
 
     /** The Apple return link arrived. False when no sign-in is waiting or it is some other link. */
     fun link(uri: Uri?): Boolean {
-        if (!waiting || uri == null || uri.scheme != "https" || uri.path != RETURN_PATH) return false
+        if (!waiting || uri == null || !isReturn(uri)) return false
         events.trySend(Event.Link(uri))
         return true
     }
@@ -95,17 +95,8 @@ class AppleReturns {
             when (val e = events.receive()) {
                 is Event.Link -> return resultOf(e.uri)
                 Event.Unavailable -> return AppleWebResult.Unavailable
-                // The link arrives before the activity does; if it has not by now, the tab was closed.
-                Event.Back -> return withTimeoutOrNull(BACK_GRACE_MS) { nextLink() } ?: AppleWebResult.Cancelled
+                Event.Back -> return AppleWebResult.Cancelled
             }
-        }
-    }
-
-    private suspend fun nextLink(): AppleWebResult {
-        while (true) {
-            val e = events.receive()
-            if (e is Event.Link) return resultOf(e.uri)
-            if (e is Event.Unavailable) return AppleWebResult.Unavailable
         }
     }
 
@@ -121,7 +112,8 @@ class AppleReturns {
 
     companion object {
         const val RETURN_PATH = "/api/v1/auth/apple/android/return"
-        private const val BACK_GRACE_MS = 1_000L
+
+        fun isReturn(uri: Uri?): Boolean = uri != null && uri.scheme == "https" && uri.path == RETURN_PATH
 
         /** A sign-in nobody finished: the server's hand-off is dead by then anyway. */
         const val WAIT_LIMIT_MS = 17 * 60 * 1000L
