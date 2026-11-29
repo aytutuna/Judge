@@ -124,7 +124,12 @@ export async function listOpenReports(limit = 50): Promise<ReportRow[]> {
   return rs.rows.map(mapReport);
 }
 
-/** Stores the report unless this account already reported the target. */
+export const REPORTS_PER_DAY = 20;
+
+/** Stores the report unless this account already reported the target or has
+ * made REPORTS_PER_DAY in the last 24 hours (counted in the same statement, so
+ * two requests cannot both pass). Null when nothing was stored; the caller
+ * tells the two apart with findReport. */
 export async function addReport(
   reporterId: string,
   target: ReportTarget,
@@ -137,7 +142,8 @@ export async function addReport(
   const rs = await entitlementWriteBatch([
     {
       sql: `INSERT OR IGNORE INTO reports (id, reporter_id, kind, verdict_id, case_id, party, target_key, reason, note, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE (SELECT COUNT(*) FROM reports WHERE reporter_id = ? AND created_at > ?) < ?`,
       args: [
         id,
         reporterId,
@@ -149,6 +155,9 @@ export async function addReport(
         reason,
         note,
         now.toISOString(),
+        reporterId,
+        new Date(now.getTime() - 24 * 60 * 60_000).toISOString(),
+        REPORTS_PER_DAY,
       ],
     },
   ]);
@@ -173,19 +182,9 @@ export async function resolveReports(target: ReportTarget, resolution: "removed"
   return rs[0].rowsAffected;
 }
 
-/** Reports made in the last 24 hours, for the daily cap. */
-export async function countRecentReports(reporterId: string, now: Date = new Date()): Promise<number> {
-  await ensureReportTables();
-  const db = await getDb();
-  const rs = await db.execute({
-    sql: "SELECT COUNT(*) AS n FROM reports WHERE reporter_id = ? AND created_at > ?",
-    args: [reporterId, new Date(now.getTime() - 24 * 60 * 60_000).toISOString()],
-  });
-  return Number(rs.rows[0]?.n ?? 0);
-}
-
-/** Account deletion: the reports the account made. Reports about its content stay with support. */
-export const deleteReportsStatement = (userId: string) => ({
-  sql: "DELETE FROM reports WHERE reporter_id = ?",
-  args: [userId],
-});
+/** Account deletion: reports that support has dealt with go; open ones lose
+ * their link to the account (so they can still be acted on) and stay. */
+export const deleteReportsStatements = (userId: string) => [
+  { sql: "DELETE FROM reports WHERE reporter_id = ? AND status = 'resolved'", args: [userId] },
+  { sql: "UPDATE reports SET reporter_id = 'deleted:' || id WHERE reporter_id = ?", args: [userId] },
+];

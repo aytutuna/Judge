@@ -16,7 +16,7 @@ import { deleteBlocksStatement, ensureBlockTables } from "@/lib/blocks/db";
 import { getCase, type CaseRow } from "@/lib/cases/db";
 import { entitlementWriteBatch, refundStatements } from "@/lib/entitlements";
 import { ensureFeedbackTables, ratingWithdrawStatement } from "@/lib/feedback/db";
-import { deleteReportsStatement, ensureReportTables } from "@/lib/reports/db";
+import { deleteReportsStatements, ensureReportTables } from "@/lib/reports/db";
 import type { RemovalReason } from "@/lib/originals-types";
 import type { SignInRevocation } from "@/lib/signin-tokens";
 import { getDb, getVerdict } from "@/lib/db";
@@ -284,7 +284,7 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
     ratingWithdrawStatement(userId, nowIso),
     ...unlinkFeedbackStatements(userId),
     deleteBlocksStatement(userId),
-    deleteReportsStatement(userId),
+    ...deleteReportsStatements(userId),
   ]);
   if (opts.log !== false) {
     await appendRemovalLog({

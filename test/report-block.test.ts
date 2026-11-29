@@ -325,6 +325,14 @@ describe("report: who may report what", () => {
 });
 
 describe("report: repeats, the daily cap and the email", () => {
+  it("counts the cap inside the insert, so parallel reports cannot pass it", async () => {
+    const u = uid("racer");
+    const ids = await Promise.all(Array.from({ length: 25 }, () => oneSided(uid("w"))));
+    const made = await Promise.all(ids.map((id) => reportDb.addReport(u, { kind: "verdict", verdictId: id }, "spam", null)));
+    expect(made.filter(Boolean)).toHaveLength(20);
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [u])).toHaveLength(20);
+  });
+
   it("treats a repeat of the same target by the same account as a quiet no-op", async () => {
     const v = await oneSided(uid("w"));
     const u = uid();
@@ -638,12 +646,15 @@ describe("block: closing a seat and refusing invites", () => {
 });
 
 describe("account deletion", () => {
-  it("removes the account's blocks and its reports as reporter, and keeps reports about it", async () => {
+  it("removes the account's blocks and resolved reports, unlinks its open ones, and keeps reports about it", async () => {
     const gone = uid("gone");
     const other = uid("other");
     const v1 = await oneSided(uid("w"));
     const v2 = await oneSided(gone);
+    const v3 = await oneSided(uid("w"));
     await report(gone, verdictTarget(v1));
+    await report(gone, verdictTarget(v3));
+    await reportDb.resolveReports({ kind: "verdict", verdictId: v3 }, "dismissed");
     await report(other, verdictTarget(v2));
     await blockDb.addBlock(gone, other, "verdict:v1");
     await blockDb.addBlock(other, gone, "verdict:v2");
@@ -654,8 +665,13 @@ describe("account deletion", () => {
 
     expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [gone])).toHaveLength(0);
     expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [other])).toHaveLength(1);
+    // The open report stays, unlinked from the account.
+    expect(await rows("SELECT reporter_id, status FROM reports WHERE target_key = ?", [`verdict:${v1}`])).toEqual([
+      { reporter_id: expect.stringMatching(/^deleted:/), status: "open" },
+    ]);
     expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?", [gone, gone])).toHaveLength(0);
     expect(await blockDb.isBlocked(other, third)).toBe(true);
     expect(await reportDb.findReport(gone, { kind: "verdict", verdictId: v1 })).toBeNull();
+    expect(await rows("SELECT 1 FROM reports WHERE target_key = ?", [`verdict:${v3}`])).toHaveLength(0);
   });
 });

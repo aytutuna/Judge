@@ -26,7 +26,6 @@ import { getPublicVerdict } from "@/lib/originals/display";
 import { checkUserLimits } from "@/lib/ratelimit";
 import {
   addReport,
-  countRecentReports,
   findReport,
   markEmailed,
   REPORT_REASONS,
@@ -37,7 +36,6 @@ import {
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const CASE_ID = /^[A-Za-z0-9_-]{12}$/;
-export const REPORTS_PER_DAY = 20;
 export const NOTE_MAX = 1000;
 
 const ReportRequest = z.strictObject({
@@ -151,12 +149,11 @@ export async function reportPostHandler(req: Request): Promise<NextResponse> {
       if (!existing.emailed) await mail(existing, found.label, found.text);
       return NextResponse.json({ reported: true }, { headers: NO_STORE });
     }
-    if ((await countRecentReports(userId)) >= REPORTS_PER_DAY) {
-      return fail("rate_limited", "Too many reports today.", 3600);
-    }
     const note = parsed.data.note?.trim() || null;
     const report = await addReport(userId, found.target, parsed.data.reason, note);
     if (report) await mail(report, found.label, found.text);
+    // Nothing stored and no earlier report: the day's cap was reached.
+    else if (!(await findReport(userId, found.target))) return fail("rate_limited", "Too many reports today.", 3600);
     return NextResponse.json({ reported: true }, { headers: NO_STORE });
   } catch (e) {
     console.error("[reports] post failed:", e instanceof Error ? e.message : String(e));
