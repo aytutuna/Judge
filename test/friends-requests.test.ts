@@ -876,3 +876,17 @@ describe("case-side blocks in Friends", () => {
     expect(await rows("SELECT hidden FROM friend_requests WHERE id IN (?, ?)", [toBlocker.id, fromBlocker.id])).toEqual([{ hidden: 1 }, { hidden: 1 }]);
   });
 });
+
+describe("cap guard with held senders", () => {
+  it("still takes a request when more than 100 senders are held by their age", async () => {
+    const [target, sender] = [await member("tgt"), await member("snd")];
+    for (let i = 0; i < 101; i++) {
+      const h = await member("hld");
+      await sendTo(h, target);
+      await setUser(h.id, hold.blocked);
+    }
+    const sent = await sendTo(sender, target);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [sent.id])).toEqual([{ hidden: 0 }]);
+    expect((await lists(target.id)).incoming).toMatchObject([{ id: sent.id }]);
+  });
+});

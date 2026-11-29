@@ -184,8 +184,6 @@ export async function sendRequest(
     inbox.rows.length >= MAX_INCOMING ||
     (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
 
-  const notHeld = inbox.held.length ? ` AND r.from_id NOT IN (${inbox.held.map(() => "?").join(", ")})` : "";
-
   const expires = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
   // Writes the row unless a guard refuses it; gives the stored id or null.
   const insert = async (hide: boolean): Promise<string | null> => {
@@ -193,9 +191,9 @@ export async function sendRequest(
     const visible = hide
       ? { sql: "", args: [] as (string | number)[] }
       : {
-          sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests r WHERE r.to_id = ? AND ${INBOX} AND ${UNBLOCKED}${notHeld}) < ?
+          sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests r WHERE r.to_id = ? AND ${INBOX} AND ${UNBLOCKED}) - ? < ?
                  AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
-          args: [toId, fromId, fromId, toId, toId, nowIso, ...inbox.held, MAX_INCOMING, toId, fromId, nowIso],
+          args: [toId, fromId, fromId, toId, toId, nowIso, inbox.held.length, MAX_INCOMING, toId, fromId, nowIso],
         };
     const viaCode = codeId && !hide
       ? {
