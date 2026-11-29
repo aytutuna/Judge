@@ -82,7 +82,8 @@ export type SecretPurpose =
   | "case-names"
   | "respondent-claim"
   | "welcome-claim"
-  | "parent-email";
+  | "parent-email"
+  | "apple-handoff";
 
 /** A 32-byte key for one purpose, derived from the auth secret, or null when
  * accounts are not configured. Rotating BETTER_AUTH_SECRET rotates every key. */
@@ -167,7 +168,7 @@ function originOf(raw: string | undefined): string | null {
 }
 
 /** The public origin: BETTER_AUTH_URL, else NEXT_PUBLIC_SITE_URL. */
-function configuredOrigin(env: Env): string | null {
+export function configuredOrigin(env: Env): string | null {
   return originOf(env.BETTER_AUTH_URL) ?? originOf(env.NEXT_PUBLIC_SITE_URL);
 }
 
@@ -894,6 +895,16 @@ export async function sessionCookieHeader(token: string): Promise<string> {
   const { name, attributes } = ctx.authCookies.sessionToken;
   const value = encodeURIComponent(`${token}.${await makeSignature(token, ctx.secret)}`);
   return serializeCookie(name, value, { ...attributes, maxAge: ctx.sessionConfig.expiresIn });
+}
+
+/** Opens a session for an existing account, with no cookie (the Android Apple
+ * hand-off); the caller has already proved who it is. Null when the account is gone. */
+export async function createSessionFor(userId: string): Promise<{ token: string; user: Viewer } | null> {
+  const ctx = await (await getAuth()).$context;
+  const user = await ctx.internalAdapter.findUserById(userId);
+  if (!user) return null;
+  const session = await ctx.internalAdapter.createSession(user.id);
+  return { token: session.token, user: toViewer(user) };
 }
 
 /** Set-Cookie values that clear every Better Auth session cookie. */

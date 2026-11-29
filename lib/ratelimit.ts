@@ -318,7 +318,9 @@ export type IpBucket =
   | "events"
   | "parent_request"
   | "parent_link"
-  | "parent_decide";
+  | "parent_decide"
+  | "apple_web_start"
+  | "apple_web_exchange";
 
 export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   respond_submit: [
@@ -369,6 +371,16 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   parent_decide: [
     { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:pd10m" },
     { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:pdday" },
+  ],
+  /** The Android app opening Apple's web sign-in. */
+  apple_web_start: [
+    { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:aws10m" },
+    { limit: 60, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:awsday" },
+  ],
+  /** The Android app trading its hand-off code for a session. */
+  apple_web_exchange: [
+    { limit: 20, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:awx10m" },
+    { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:awxday" },
   ],
 };
 
