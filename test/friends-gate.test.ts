@@ -138,6 +138,7 @@ describe("DELETE on other Friends paths", () => {
 describe("every Friends route", () => {
   const routes = import.meta.glob<Record<string, unknown>>("../app/api/v1/friends/**/route.ts", { eager: true });
   const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+  const OPEN_DELETES = ["/api/v1/friends/profile", "/api/v1/friends/code"];
   const calls = Object.entries(routes).flatMap(([file, mod]) => {
     const url = "/api/v1/friends" + file.replace(/^.*\/api\/v1\/friends/, "").replace(/\/route\.ts$/, "").replace(/\[[^\]]+\]/g, "x");
     return METHODS.filter((method) => typeof mod[method] === "function").map((method) => ({ url, method, handler: mod[method] as (req: Request, ctx: unknown) => Promise<Response> }));
@@ -150,7 +151,7 @@ describe("every Friends route", () => {
   for (const { url, method, handler } of calls) {
     const send = (user?: string) =>
       handler(request(method, url, { user, body: method === "GET" ? undefined : {} }), { params: Promise.resolve({}) });
-    if (method === "DELETE") {
+    if (method === "DELETE" && OPEN_DELETES.includes(url)) {
       it(`DELETE ${url} needs a sign-in but stays open to undated and held accounts`, async () => {
         expect((await send()).status).toBe(401);
         for (const row of [

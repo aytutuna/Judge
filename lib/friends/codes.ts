@@ -75,16 +75,20 @@ export async function revokeCode(userId: string, now: Date = new Date()): Promis
   ]);
 }
 
-/** The profile behind a live code (not revoked, not expired, uses left), or null for any other reason. */
-export async function ownerOfCode(raw: string, now: Date = new Date()): Promise<Profile | null> {
+/** A live code (not revoked, not expired, uses left) and the profile behind it, or null for any other reason. */
+export async function liveCodeOf(raw: string, now: Date = new Date()): Promise<{ id: string; owner: Profile } | null> {
   await ensureFriendTables();
   const hash = codeHash(normalizeCode(raw));
   if (!hash) return null;
   const rs = await (await getDb()).execute({
-    sql: `SELECT p.* FROM friend_codes c JOIN friend_profiles p ON p.user_id = c.owner_id
+    sql: `SELECT p.*, c.id AS code_id FROM friend_codes c JOIN friend_profiles p ON p.user_id = c.owner_id
           WHERE c.hash = ? AND c.revoked_at IS NULL AND c.expires_at > ? AND c.uses < c.max_uses`,
     args: [hash, now.toISOString()],
   });
-  return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
+  return rs.rows[0] ? { id: String(rs.rows[0].code_id), owner: mapProfile(rs.rows[0]) } : null;
+}
+
+export async function ownerOfCode(raw: string, now: Date = new Date()): Promise<Profile | null> {
+  return (await liveCodeOf(raw, now))?.owner ?? null;
 }
 

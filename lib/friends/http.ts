@@ -22,15 +22,13 @@ import { publicOrigin } from "@/lib/cases/invite";
 import { createCode, liveCode, ownerOfCode, revokeCode, showCode } from "./codes";
 import { canChangeAt, canJoinAt, getProfile, keyUnavailable, leaveFriends, profileByUsername, saveUsername, type Profile } from "./db";
 import { fail, friendRoute, json, readJson } from "./gate";
+import { listFriends, listIncoming, relationOf } from "./requests";
 import { checkUsername, foldUsername, hasValidShape } from "./username";
 
 const NAME_PARAM_MAX = 64;
 
 const ProfileRequest = z.strictObject({ username: z.string().max(NAME_PARAM_MAX) });
 const LookupRequest = z.strictObject({ code: z.string().max(32) });
-
-// TODO: relation is "none" until requests and friendships exist (friend, sent, received).
-const RELATION = "none";
 
 function view(profile: Profile) {
   return { username: profile.username, canChangeAt: canChangeAt(profile, new Date()) };
@@ -41,7 +39,8 @@ export function friendsGetHandler(req: Request): Promise<NextResponse> {
   return friendRoute("home", { write: false, user: "friend_read" }, async ({ userId }) => {
     const profile = await getProfile(userId);
     const canJoin = profile ? null : await canJoinAt(userId, new Date());
-    return json({ profile: profile ? view(profile) : null, ...(profile ? {} : { canJoinAt: canJoin }), friends: [], counts: { incoming: 0, casesWaiting: 0 } });
+    const [friends, incoming] = profile ? await Promise.all([listFriends(userId), listIncoming(userId)]) : [[], []];
+    return json({ profile: profile ? view(profile) : null, ...(profile ? {} : { canJoinAt: canJoin }), friends, counts: { incoming: incoming.length, casesWaiting: 0 } });
   }, req);
 }
 
@@ -89,7 +88,7 @@ export function searchGetHandler(req: Request): Promise<NextResponse> {
     // A well-formed miss and a malformed name answer alike, so the shape says nothing about accounts.
     const found = name !== null && hasValidShape(name) ? await profileByUsername(name) : null;
     if (!found || found.userId === userId) return json({ results: [] });
-    return json({ results: [{ username: found.username, relation: RELATION }] });
+    return json({ results: [{ username: found.username, relation: await relationOf(userId, found.userId) }] });
   }, req);
 }
 
@@ -133,6 +132,6 @@ export function codeLookupHandler(req: Request): Promise<NextResponse> {
     const owner = await ownerOfCode(parsed.data.code);
     if (!owner) return fail("not_found");
     if (owner.userId === userId) return fail("own_code");
-    return json({ username: owner.username, relation: RELATION });
+    return json({ username: owner.username, relation: await relationOf(userId, owner.userId) });
   }, req);
 }

@@ -52,6 +52,28 @@ const SCHEMA = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (code_id, user_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS friend_requests (
+    id         TEXT PRIMARY KEY,
+    from_id    TEXT NOT NULL,
+    to_id      TEXT NOT NULL,
+    via        TEXT NOT NULL CHECK (via IN ('search','code')),
+    status     TEXT NOT NULL CHECK (status IN ('pending','accepted','declined','cancelled')),
+    hidden     INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    decided_at TEXT
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS friend_requests_live ON friend_requests (from_id, to_id) WHERE status IN ('pending','declined')",
+  "CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests (to_id, status)",
+  "CREATE INDEX IF NOT EXISTS friend_requests_from ON friend_requests (from_id, status)",
+  `CREATE TABLE IF NOT EXISTS friendships (
+    id         TEXT PRIMARY KEY,
+    user_lo    TEXT NOT NULL,
+    user_hi    TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_lo, user_hi)
+  )`,
+  "CREATE INDEX IF NOT EXISTS friendships_hi ON friendships (user_hi)",
 ];
 
 const globalForFriends = globalThis as unknown as { __judgeFriendsReady?: { client: Client; ready: Promise<void> } };
@@ -217,7 +239,8 @@ export async function saveUsername(userId: string, name: string, key: string, no
 /**
  * What leaving Friends and every account deletion remove: the profile (its
  * key held for HOLD_DAYS with no account behind it), the friend code and its
- * uses, and the account's own uses of other people's codes.
+ * uses, the account's own uses of other people's codes, and its requests and
+ * friendships.
  */
 function leaveStatements(userId: string, nowIso: string): InStatement[] {
   const until = new Date(new Date(nowIso).getTime() + HOLD_DAYS * DAY_MS).toISOString();
@@ -232,6 +255,8 @@ function leaveStatements(userId: string, nowIso: string): InStatement[] {
     { sql: "DELETE FROM friend_profiles WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_code_uses WHERE user_id = ? OR code_id IN (SELECT id FROM friend_codes WHERE owner_id = ?)", args: [userId, userId] },
     { sql: "DELETE FROM friend_codes WHERE owner_id = ?", args: [userId] },
+    { sql: "DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?", args: [userId, userId] },
+    { sql: "DELETE FROM friendships WHERE user_lo = ? OR user_hi = ?", args: [userId, userId] },
   ];
 }
 

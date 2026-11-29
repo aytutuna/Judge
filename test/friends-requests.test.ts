@@ -1,0 +1,608 @@
+import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), isSameOrigin: vi.fn(), track: vi.fn() }));
+
+vi.mock("@/lib/auth", () => ({
+  getViewer: m.getViewer,
+  isSameOrigin: m.isSameOrigin,
+  authConfigured: () => true,
+  resolveViewer: async (req: Request) => ({ viewer: (await m.getViewer(req)) ?? null, deadBearer: false }),
+  hasDeadBearer: async () => false,
+  derivedSecret: (purpose: string) => createHmac("sha256", "test-secret").update(purpose).digest(),
+  getAuth: vi.fn(),
+}));
+vi.mock("@/lib/analytics/track", () => ({ track: m.track }));
+
+const dir = mkdtempSync(path.join(tmpdir(), "judge-friends-requests-"));
+process.env.DATABASE_URL = `file:${path.join(dir, "test.db").replace(/\\/g, "/")}`;
+
+const { getDb } = await import("../lib/db");
+await (await getDb()).execute(
+  'CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)',
+);
+const http = await import("../lib/friends/http");
+const rq = await import("../lib/friends/requests-http");
+const { createCode } = await import("../lib/friends/codes");
+const { ensureBlockTables } = await import("../lib/blocks/db");
+const { removeUserData } = await import("../lib/originals/removal");
+
+afterAll(() => {
+  const g = globalThis as unknown as { __verdictLibsql?: { close(): void } };
+  g.__verdictLibsql?.close();
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Left for the OS temp cleaner.
+  }
+});
+
+let n = 0;
+let ipn = 0;
+const freshIp = () => `10.6.${Math.floor(++ipn / 250)}.${ipn % 250}`;
+const NOW = new Date().toISOString();
+const DAY = 24 * 60 * 60_000;
+const DIGITS = "2346789";
+
+const yearsAgo = (years: number) => {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - years);
+  d.setUTCDate(d.getUTCDate() - 3);
+  return d.toISOString().slice(0, 10);
+};
+
+/** A fresh name: digits the lookalike key keeps, each after a q, so no two names collapse into one key. */
+function uname(prefix: string): string {
+  let k = ++n;
+  let tail = "";
+  do {
+    tail = `q${DIGITS[k % DIGITS.length]}${tail}`;
+    k = Math.floor(k / DIGITS.length);
+  } while (k > 0);
+  return `${prefix}${tail}`;
+}
+
+async function account(fields: Record<string, string> = {}): Promise<string> {
+  const id = `acct-${++n}`;
+  const all = { id, age_confirmed_at: NOW, age_dob_at: NOW, ...fields };
+  await (await getDb()).execute({
+    sql: `INSERT INTO "user" (${Object.keys(all).join(", ")}) VALUES (${Object.keys(all).map(() => "?").join(", ")})`,
+    args: Object.values(all),
+  });
+  return id;
+}
+
+function request(method: string, url: string, user: string, body?: unknown, ip = freshIp()): Request {
+  return new Request(`http://localhost:3700${url}`, {
+    method,
+    headers: { "content-type": "application/json", "x-forwarded-for": ip, "x-test-user": user },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+type Member = { id: string; name: string };
+
+async function member(prefix = "mem", fields?: Record<string, string>): Promise<Member> {
+  const id = await account(fields);
+  const name = uname(prefix);
+  const res = await http.profilePutHandler(request("PUT", "/api/v1/friends/profile", id, { username: name }));
+  expect(res.status, name).toBe(200);
+  return { id, name };
+}
+
+const db = async () => getDb();
+async function addBlock(blocker: string, blocked: string, source: string) {
+  await ensureBlockTables();
+  await (await getDb()).execute({
+    sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?, ?)",
+    args: [`blk-${++n}`, blocker, blocked, source, NOW],
+  });
+}
+const rows = async (sql: string, args: (string | number)[] = []) => (await (await db()).execute({ sql, args })).rows.map((r) => ({ ...r }));
+const run = async (sql: string, args: (string | number)[] = []) => void (await (await db()).execute({ sql, args }));
+const errorCode = async (res: Response) => ((await res.json()) as { code: string }).code;
+
+const send = (from: string, body: unknown) => rq.requestPostHandler(request("POST", "/api/v1/friends/requests", from, body));
+const sendTo = async (from: Member, to: Member) => (await send(from.id, { username: to.name })).json() as Promise<{ state: string; id: string }>;
+const accept = (user: string, id: string) => rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, user), id);
+const decline = (user: string, id: string) => rq.requestDeclineHandler(request("POST", `/api/v1/friends/requests/${id}/decline`, user), id);
+const cancel = (user: string, id: string) => rq.requestDeleteHandler(request("DELETE", `/api/v1/friends/requests/${id}`, user), id);
+const unfriend = (user: string, id: string) => rq.friendDeleteHandler(request("DELETE", `/api/v1/friends/${id}`, user), id);
+type Lists = { incoming: { id: string; username: string; via: string }[]; outgoing: { id: string; username: string }[] };
+const lists = async (user: string) => (await (await rq.requestsGetHandler(request("GET", "/api/v1/friends/requests", user))).json()) as Lists;
+type Home = { friends: { id: string; username: string; since: string }[]; counts: { incoming: number } };
+const home = async (user: string) => (await (await http.friendsGetHandler(request("GET", "/api/v1/friends", user))).json()) as Home;
+const search = async (user: string, q: string) =>
+  ((await (await http.searchGetHandler(request("GET", `/api/v1/friends/search?q=${q}`, user))).json()) as { results: { relation: string }[] }).results[0]?.relation;
+const makeCode = async (owner: string) => (await createCode(owner))!.code;
+
+const hold = {
+  blocked: { age_blocked_at: NOW, age_block_final: "1" },
+  region: { age_dob: yearsAgo(16), age_country: "BR" },
+  parent: { age_dob: yearsAgo(13), age_quebec: "1" },
+} as const;
+
+async function setUser(id: string, fields: Record<string, string>) {
+  for (const [k, v] of Object.entries(fields)) await run(`UPDATE "user" SET ${k} = ? WHERE id = ?`, [v, id]);
+}
+
+beforeEach(() => {
+  m.track.mockClear();
+  m.getViewer.mockImplementation(async (r: Request) => {
+    const id = r.headers.get("x-test-user");
+    if (!id) return null;
+    return { user: { id, email: `${id}@judge.local`, name: "T", image: null }, sessionId: `s-${id}`, via: "bearer" };
+  });
+  m.isSameOrigin.mockReturnValue(true);
+});
+
+describe("sending and answering", () => {
+  it("sends by username, lists it on both sides and shows the relation", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const sent = await sendTo(a, b);
+    expect(sent.state).toBe("sent");
+    expect((await lists(a.id)).outgoing).toMatchObject([{ id: sent.id, username: b.name }]);
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: sent.id, username: a.name, via: "search" }]);
+    expect((await home(b.id)).counts.incoming).toBe(1);
+    expect(await search(a.id, b.name)).toBe("sent");
+    expect(await search(b.id, a.name)).toBe("received");
+  });
+
+  it("accepts into a friendship both sides see, and drops the request", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    const res = await accept(b.id, id);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { friend: { id: string; username: string } };
+    expect(body.friend.username).toBe(a.name);
+    expect((await home(a.id)).friends).toMatchObject([{ id: body.friend.id, username: b.name }]);
+    expect((await home(b.id)).friends).toMatchObject([{ id: body.friend.id, username: a.name }]);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ? OR to_id = ?", [a.id, a.id])).toEqual([]);
+    expect(await search(a.id, b.name)).toBe("friend");
+    expect(await search(b.id, a.name)).toBe("friend");
+    expect(await sendTo(a, b)).toEqual({ state: "friends", id: body.friend.id });
+  });
+
+  it("only the receiver can accept or decline, and a request is answered once", async () => {
+    const [a, b, c] = [await member("snd"), await member("rcv"), await member("oth")];
+    const { id } = await sendTo(a, b);
+    for (const who of [a.id, c.id]) {
+      expect((await accept(who, id)).status).toBe(404);
+      expect((await decline(who, id)).status).toBe(404);
+    }
+    expect((await accept(b.id, id)).status).toBe(200);
+    expect((await accept(b.id, id)).status).toBe(404);
+    expect((await decline(b.id, id)).status).toBe(404);
+  });
+
+  it("answers an unknown name, your own name and a malformed name alike with not_found", async () => {
+    const a = await member("snd");
+    const answers = [];
+    for (const username of ["nobody_here_x", a.name, "no such name", "ab"]) {
+      const res = await send(a.id, { username });
+      answers.push([res.status, await res.json()]);
+    }
+    expect(answers.every((x) => x[0] === 404)).toBe(true);
+    expect(new Set(answers.map((x) => JSON.stringify(x))).size).toBe(1);
+  });
+
+  it("needs a profile and a body of exactly one of username or code", async () => {
+    const lone = await account();
+    const res = await send(lone, { username: "someone" });
+    expect([res.status, await errorCode(res)]).toEqual([403, "username_required"]);
+    const a = await member("snd");
+    for (const body of [{}, { username: "x", code: "y" }, { username: 3 }, { username: "x", extra: 1 }]) {
+      expect(await errorCode(await send(a.id, body)), JSON.stringify(body)).toBe("invalid");
+    }
+  });
+
+  it("cancels a pending request and allows a new one", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const first = await sendTo(a, b);
+    const other = await member("oth");
+    expect((await cancel(other.id, first.id)).status).toBe(404);
+    expect(await (await cancel(a.id, first.id)).json()).toEqual({ cancelled: true });
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect((await lists(a.id)).outgoing).toEqual([]);
+    expect((await cancel(a.id, first.id)).status).toBe(404);
+    const second = await sendTo(a, b);
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("unfriends for either person and tells strangers not_found", async () => {
+    const [a, b, c] = [await member("snd"), await member("rcv"), await member("oth")];
+    const { friend } = (await (await accept(b.id, (await sendTo(a, b)).id)).json()) as { friend: { id: string } };
+    expect((await unfriend(c.id, friend.id)).status).toBe(404);
+    expect(await (await unfriend(b.id, friend.id)).json()).toEqual({ removed: true });
+    expect((await home(a.id)).friends).toEqual([]);
+    expect((await unfriend(a.id, friend.id)).status).toBe(404);
+    expect(await search(a.id, b.name)).toBe("none");
+  });
+
+  it("makes friends at once when both ask each other", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    await sendTo(a, b);
+    const back = await sendTo(b, a);
+    expect(back.state).toBe("friends");
+    expect((await home(a.id)).friends).toHaveLength(1);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id IN (?, ?)", [a.id, b.id])).toEqual([]);
+  });
+
+  it("settles two simultaneous mutual requests into one friendship", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const answers = await Promise.all([send(a.id, { username: b.name }), send(b.id, { username: a.name })]);
+    expect(answers.map((r) => r.status)).toEqual([200, 200]);
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?) AND user_hi IN (?, ?)", [a.id, b.id, a.id, b.id])).toHaveLength(1);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id IN (?, ?)", [a.id, b.id])).toEqual([]);
+  });
+
+  it("lets only one of a simultaneous accept and cancel win", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    const [acc, can] = await Promise.all([accept(b.id, id), cancel(a.id, id)]);
+    expect([acc.status, can.status].filter((s) => s === 200)).toHaveLength(1);
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(acc.status === 200 ? 1 : 0);
+  });
+
+  it("does not make a friendship when a block landed first", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    await addBlock(b.id, a.id, "verdict:x");
+    expect((await accept(b.id, id)).status).toBe(404);
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toEqual([]);
+  });
+});
+
+describe("silent decline", () => {
+  it("keeps a declined request as sent in every sender read, count and cap", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const first = await sendTo(a, b);
+    expect((await decline(b.id, first.id)).status).toBe(200);
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect((await home(b.id)).counts.incoming).toBe(0);
+    expect(await search(b.id, a.name)).toBe("none");
+    expect((await lists(a.id)).outgoing).toMatchObject([{ id: first.id, username: b.name }]);
+    expect(await search(a.id, b.name)).toBe("sent");
+    // A repeat answers 200 with the same row and makes nothing new.
+    expect(await sendTo(a, b)).toEqual({ state: "sent", id: first.id });
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ?", [a.id])).toHaveLength(1);
+    expect((await lists(b.id)).incoming).toEqual([]);
+    // Cancelling it answers like a success but keeps the row, so a decline cannot be told from a wait.
+    expect(await (await cancel(a.id, first.id)).json()).toEqual({ cancelled: true });
+    expect(await rows("SELECT status FROM friend_requests WHERE id = ?", [first.id])).toEqual([{ status: "declined" }]);
+    // It counts against the 20 pending.
+    await run("DELETE FROM friend_requests WHERE from_id = ? AND id <> ?", [a.id, first.id]);
+    for (let i = 0; i < 19; i++) await seedRequest(a.id, `ghost-${i}-${a.id}`);
+    const over = await send(a.id, { username: (await member("fresh")).name });
+    expect([over.status, await errorCode(over)]).toEqual([409, "friend_limit"]);
+  });
+
+  it("makes no event for a decline and a repeat", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    m.track.mockClear();
+    await decline(b.id, id);
+    await sendTo(a, b);
+    expect(m.track).not.toHaveBeenCalled();
+  });
+});
+
+async function seedRequest(from: string, to: string, extra: { status?: string; hidden?: number; expires?: string } = {}) {
+  await run(
+    "INSERT INTO friend_requests (id, from_id, to_id, via, status, hidden, created_at, expires_at) VALUES (?, ?, ?, 'search', ?, ?, ?, ?)",
+    [`seed-${++n}`, from, to, extra.status ?? "pending", extra.hidden ?? 0, NOW, extra.expires ?? new Date(Date.now() + 30 * DAY).toISOString()],
+  );
+}
+
+async function seedFriends(userId: string, count: number) {
+  for (let i = 0; i < count; i++) {
+    const other = `zz-${++n}`;
+    const [lo, hi] = userId < other ? [userId, other] : [other, userId];
+    await run("INSERT INTO friendships (id, user_lo, user_hi, created_at) VALUES (?, ?, ?, ?)", [`fs-${n}`, lo, hi, NOW]);
+  }
+}
+
+describe("caps", () => {
+  it("refuses a 21st pending request with friend_limit, expired and hidden rows counting only while live", async () => {
+    const a = await member("snd");
+    for (let i = 0; i < 19; i++) await seedRequest(a.id, `ghost-${i}-${a.id}`);
+    await seedRequest(a.id, `old-${a.id}`, { expires: new Date(Date.now() - 1000).toISOString() });
+    const target = await member("rcv");
+    expect((await send(a.id, { username: target.name })).status).toBe(200);
+    const res = await send(a.id, { username: (await member("rcv")).name });
+    expect([res.status, await errorCode(res)]).toEqual([409, "friend_limit"]);
+    await seedRequest(a.id, `hid-${a.id}`, { hidden: 1 });
+    expect(await errorCode(await send(a.id, { username: (await member("rcv")).name }))).toBe("friend_limit");
+  });
+
+  it("refuses a sender with 100 friends and an accept by a receiver with 100", async () => {
+    const full = await member("full");
+    await seedFriends(full.id, 100);
+    const other = await member("rcv");
+    const res = await send(full.id, { username: other.name });
+    expect([res.status, await errorCode(res)]).toEqual([409, "friend_limit"]);
+    const asker = await member("snd");
+    const { id } = await sendTo(asker, full);
+    const accepted = await accept(full.id, id);
+    expect([accepted.status, await errorCode(accepted)]).toEqual([409, "friend_limit"]);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE id = ?", [id])).toHaveLength(1);
+  });
+
+  it("drops an accept when the sender filled up in the meantime", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    await seedFriends(a.id, 100);
+    expect((await accept(b.id, id)).status).toBe(404);
+  });
+
+  it("allows 5 requests an hour per account", async () => {
+    const a = await member("snd");
+    for (let i = 0; i < 5; i++) expect((await send(a.id, { username: (await member("rcv")).name })).status).toBe(200);
+    const res = await send(a.id, { username: (await member("rcv")).name });
+    expect([res.status, await errorCode(res)]).toEqual([429, "rate_limited"]);
+  });
+
+  it("allows 15 requests an hour per address, whichever accounts send them", async () => {
+    const ip = freshIp();
+    const target = await member("rcv");
+    for (let i = 0; i < 15; i++) {
+      const s = await member("snd");
+      expect((await rq.requestPostHandler(request("POST", "/api/v1/friends/requests", s.id, { username: target.name }, ip))).status).toBe(200);
+    }
+    const s = await member("snd");
+    const res = await rq.requestPostHandler(request("POST", "/api/v1/friends/requests", s.id, { username: target.name }, ip));
+    expect([res.status, await errorCode(res)]).toEqual([429, "rate_limited"]);
+  });
+});
+
+describe("expiry", () => {
+  it("ignores an expired request everywhere and replaces it on the next send", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const old = await sendTo(a, b);
+    await run("UPDATE friend_requests SET expires_at = ? WHERE id = ?", [new Date(Date.now() - 1000).toISOString(), old.id]);
+    expect((await lists(a.id)).outgoing).toEqual([]);
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect((await home(b.id)).counts.incoming).toBe(0);
+    expect(await search(a.id, b.name)).toBe("none");
+    expect((await accept(b.id, old.id)).status).toBe(404);
+    const fresh = await sendTo(a, b);
+    expect(fresh.id).not.toBe(old.id);
+    expect(await rows("SELECT id FROM friend_requests WHERE from_id = ?", [a.id])).toEqual([{ id: fresh.id }]);
+    const days = (new Date((await rows("SELECT expires_at FROM friend_requests WHERE id = ?", [fresh.id]))[0].expires_at as string).getTime() - Date.now()) / DAY;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+  });
+
+  it("lets a sender ask again after a declined request expired", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    await decline(b.id, id);
+    await run("UPDATE friend_requests SET expires_at = ? WHERE id = ?", [new Date(Date.now() - 1000).toISOString(), id]);
+    const again = await sendTo(a, b);
+    expect(again.id).not.toBe(id);
+    expect((await lists(b.id)).incoming).toHaveLength(1);
+  });
+});
+
+describe("hidden targets", () => {
+  type Hide = (sender: Member, target: Member) => Promise<void>;
+  const hides: [string, Hide][] = [
+    ["blocked by the sender", async (s, t) => void (await addBlock(s.id, t.id, "verdict:h1"))],
+    ["blocking the sender", async (s, t) => void (await addBlock(t.id, s.id, "verdict:h2"))],
+    ["blocked by their age", async (_, t) => setUser(t.id, hold.blocked)],
+    ["refused for their region", async (_, t) => setUser(t.id, hold.region)],
+    ["waiting for a parent", async (_, t) => setUser(t.id, hold.parent)],
+    ["with a full inbox", async (_, t) => {
+      for (let i = 0; i < 100; i++) await seedRequest(`far-${i}-${t.id}`, t.id);
+    }],
+  ];
+
+  for (const [label, hide] of hides) {
+    it(`answers a request to someone ${label} like a normal one and keeps it from them`, async () => {
+      const [a, b] = [await member("snd"), await member("rcv")];
+      await hide(a, b);
+      m.track.mockClear();
+      const sent = await sendTo(a, b);
+      expect(sent.state).toBe("sent");
+      expect((await lists(a.id)).outgoing).toMatchObject([{ id: sent.id, username: b.name }]);
+      expect(await search(a.id, b.name)).toBe("sent");
+      expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [sent.id])).toEqual([{ hidden: 1 }]);
+      expect(await rows("SELECT 1 FROM friend_requests WHERE to_id = ? AND from_id = ? AND hidden = 0", [b.id, a.id])).toEqual([]);
+      expect(m.track).not.toHaveBeenCalled();
+      // A repeat is the same row; the row counts as a pending one for the sender.
+      expect(await sendTo(a, b)).toEqual({ state: "sent", id: sent.id });
+    });
+  }
+
+  it("lists nothing for the target and cannot be accepted", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    await run("UPDATE friend_requests SET hidden = 1 WHERE id = ?", [id]);
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect((await home(b.id)).counts.incoming).toBe(0);
+    expect((await accept(b.id, id)).status).toBe(404);
+    expect((await decline(b.id, id)).status).toBe(404);
+  });
+
+  it("does not show a request from an account that got held after it asked", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    await setUser(a.id, hold.blocked);
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect((await accept(b.id, id)).status).toBe(404);
+  });
+
+  it("does not make friends of two people when the earlier request is hidden", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    await seedRequest(b.id, a.id, { hidden: 1 });
+    const back = await sendTo(a, b);
+    expect(back.state).toBe("sent");
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toEqual([]);
+  });
+
+  it("makes no friendship by mutual request while one side is blocked", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    await sendTo(a, b);
+    await addBlock(a.id, b.id, "verdict:h3");
+    const back = await sendTo(b, a);
+    expect(back.state).toBe("sent");
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toEqual([]);
+  });
+});
+
+describe("friend codes", () => {
+  it("sends a request through a code, counts one use and labels it code", async () => {
+    const [owner, a] = [await member("own"), await member("snd")];
+    const code = await makeCode(owner.id);
+    const res = await send(a.id, { code });
+    expect(res.status).toBe(200);
+    const { id } = (await res.json()) as { id: string };
+    expect((await lists(owner.id)).incoming).toMatchObject([{ id, username: a.name, via: "code" }]);
+    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 1 }]);
+    // The same account redeeming again changes nothing.
+    expect((await send(a.id, { code })).status).toBe(200);
+    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 1 }]);
+    expect(await rows("SELECT 1 FROM friend_code_uses WHERE user_id = ?", [a.id])).toHaveLength(1);
+  });
+
+  it("answers dead codes with not_found and the owner's own code with own_code", async () => {
+    const [owner, a] = [await member("own"), await member("snd")];
+    const code = await makeCode(owner.id);
+    expect((await send(a.id, { code: "ZZZZ-ZZZZ" })).status).toBe(404);
+    const own = await send(owner.id, { code });
+    expect([own.status, await errorCode(own)]).toEqual([409, "own_code"]);
+    await run("UPDATE friend_codes SET uses = max_uses WHERE owner_id = ?", [owner.id]);
+    expect((await send(a.id, { code })).status).toBe(404);
+  });
+
+  it("stops at 10 uses", async () => {
+    const owner = await member("own");
+    const code = await makeCode(owner.id);
+    for (let i = 0; i < 10; i++) expect((await send((await member("snd")).id, { code })).status).toBe(200);
+    expect((await send((await member("snd")).id, { code })).status).toBe(404);
+  });
+
+  it("does not use up a code on a request to an owner who cannot be reached", async () => {
+    const [owner, a] = [await member("own"), await member("snd")];
+    const code = await makeCode(owner.id);
+    await setUser(owner.id, hold.blocked);
+    const res = await send(a.id, { code });
+    expect(res.status).toBe(200);
+    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 0 }]);
+    expect((await lists(a.id)).outgoing).toHaveLength(1);
+  });
+
+  it("counts a redeem against the redeem limits", async () => {
+    const a = await member("snd");
+    for (let i = 0; i < 10; i++) await send(a.id, { code: "ZZZZ-ZZZZ" });
+    const res = await send(a.id, { code: "ZZZZ-ZZZZ" });
+    expect([res.status, await errorCode(res)]).toEqual([429, "rate_limited"]);
+  });
+});
+
+describe("events", () => {
+  it("counts one received event per delivered request and one accepted event per accept", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const { id } = await sendTo(a, b);
+    expect(m.track.mock.calls.map((c) => c[0])).toEqual(["friend_request_received"]);
+    expect(m.track.mock.calls[0][1]).toEqual({ userId: null });
+    m.track.mockClear();
+    await accept(b.id, id);
+    expect(m.track.mock.calls.map((c) => c[0])).toEqual(["friend_request_accepted"]);
+  });
+
+  it("counts a mutual request as one accepted event", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    await sendTo(a, b);
+    m.track.mockClear();
+    await sendTo(b, a);
+    expect(m.track.mock.calls.map((c) => c[0])).toEqual(["friend_request_accepted"]);
+  });
+
+  it("makes no event for a teen account", async () => {
+    const a = await member("snd");
+    const teen = await member("teen", { age_dob: yearsAgo(15) });
+    m.track.mockClear();
+    await sendTo(a, teen);
+    expect(m.track).not.toHaveBeenCalled();
+  });
+
+  it("does not fail the request when the event cannot be recorded", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    m.track.mockRejectedValueOnce(new Error("down"));
+    expect((await send(a.id, { username: b.name })).status).toBe(200);
+  });
+});
+
+describe("leaving and deleting", () => {
+  it("removes friendships and requests when an account leaves Friends", async () => {
+    const [a, b, c] = [await member("snd"), await member("rcv"), await member("oth")];
+    await accept(b.id, (await sendTo(a, b)).id);
+    await sendTo(a, c);
+    await sendTo(c, b);
+    await http.profileDeleteHandler(request("DELETE", "/api/v1/friends/profile", a.id));
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo = ? OR user_hi = ?", [a.id, a.id])).toEqual([]);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ? OR to_id = ?", [a.id, a.id])).toEqual([]);
+    expect((await lists(b.id)).incoming).toHaveLength(1);
+  });
+
+  it("removes them on account deletion too", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    await accept(b.id, (await sendTo(a, b)).id);
+    await removeUserData(a.id);
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo = ? OR user_hi = ?", [a.id, a.id])).toEqual([]);
+    expect((await home(b.id)).friends).toEqual([]);
+  });
+});
+
+describe("the same answer for every target", () => {
+  type Hide = (sender: Member, target: Member) => Promise<void>;
+  const scenarios: [string, Hide][] = [
+    ["visible", async () => {}],
+    ["blocked by the sender", async (s, t) => void (await addBlock(s.id, t.id, "verdict:i1"))],
+    ["blocking the sender", async (s, t) => void (await addBlock(t.id, s.id, "verdict:i2"))],
+    ["blocked by age", async (_, t) => setUser(t.id, hold.blocked)],
+    ["region", async (_, t) => setUser(t.id, hold.region)],
+    ["parent", async (_, t) => setUser(t.id, hold.parent)],
+    ["full inbox", async (_, t) => {
+      for (let i = 0; i < 100; i++) await seedRequest(`far-${i}-${t.id}`, t.id);
+    }],
+  ];
+
+  /** Status, headers and the body's keys and value types, with the values themselves left out. */
+  async function shape(res: Response) {
+    const body: unknown = await res.json();
+    const mask = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(mask) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort().map(([k, x]) => [k, mask(x)])) : typeof v;
+    return { status: res.status, headers: [...res.headers.entries()].sort(), body: mask(body) };
+  }
+
+  type Op = (sender: Member, target: Member) => Promise<Response>;
+  const ops: [string, Op][] = [
+    ["search", (s, t) => http.searchGetHandler(request("GET", `/api/v1/friends/search?q=${t.name}`, s.id))],
+    ["code lookup", async (s, t) => http.codeLookupHandler(request("POST", "/api/v1/friends/code/lookup", s.id, { code: await makeCode(t.id) }))],
+    ["request by username", (s, t) => send(s.id, { username: t.name })],
+    ["request by code", async (s, t) => send(s.id, { code: await makeCode(t.id) })],
+    ["repeat request", async (s, t) => {
+      await send(s.id, { username: t.name });
+      return send(s.id, { username: t.name });
+    }],
+    ["availability", (s, t) => http.usernameGetHandler(request("GET", `/api/v1/friends/username?name=${t.name}`, s.id))],
+  ];
+
+  for (const [opName, op] of ops) {
+    it(`${opName}: a reachable and an unreachable target look the same`, async () => {
+      const shapes: [string, unknown][] = [];
+      for (const [label, hide] of scenarios) {
+        const [s, t] = [await member("snd"), await member("tgt")];
+        await hide(s, t);
+        shapes.push([label, await shape(await op(s, t))]);
+      }
+      const [, visible] = shapes[0];
+      for (const [label, got] of shapes) expect(got, label).toEqual(visible);
+    });
+  }
+});

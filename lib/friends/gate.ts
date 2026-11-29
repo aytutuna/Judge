@@ -31,6 +31,7 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   username_wait: "You can change your username again later.",
   username_required: "Choose a username first.",
   own_code: "That is your own code.",
+  friend_limit: "Too many friends or pending requests.",
 };
 
 export function fail(code: ApiErrorCode, error?: string, retryAfterSec?: number): NextResponse {
@@ -74,7 +75,14 @@ function limited(decision: LimitDecision): NextResponse | null {
     : fail("rate_limited", "Too many requests: take a breather and try again later.", decision.retryAfterSec);
 }
 
-export type FriendRouteOptions = { write: boolean; user?: UserBucket; ip?: IpBucket };
+/** A second pair of buckets for a route whose body decides which limits apply. */
+export async function extraLimits(req: Request, userId: string, user: UserBucket, ip: IpBucket): Promise<NextResponse | null> {
+  const byUser = limited(await checkUserLimits(userId, user).catch((): LimitDecision => ({ ok: false, code: "unavailable", error: "limit" })));
+  if (byUser) return byUser;
+  return limited(await checkIpLimits(clientIp(req.headers), ip).catch((): LimitDecision => ({ ok: false, code: "unavailable", error: "limit" })));
+}
+
+export type FriendRouteOptions ={ write: boolean; user?: UserBucket; ip?: IpBucket };
 
 export function friendRoute(
   name: string,
