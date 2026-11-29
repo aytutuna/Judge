@@ -24,6 +24,7 @@ await (await getDb()).execute(
   'CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)',
 );
 const http = await import("../lib/friends/http");
+const { lookalikeKey } = await import("../lib/friends/username");
 const friendsDb = await import("../lib/friends/db");
 const { friendsExport } = await import("../lib/friends/export");
 const { removeUserData } = await import("../lib/originals/removal");
@@ -192,9 +193,27 @@ describe("leaving and deleting", () => {
     expect(taken.status).toBe(409);
     const hold = await rows("SELECT user_id FROM friend_username_holds");
     expect(hold.every((h) => h.user_id === null || typeof h.user_id === "string")).toBe(true);
-    const again = await put(user, "leaving_soon");
-    expect(again.status).toBe(409);
-    expect((await put(user, "a_fresh_start")).status).toBe(200);
+    expect(await errorCode(await put(user, "leaving_soon"))).toBe("username_wait");
+    const later = await friendsDb.saveUsername(user, "leaving_soon", lookalikeKey("leaving_soon"), new Date(Date.now() + 15 * DAY));
+    expect(later).toEqual({ ok: false, code: "username_taken" });
+  });
+
+  it("rejoining keeps the wait from the leave, and a leave without a profile starts none", async () => {
+    const user = await account();
+    await put(user, "squat_one");
+    await put(user, "squat_two");
+    await http.profileDeleteHandler(request("DELETE", "/api/v1/friends/profile", user));
+    expect(await errorCode(await put(user, "squat_three"))).toBe("username_wait");
+    const result = await friendsDb.saveUsername(user, "squat_three", lookalikeKey("squat_three"), new Date(Date.now() + 15 * DAY));
+    expect(result.ok).toBe(true);
+    const never = await account();
+    await friendsDb.leaveFriends(never);
+    expect((await put(never, "never_joined")).status).toBe(200);
+  });
+
+  it("an exact search reads through the key index", async () => {
+    const plan = await rows("EXPLAIN QUERY PLAN SELECT * FROM friend_profiles WHERE username_key = ? AND username = ?", ["k", "k"]);
+    expect(JSON.stringify(plan)).toContain("friend_profiles_key");
   });
 
   it("account deletion removes the profile and holds the name with no account behind it", async () => {

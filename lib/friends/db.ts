@@ -10,7 +10,7 @@ import type { Client, InStatement } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { DAY_MS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
-import { KEY_VERSION } from "./username";
+import { KEY_VERSION, lookalikeKey } from "./username";
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS friend_profiles (
@@ -30,6 +30,10 @@ const SCHEMA = [
     until        TEXT
   )`,
   "CREATE INDEX IF NOT EXISTS friend_holds_until ON friend_username_holds (until)",
+  `CREATE TABLE IF NOT EXISTS friend_leaves (
+    user_id TEXT PRIMARY KEY,
+    left_at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS friend_codes (
     id         TEXT PRIMARY KEY,
     owner_id   TEXT NOT NULL,
@@ -96,7 +100,7 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 /** The account whose folded username is exactly `name`. */
 export async function profileByUsername(name: string): Promise<Profile | null> {
   await ensureFriendTables();
-  const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE username = ?", args: [name] });
+  const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE username_key = ? AND username = ?", args: [lookalikeKey(name), name] });
   return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
 }
 
@@ -149,10 +153,17 @@ export async function saveUsername(userId: string, name: string, key: string, no
   await ensureFriendTables();
   const cur = await getProfile(userId);
   if (cur?.username === name) return { ok: true, profile: cur };
-  if (cur) {
-    const at = canChangeAt(cur, now);
-    if (at) return { ok: false, code: "username_wait", retryAfterSec: Math.max(1, Math.ceil((new Date(at).getTime() - now.getTime()) / 1000)) };
+  let at: string | null = null;
+  if (cur) at = canChangeAt(cur, now);
+  else {
+    // Leaving counts as a change, so leaving and rejoining does not skip the wait.
+    const left = await (await getDb()).execute({ sql: "SELECT left_at FROM friend_leaves WHERE user_id = ?", args: [userId] });
+    if (left.rows[0]) {
+      const until = new Date(String(left.rows[0].left_at)).getTime() + NAME_WAIT_DAYS * DAY_MS;
+      if (until > now.getTime()) at = new Date(until).toISOString();
+    }
   }
+  if (at) return { ok: false, code: "username_wait", retryAfterSec: Math.max(1, Math.ceil((new Date(at).getTime() - now.getTime()) / 1000)) };
   if (key !== cur?.key && (await keyUnavailable(key, userId, now))) return { ok: false, code: "username_taken" };
   const nowIso = now.toISOString();
   const noHold = { sql: `NOT EXISTS (SELECT 1 FROM friend_username_holds WHERE username_key = ? AND ${activeHold})`, args: [key, nowIso] };
@@ -210,10 +221,17 @@ export function deleteFriendsStatements(userId: string, nowIso: string): InState
     { sql: "DELETE FROM friend_profiles WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_code_uses WHERE user_id = ? OR code_id IN (SELECT id FROM friend_codes WHERE owner_id = ?)", args: [userId, userId] },
     { sql: "DELETE FROM friend_codes WHERE owner_id = ?", args: [userId] },
+    { sql: "DELETE FROM friend_leaves WHERE user_id = ?", args: [userId] },
   ];
 }
 
 export async function leaveFriends(userId: string, now: Date = new Date()): Promise<void> {
   await ensureFriendTables();
-  await entitlementWriteBatch(deleteFriendsStatements(userId, now.toISOString()));
+  const nowIso = now.toISOString();
+  const had = (await getProfile(userId)) !== null;
+  await entitlementWriteBatch([
+    ...deleteFriendsStatements(userId, nowIso),
+    // Only a profile that existed starts the wait.
+    { sql: "INSERT INTO friend_leaves (user_id, left_at) SELECT ?, ? WHERE ?", args: [userId, nowIso, had ? 1 : 0] },
+  ]);
 }
