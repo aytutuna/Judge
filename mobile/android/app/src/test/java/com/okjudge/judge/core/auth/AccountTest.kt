@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.api.TokenStore
 import com.okjudge.judge.core.display.UiError
+import com.okjudge.judge.core.auth.Routes.Companion.APPLE_EXCHANGE
 import com.okjudge.judge.core.auth.Routes.Companion.CONFIG
 import com.okjudge.judge.core.auth.Routes.Companion.DELETE_ME
 import com.okjudge.judge.core.auth.Routes.Companion.GOOGLE
@@ -56,6 +57,7 @@ class AccountTest {
     private val prefs by lazy { context.getSharedPreferences(KeystoreTokenStore.FILE, Context.MODE_PRIVATE) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val google = FakeGoogle(GoogleIdResult.Token("google-id-token"))
+    private val apple = FakeApple(AppleWebResult.Code("one-time-code"))
 
     @Before
     fun setUp() {
@@ -81,7 +83,7 @@ class AccountTest {
     ): Account {
         lateinit var account: Account
         val api = JudgeApi(base, OkHttpClient(), "Judge-Android/test (1)", tokens, onSignedOut = { account.onSessionExpired() }, timeouts = timeouts)
-        account = Account(api, tokens, google, scope, io = Dispatchers.IO)
+        account = Account(api, tokens, google, scope, io = Dispatchers.IO, apple = apple)
         runBlocking { account.state.first { it !is Account.State.Loading } }
         return account
     }
@@ -97,13 +99,14 @@ class AccountTest {
     // --- config gating ---
 
     @Test
-    fun config_showsOnlyTheProvidersTheServerOffers_andNeverApple() = runBlocking {
+    fun config_showsOnlyTheProvidersTheServerOffers() = runBlocking {
         routes.on(CONFIG, Routes.config(google = true, emailCode = false, apple = true))
         val account = account()
         account.loadProviders()
         val ready = withTimeout(10_000) { account.providers.first { it is Account.Providers.Ready } } as Account.Providers.Ready
         assertTrue(ready.config.signIn.apple)
         val ui = SignInUiState(providers = ready)
+        assertTrue(ui.showApple)
         assertTrue(ui.showGoogle)
         assertFalse(ui.showEmail)
         assertFalse(ui.noneAvailable)
@@ -115,11 +118,18 @@ class AccountTest {
         assertFalse(emailOnly.showGoogle)
         assertTrue(emailOnly.showEmail)
 
-        // Apple alone is nothing on Android.
+        // Apple alone is enough, and a server that does not offer it hides the button.
         val appleOnly = SignInUiState(providers = Account.Providers.Ready(
             com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(apple = true)),
         ))
-        assertTrue(appleOnly.noneAvailable)
+        assertTrue(appleOnly.showApple)
+        assertFalse(appleOnly.noneAvailable)
+        val noApple = SignInUiState(providers = Account.Providers.Ready(
+            com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(google = true)),
+        ))
+        assertFalse(noApple.showApple)
+        val none = SignInUiState(providers = Account.Providers.Ready(com.okjudge.judge.core.model.ServerConfig()))
+        assertTrue(none.noneAvailable)
         assertFalse(SignInUiState(providers = Account.Providers.Loading).noneAvailable)
     }
 
@@ -160,6 +170,67 @@ class AccountTest {
         assertEquals("session-g", store().get())
         assertTrue(account(store()).isSignedIn)
         assertEquals("the account /me named, for the next launch", "u1", store().user())
+    }
+
+    // --- Apple (web sign-in in the browser) ---
+
+    @Test
+    fun apple_tradesTheCodeWithTheVerifierThatMadeTheChallenge_andPersistsTheSession() = runBlocking {
+        routes.on(APPLE_EXCHANGE, Routes.grant("session-a"))
+        routes.always(ME, Routes.me(credits = 1))
+        val account = account()
+
+        assertEquals(SignInResult.Success, account.signInWithApple(context))
+        assertEquals(1, apple.calls)
+        val start = android.net.Uri.parse(apple.startUrl)
+        assertEquals("/api/v1/auth/apple/android/start", start.path)
+        val body = bodyOf(APPLE_EXCHANGE)
+        assertEquals("one-time-code", body["code"]!!.jsonPrimitive.content)
+        val verifier = body["verifier"]!!.jsonPrimitive.content
+        assertEquals(Pkce.challenge(verifier), apple.challenge)
+        assertTrue(verifier.length >= 43)
+        assertNull(routes.requestsTo(APPLE_EXCHANGE)[0].headers["Authorization"])
+
+        assertTrue(account.isSignedIn)
+        assertEquals("session-a", store().get())
+        assertEquals("ada@example.com", account.grantEmail)
+    }
+
+    @Test
+    fun apple_makesAFreshVerifierEachTime() = runBlocking {
+        routes.on(APPLE_EXCHANGE, json(400, "{}"))
+        routes.on(APPLE_EXCHANGE, json(400, "{}"))
+        val account = account()
+        account.signInWithApple(context)
+        account.signInWithApple(context)
+        val verifiers = (0..1).map { bodyOf(APPLE_EXCHANGE, it)["verifier"]!!.jsonPrimitive.content }
+        assertTrue(verifiers[0] != verifiers[1])
+    }
+
+    @Test
+    fun apple_closedTab_sendsNothing() = runBlocking {
+        apple.result = AppleWebResult.Cancelled
+        val account = account()
+        assertEquals(SignInResult.Cancelled, account.signInWithApple(context))
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+        assertFalse(account.isSignedIn)
+    }
+
+    @Test
+    fun apple_failuresReuseTheSignInErrors() = runBlocking {
+        val account = account()
+        apple.result = AppleWebResult.Unavailable
+        assertEquals(SignInResult.Error(SignInError.PROVIDER_UNAVAILABLE), account.signInWithApple(context))
+        apple.result = AppleWebResult.RateLimited
+        assertEquals(SignInResult.Error(SignInError.RATE_LIMITED), account.signInWithApple(context))
+        apple.result = AppleWebResult.Failed
+        assertEquals(SignInResult.Error(SignInError.FAILED), account.signInWithApple(context))
+
+        apple.result = AppleWebResult.Code("used")
+        routes.on(APPLE_EXCHANGE, json(400, """{"error":"no","code":"invalid"}"""))
+        assertEquals(SignInResult.Error(SignInError.FAILED), account.signInWithApple(context))
+        assertNull(store().get())
+        assertFalse(account.isSignedIn)
     }
 
     @Test

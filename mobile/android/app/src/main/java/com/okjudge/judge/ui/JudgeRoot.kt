@@ -982,6 +982,10 @@ fun JudgeRoot(
                                         forLink = key.thenLink,
                                         onBack = { backStack.removeAll { it is SignInKey } },
                                         actions = SignInActions(
+                                            onApple = {
+                                                container.analytics.track("sign_in_started", mapOf("provider" to "apple"))
+                                                vm.apple(context)
+                                            },
                                             onGoogle = {
                                                 container.analytics.track("sign_in_started", mapOf("provider" to "google"))
                                                 vm.google(context)

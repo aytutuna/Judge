@@ -623,6 +623,20 @@ class JudgeApi(
         signIn = true,
     ) { _, text -> decodeGrant(text) }
 
+    /** The page that starts Apple's web sign-in in the browser; [challenge] is the S256 challenge of the app's verifier. */
+    fun appleStartUrl(challenge: String): String =
+        url("api", "v1", "auth", "apple", "android", "start").newBuilder().addQueryParameter("challenge", challenge).build().toString()
+
+    /** POST /api/v1/auth/apple/android/exchange: trades the return link's one-time code, with the verifier it was bound to, for a session. */
+    suspend fun exchangeApple(code: String, verifier: String): ApiResult<SessionGrant> = postAuth(
+        url("api", "v1", "auth", "apple", "android", "exchange"),
+        buildJsonObject {
+            put("code", code)
+            put("verifier", verifier)
+        },
+        signIn = true,
+    ) { _, text -> decodeGrant(text) }
+
     /** POST /api/v1/auth/lookup: which sign-in an address takes (404 when the server has no passwords). */
     suspend fun lookupEmail(email: String): ApiResult<EmailMethod> = postAuth(
         url("api", "v1", "auth", "lookup"),

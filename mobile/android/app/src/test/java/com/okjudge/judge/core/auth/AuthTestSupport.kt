@@ -54,6 +54,7 @@ class Routes : Dispatcher() {
         const val PASSWORD_SIGN_IN = "POST /api/auth/sign-in/email"
         const val SET_PASSWORD = "POST /api/v1/me/password"
         const val LOOKUP = "POST /api/v1/auth/lookup"
+        const val APPLE_EXCHANGE = "POST /api/v1/auth/apple/android/exchange"
 
         fun config(google: Boolean, emailCode: Boolean, apple: Boolean = false, password: Boolean = false) = json(
             200,
@@ -90,6 +91,20 @@ class FakeCipher(private val failEncrypt: Boolean = false) : TokenCipher {
     override fun decrypt(sealed: String): String {
         require(sealed.startsWith("sealed:")) { "not sealed" }
         return sealed.removePrefix("sealed:").reversed()
+    }
+}
+
+/** The browser leg of Apple's sign-in: answers with [result] and keeps the start URL it was given. */
+class FakeApple(var result: AppleWebResult) : AppleWebSource {
+    var calls = 0
+    var startUrl: String? = null
+
+    val challenge: String? get() = startUrl?.let { android.net.Uri.parse(it).getQueryParameter("challenge") }
+
+    override suspend fun run(host: android.content.Context, startUrl: String): AppleWebResult {
+        calls++
+        this.startUrl = startUrl
+        return result
     }
 }
 

@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        links.value = intent.data
+        openLink(intent.data)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,12 +51,18 @@ class MainActivity : ComponentActivity() {
         }
 
         systemBars((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
-        if (savedInstanceState == null) links.value = intent?.data
+        if (savedInstanceState == null) openLink(intent?.data)
         setContent { JudgeRoot(container, links, onLinkHandled = { links.value = null }, onDark = ::systemBars) }
+    }
+
+    /** Apple's return link goes to the sign-in waiting for it; any other link to the app shell. */
+    private fun openLink(uri: Uri?) {
+        if (!(application as JudgeApp).container.appleReturns.link(uri)) links.value = uri
     }
 
     override fun onStart() {
         super.onStart()
+        (application as JudgeApp).container.appleReturns.back()
         (application as JudgeApp).container.analytics.becameActive()
     }
 

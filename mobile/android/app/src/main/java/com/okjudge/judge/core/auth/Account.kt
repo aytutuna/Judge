@@ -49,7 +49,7 @@ enum class SignInError {
     RATE_LIMITED,
     /** The method is off on the server (404) or the server is down. */
     UNAVAILABLE,
-    /** Google sign-in cannot run on this device or build. */
+    /** Apple or Google sign-in cannot run on this device or build. */
     PROVIDER_UNAVAILABLE,
     OFFLINE,
     FAILED,
@@ -93,6 +93,7 @@ class Account(
     private val ageHold: AgeHoldStore = AgeHoldStore.Memory(),
     /** The Play store's country (two letters), or null while the store has not said. */
     private val storeCountry: suspend () -> String? = { null },
+    private val apple: AppleWebSource = AppleWebSource { _, _ -> AppleWebResult.Unavailable },
 ) {
     sealed interface State {
         /** The stored token is still being read off the main thread. */
@@ -470,6 +471,21 @@ class Account(
                 is ApiResult.Err -> SignInResult.Error(socialError(res.error))
             }
         }
+
+    /** Apple's web sign-in in the browser; the code it returns is only good with the verifier made here. */
+    suspend fun signInWithApple(host: Context): SignInResult {
+        val verifier = Pkce.verifier()
+        return when (val got = apple.run(host, api.appleStartUrl(Pkce.challenge(verifier)))) {
+            AppleWebResult.Cancelled -> SignInResult.Cancelled
+            AppleWebResult.Unavailable -> SignInResult.Error(SignInError.PROVIDER_UNAVAILABLE)
+            AppleWebResult.RateLimited -> SignInResult.Error(SignInError.RATE_LIMITED)
+            AppleWebResult.Failed -> SignInResult.Error(SignInError.FAILED)
+            is AppleWebResult.Code -> when (val res = api.exchangeApple(got.code, verifier)) {
+                is ApiResult.Ok -> complete(res.value)
+                is ApiResult.Err -> SignInResult.Error(socialError(res.error))
+            }
+        }
+    }
 
     /**
      * Which sign-in the address takes. A server without the lookup (404) has

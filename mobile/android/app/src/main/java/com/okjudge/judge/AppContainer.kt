@@ -14,7 +14,9 @@ import com.okjudge.judge.core.auth.ParentConsent
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.cases.CaseNamesStore
 import com.okjudge.judge.core.cases.PrefsCaseNames
+import com.okjudge.judge.core.auth.AppleReturns
 import com.okjudge.judge.core.auth.CredentialManagerGoogle
+import com.okjudge.judge.core.auth.CustomTabApple
 import com.okjudge.judge.core.auth.KeystoreTokenStore
 import com.okjudge.judge.core.auth.LastSignInStore
 import com.okjudge.judge.core.auth.PlayAgeSignals
@@ -130,9 +132,12 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
 
     val dataExport: DataExport by lazy { DataExport(api, appScope) }
 
+    /** What happens to the activity while Apple's sign-in is open in the browser. */
+    val appleReturns = AppleReturns()
+
     val account: Account by lazy {
         Account(api, tokenStore, CredentialManagerGoogle(config.googleServerClientId), appScope, ageSignals = PlayAgeSignals(appContext),
-            storeCountry = { purchaseGateway?.storeCountry() },
+            storeCountry = { purchaseGateway?.storeCountry() }, apple = CustomTabApple(appleReturns),
             ageHold = AgeHoldStore.Prefs(appContext.getSharedPreferences(AgeHoldStore.FILE, Context.MODE_PRIVATE)))
     }
 

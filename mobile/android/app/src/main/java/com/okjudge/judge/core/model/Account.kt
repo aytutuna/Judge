@@ -52,8 +52,8 @@ data class ServerConfig(
     val pricing: PricingInfo = PricingInfo(),
     val features: Features = Features(),
 ) {
-    /** At least one sign-in method this app can use (signInOffered: Apple is iOS only, the dev login web only). */
-    val signInOffered: Boolean get() = signIn.google || signIn.emailCode
+    /** At least one sign-in method this app can use (signInOffered: the dev login is web only). */
+    val signInOffered: Boolean get() = signIn.apple || signIn.google || signIn.emailCode
 
     /** A password needs the emailed code to make the account first. */
     val passwordSignIn: Boolean get() = signIn.password && signIn.emailCode
