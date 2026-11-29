@@ -1,0 +1,586 @@
+import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Report and Block against a real temporary database, with the model calls,
+ * sessions and Turnstile mocked like the case tests. The report email goes
+ * through a fake fetch.
+ */
+
+const m = vi.hoisted(() => ({
+  getViewer: vi.fn(),
+  isSameOrigin: vi.fn(),
+  verifyTurnstile: vi.fn(),
+  anonymizeSubmission: vi.fn(),
+  verifyEvidenceTokens: vi.fn(),
+  handleEvidenceUpload: vi.fn(),
+  judgeAnonymized: vi.fn(),
+  claudeJson: vi.fn(),
+  scheduled: [] as (() => Promise<void>)[],
+}));
+
+vi.mock("@/lib/auth", () => ({
+  getViewer: m.getViewer,
+  isSameOrigin: m.isSameOrigin,
+  authConfigured: () => true,
+  resolveViewer: async (req: Request) => ({ viewer: (await m.getViewer(req)) ?? null, deadBearer: false }),
+  hasDeadBearer: async () => false,
+  premiumEnabled: (env: Record<string, string | undefined> = process.env) => env.PREMIUM_ENABLED?.trim() !== "0",
+  derivedSecret: (purpose: string) => createHmac("sha256", "test-secret").update(purpose).digest(),
+  getAuth: vi.fn(),
+}));
+vi.mock("@/lib/turnstile", () => ({ verifyTurnstile: m.verifyTurnstile }));
+vi.mock("@/lib/evidence", () => ({
+  anonymizeSubmission: m.anonymizeSubmission,
+  verifyEvidenceTokens: m.verifyEvidenceTokens,
+  handleEvidenceUpload: m.handleEvidenceUpload,
+  caseNameKeys: () => (name: string) => [`key:${name.toLowerCase()}`],
+  evidenceBlock: () => null,
+}));
+vi.mock("@/lib/premium/run", () => ({
+  judgeAnonymized: m.judgeAnonymized,
+  premiumLogLine: () => "[premium] test",
+}));
+vi.mock("@/lib/claude", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/claude")>()),
+  claudeJson: m.claudeJson,
+}));
+vi.mock("@/lib/cases/schedule", () => ({
+  scheduleJudging: (fn: () => Promise<void>) => {
+    m.scheduled.push(fn);
+  },
+}));
+
+const dir = mkdtempSync(path.join(tmpdir(), "verdict-report-"));
+process.env.DATABASE_URL = `file:${path.join(dir, "test.db").replace(/\\/g, "/")}`;
+
+const http = await import("../lib/cases/http");
+const ent = await import("../lib/entitlements");
+const { getDb } = await import("../lib/db");
+// The real table comes from Better Auth, which these tests do not load.
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
+const { inviteToken } = await import("../lib/cases/invite");
+const { saveVerdictWithOriginals } = await import("../lib/originals/save");
+const { removeUserData, operatorRemoveVerdict } = await import("../lib/originals/removal");
+const reports = await import("../lib/reports/http");
+const reportDb = await import("../lib/reports/db");
+const blockHttp = await import("../lib/blocks/http");
+const blockDb = await import("../lib/blocks/db");
+const script = await import("../scripts/reports");
+import type { CaseView } from "../lib/case-types";
+import type { VerdictResult } from "../lib/types";
+
+afterAll(() => {
+  const g = globalThis as unknown as { __verdictLibsql?: { close(): void } };
+  g.__verdictLibsql?.close();
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Left for the OS temp cleaner.
+  }
+});
+
+const ORIGIN = "http://localhost:3700";
+const SIDE_A = "I paid the electricity bill in April and Deniz says I never did. I have the receipt somewhere.";
+const SIDE_B = "I asked about the April bill because the account showed it unpaid; my partner insists it was paid.";
+const SIDES = { "judge-sides": "4" };
+
+let n = 0;
+const uid = (p = "user") => `${p}-${++n}-${Math.random().toString(36).slice(2, 7)}`;
+const ip = () => `10.1.${Math.floor(++n / 250)}.${n % 250}`;
+
+const RESULT: VerdictResult = {
+  verdict: "side_a",
+  dispute_type: "factual",
+  headline: "Party A paid",
+  crux: "Whether the April bill was paid",
+  split_points: null,
+  conditional: null,
+  argument_map: {
+    side_a: [{ claim: "Paid in April", kind: "fact" }],
+    side_b: [{ claim: "Account showed unpaid", kind: "fact" }],
+    bedrock_a: "a",
+    bedrock_b: "b",
+  },
+  facts_relied_on: [],
+  losing_side_best_point: "The account showed it unpaid",
+  confidence: 4,
+  runs: ["side_a", "side_a", "side_b"],
+  demo: false,
+  tier: "premium",
+  lang: "en",
+};
+
+type Opts = { user?: string; via?: "cookie" | "bearer"; cross?: boolean; body?: unknown };
+
+function req(method: string, url: string, o: Opts = {}): Request {
+  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": ip(), ...SIDES };
+  if (o.user) headers["x-test-user"] = o.user;
+  if (o.via) headers["x-test-via"] = o.via;
+  if (o.cross) headers["x-test-cross"] = "1";
+  return new Request(`${ORIGIN}${url}`, {
+    method,
+    headers,
+    body: o.body === undefined ? undefined : typeof o.body === "string" ? o.body : JSON.stringify(o.body),
+  });
+}
+
+async function body<T = Record<string, unknown>>(res: Response): Promise<T> {
+  return (await res.json()) as T;
+}
+
+async function rows(sql: string, args: string[] = []) {
+  const db = await getDb();
+  return (await db.execute({ sql, args })).rows.map((r) => ({ ...r }));
+}
+
+async function drain(): Promise<void> {
+  while (m.scheduled.length) await m.scheduled.shift()!();
+}
+
+async function owner(): Promise<string> {
+  const id = uid("owner");
+  await ent.grantCredits({ userId: id, credits: 3, source: "admin", externalId: `g:${id}` });
+  return id;
+}
+
+const tokenOf = (view: CaseView) => view.inviteUrl!.split("/r/")[1];
+
+async function create(ownerId: string, extra: Record<string, unknown> = {}) {
+  const res = await http.createCaseHandler(req("POST", "/api/v1/cases", { user: ownerId, body: { text: SIDE_A, lang: "en", ...extra } }));
+  const data = await body<{ case: CaseView }>(res);
+  return { id: data.case.id, token: tokenOf(data.case) };
+}
+
+const open = (token: string, user: string) =>
+  http.respondOpenHandler(req("POST", `/api/v1/respond/${token}/open`, { user }), token);
+const answer = (token: string, user: string, text = SIDE_B) =>
+  http.respondPostHandler(req("POST", `/api/v1/respond/${token}`, { user, body: { text, turnstileToken: "t" } }), token);
+
+/** A judged two-sided case: owner is A, `respondent` is B. */
+async function judgedCase() {
+  const o = await owner();
+  const bob = uid("bob");
+  const made = await create(o);
+  expect((await answer(made.token, bob)).status).toBe(202);
+  await drain();
+  const [{ verdict_id }] = await rows("SELECT verdict_id FROM case_verdicts WHERE case_id = ?", [made.id]);
+  return { ...made, owner: o, bob, verdictId: String(verdict_id) };
+}
+
+async function oneSided(ownerId: string): Promise<string> {
+  const id = `v${++n}${Math.random().toString(36).slice(2, 8)}`;
+  await saveVerdictWithOriginals({
+    id,
+    input: "Party B says Party A owes him for the ladder...",
+    result: RESULT,
+    kind: "premium",
+    ownerUserId: ownerId,
+    original: { v: 1, text: "raw", nameMap: [] },
+  });
+  return id;
+}
+
+const report = (user: string | undefined, target: unknown, reason: unknown = "harassment", note?: unknown, o: Opts = {}) =>
+  reports.reportPostHandler(req("POST", "/api/v1/reports", { ...o, user, body: { target, reason, ...(note === undefined ? {} : { note }) } }));
+const verdictTarget = (id: string) => ({ type: "verdict", id });
+const sideTarget = (id: string, party: string) => ({ type: "side", case: id, party });
+
+const block = (user: string | undefined, b: unknown, o: Opts = {}) =>
+  blockHttp.blockPostHandler(req("POST", "/api/v1/blocks", { ...o, user, body: b }));
+const listBlocks = (user?: string) => blockHttp.blockListHandler(req("GET", "/api/v1/blocks", { user }));
+const unblock = (user: string | undefined, id: string) =>
+  blockHttp.blockDeleteHandler(req("DELETE", `/api/v1/blocks/${id}`, { user }), id);
+
+const sent: { to: string[]; subject: string; text: string }[] = [];
+let mailFails = false;
+
+beforeEach(() => {
+  m.scheduled.length = 0;
+  sent.length = 0;
+  mailFails = false;
+  vi.stubEnv("CASES_ENABLED", "");
+  vi.stubEnv("EVIDENCE_ENABLED", "");
+  vi.stubEnv("PREMIUM_ENABLED", "");
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("EMAIL_FROM", "Judge <no-reply@okjudge.test>");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const b = JSON.parse(String(init.body)) as { to: string[]; subject: string; text: string };
+      if (b.to.includes("support@okjudge.com")) {
+        if (mailFails) return new Response("no", { status: 500 });
+        sent.push(b);
+      }
+      return new Response("{}", { status: 200 });
+    }),
+  );
+  m.getViewer.mockImplementation(async (r: Request) => {
+    const id = r.headers.get("x-test-user");
+    if (!id) return null;
+    return {
+      user: { id, email: `${id}@verdict.local`, name: "T", image: null },
+      sessionId: `s-${id}`,
+      via: r.headers.get("x-test-via") ?? "bearer",
+    };
+  });
+  m.isSameOrigin.mockImplementation((r: Request) => !r.headers.get("x-test-cross"));
+  m.verifyTurnstile.mockResolvedValue("ok");
+  m.anonymizeSubmission.mockImplementation(
+    async (input: { narrator: string; text: string; evidence: { kind: string; transcript: string }[] }) => {
+      const other = input.narrator === "Party A" ? "Party B" : "Party A";
+      return {
+        text: input.text.replace(/\bI\b/g, input.narrator).replace(/Deniz|my partner/g, other),
+        evidence: [],
+        nameMap: [{ original: "I", replacement: input.narrator }],
+        people: [],
+      };
+    },
+  );
+  m.verifyEvidenceTokens.mockReturnValue({ ok: true, items: [] });
+  m.handleEvidenceUpload.mockImplementation(async () => Response.json({ items: [] }));
+  m.judgeAnonymized.mockClear();
+  m.judgeAnonymized.mockResolvedValue({ status: "ok", result: RESULT, input: "doc", refused: false, degraded: false });
+  m.claudeJson.mockResolvedValue({ ok: true, data: { summary: "The receipt settled the disputed payment." } });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("report: who may report what", () => {
+  it("needs a sign-in and a valid body", async () => {
+    const v = await oneSided(uid("w"));
+    expect((await report(undefined, verdictTarget(v))).status).toBe(401);
+    const u = uid();
+    expect((await body(await report(u, verdictTarget(v), "rude"))).code).toBe("invalid");
+    expect((await body(await report(u, verdictTarget(v), "other", "x".repeat(1001)))).code).toBe("invalid");
+    expect((await body(await report(u, { type: "side", case: "abc", party: "z" }))).code).toBe("invalid");
+    expect((await report(u, verdictTarget(v), "other", "x".repeat(1000))).status).toBe(200);
+    expect((await report(uid(), verdictTarget(v), "other", "x", { cross: true, via: "cookie" })).status).toBe(403);
+  });
+
+  it("lets any signed-in account report a verdict it can open, and stores a reference only", async () => {
+    const v = await oneSided(uid("writer"));
+    const reporter = uid("rep");
+    const res = await report(reporter, verdictTarget(v), "hate", "  slurs in the text  ");
+    expect(res.status).toBe(200);
+    expect(await body(res)).toEqual({ reported: true });
+    const [row] = await rows("SELECT * FROM reports WHERE reporter_id = ?", [reporter]);
+    expect(row).toMatchObject({ kind: "verdict", verdict_id: v, target_key: `verdict:${v}`, reason: "hate", note: "slurs in the text", status: "open" });
+    expect(Object.keys(row).some((k) => /text|input/.test(k))).toBe(false);
+    expect(row.emailed_at).not.toBeNull();
+  });
+
+  it("answers an unknown verdict 404 and a removed one 410", async () => {
+    const reporter = uid();
+    expect((await report(reporter, verdictTarget("nope-nope"))).status).toBe(404);
+    const v = await oneSided(uid("writer"));
+    await operatorRemoveVerdict(v);
+    expect((await body(await report(reporter, verdictTarget(v)))).code).toBe("removed");
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [reporter])).toHaveLength(0);
+  });
+
+  it("lets the owner and a bound side report each other's text, never their own, never a stranger", async () => {
+    const c = await judgedCase();
+    expect((await report(c.owner, sideTarget(c.id, "b"), "violence")).status).toBe(200);
+    expect((await report(c.bob, sideTarget(c.id, "a"), "spam")).status).toBe(200);
+    expect(await rows("SELECT kind, case_id, party FROM reports WHERE reporter_id IN (?, ?) ORDER BY party", [c.owner, c.bob])).toEqual([
+      { kind: "side", case_id: c.id, party: "a" },
+      { kind: "side", case_id: c.id, party: "b" },
+    ]);
+    const own = await report(c.owner, sideTarget(c.id, "a"));
+    expect([own.status, (await body(own)).code]).toEqual([400, "invalid"]);
+    const stranger = await report(uid("stranger"), sideTarget(c.id, "a"));
+    expect([stranger.status, (await body(stranger)).code]).toEqual([404, "not_found"]);
+    expect((await report(c.owner, sideTarget(c.id, "c"))).status).toBe(404);
+    // The email carries the stored (anonymized) side text and the ids, not the original.
+    const mail = sent.find((s) => s.text.includes(`${c.id}/b`))!;
+    expect(mail.text).toContain("Party B");
+    expect(mail.text).toContain(`Reporter: ${c.owner}`);
+  });
+
+  it("gives a seat that has not answered no right to report a side", async () => {
+    const o = await owner();
+    const made = await create(o, { sides: 3 });
+    const bob = uid("bob");
+    const carol = uid("carol");
+    expect((await open(made.token, bob)).status).toBe(200);
+    expect((await answer(made.token, carol)).status).toBe(202);
+    expect((await report(bob, sideTarget(made.id, "c"))).status).toBe(404);
+  });
+
+  it("lets a person on a case verdict report it as a verdict too", async () => {
+    const c = await judgedCase();
+    expect((await report(c.bob, verdictTarget(c.verdictId), "other")).status).toBe(200);
+  });
+});
+
+describe("report: repeats, the daily cap and the email", () => {
+  it("treats a repeat of the same target by the same account as a quiet no-op", async () => {
+    const v = await oneSided(uid("w"));
+    const u = uid();
+    const first = await body(await report(u, verdictTarget(v), "spam"));
+    const again = await report(u, verdictTarget(v), "hate", "different");
+    expect(again.status).toBe(200);
+    expect(await body(again)).toEqual(first);
+    const stored = await rows("SELECT reason, note FROM reports WHERE reporter_id = ?", [u]);
+    expect(stored).toEqual([{ reason: "spam", note: null }]);
+    expect(sent).toHaveLength(1);
+    // Another account reporting the same target is its own report.
+    expect((await report(uid(), verdictTarget(v), "spam")).status).toBe(200);
+    expect(await rows("SELECT 1 FROM reports WHERE target_key = ?", [`verdict:${v}`])).toHaveLength(2);
+  });
+
+  it("stops an account at 20 reports a day, but still answers a repeat", async () => {
+    const u = uid("busy");
+    const ids = await Promise.all(Array.from({ length: 21 }, () => oneSided(uid("w"))));
+    for (const id of ids.slice(0, 20)) expect((await report(u, verdictTarget(id), "spam")).status).toBe(200);
+    const over = await report(u, verdictTarget(ids[20]));
+    expect([over.status, (await body(over)).code]).toEqual([429, "rate_limited"]);
+    expect(over.headers.get("retry-after")).toBe("3600");
+    expect((await report(u, verdictTarget(ids[0]))).status).toBe(200);
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [u])).toHaveLength(20);
+    // Reports older than a day no longer count.
+    const db = await getDb();
+    await db.execute({ sql: "UPDATE reports SET created_at = ? WHERE reporter_id = ?", args: ["2020-01-01T00:00:00.000Z", u] });
+    expect((await report(u, verdictTarget(ids[20]))).status).toBe(200);
+  });
+
+  it("marks intimate images URGENT 48h and no other reason", async () => {
+    const v = await oneSided(uid("w"));
+    await report(uid(), verdictTarget(v), "intimate_image", "a photo");
+    await report(uid(), verdictTarget(v), "spam");
+    expect(sent).toHaveLength(2);
+    expect(sent[0].to).toEqual(["support@okjudge.com"]);
+    expect(sent[0].subject.startsWith("URGENT 48h")).toBe(true);
+    expect(sent[1].subject.startsWith("URGENT")).toBe(false);
+    expect(sent[0].text).toContain("Party B says Party A owes him for the ladder");
+    expect(sent[0].text).toContain(`Target: ${v}`);
+    expect(sent[0].text).toContain("Reason: intimate_image");
+  });
+
+  it("keeps the report when the email fails and sends it again on a repeat", async () => {
+    const v = await oneSided(uid("w"));
+    const u = uid();
+    mailFails = true;
+    expect((await report(u, verdictTarget(v), "intimate_image")).status).toBe(200);
+    expect((await rows("SELECT emailed_at FROM reports WHERE reporter_id = ?", [u]))[0].emailed_at).toBeNull();
+    mailFails = false;
+    expect((await report(u, verdictTarget(v), "intimate_image")).status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect((await rows("SELECT emailed_at FROM reports WHERE reporter_id = ?", [u]))[0].emailed_at).not.toBeNull();
+  });
+
+  it("tells the reporter nothing about the other person", async () => {
+    const c = await judgedCase();
+    const res = await report(c.owner, sideTarget(c.id, "b"));
+    expect(await body(res)).toEqual({ reported: true });
+    expect(JSON.stringify([...res.headers])).not.toContain(c.bob);
+  });
+});
+
+describe("removal by support", () => {
+  it("removes a reported verdict through the removal path and resolves every report of it", async () => {
+    const v = await oneSided(uid("w"));
+    await report(uid(), verdictTarget(v), "hate");
+    await report(uid(), verdictTarget(v), "spam");
+    const [{ id }] = await rows("SELECT id FROM reports WHERE target_key = ? LIMIT 1", [`verdict:${v}`]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await script.run({ kind: "remove", id: String(id) })).toBe(0);
+    const [meta] = await rows("SELECT removed_at, removal_reason FROM verdict_meta WHERE verdict_id = ?", [v]);
+    expect(meta.removed_at).not.toBeNull();
+    expect(meta.removal_reason).toBe("operator");
+    expect(await rows("SELECT 1 FROM verdicts WHERE id = ?", [v])).toHaveLength(1);
+    expect(await rows("SELECT status, resolution FROM reports WHERE target_key = ?", [`verdict:${v}`])).toEqual([
+      { status: "resolved", resolution: "removed" },
+      { status: "resolved", resolution: "removed" },
+    ]);
+    // The share page now answers removed.
+    expect((await body(await report(uid(), verdictTarget(v)))).code).toBe("removed");
+  });
+
+  it("removes a reported side and closes the case's links", async () => {
+    const c = await judgedCase();
+    await report(c.owner, sideTarget(c.id, "b"), "sexual");
+    const [{ id }] = await rows("SELECT id FROM reports WHERE case_id = ?", [c.id]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await script.run({ kind: "remove", id: String(id) })).toBe(0);
+    const [row] = await rows("SELECT removed_at, removed_b_at FROM cases WHERE id = ?", [c.id]);
+    expect(row.removed_b_at).not.toBeNull();
+    expect(row.removed_at).not.toBeNull();
+    expect(await rows("SELECT 1 FROM case_sides WHERE case_id = ?", [c.id])).toHaveLength(2);
+    expect((await rows("SELECT status FROM reports WHERE id = ?", [String(id)]))[0].status).toBe("resolved");
+  });
+
+  it("dismisses without removing, and parses its arguments", async () => {
+    const v = await oneSided(uid("w"));
+    await report(uid(), verdictTarget(v), "other");
+    const [{ id }] = await rows("SELECT id FROM reports WHERE target_key = ?", [`verdict:${v}`]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await script.run({ kind: "dismiss", id: String(id) })).toBe(0);
+    expect((await rows("SELECT resolution FROM reports WHERE id = ?", [String(id)]))[0].resolution).toBe("dismissed");
+    expect((await rows("SELECT removed_at FROM verdict_meta WHERE verdict_id = ?", [v]))[0].removed_at).toBeNull();
+    expect(script.parseReportsArgs(["remove", String(id)])).toEqual({ kind: "remove", id: String(id) });
+    expect(script.parseReportsArgs(["remove"])).toHaveProperty("error");
+    expect(script.parseReportsArgs(["list", "x"])).toHaveProperty("error");
+  });
+});
+
+describe("block: closing a seat and refusing invites", () => {
+  it("closes the blocked person's open seat, stops their answer, and leaves the others", async () => {
+    const o = await owner();
+    const made = await create(o, { sides: 3 });
+    const bob = uid("bob");
+    const carol = uid("carol");
+    const opened = await body<{ case: CaseView }>(await open(made.token, bob));
+    expect(opened.case.yourParty).toBe("b");
+    expect((await open(made.token, carol)).status).toBe(200);
+
+    const res = await block(o, { case: made.id, party: "b" });
+    expect(res.status).toBe(200);
+    expect(await body(res)).toMatchObject({ blocked: true, id: expect.any(String) });
+    expect((await rows("SELECT party, user_id FROM case_seats WHERE case_id = ?", [made.id])).map((r) => [r.party, r.user_id])).toEqual([["c", carol]]);
+
+    // Bob's page can't reopen it or answer it, and learns no more than a wrong link says.
+    const again = await open(made.token, bob);
+    const wrong = await open("x".repeat(20), bob);
+    expect([again.status, await body(again)]).toEqual([wrong.status, await body(wrong)]);
+    const late = await answer(made.token, bob, "Bob tries to answer after the block, with enough words to count.");
+    expect([late.status, (await body(late)).code]).toEqual([404, "not_found"]);
+    expect(await rows("SELECT 1 FROM case_sides WHERE case_id = ? AND party = 'b'", [made.id])).toHaveLength(0);
+    // Carol still answers.
+    expect((await answer(made.token, carol)).status).toBe(202);
+  });
+
+  it("refuses the blocked person on the blocker's future cases, and unblock lets them back", async () => {
+    const o = await owner();
+    const bob = uid("bob");
+    const first = await create(o);
+    expect((await open(first.token, bob)).status).toBe(200);
+    const made = await body<{ id: string }>(await block(o, { case: first.id, party: "b" }));
+    const later = await create(o);
+    const refused = await open(later.token, bob);
+    expect([refused.status, (await body(refused)).code]).toEqual([404, "not_found"]);
+    expect((await answer(later.token, bob)).status).toBe(404);
+    expect(await rows("SELECT 1 FROM case_seats WHERE case_id = ?", [later.id])).toHaveLength(0);
+    // Someone else is fine, and the block is by account: another owner's cases are not touched.
+    expect((await open(later.token, uid("dan"))).status).toBe(200);
+    const elsewhere = await create(await owner());
+    expect((await open(elsewhere.token, bob)).status).toBe(200);
+
+    expect((await unblock(o, made.id)).status).toBe(200);
+    expect((await open(later.token, bob)).status).toBe(409);
+    const third = await create(o);
+    expect((await open(third.token, bob)).status).toBe(200);
+  });
+
+  it("leaves a judged case as it is", async () => {
+    const c = await judgedCase();
+    expect((await block(c.owner, { case: c.id, party: "b" })).status).toBe(200);
+    const view = await http.getCaseHandler(req("GET", `/api/v1/cases/${c.id}`, { user: c.owner }), c.id);
+    expect((await body<{ case: CaseView }>(view)).case.status).toBe("judged");
+    expect(await rows("SELECT 1 FROM case_sides WHERE case_id = ?", [c.id])).toHaveLength(2);
+    expect(await rows("SELECT 1 FROM case_verdicts WHERE case_id = ?", [c.id])).toHaveLength(1);
+    const theirs = await http.respondGetHandler(req("GET", `/api/v1/respond/${c.token}`, { user: c.bob }), c.token);
+    expect(theirs.status).toBe(200);
+  });
+
+  it("blocks from a verdict: the writer of a one-sided one, a side of a case one", async () => {
+    const writer = uid("writer");
+    const v = await oneSided(writer);
+    const viewer = uid("viewer");
+    expect((await block(viewer, { verdict: v })).status).toBe(200);
+    expect(await blockDb.isBlocked(viewer, writer)).toBe(true);
+    expect((await block(writer, { verdict: v })).status).toBe(400);
+    expect((await block(viewer, { verdict: "nope-nope" })).status).toBe(404);
+
+    const c = await judgedCase();
+    const noParty = await block(c.bob, { verdict: c.verdictId });
+    expect((await body(noParty)).code).toBe("invalid");
+    expect((await block(c.bob, { verdict: c.verdictId, party: "a" })).status).toBe(200);
+    expect(await blockDb.isBlocked(c.bob, c.owner)).toBe(true);
+  });
+
+  it("only lets people on a case block its sides, and not themselves", async () => {
+    const c = await judgedCase();
+    expect((await block(uid("stranger"), { case: c.id, party: "a" })).status).toBe(404);
+    expect((await body(await block(c.owner, { case: c.id, party: "a" }))).code).toBe("invalid");
+    expect((await block(c.owner, { case: c.id, party: "d" })).status).toBe(404);
+    expect((await block(undefined, { case: c.id, party: "b" })).status).toBe(401);
+    expect((await block(c.owner, { case: c.id })).status).toBe(400);
+    expect((await block(c.owner, { case: c.id, party: "b" }, { cross: true, via: "cookie" })).status).toBe(403);
+  });
+
+  it("lists blocks by the name the blocker saw, never an account id, and unblocks only its own", async () => {
+    const o = await owner();
+    const made = await create(o);
+    const bob = uid("bob");
+    await open(made.token, bob);
+    const mine = await body<{ id: string }>(await block(o, { case: made.id, party: "b" }));
+    const list = await body<{ blocks: { id: string; label: string | null; createdAt: string }[] }>(await listBlocks(o));
+    expect(list.blocks).toEqual([{ id: mine.id, label: null, createdAt: expect.any(String) }]);
+    expect(JSON.stringify(list)).not.toContain(bob);
+    expect((await listBlocks(undefined)).status).toBe(401);
+    expect((await listBlocks(bob).then(body<{ blocks: unknown[] }>)).blocks).toEqual([]);
+    expect((await unblock(bob, mine.id)).status).toBe(404);
+    expect((await unblock(o, mine.id)).status).toBe(200);
+    expect((await unblock(o, mine.id)).status).toBe(404);
+    expect((await body<{ blocks: unknown[] }>(await listBlocks(o))).blocks).toEqual([]);
+  });
+
+  it("keeps one block per pair, and a seat that was closed can no longer be named", async () => {
+    const o = await owner();
+    const made = await create(o);
+    await open(made.token, uid("bob"));
+    const a = await body<{ id: string }>(await block(o, { case: made.id, party: "b" }));
+    expect((await block(o, { case: made.id, party: "b" })).status).toBe(404);
+    const x = uid("x");
+    expect(await blockDb.addBlock(o, x, null)).toBe(await blockDb.addBlock(o, x, "again"));
+    expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ?", [o])).toHaveLength(2);
+    expect(a.id).toEqual(expect.any(String));
+  });
+
+  it("covers both directions in isBlocked", async () => {
+    const a = uid("a");
+    const b = uid("b");
+    expect(await blockDb.isBlocked(a, b)).toBe(false);
+    await blockDb.addBlock(a, b, null);
+    expect(await blockDb.isBlocked(a, b)).toBe(true);
+    expect(await blockDb.isBlocked(b, a)).toBe(true);
+    expect(await blockDb.isBlocked(a, a)).toBe(false);
+    expect(await blockDb.isBlocked(a, uid("c"))).toBe(false);
+  });
+});
+
+describe("account deletion", () => {
+  it("removes the account's blocks and its reports as reporter, and keeps reports about it", async () => {
+    const gone = uid("gone");
+    const other = uid("other");
+    const v1 = await oneSided(uid("w"));
+    const v2 = await oneSided(gone);
+    await report(gone, verdictTarget(v1));
+    await report(other, verdictTarget(v2));
+    await blockDb.addBlock(gone, other, null);
+    await blockDb.addBlock(other, gone, null);
+    const third = uid("third");
+    await blockDb.addBlock(other, third, null);
+
+    await removeUserData(gone);
+
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [gone])).toHaveLength(0);
+    expect(await rows("SELECT 1 FROM reports WHERE reporter_id = ?", [other])).toHaveLength(1);
+    expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?", [gone, gone])).toHaveLength(0);
+    expect(await blockDb.isBlocked(other, third)).toBe(true);
+    expect(await reportDb.findReport(gone, { kind: "verdict", verdictId: v1 })).toBeNull();
+  });
+});
