@@ -73,6 +73,23 @@ describe("reserved names", () => {
   });
 });
 
+describe("l read as i", () => {
+  it("refuses reserved and offensive names written with an l for an i", () => {
+    for (const raw of ["nlgga", "bltch", "shlt", "hltler", "pedophlle", "whlte_power", "admln", "offlcial"]) {
+      expect(checkUsername(raw), raw).toEqual({ ok: false, code: "username_unavailable" });
+    }
+  });
+
+  it("does not turn short terms into ordinary words", () => {
+    for (const raw of ["k9_unit", "agent_k", "as_good", "con_artist", "mr_con", "nigeria", "nigerian", "pis_pas"]) {
+      expect(checkUsername(raw).ok, raw).toBe(true);
+    }
+    for (const raw of ["kkk_fan", "ass_man", "coon_x", "piss_off", "nigger_x"]) {
+      expect(checkUsername(raw).ok, raw).toBe(false);
+    }
+  });
+});
+
 describe("offensive names", () => {
   const refused = [
     "fuck_you", "f4ck_off", "sh1t", "xxshitxx", "b1tch", "bitch_slap", "n1gger", "c_u_n_t", "hitler88", "heil_hitler", "k1llyourself",
