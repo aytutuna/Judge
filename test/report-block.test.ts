@@ -462,6 +462,43 @@ describe("removal by support", () => {
     expect((await body(await report(uid(), verdictTarget(v)))).code).toBe("removed");
   });
 
+  it("refuses a case verdict and points to the side or the case", async () => {
+    const c = await judgedCase();
+    await report(c.bob, verdictTarget(c.verdictId), "other");
+    const [{ id }] = await rows("SELECT id FROM reports WHERE verdict_id = ?", [c.verdictId]);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await script.run({ kind: "remove", id: String(id) })).toBe(1);
+    expect(String(err.mock.calls.at(-1)?.[0])).toContain(`remove-case ${c.id}`);
+    expect((await rows("SELECT status FROM reports WHERE id = ?", [String(id)]))[0].status).toBe("open");
+    expect((await rows("SELECT removed_at FROM verdict_meta WHERE verdict_id = ?", [c.verdictId]))[0].removed_at).toBeNull();
+  });
+
+  it("removes the root of a reported round, takes every round, and the 30-day wipe blanks them", async () => {
+    const writer = uid("w");
+    const root = await oneSided(writer);
+    const db = await getDb();
+    const round = `${root}r1`;
+    await db.execute({ sql: "INSERT INTO verdicts (id, input, framework, result) VALUES (?, 'round input text', '{}', ?)", args: [round, JSON.stringify(RESULT)] });
+    await db.execute({
+      sql: "INSERT INTO verdict_appeals (id, verdict_id, text, base_id, created_at, updated_at) VALUES (?, ?, 'more context', ?, '2026-11-20T00:00:00.000Z', '2026-11-20T00:00:00.000Z')",
+      args: [round, root, root],
+    });
+    expect((await report(uid(), verdictTarget(round), "hate")).status).toBe(200);
+    const [{ id }] = await rows("SELECT id FROM reports WHERE verdict_id = ?", [round]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await script.run({ kind: "remove", id: String(id) })).toBe(0);
+    expect((await rows("SELECT removed_at FROM verdict_meta WHERE verdict_id = ?", [root]))[0].removed_at).not.toBeNull();
+    const { sweepErasures } = await import("../lib/erasure");
+    await sweepErasures(new Date(Date.now() + 31 * 24 * 60 * 60_000));
+    const wiped = await rows("SELECT id, input, erased_at FROM verdicts WHERE id IN (?, ?)", [root, round]);
+    expect(wiped).toHaveLength(2);
+    for (const w of wiped) {
+      expect(w.input).toBe("");
+      expect(w.erased_at).not.toBeNull();
+    }
+    expect((await rows("SELECT text FROM verdict_appeals WHERE id = ?", [round]))[0].text).toBe("");
+  });
+
   it("removes a reported side and closes the case's links", async () => {
     const c = await judgedCase();
     await report(c.owner, sideTarget(c.id, "b"), "sexual");
