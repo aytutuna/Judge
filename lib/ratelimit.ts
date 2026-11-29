@@ -190,7 +190,13 @@ export type UserBucket =
   | "events"
   | "data_export"
   | "parent_request"
-  | "parent_address";
+  | "parent_address"
+  | "friend_read"
+  | "friend_search"
+  | "friend_username"
+  | "friend_profile"
+  | "friend_code"
+  | "friend_code_redeem";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -299,6 +305,30 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
   ],
   /** Requests to one parent address, keyed by its keyed hash: the same address cannot be mailed more than 5 times a day by anyone. */
   parent_address: [{ limit: 5, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:paday" }],
+  /** Friends reads (GET /api/v1/friends). */
+  friend_read: [
+    { limit: 120, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:fr10m" },
+    { limit: 1500, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:frday" },
+  ],
+  /** Exact username search. */
+  friend_search: [
+    { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:fs10m" },
+    { limit: 300, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fsday" },
+  ],
+  /** The username availability check. */
+  friend_username: [
+    { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:fu10m" },
+    { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fuday" },
+  ],
+  /** Choosing, changing or leaving a Friends profile. */
+  friend_profile: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fp1h" }],
+  /** Making and revoking a friend code. */
+  friend_code: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fc1h" }],
+  /** Looking up or redeeming someone else's friend code. */
+  friend_code_redeem: [
+    { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fcr1h" },
+    { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fcrday" },
+  ],
 };
 
 /** Per-IP buckets for the no-account endpoints (keyed by visitorKey):
@@ -320,7 +350,9 @@ export type IpBucket =
   | "parent_link"
   | "parent_decide"
   | "apple_web_start"
-  | "apple_web_exchange";
+  | "apple_web_exchange"
+  | "friend_search_ip"
+  | "friend_code_ip";
 
 export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   respond_submit: [
@@ -381,6 +413,16 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   apple_web_exchange: [
     { limit: 20, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:awx10m" },
     { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:awxday" },
+  ],
+  /** Username searches from one address, whichever accounts ask (a looser ceiling for shared networks). */
+  friend_search_ip: [
+    { limit: 90, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:fs10m" },
+    { limit: 900, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fsday" },
+  ],
+  /** Friend code lookups and redeems from one address. */
+  friend_code_ip: [
+    { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fc1h" },
+    { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fcday" },
   ],
 };
 

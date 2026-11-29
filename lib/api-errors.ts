@@ -84,6 +84,18 @@ export const API_ERROR_STATUS = {
   /** Deleting the account with no recent sign-in and no password
    * (DELETE /api/v1/me): sign in again first. */
   reauth_required: 403,
+  /** Friends usernames (PUT /api/v1/friends/profile): the shape rules are not met. */
+  username_invalid: 400,
+  /** Reserved, offensive or otherwise not allowed. Says nothing more. */
+  username_unavailable: 400,
+  username_taken: 409,
+  /** A change within 14 days of the last one (retryAfterSec). */
+  username_wait: 429,
+  /** A Friends action before the account chose a username. */
+  username_required: 403,
+  friend_limit: 409,
+  /** The owner opening their own friend code. */
+  own_code: 409,
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS;

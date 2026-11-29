@@ -210,7 +210,7 @@ export function ageStateOf(f: AgeFields, now = new Date()): AgeState {
   };
 }
 
-async function readAge(userId: string, now = new Date()): Promise<AgeState> {
+export async function readAge(userId: string, now = new Date()): Promise<AgeState> {
   const db = await getDb();
   const rs = await db.execute({
     sql: `SELECT age_confirmed_at, age_blocked_at, age_block_final, age_dob, age_dob_at, age_signal, age_signal_at,
