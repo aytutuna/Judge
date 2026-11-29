@@ -35,14 +35,26 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Case links open the case screen and invite links (/r/) the answer
-                 screen; the last path is where Apple web sign-in ends. Auto-verified against the assetlinks.json the site
-                 publishes for the app. -->
+                 screen. Auto-verified against the assetlinks.json the site publishes for the app. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="okjudge.com" android:pathPrefix="/c/" />
                 <data android:scheme="https" android:host="okjudge.com" android:pathPrefix="/r/" />
+            </intent-filter>
+        </activity>
+
+        <!-- Where Apple web sign-in ends; see AppleReturnActivity. -->
+        <activity
+            android:name=".AppleReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="okjudge.com" android:path="/api/v1/auth/apple/android/return" />
             </intent-filter>
         </activity>

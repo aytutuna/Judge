@@ -40,7 +40,7 @@ internal object Pkce {
 /**
  * Carries what happens to the activity while the browser is open: the return
  * link (https App Link on the server's return path) and the activity coming
- * back to the front. MainActivity feeds it; [CustomTabApple] reads it.
+ * back to the front. AppleReturnActivity and MainActivity feed it; [CustomTabApple] reads it.
  */
 class AppleReturns {
     private sealed interface Event {
@@ -53,11 +53,9 @@ class AppleReturns {
     @Volatile
     private var waiting = false
 
-    /** True when [uri] is the Apple return link (whether or not a sign-in is waiting for it). */
-    fun link(uri: Uri?): Boolean {
-        if (uri == null || uri.scheme != "https" || uri.path != RETURN_PATH) return false
-        if (waiting) events.trySend(Event.Link(uri))
-        return true
+    /** The Apple return link arrived; dropped when no sign-in is waiting or it is some other link. */
+    fun link(uri: Uri?) {
+        if (waiting && uri != null && uri.scheme == "https" && uri.path == RETURN_PATH) events.trySend(Event.Link(uri))
     }
 
     /** The activity is in front again (the browser was closed, or handed back through the link). */
