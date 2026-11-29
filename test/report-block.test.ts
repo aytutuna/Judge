@@ -562,6 +562,22 @@ describe("block: closing a seat and refusing invites", () => {
     expect((await answer(made.token, carol)).status).toBe(202);
   });
 
+  it("closes only the seat on the case the block came from", async () => {
+    const o = await owner();
+    const bob = uid("bob");
+    const first = await create(o);
+    const second = await create(o);
+    expect((await open(first.token, bob)).status).toBe(200);
+    expect((await open(second.token, bob)).status).toBe(200);
+    await block(o, { case: first.id, party: "b" });
+    // The other case keeps the seat, so the owner's live view can't show which seats were Bob's.
+    expect(await rows("SELECT 1 FROM case_seats WHERE case_id = ?", [first.id])).toHaveLength(0);
+    expect(await rows("SELECT user_id FROM case_seats WHERE case_id = ?", [second.id])).toEqual([{ user_id: bob }]);
+    // It still can't be answered.
+    const late = await answer(second.token, bob);
+    expect([late.status, (await body(late)).code]).toEqual([404, "not_found"]);
+  });
+
   it("refuses the blocked person on the blocker's future cases, and unblock lets them back", async () => {
     const o = await owner();
     const bob = uid("bob");
@@ -872,6 +888,8 @@ describe("account deletion", () => {
     const unsentTarget = await oneSided(uid("w"));
     mailFails = true;
     await report(gone, verdictTarget(unsentTarget), "other", "not delivered yet");
+    const resolvedFirst = await oneSided(uid("w"));
+    await report(gone, verdictTarget(resolvedFirst), "other", "resolved before it went out");
     mailFails = false;
     await report(gone, verdictTarget(v3));
     await reportDb.resolveReports({ kind: "verdict", verdictId: v3 }, "dismissed");
@@ -894,6 +912,12 @@ describe("account deletion", () => {
     expect(await rows("SELECT reporter_id, note FROM reports WHERE target_key = ?", [`verdict:${unsentTarget}`])).toEqual([
       { reporter_id: expect.stringMatching(/^deleted:/), note: "not delivered yet" },
     ]);
+    // Once delivered, or resolved without it, the kept note goes too.
+    await reportDb.resolveReports({ kind: "verdict", verdictId: resolvedFirst }, "dismissed");
+    expect(await rows("SELECT note FROM reports WHERE target_key = ?", [`verdict:${resolvedFirst}`])).toEqual([{ note: null }]);
+    const { resendUnsentReports } = await import("../lib/reports/mail");
+    await resendUnsentReports();
+    expect(await rows("SELECT note FROM reports WHERE target_key = ?", [`verdict:${unsentTarget}`])).toEqual([{ note: null }]);
     expect(await rows("SELECT 1 FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?", [gone, gone])).toHaveLength(0);
     expect(await blockDb.isBlocked(other, third)).toBe(true);
     expect(await reportDb.findReport(gone, { kind: "verdict", verdictId: v1 })).toBeNull();

@@ -166,7 +166,11 @@ export async function addReport(
 
 export async function markEmailed(id: string, now: Date = new Date()): Promise<void> {
   await entitlementWriteBatch([
-    { sql: "UPDATE reports SET emailed_at = ? WHERE id = ?", args: [now.toISOString(), id] },
+    {
+      // A deleted reporter's note was kept only so this email could carry it.
+      sql: "UPDATE reports SET emailed_at = ?, note = CASE WHEN reporter_id LIKE 'deleted:%' THEN NULL ELSE note END WHERE id = ?",
+      args: [now.toISOString(), id],
+    },
   ]);
 }
 
@@ -175,7 +179,9 @@ export async function resolveReports(target: ReportTarget, resolution: "removed"
   await ensureReportTables();
   const rs = await entitlementWriteBatch([
     {
-      sql: "UPDATE reports SET status = 'resolved', resolution = ?, resolved_at = ? WHERE target_key = ? AND status = 'open'",
+      sql: `UPDATE reports SET status = 'resolved', resolution = ?, resolved_at = ?,
+              note = CASE WHEN reporter_id LIKE 'deleted:%' THEN NULL ELSE note END
+            WHERE target_key = ? AND status = 'open'`,
       args: [resolution, now.toISOString(), targetKey(target)],
     },
   ]);
