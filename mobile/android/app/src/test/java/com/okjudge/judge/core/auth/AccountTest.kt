@@ -278,6 +278,25 @@ class AccountTest {
     }
 
     @Test
+    fun apple_aLateReturnDoesNotReplaceAnAccountSignedInSince() = runBlocking {
+        routes.on(APPLE_EXCHANGE, Routes.grant("session-late"))
+        routes.always(ME, Routes.me(credits = 1))
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending).also { old -> scope.launch { old.signInWithApple(context) } }
+        store().set("session-email")
+
+        val reborn = account(pending = pending)
+        assertTrue(reborn.isSignedIn)
+        reborn.resumeApple(returnLink)
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+        assertEquals("session-email", store().get())
+        assertFalse(reborn.appleResumed.value)
+        reborn.resumeApple(returnLink)
+        assertTrue("the kept verifier is gone after one try", routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+    }
+
+    @Test
     fun apple_signOutAndDeletionForgetAKeptVerifier() = runBlocking {
         val pending = ApplePendingStore.Memory()
         val stuck = Stuck()

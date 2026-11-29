@@ -515,10 +515,13 @@ class Account(
      */
     fun resumeApple(link: Uri) {
         val verifier = applePending.take(clock()) ?: return
+        // Someone signed in another way since the tab opened: a late Apple
+        // return must not swap accounts under them.
+        if (isSignedIn) return
         val code = link.getQueryParameter("code") ?: return
         scope.launch {
             when (val res = api.exchangeApple(code, verifier)) {
-                is ApiResult.Ok -> {
+                is ApiResult.Ok -> if (!isSignedIn) {
                     complete(res.value)
                     _appleResumed.value = true
                 }
