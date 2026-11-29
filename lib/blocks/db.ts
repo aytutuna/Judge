@@ -74,9 +74,11 @@ export async function blockedByOwner(ownerId: string, viewerId: string): Promise
 
 export type BlockRow = { id: string; source: string; blockedId: string; createdAt: string };
 
-/** Blocks `blockedId` from the place `source` and closes their unanswered seats
- * on the blocker's cases that still wait for an answer. A repeat from the same
- * place keeps its row. Returns the row's id. */
+/** Blocks `blockedId` from the place `source` and closes their unanswered seat
+ * there if that case is the blocker's and still waits for an answer. Seats on
+ * the blocker's other cases are left to the silent refusals: closing them too
+ * would show the blocker, in the live view, which seats were this person's.
+ * A repeat from the same place keeps its row. Returns the row's id. */
 export async function addBlock(
   blockerId: string,
   blockedId: string,
@@ -86,6 +88,7 @@ export async function addBlock(
   await ensureBlockTables();
   const nowIso = now.toISOString();
   const id = randomBytes(9).toString("base64url");
+  const [, caseId = "", party = ""] = source.split(":");
   await entitlementWriteBatch([
     {
       sql: "INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -93,10 +96,10 @@ export async function addBlock(
     },
     {
       // A side that was answered stays theirs: only the open seat goes.
-      sql: `DELETE FROM case_seats WHERE user_id = ?
+      sql: `DELETE FROM case_seats WHERE user_id = ? AND case_id = ? AND party = ?
               AND NOT EXISTS (SELECT 1 FROM case_sides s WHERE s.case_id = case_seats.case_id AND s.party = case_seats.party)
               AND case_id IN (SELECT id FROM cases WHERE owner_id = ? AND status = 'awaiting_respondent')`,
-      args: [blockedId, blockerId],
+      args: [blockedId, caseId, party, blockerId],
     },
   ]);
   const db = await getDb();
