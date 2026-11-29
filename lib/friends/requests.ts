@@ -22,6 +22,9 @@ export type Relation = "none" | "friend" | "sent" | "received";
 const newId = () => randomBytes(9).toString("base64url");
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 
+/** A declined request the sender cancelled: gone from their reads, but still a decline until it expires. */
+const CANCELLED_DECLINE = "status = 'cancelled' AND decided_at IS NOT NULL AND expires_at > ?";
+
 /** Rows a sender still counts and cannot repeat: pending and declined, until they expire. */
 const LIVE = "status IN ('pending','declined') AND expires_at > ?";
 const INBOX = "status = 'pending' AND hidden = 0 AND expires_at > ?";
@@ -36,18 +39,19 @@ export async function ageHeld(userId: string): Promise<boolean> {
 
 export async function relationOf(viewerId: string, otherId: string, now: Date = new Date()): Promise<Relation> {
   await ensureFriendTables();
+  await ensureBlockTables();
   const nowIso = now.toISOString();
   const [lo, hi] = pair(viewerId, otherId);
   const rs = await (await getDb()).execute({
     sql: `SELECT
             EXISTS (SELECT 1 FROM friendships WHERE user_lo = ? AND user_hi = ?) AS friend,
             EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${LIVE}) AS sent,
-            EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX}) AS received`,
-    args: [lo, hi, viewerId, otherId, nowIso, otherId, viewerId, nowIso],
+            EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX} AND ${NO_BLOCK}) AS received`,
+    args: [lo, hi, viewerId, otherId, nowIso, otherId, viewerId, nowIso, viewerId, otherId, otherId, viewerId],
   });
   const r = rs.rows[0];
   if (Number(r.friend) === 1) return "friend";
-  if (Number(r.received) === 1) return "received";
+  if (Number(r.received) === 1 && !(await ageHeld(otherId))) return "received";
   return Number(r.sent) === 1 ? "sent" : "none";
 }
 
@@ -90,7 +94,7 @@ async function makeFriends(requestId: string, receiverId: string, senderId: stri
     },
     {
       sql: `DELETE FROM friend_requests
-            WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) AND status IN ('pending','declined')
+            WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) AND status IN ('pending','declined','cancelled')
               AND EXISTS (SELECT 1 FROM friendships WHERE user_lo = ? AND user_hi = ?)`,
       args: [senderId, receiverId, receiverId, senderId, lo, hi],
     },
@@ -130,7 +134,11 @@ export async function sendRequest(
   ]);
   if (out >= MAX_OUTGOING || mine >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
 
-  const hidden = (await isBlocked(fromId, toId)) || (await ageHeld(toId)) || incoming >= MAX_INCOMING;
+  const hidden =
+    (await isBlocked(fromId, toId)) ||
+    (await ageHeld(toId)) ||
+    incoming >= MAX_INCOMING ||
+    (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
 
   // The other person already asked: both are friends now.
   const mutual = async (): Promise<SendResult | null> => {
@@ -148,52 +156,57 @@ export async function sendRequest(
     if (done) return done;
   }
 
-  const id = newId();
   const expires = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
-  const visible = hidden
-    ? { sql: "", args: [] as (string | number)[] }
-    : {
-        sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests WHERE to_id = ? AND ${INBOX}) < ?
-               AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
-        args: [fromId, toId, toId, fromId, toId, nowIso, MAX_INCOMING, toId, fromId, nowIso],
-      };
-  const viaCode = codeId && !hidden
-    ? {
-        sql: ` AND EXISTS (SELECT 1 FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
-                 AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?)))`,
-        args: [codeId, nowIso, codeId, fromId],
-      }
-    : { sql: "", args: [] as string[] };
-  const stmts: InStatement[] = [
-    {
-      sql: "DELETE FROM friend_requests WHERE from_id = ? AND to_id = ? AND status IN ('pending','declined') AND expires_at <= ?",
-      args: [fromId, toId, nowIso],
-    },
-    {
-      sql: `INSERT INTO friend_requests (id, from_id, to_id, via, status, hidden, created_at, expires_at)
-            SELECT ?, ?, ?, ?, 'pending', ?, ?, ?
-            WHERE (SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND ${LIVE}) < ?
-              AND NOT EXISTS (SELECT 1 FROM friendships WHERE user_lo = ? AND user_hi = ?)${visible.sql}${viaCode.sql}`,
-      args: [id, fromId, toId, via, hidden ? 1 : 0, nowIso, expires, fromId, nowIso, MAX_OUTGOING, lo, hi, ...visible.args, ...viaCode.args],
-    },
-  ];
-  if (codeId && !hidden) {
-    stmts.push(
+  // Writes the row unless a guard refuses it; gives the stored id or null.
+  const insert = async (hide: boolean): Promise<string | null> => {
+    const id = newId();
+    const visible = hide
+      ? { sql: "", args: [] as (string | number)[] }
+      : {
+          sql: ` AND ${NO_BLOCK} AND (SELECT COUNT(*) FROM friend_requests WHERE to_id = ? AND ${INBOX}) < ?
+                 AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
+          args: [fromId, toId, toId, fromId, toId, nowIso, MAX_INCOMING, toId, fromId, nowIso],
+        };
+    const viaCode = codeId && !hide
+      ? {
+          sql: ` AND EXISTS (SELECT 1 FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+                   AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?)))`,
+          args: [codeId, nowIso, codeId, fromId],
+        }
+      : { sql: "", args: [] as string[] };
+    const stmts: InStatement[] = [
       {
-        sql: "INSERT OR IGNORE INTO friend_code_uses (code_id, user_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friend_requests WHERE id = ?)",
-        args: [codeId, fromId, nowIso, id],
+        sql: "DELETE FROM friend_requests WHERE from_id = ? AND to_id = ? AND status IN ('pending','declined','cancelled') AND expires_at <= ?",
+        args: [fromId, toId, nowIso],
       },
-      { sql: "UPDATE friend_codes SET uses = (SELECT COUNT(*) FROM friend_code_uses WHERE code_id = ?) WHERE id = ?", args: [codeId, codeId] },
-    );
-  }
-  try {
-    await entitlementWriteBatch(stmts);
-  } catch (e) {
-    if (!isUnique(e)) throw e;
-  }
+      {
+        sql: `INSERT INTO friend_requests (id, from_id, to_id, via, status, hidden, created_at, expires_at)
+              SELECT ?, ?, ?, ?, 'pending', ?, ?, ?
+              WHERE (SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND ${LIVE}) < ?
+                AND NOT EXISTS (SELECT 1 FROM friendships WHERE user_lo = ? AND user_hi = ?)${visible.sql}${viaCode.sql}`,
+        args: [id, fromId, toId, via, hide ? 1 : 0, nowIso, expires, fromId, nowIso, MAX_OUTGOING, lo, hi, ...visible.args, ...viaCode.args],
+      },
+    ];
+    if (codeId && !hide) {
+      stmts.push(
+        {
+          sql: "INSERT OR IGNORE INTO friend_code_uses (code_id, user_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friend_requests WHERE id = ?)",
+          args: [codeId, fromId, nowIso, id],
+        },
+        { sql: "UPDATE friend_codes SET uses = (SELECT COUNT(*) FROM friend_code_uses WHERE code_id = ?) WHERE id = ?", args: [codeId, codeId] },
+      );
+    }
+    try {
+      await entitlementWriteBatch(stmts);
+    } catch (e) {
+      if (!isUnique(e)) throw e;
+    }
+    const stored = await (await getDb()).execute({ sql: "SELECT id FROM friend_requests WHERE id = ?", args: [id] });
+    return stored.rows[0] ? id : null;
+  };
 
-  const stored = await (await getDb()).execute({ sql: "SELECT id FROM friend_requests WHERE id = ?", args: [id] });
-  if (stored.rows[0]) {
+  const id = await insert(hidden);
+  if (id) {
     if (!hidden) await emitFriendEvent({ event: "friend_request_received", toUserId: toId, fromUserId: fromId, ref: id });
     return { ok: true, state: "sent", id };
   }
@@ -209,8 +222,11 @@ export async function sendRequest(
   if ((await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND ${LIVE}`, [fromId, nowIso])) >= MAX_OUTGOING) {
     return { ok: false, code: "friend_limit" };
   }
-  // A block or a full inbox landed in between: the sender is told it was sent, as for any hidden target.
-  return { ok: true, state: "sent", id };
+  // A block, a full inbox or a used-up code landed in between: keep the row for the sender only, as for any hidden target.
+  const quiet = await insert(true);
+  if (quiet) return { ok: true, state: "sent", id: quiet };
+  const late = await liveRowId(fromId, toId, nowIso);
+  return late ? { ok: true, state: "sent", id: late } : { ok: false, code: "friend_limit" };
 }
 
 export type FriendView = { id: string; username: string; since: string };
@@ -249,17 +265,17 @@ export async function declineRequest(receiverId: string, requestId: string, now:
 }
 
 /**
- * Withdraws a request the sender made. A declined one stays put and answers
- * the same, so cancelling never shows that it was declined.
+ * Withdraws a request the sender made. A declined one leaves the sender's
+ * reads the same way but is kept as cancelled until it expires, so a new
+ * request to that person stays unseen and cancelling never shows a decline.
  */
 export async function cancelRequest(senderId: string, requestId: string): Promise<boolean> {
   await ensureFriendTables();
-  const [done] = await entitlementWriteBatch([
+  const [removed, kept] = await entitlementWriteBatch([
     { sql: "DELETE FROM friend_requests WHERE id = ? AND from_id = ? AND status = 'pending'", args: [requestId, senderId] },
+    { sql: "UPDATE friend_requests SET status = 'cancelled' WHERE id = ? AND from_id = ? AND status = 'declined'", args: [requestId, senderId] },
   ]);
-  if (done.rowsAffected === 1) return true;
-  const rs = await (await getDb()).execute({ sql: "SELECT 1 FROM friend_requests WHERE id = ? AND from_id = ?", args: [requestId, senderId] });
-  return rs.rows.length > 0;
+  return removed.rowsAffected + kept.rowsAffected === 1;
 }
 
 export async function unfriend(userId: string, friendId: string): Promise<boolean> {
@@ -287,10 +303,12 @@ export type OutgoingView = { id: string; username: string; createdAt: string; ex
 /** Pending requests to the account; a sender who is held by their age is dormant and not listed. */
 export async function listIncoming(userId: string, now: Date = new Date()): Promise<IncomingView[]> {
   await ensureFriendTables();
+  await ensureBlockTables();
   const rs = await (await getDb()).execute({
     sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.from_id
           WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ?
+            AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = r.to_id AND b.blocked_id = r.from_id) OR (b.blocker_id = r.from_id AND b.blocked_id = r.to_id))
           ORDER BY r.created_at DESC, r.id LIMIT ?`,
     args: [userId, now.toISOString(), MAX_INCOMING],
   });

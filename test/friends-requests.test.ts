@@ -624,6 +624,57 @@ describe("the same answer for every target", () => {
 });
 
 describe("review fixes", () => {
+  it("cancelling a declined request looks like cancelling a pending one", async () => {
+    const [a, b, c] = [await member("snd"), await member("rcv"), await member("rcv")];
+    const waiting = await sendTo(a, b);
+    const declined = await sendTo(a, c);
+    expect((await decline(c.id, declined.id)).status).toBe(200);
+    for (const id of [waiting.id, declined.id]) expect(await (await cancel(a.id, id)).json()).toEqual({ cancelled: true });
+    expect((await lists(a.id)).outgoing).toEqual([]);
+    for (const id of [waiting.id, declined.id]) expect((await cancel(a.id, id)).status).toBe(404);
+    expect(await search(a.id, b.name)).toBe("none");
+    expect(await search(a.id, c.name)).toBe("none");
+    const again = await sendTo(a, c);
+    expect(again.id).not.toBe(declined.id);
+    // The receiver who declined is not asked again.
+    expect((await lists(c.id)).incoming).toEqual([]);
+    expect((await home(c.id)).counts.incoming).toBe(0);
+    expect((await lists(a.id)).outgoing).toMatchObject([{ id: again.id, username: c.name }]);
+    expect((await sendTo(a, b)).id).not.toBe(waiting.id);
+    expect((await lists(b.id)).incoming).toHaveLength(1);
+  });
+
+  it("hides a case-side blocked sender's request from the blocker", async () => {
+    const [owner, x, y] = [await member("own"), await member("xav"), await member("yol")];
+    const [rx, ry] = [await sendTo(x, owner), await sendTo(y, owner)];
+    await addBlock(owner.id, x.id, "side:case-1:b");
+    expect((await lists(owner.id)).incoming).toMatchObject([{ id: ry.id }]);
+    expect((await home(owner.id)).counts.incoming).toBe(1);
+    expect(await search(owner.id, x.name)).toBe("none");
+    expect((await accept(owner.id, rx.id)).status).toBe(404);
+    expect((await accept(owner.id, ry.id)).status).toBe(200);
+  });
+
+  it("shows no received relation for an age-held sender", async () => {
+    const [v, t] = [await member("vic"), await member("tin")];
+    await sendTo(t, v);
+    expect(await relationOf(v.id, t.id)).toBe("received");
+    await setUser(t.id, hold.blocked);
+    expect(await relationOf(v.id, t.id)).toBe("none");
+    expect((await lists(v.id)).incoming).toEqual([]);
+  });
+
+  it("stores a refused visible request as a hidden row instead of a made-up id", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    await seedRequest(b.id, a.id);
+    await seedFriends(b.id, 100);
+    const sent = await sendTo(a, b);
+    expect(sent.state).toBe("sent");
+    expect(await rows("SELECT hidden, status FROM friend_requests WHERE id = ?", [sent.id])).toEqual([{ hidden: 1, status: "pending" }]);
+    expect((await lists(a.id)).outgoing).toMatchObject([{ id: sent.id }]);
+    expect(await (await cancel(a.id, sent.id)).json()).toEqual({ cancelled: true });
+  });
+
   it("keeps both blocks when two friends block each other at once", async () => {
     const [p, q] = [await member("pat"), await member("qui")];
     const { id: friendship } = (await (async () => {
