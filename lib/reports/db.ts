@@ -183,8 +183,8 @@ export async function resolveReports(target: ReportTarget, resolution: "removed"
 }
 
 /** Account deletion: reports that support has dealt with go; open ones lose
- * their link to the account (so they can still be acted on) and stay. */
+ * their link to the account and their note (support has both in the email) and stay. */
 export const deleteReportsStatements = (userId: string) => [
   { sql: "DELETE FROM reports WHERE reporter_id = ? AND status = 'resolved'", args: [userId] },
-  { sql: "UPDATE reports SET reporter_id = 'deleted:' || id WHERE reporter_id = ?", args: [userId] },
+  { sql: "UPDATE reports SET reporter_id = 'deleted:' || id, note = NULL WHERE reporter_id = ?", args: [userId] },
 ];
