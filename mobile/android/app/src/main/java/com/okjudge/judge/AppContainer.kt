@@ -14,6 +14,7 @@ import com.okjudge.judge.core.auth.ParentConsent
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.cases.CaseNamesStore
 import com.okjudge.judge.core.cases.PrefsCaseNames
+import com.okjudge.judge.core.auth.ApplePendingStore
 import com.okjudge.judge.core.auth.AppleReturns
 import com.okjudge.judge.core.auth.CredentialManagerGoogle
 import com.okjudge.judge.core.auth.CustomTabApple
@@ -138,6 +139,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     val account: Account by lazy {
         Account(api, tokenStore, CredentialManagerGoogle(config.googleServerClientId), appScope, ageSignals = PlayAgeSignals(appContext),
             storeCountry = { purchaseGateway?.storeCountry() }, apple = CustomTabApple(appleReturns),
+            applePending = ApplePendingStore.Prefs(appContext.getSharedPreferences(ApplePendingStore.FILE, Context.MODE_PRIVATE)),
             ageHold = AgeHoldStore.Prefs(appContext.getSharedPreferences(AgeHoldStore.FILE, Context.MODE_PRIVATE)))
     }
 

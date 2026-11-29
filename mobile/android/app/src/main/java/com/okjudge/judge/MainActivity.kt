@@ -57,7 +57,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as JudgeApp).container.appleReturns.back()
         (application as JudgeApp).container.analytics.becameActive()
     }
 

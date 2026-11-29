@@ -45,10 +45,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Where Apple web sign-in ends; see AppleReturnActivity. -->
+        <!-- Opens Apple's sign-in tab and is where it ends; see AppleAuthActivity. -->
         <activity
-            android:name=".AppleReturnActivity"
+            android:name=".AppleAuthActivity"
             android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|layoutDirection|locale"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter android:autoVerify="true">

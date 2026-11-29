@@ -1,6 +1,7 @@
 package com.okjudge.judge.core.auth
 
 import android.content.Context
+import android.net.Uri
 import com.okjudge.judge.core.api.ApiResult
 import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.api.TokenStore
@@ -94,6 +95,8 @@ class Account(
     /** The Play store's country (two letters), or null while the store has not said. */
     private val storeCountry: suspend () -> String? = { null },
     private val apple: AppleWebSource = AppleWebSource { _, _ -> AppleWebResult.Unavailable },
+    private val applePending: ApplePendingStore = ApplePendingStore.Memory(),
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface State {
         /** The stored token is still being read off the main thread. */
@@ -475,7 +478,14 @@ class Account(
     /** Apple's web sign-in in the browser; the code it returns is only good with the verifier made here. */
     suspend fun signInWithApple(host: Context): SignInResult {
         val verifier = Pkce.verifier()
-        return when (val got = apple.run(host, api.appleStartUrl(Pkce.challenge(verifier)))) {
+        applePending.save(verifier, clock())
+        val got = try {
+            apple.run(host, api.appleStartUrl(Pkce.challenge(verifier)))
+        } finally {
+            // Only a process that dies while the browser is open leaves it for resumeApple.
+            applePending.take(clock())
+        }
+        return when (got) {
             AppleWebResult.Cancelled -> SignInResult.Cancelled
             AppleWebResult.Unavailable -> SignInResult.Error(SignInError.PROVIDER_UNAVAILABLE)
             AppleWebResult.RateLimited -> SignInResult.Error(SignInError.RATE_LIMITED)
@@ -483,6 +493,24 @@ class Account(
             is AppleWebResult.Code -> when (val res = api.exchangeApple(got.code, verifier)) {
                 is ApiResult.Ok -> complete(res.value)
                 is ApiResult.Err -> SignInResult.Error(socialError(res.error))
+            }
+        }
+    }
+
+    /**
+     * The return link reached a process that was rebuilt while the browser was
+     * open, so no sign-in is waiting for it. If its verifier is still on disk
+     * the code is traded here and the account lands signed in. A link with an
+     * error, or a trade that fails, leaves the person on the sign-in screen
+     * as before they started.
+     */
+    fun resumeApple(link: Uri) {
+        val verifier = applePending.take(clock()) ?: return
+        val code = link.getQueryParameter("code") ?: return
+        scope.launch {
+            when (val res = api.exchangeApple(code, verifier)) {
+                is ApiResult.Ok -> complete(res.value)
+                is ApiResult.Err -> Unit
             }
         }
     }

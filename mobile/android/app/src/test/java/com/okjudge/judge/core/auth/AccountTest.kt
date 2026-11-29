@@ -80,10 +80,13 @@ class AccountTest {
         tokens: TokenStore = store(),
         base: String = server.url("/").toString(),
         timeouts: JudgeApi.Timeouts = JudgeApi.Timeouts(),
+        source: AppleWebSource = apple,
+        pending: ApplePendingStore = ApplePendingStore.Memory(),
+        clock: () -> Long = System::currentTimeMillis,
     ): Account {
         lateinit var account: Account
         val api = JudgeApi(base, OkHttpClient(), "Judge-Android/test (1)", tokens, onSignedOut = { account.onSessionExpired() }, timeouts = timeouts)
-        account = Account(api, tokens, google, scope, io = Dispatchers.IO, apple = apple)
+        account = Account(api, tokens, google, scope, io = Dispatchers.IO, apple = source, applePending = pending, clock = clock)
         runBlocking { account.state.first { it !is Account.State.Loading } }
         return account
     }
@@ -239,6 +242,52 @@ class AccountTest {
         assertEquals(SignInResult.Error(SignInError.FAILED), account.signInWithApple(context))
         assertNull(store().get())
         assertFalse(account.isSignedIn)
+    }
+
+    /** A sign-in left waiting on the browser for good, as when the process is killed meanwhile. */
+    private class Stuck : AppleWebSource {
+        var startUrl: String? = null
+        override suspend fun run(host: Context, startUrl: String): AppleWebResult {
+            this.startUrl = startUrl
+            kotlinx.coroutines.awaitCancellation()
+        }
+    }
+
+    private val returnLink = android.net.Uri.parse("https://okjudge.com/api/v1/auth/apple/android/return?code=late-code")
+
+    @Test
+    fun apple_aRebuiltProcessTradesTheReturnCodeWithTheKeptVerifier_once() = runBlocking {
+        routes.on(APPLE_EXCHANGE, Routes.grant("session-late"))
+        routes.always(ME, Routes.me(credits = 1))
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending).also { old -> scope.launch { old.signInWithApple(context) } }
+        val challenge = android.net.Uri.parse(stuck.startUrl).getQueryParameter("challenge")
+
+        val reborn = account(pending = pending)
+        reborn.resumeApple(returnLink)
+        reborn.awaitMe()
+        assertEquals("session-late", store().get())
+        val body = bodyOf(APPLE_EXCHANGE)
+        assertEquals("late-code", body["code"]!!.jsonPrimitive.content)
+        assertEquals(challenge, Pkce.challenge(body["verifier"]!!.jsonPrimitive.content))
+
+        reborn.resumeApple(returnLink)
+        assertEquals(1, routes.requestsTo(APPLE_EXCHANGE).size)
+    }
+
+    @Test
+    fun apple_aKeptVerifierExpiresAndIsNotKeptAfterAnEndedSignIn() = runBlocking {
+        var now = 1_000_000L
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending, clock = { now }).also { old -> scope.launch { old.signInWithApple(context) } }
+        now += ApplePendingStore.TTL_MS + 1
+        account(pending = pending, clock = { now }).resumeApple(returnLink)
+
+        apple.result = AppleWebResult.Cancelled
+        account(pending = pending, clock = { now }).also { it.signInWithApple(context); it.resumeApple(returnLink) }
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
     }
 
     @Test
