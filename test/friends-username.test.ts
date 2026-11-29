@@ -98,12 +98,13 @@ describe("offensive names", () => {
     "fuck_you", "f4ck_off", "sh1t", "xxshitxx", "b1tch", "bitch_slap", "n1gger", "c_u_n_t", "hitler88", "heil_hitler", "k1llyourself",
     "nazi", "nazi_bob", "gay", "gay_bob", "g4y", "xxsluttyxx", "orospu_cocugu", "siktir_git", "putain99", "xx1488", "whore", "rapist_x",
     "porn_star", "kys", "dick_head",
-    "kilyourself", "kil_yourself", "yarak", "conard", "scheise", "vafanculo",
+    "kilyourself", "kil_yourself", "yarak", "conard", "scheise", "vafanculo", "ana1", "ana1_x", "mi1f", "nigggga", "f4ggot",
   ];
   const allowed = [
     "scunthorpe", "penistone", "essex_boy", "classic_cars", "cocktail_hour", "assassin_x", "analysis_pro", "therapist_amy",
     "shiitake_fan", "grape_soda", "mass_effect", "bass_player", "dickens_fan", "hello_world", "alice_01", "sussex_county",
     "vlado", "vlado_99", "tilt", "tilt_master", "tilts", "lisis", "pliss", "nigeria", "nigerian", "niger",
+    "nigar", "nigar_92", "nigam_raj", "manigandan", "nigatu", "harnigan", "konigaard", "kanigara", "shinigami",
   ];
 
   it("refuses them as username_unavailable", () => {

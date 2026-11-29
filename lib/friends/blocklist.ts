@@ -12,9 +12,10 @@ import { englishDataset, englishRecommendedTransformers, RegExpMatcher } from "o
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g" };
 
 /** Lower case, digits read as the letters they stand for, no underscores. */
-function foldDigits(name: string): string {
+function foldDigits(name: string, one = "i"): string {
   return name
     .toLowerCase()
+    .replace(/1/g, one)
     .replace(/[0-9]/g, (d) => LEET[d] ?? d)
     .replace(/_/g, "");
 }
@@ -35,6 +36,12 @@ const stretchyWhole = (term: string) => new RegExp(`^${[...foldDigits(term)].map
 /** A strong term matches however its letters are doubled, so a missing or extra one does not get past it. */
 const loose = (term: string) => new RegExp([...skeleton(term)].map((c) => `${c}+`).join(""));
 
+// These keep their double letter: with it collapsed they hit given names such as
+// Nigar, Nigam and Manigandan.
+const DOUBLED = new Set(["nigger", "nigga", "faggot"]);
+const doubled = (term: string) =>
+  new RegExp((fold(term).match(/(.)\1*/g) ?? []).map((run) => `${run[0]}{${run.length},}`).join(""));
+
 /** Whole-token words are too short or too common inside other words to match as a substring. */
 const TOKEN_TERMS = [
   "gay", "fag", "dick", "cock", "piss", "ass", "anal", "rape", "nazi", "kkk", "kike", "spic", "chink", "tit", "tits",
@@ -48,7 +55,7 @@ const STRONG_TERMS = [
   "paedophile", "hitler", "killyourself", "whitepower", "genocide", "beheading", "orospu", "siktir", "sikerim",
   "yarrak", "pezevenk", "gotveren", "scheisse", "arschloch", "wichser", "fotze", "hurensohn", "mierda", "cabron",
   "pendejo", "putain", "merde", "salope", "connard", "encule", "caralho", "buceta", "stronzo", "vaffanculo", "kanker",
-].map(loose);
+].map((term) => (DOUBLED.has(term) ? doubled(term) : loose(term)));
 
 /** Innocent words that contain a bad one; taken out before any check. */
 const INNOCENT = [
@@ -63,7 +70,8 @@ const matcher = new RegExpMatcher({ ...englishDataset.build(), ...englishRecomme
 function tokensOf(name: string): string[] {
   const lower = name.toLowerCase();
   const pieces = [...lower.split("_"), ...lower.split(/_+|(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/)];
-  return [...new Set([foldDigits(lower), ...pieces.map(foldDigits)])].filter(Boolean);
+  // A 1 can stand for an i or an l, so each piece is tried both ways.
+  return [...new Set([lower, ...pieces].flatMap((p) => [foldDigits(p), foldDigits(p, "l")]))].filter(Boolean);
 }
 
 /** True when the (already shape-checked) name should be refused as offensive. */
