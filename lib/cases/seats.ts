@@ -10,6 +10,7 @@
  */
 
 import type { CaseLiveSide } from "@/lib/case-types";
+import { ensureBlockTables } from "@/lib/blocks/db";
 import { partiesFor } from "@/lib/multi";
 import { openCaseDisplayName } from "@/lib/originals/display";
 import { caseDb, respondentOf, type CaseBundle, type CaseRow, type InviteRow, type SeatRow } from "./db";
@@ -113,6 +114,7 @@ export async function claimSeat(
   only?: Invited,
 ): Promise<SeatRow | null> {
   const db = await caseDb();
+  await ensureBlockTables();
   const { row } = bundle;
   const nowIso = now.toISOString();
   const cutoff = new Date(now.getTime() - SEAT_IDLE_MS).toISOString();
@@ -126,12 +128,15 @@ export async function claimSeat(
     const bound = ` AND NOT EXISTS (SELECT 1 FROM case_seats WHERE case_id = ? AND user_id = ?)
       AND NOT EXISTS (SELECT 1 FROM cases WHERE id = ? AND respondent_user_id = ?)
       AND NOT EXISTS (SELECT 1 FROM case_invites WHERE case_id = ? AND user_id = ?)`;
-    const boundArgs = [row.id, viewerId, row.id, viewerId, row.id, viewerId];
+    // A block between the account and the case's owner (either way) takes the seat too, even one made after the check that let this call start.
+    const unblocked = ` AND NOT EXISTS (SELECT 1 FROM user_blocks
+      WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?))`;
+    const boundArgs = [row.id, viewerId, row.id, viewerId, row.id, viewerId, row.ownerId, viewerId, viewerId, row.ownerId];
     let won = false;
     if (!seat) {
       const rs = await db.execute({
         sql: `INSERT INTO case_seats (case_id, party, nonce, user_id, opened_at, seen_at)
-              SELECT ?, ?, ?, ?, ?, ? WHERE ${open}${bound}
+              SELECT ?, ?, ?, ?, ?, ? WHERE ${open}${bound}${unblocked}
               ON CONFLICT DO NOTHING`,
         args: [row.id, party, nonce, viewerId, nowIso, nowIso, ...openArgs, ...boundArgs],
       });
@@ -141,7 +146,7 @@ export async function claimSeat(
       const rs = await db.execute({
         sql: `UPDATE case_seats SET nonce = ?, user_id = ?, opened_at = ?, seen_at = ?, typing_at = NULL
               WHERE case_id = ? AND party = ? AND nonce = ?
-                AND (user_id IS NULL OR COALESCE(seen_at, opened_at) < ?) AND ${open}${bound}`,
+                AND (user_id IS NULL OR COALESCE(seen_at, opened_at) < ?) AND ${open}${bound}${unblocked}`,
         args: [nonce, viewerId, nowIso, nowIso, row.id, party, seat.nonce, cutoff, ...openArgs, ...boundArgs],
       });
       won = rs.rowsAffected === 1;

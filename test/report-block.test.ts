@@ -483,6 +483,51 @@ describe("block: closing a seat and refusing invites", () => {
     expect((await open(third.token, bob)).status).toBe(200);
   });
 
+  it("gives the GET, the open and the answer the same response as a wrong link", async () => {
+    const o = await owner();
+    const bob = uid("bob");
+    const dan = uid("dan");
+    const made = await create(o);
+    await open(made.token, bob);
+    await block(o, { case: made.id, party: "b" });
+    const wrong = "x".repeat(20);
+    const get = (token: string, user: string) => http.respondGetHandler(req("GET", `/api/v1/respond/${token}`, { user }), token);
+    const same = async (f: (token: string, user: string) => Promise<Response>) => {
+      const blocked = await f(made.token, bob);
+      const miss = await f(wrong, bob);
+      expect([blocked.status, await body(blocked)]).toEqual([miss.status, await body(miss)]);
+      expect(blocked.status).toBe(404);
+    };
+    await same(get);
+    await same(open);
+    await same((t, u) => answer(t, u));
+    expect((await get(made.token, dan)).status).toBe(200);
+  });
+
+  it("refuses a seat that is taken in a race with the block, and its answer", async () => {
+    const o = await owner();
+    const bob = uid("bob");
+    const made = await create(o);
+    const db = await getDb();
+    const { getCase, loadCaseBundle } = await import("../lib/cases/db");
+    const { claimSeat } = await import("../lib/cases/seats");
+    const bundle = await loadCaseBundle((await getCase(made.id))!);
+    // The block lands after the handler's check and before the seat insert.
+    await db.execute({ sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'verdict:v', ?)", args: [uid("b"), bob, o, "2026-11-28T00:00:00.000Z"] });
+    expect(await claimSeat(bundle, bob, new Date())).toBeNull();
+    expect(await rows("SELECT 1 FROM case_seats WHERE case_id = ?", [made.id])).toHaveLength(0);
+    expect(await claimSeat(bundle, uid("dan"), new Date())).not.toBeNull();
+
+    // A seat that was taken before the block row existed cannot answer.
+    const later = await create(o);
+    const erin = uid("erin");
+    expect((await open(later.token, erin)).status).toBe(200);
+    await db.execute({ sql: "INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'verdict:w', ?)", args: [uid("b"), o, erin, "2026-11-28T00:00:00.000Z"] });
+    const res = await answer(later.token, erin);
+    expect([res.status, (await body(res)).code]).toEqual([404, "not_found"]);
+    expect(await rows("SELECT 1 FROM case_sides WHERE case_id = ? AND party = 'b'", [later.id])).toHaveLength(0);
+  });
+
   it("leaves a judged case as it is", async () => {
     const c = await judgedCase();
     expect((await block(c.owner, { case: c.id, party: "b" })).status).toBe(200);

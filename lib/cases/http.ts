@@ -86,6 +86,7 @@ import {
   getCase,
   getCaseByAnyInviteHash,
   getInvites,
+  hasSide,
   listOwnerCases,
   listWaitingCases,
   loadCaseBundle,
@@ -721,6 +722,13 @@ export function respondGetHandler(req: Request, token: string): Promise<NextResp
     if (refused) return refused;
     if (await staleInvite(found.row, found.party)) return fail("case_closed");
     const viewerId = viewer?.user.id ?? null;
+    if (viewerId && viewerId !== found.row.ownerId) {
+      // Same answer as a wrong link, unless the person already holds or answered a side.
+      const b = await loadCaseBundle(found.row);
+      if (heldSide(found.row, b.invites, b.seats, viewerId, null) === null && (await isBlocked(found.row.ownerId, viewerId))) {
+        return fail("not_found", "No invite with that link.");
+      }
+    }
     let party: PartyLetter = found.party;
     if (found.shared) {
       // Nobody is given a side by looking: a visitor sees the form of the
@@ -820,7 +828,8 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
     if (!limit.ok) return limitRefusal(limit);
     if (viewer.user.id === row.ownerId) return fail("own_case");
     // A block answers like a wrong link, so the blocked person learns no more.
-    if (held === null && !retry && (await isBlocked(row.ownerId, viewer.user.id))) {
+    // A seat taken in a race with the block holds nothing until it is answered.
+    if (!retry && (held === null || !(await hasSide(row.id, held))) && (await isBlocked(row.ownerId, viewer.user.id))) {
       return fail("not_found", "No invite with that link.");
     }
 
