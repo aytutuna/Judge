@@ -475,7 +475,7 @@ export async function respondToCase(input: RespondInput): Promise<RespondResult>
     const fresh = (await getCase(row.id)) ?? row;
     if (won) {
       if (ownerWrote) scheduleJudging(() => runCaseJudging(row.id, token, input.origin, startedAt));
-      else scheduleJudging(() => notifyOwnerSideWaiting(fresh, input.origin));
+      else scheduleJudging(() => notifyOwnerSideWaiting(fresh, input.origin, input.userId));
       return { ok: true, row: fresh, nameMap: sub.nameMap, claim: claimFor(fresh), replayed: false };
     }
     if (fresh.removedAt) return { ok: false, code: "removed" };

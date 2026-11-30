@@ -9,6 +9,7 @@
 import { getAuth } from "@/lib/auth";
 import { emailConfigured, sendCaseReadyEmail, sendWriteYoursEmail } from "@/lib/email";
 import { entitlementWriteBatch } from "@/lib/entitlements";
+import { queuePush } from "@/lib/push/queue";
 import type { CaseRow } from "./db";
 
 export async function notifyOwnerCaseReady(row: CaseRow, origin: string): Promise<void> {
@@ -31,8 +32,13 @@ export async function notifyOwnerCaseReady(row: CaseRow, origin: string): Promis
   }
 }
 
-/** Not guarded by a flag: only the one winning answer of a case calls it. */
-export async function notifyOwnerSideWaiting(row: CaseRow, origin: string): Promise<void> {
+/** Not guarded by a flag: only the one winning answer of a case calls it. The push does not depend on email being set up. */
+export async function notifyOwnerSideWaiting(row: CaseRow, origin: string, answererId?: string | null): Promise<void> {
+  await emailOwnerSideWaiting(row, origin);
+  await queuePush({ kind: "answered", userId: row.ownerId, ref: row.id, actorId: answererId ?? row.respondentUserId });
+}
+
+async function emailOwnerSideWaiting(row: CaseRow, origin: string): Promise<void> {
   if (!emailConfigured()) return;
   try {
     const ctx = await (await getAuth()).$context;

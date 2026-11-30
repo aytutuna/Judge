@@ -74,8 +74,10 @@ await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMAR
 const { getCase, getInvites, loadCaseBundle } = await import("../lib/cases/db");
 const { claimSeat } = await import("../lib/cases/seats");
 const { claimFor } = await import("../lib/cases/service");
+const { registerDevice } = await import("../lib/push/db");
 
 const { inviteHash, inviteToken } = await import("../lib/cases/invite");
+import { disablePush, enablePush } from "./push-on";
 import type { CaseView } from "../lib/case-types";
 import type { HistoryResponse } from "../lib/history-types";
 import type { VerdictResult } from "../lib/types";
@@ -1509,5 +1511,32 @@ describe("the case read by an account that holds another side", () => {
     expect((await read(bob, data.case.id)).status).toBe(200);
     await (await getDb()).execute({ sql: "UPDATE cases SET removed_b_at = ?, removed_at = ? WHERE id = ?", args: [new Date().toISOString(), new Date().toISOString(), data.case.id] });
     expect((await read(bob, data.case.id)).status).toBe(404);
+  });
+});
+
+describe("push for a case with three sides", () => {
+  beforeEach(enablePush);
+  afterEach(disablePush);
+
+  it("the verdict goes once to the owner and both other sides", async () => {
+    const o = await owner(2);
+    const b = uid("bob");
+    const c = uid("carol");
+    const db = await getDb();
+    const now = new Date().toISOString();
+    for (const id of [o, b, c]) {
+      await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_confirmed_at, age_dob_at) VALUES (?, ?, ?)', args: [id, now, now] });
+      await registerDevice(id, `sess-${id}`, `dev-${id}`.slice(0, 40), { platform: "android", token: `tok-${id}-`.padEnd(48, "f"), appVersion: "1", locale: "en" });
+    }
+    const { data, links } = await createMany(o, 3);
+    await respondAs(links.b, b, "Bob here: I think I am right, Deniz was late.");
+    await respondAs(links.c, c, "Carol says it was all a misunderstanding.");
+    m.judgeAnonymized.mockResolvedValue(okOutcome(manyResult(["a", "b", "c"])));
+    await drain();
+    const verdictId = (await ownerView(o, data.case.id)).verdicts[0].id;
+    for (const who of [o, b, c]) {
+      const rows = (await db.execute({ sql: "SELECT kind, ref FROM push_outbox WHERE user_id = ?", args: [who] })).rows;
+      expect(rows.map((r) => ({ kind: String(r.kind), ref: String(r.ref) }))).toEqual([{ kind: "verdict", ref: `c:${data.case.id}:${verdictId}` }]);
+    }
   });
 });

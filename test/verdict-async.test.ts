@@ -69,10 +69,12 @@ const poll = await import("../app/api/v1/verdicts/[id]/route");
 const ent = await import("../lib/entitlements");
 const jobs = await import("../lib/verdict-jobs");
 const { removeUserData } = await import("../lib/originals/removal");
+const { registerDevice } = await import("../lib/push/db");
 const { getDb } = await import("../lib/db");
 // The real table comes from Better Auth, which these tests do not load.
 await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 import { childSafetyOn } from "../lib/claude";
+import { disablePush, enablePush } from "./push-on";
 import type { JudgeRunOutput } from "../lib/types";
 import type { VerdictAcceptedResponse } from "../lib/verdict-poll";
 
@@ -572,5 +574,42 @@ describe("can't judge this", () => {
     expect(body.result.verdict).toBe("side_b");
     expect(await credits(user)).toBe(1);
     expect(m.judgePremiumPanel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("push for a one-sided verdict", () => {
+  beforeEach(enablePush);
+  afterEach(disablePush);
+
+  async function device(): Promise<string> {
+    const id = uid();
+    await ent.grantCredits({ userId: id, credits: 3, source: "admin", externalId: `g:${id}` });
+    signedIn(id);
+    const db = await getDb();
+    const now = new Date().toISOString();
+    await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_confirmed_at, age_dob_at) VALUES (?, ?, ?)', args: [id, now, now] });
+    await registerDevice(id, `sess-${id}`, `dev-${id}`.slice(0, 40), { platform: "ios", token: `tok-${id}-`.padEnd(48, "e"), appVersion: "1", locale: "en" });
+    return id;
+  }
+  const queued = async (id: string) =>
+    (await (await getDb()).execute({ sql: "SELECT kind, ref FROM push_outbox WHERE user_id = ?", args: [id] })).rows.map((r) => ({ kind: String(r.kind), ref: String(r.ref) }));
+
+  it("queues one verdict push for the account that owns the job", async () => {
+    const id = await device();
+    const accepted = (await (await post({}, { prefer: "respond-async" })).json()) as VerdictAcceptedResponse;
+    expect(await queued(id)).toEqual([]);
+    await drain();
+    expect(await queued(id)).toEqual([{ kind: "verdict", ref: `j:${accepted.id}` }]);
+  });
+
+  it("queues nothing for a can't-judge result or a run that failed", async () => {
+    const id = await device();
+    m.judgePremiumPanel.mockResolvedValue({ runs: [BLOCKED, BLOCKED, BLOCKED], models: [] });
+    await post({}, { prefer: "respond-async" });
+    await drain();
+    m.judgePremiumPanel.mockResolvedValue({ runs: [QUOTA, QUOTA, QUOTA], models: PANEL_MODELS });
+    await post({}, { prefer: "respond-async" });
+    await drain();
+    expect(await queued(id)).toEqual([]);
   });
 });

@@ -51,6 +51,8 @@ import {
   judgingGuard,
   maybeSweepVerdictJobs,
 } from "@/lib/verdict-jobs";
+import { jobVerdictRef } from "@/lib/push/payload";
+import { queuePush } from "@/lib/push/queue";
 import { logId } from "@/lib/log-id";
 
 export type VerdictAppealRow = {
@@ -464,6 +466,7 @@ export async function runVerdictAppeal(p: VerdictAppealRun): Promise<void> {
       return;
     }
     log(p.id, outcome.degraded ? "appeal_degraded" : `appeal_${label}`);
+    await queuePush({ kind: "verdict", userId: p.userId, ref: jobVerdictRef(p.id) });
   } catch (e) {
     logError(`${p.id} failed`, e);
     log(null, "appeal_error");

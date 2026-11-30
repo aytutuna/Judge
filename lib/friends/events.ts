@@ -6,6 +6,8 @@
 
 import { eventsOff } from "@/lib/age";
 import { track } from "@/lib/analytics/track";
+import { runInBackground } from "@/lib/background";
+import { kickPush } from "@/lib/push/drain";
 import { queuePush } from "@/lib/push/queue";
 
 export type FriendEvent = {
@@ -19,12 +21,13 @@ export async function emitFriendEvent(e: FriendEvent): Promise<void> {
   // Push first and on its own: a teen has events off but still gets the push.
   if (e.event !== "friend_request_accepted") {
     try {
-      await queuePush({
+      const queued = await queuePush({
         kind: e.event === "friend_request_received" ? "friend_request" : "friend_case",
         userId: e.toUserId,
         ref: e.ref,
         actorId: e.fromUserId,
       });
+      if (queued > 0) runInBackground("push", () => kickPush());
     } catch (err) {
       console.error(`[friends] ${e.event} push not queued:`, err instanceof Error ? err.message : String(err));
     }

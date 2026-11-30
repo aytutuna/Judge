@@ -36,6 +36,7 @@ import { judgeAnonymized, premiumLogLine, type JudgedOutcome, type PremiumStats 
 import type { AppealInfo, AppealOutcome, Dispute, DisputedFact, EvidenceUsed, VerdictResult } from "@/lib/types";
 import { evidenceCounts, evidenceGroups, judgingParts, missingSides } from "./compose";
 import { getCase, loadCaseBundle, type AppealRow, type CaseBundle } from "./db";
+import { queueCaseVerdict } from "@/lib/push/queue";
 import { notifyOwnerCaseReady } from "./notify";
 import { appealOutcome, confidenceChange } from "./outcome";
 import { failAppealStatements, failJudgingStatements } from "./sweep";
@@ -436,6 +437,8 @@ export async function runCaseJudging(
   run.log(verdictId, outcomeWord(outcome));
   void track("verdict_ready", { userId: row.ownerId, props: { kind: "case", mode: count > 2 ? "many_sided" : mode } });
   if (twoSided) await notifyOwnerCaseReady(row, origin);
+  // A refused case is "can't judge this": the credit is back and nobody is pinged.
+  if (!outcome.refused) await queueCaseVerdict(caseId, verdictId);
 }
 
 /** Re-judging after an appeal: the whole record plus the new context. */
@@ -577,4 +580,5 @@ export async function runAppealJudging(
     return;
   }
   run.log(verdictId, outcome.degraded ? "appeal_degraded" : `appeal_${label}`);
+  await queueCaseVerdict(caseId, verdictId);
 }

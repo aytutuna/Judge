@@ -71,10 +71,12 @@ const { operatorRemoveVerdict, removeVerdict } = await import("../lib/originals/
 const { removalHandler } = await import("../lib/originals/http");
 const { verdictRemoved } = await import("../lib/originals/removed");
 const { ensureVerdictJobTables } = await import("../lib/verdict-jobs");
+const { registerDevice } = await import("../lib/push/db");
 const route = await import("../app/api/v1/verdicts/[id]/route");
 import { APPEAL_ONE_SIDED_JUDGE_NOTE } from "../lib/judge";
 import { multiAppealNote } from "../lib/judge-multi";
 import { childSafetyOn } from "../lib/claude";
+import { disablePush, enablePush } from "./push-on";
 import type { VerdictAppealView, VerdictResult } from "../lib/types";
 import type { VerdictAppealResponse, VerdictOwnerState } from "../lib/verdict-poll";
 
@@ -687,5 +689,39 @@ describe("rounds and removal", () => {
     expect(roundsBlock([round("failed"), round("judged")])).toBeNull();
     expect(roundsBlock([round("judged"), round("judging")])).toBe("busy");
     expect(roundsBlock([round("judged"), round("failed"), round("judged")])).toBe("appeal_limit");
+  });
+});
+
+describe("push for an appeal round of a one-sided verdict", () => {
+  beforeEach(enablePush);
+  afterEach(disablePush);
+
+  async function writer(): Promise<string> {
+    const o = await owner(3);
+    const db = await getDb();
+    const now = new Date().toISOString();
+    await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_confirmed_at, age_dob_at) VALUES (?, ?, ?)', args: [o, now, now] });
+    await registerDevice(o, `sess-${o}`, `dev-${o}`.slice(0, 40), { platform: "android", token: `tok-${o}-`.padEnd(48, "e"), appVersion: "1", locale: "en" });
+    return o;
+  }
+  const queued = async (id: string) =>
+    (await (await getDb()).execute({ sql: "SELECT kind, ref FROM push_outbox WHERE user_id = ? ORDER BY created_at, id", args: [id] })).rows.map((r) => ({
+      kind: String(r.kind),
+      ref: String(r.ref),
+    }));
+
+  it("pings the writer once for a finished round, and not for a failed or refused one", async () => {
+    const o = await writer();
+    const { id } = await verdict(o);
+    m.judgeAnonymized.mockResolvedValueOnce({ status: "failed", code: "unavailable", error: "down" });
+    await post(id, { user: o });
+    await drain();
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true }), { refused: true }));
+    await post(id, { user: o });
+    await drain();
+    expect(await queued(o)).toEqual([]);
+    const round = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
+    await drain();
+    expect(await queued(o)).toEqual([{ kind: "verdict", ref: `j:${round.appeal.id}` }]);
   });
 });

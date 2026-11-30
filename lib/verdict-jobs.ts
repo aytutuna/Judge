@@ -318,6 +318,8 @@ export function startVerdictJobSweeper(): void {
     void maybeSweepVerdictJobs();
     // Reports whose email to support failed ride on this sweep, so none waits for the daily ones.
     void import("./reports/mail").then((m) => m.resendUnsentReports()).catch(() => undefined);
+    // The backstop for pushes whose inline drain was lost or that wait for a retry.
+    void import("./push/drain").then((m) => m.kickPush()).catch(() => undefined);
   };
   tick();
   const timer = setInterval(tick, SWEEP_INTERVAL_MS);
