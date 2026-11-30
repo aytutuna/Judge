@@ -139,18 +139,19 @@ export type SentView = { id: string; friend: string; state: "sent" };
 /**
  * Cases waiting for the account: pending, shown, the case still awaiting an
  * answer, the sender not stopped from reaching us and not held by their age.
- * No case text.
+ * No case text. `only` narrows it to one delivery id (push asks whether a
+ * single row is still in the inbox).
  */
-export async function listReceived(userId: string, now: Date = new Date()): Promise<ReceivedView[]> {
+export async function listReceived(userId: string, now: Date = new Date(), only?: string): Promise<ReceivedView[]> {
   await ensureFriendTables();
   await ensureCaseTables();
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
     sql: `SELECT d.id, d.from_id, d.created_at, c.sides, c.expires_at, p.username
           FROM case_deliveries d JOIN cases c ON c.id = d.case_id JOIN friend_profiles p ON p.user_id = d.from_id
-          WHERE d.to_id = ? AND d.status = 'pending' AND d.hidden = 0 AND ${LIVE_CASE} AND ${UNBLOCKED_FOR("d")}
+          WHERE d.to_id = ? AND d.status = 'pending' AND d.hidden = 0 AND ${LIVE_CASE} AND ${UNBLOCKED_FOR("d")}${only === undefined ? "" : " AND d.id = ?"}
           ORDER BY d.created_at DESC, d.id`,
-    args: [userId, now.toISOString()],
+    args: only === undefined ? [userId, now.toISOString()] : [userId, now.toISOString(), only],
   });
   const held = await Promise.all(rs.rows.map((r) => ageHeld(String(r.from_id))));
   return rs.rows

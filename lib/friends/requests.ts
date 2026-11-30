@@ -340,8 +340,8 @@ export type IncomingView = { id: string; username: string; via: string; createdA
 export type OutgoingView = { id: string; username: string; createdAt: string; expiresAt: string };
 
 /** Pending requests to the account; a sender who is held by their age is dormant and not listed. */
-export async function listIncoming(userId: string, now: Date = new Date()): Promise<IncomingView[]> {
-  const { rows } = await visibleIncoming(userId, now.toISOString());
+export async function listIncoming(userId: string, now: Date = new Date(), only?: string): Promise<IncomingView[]> {
+  const { rows } = await visibleIncoming(userId, now.toISOString(), only);
   return rows.slice(0, MAX_INCOMING);
 }
 
@@ -350,15 +350,15 @@ export async function listIncoming(userId: string, now: Date = new Date()): Prom
  * cap: pending, shown, not expired, a sender not stopped from reaching us and not
  * held by their age. `held` names the senders that were left out for their age.
  */
-async function visibleIncoming(userId: string, nowIso: string): Promise<{ rows: IncomingView[]; held: string[] }> {
+async function visibleIncoming(userId: string, nowIso: string, only?: string): Promise<{ rows: IncomingView[]; held: string[] }> {
   await ensureFriendTables();
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
     sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.from_id
-          WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ? AND ${UNBLOCKED}
+          WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ? AND ${UNBLOCKED}${only === undefined ? "" : " AND r.id = ?"}
           ORDER BY r.created_at DESC, r.id`,
-    args: [userId, nowIso],
+    args: only === undefined ? [userId, nowIso] : [userId, nowIso, only],
   });
   const heldFlags = await Promise.all(rs.rows.map((r) => ageHeld(String(r.from_id))));
   const held = rs.rows.filter((_, i) => heldFlags[i]).map((r) => String(r.from_id));
