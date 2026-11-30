@@ -259,7 +259,7 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
             WHERE owner_user_id = ? AND status = 'judging'`,
       args: [nowIso, userId],
     },
-    { sql: "UPDATE verdict_jobs SET owner_user_id = NULL WHERE owner_user_id = ?", args: [userId] },
+    { sql: "UPDATE verdict_jobs SET owner_user_id = NULL, private_id = NULL WHERE owner_user_id = ?", args: [userId] },
     ...userBackfillStatements(userId, nowIso),
     {
       sql: `UPDATE originals SET sealed = NULL, key_id = NULL, removed_at = COALESCE(removed_at, ?), updated_at = ?

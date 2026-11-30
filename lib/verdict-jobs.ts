@@ -18,6 +18,7 @@
  * client polls a stale job.
  */
 
+import { randomBytes } from "node:crypto";
 import type { Client, InStatement, ResultSet, Row } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import {
@@ -56,7 +57,8 @@ const SCHEMA = [
     reservation_id  TEXT,
     owner_user_id   TEXT,
     created_at      TEXT NOT NULL,
-    updated_at      TEXT NOT NULL
+    updated_at      TEXT NOT NULL,
+    private_id      TEXT
   )`,
   "CREATE INDEX IF NOT EXISTS verdict_jobs_judging ON verdict_jobs (created_at) WHERE status = 'judging'",
   "CREATE INDEX IF NOT EXISTS verdict_jobs_reservation ON verdict_jobs (reservation_id) WHERE reservation_id IS NOT NULL",
@@ -81,6 +83,7 @@ export async function ensureVerdictJobTables(): Promise<void> {
   const ready = client
     .batch(SCHEMA, "write")
     .then(() => addReasonColumn(client))
+    .then(() => addPrivateIdColumn(client))
     .then(
     () => undefined,
     (e: unknown) => {
@@ -102,6 +105,22 @@ async function addReasonColumn(db: Client): Promise<void> {
   } catch (e) {
     if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
   }
+}
+
+/** Adds verdict_jobs.private_id, the id a push opens a one-sided verdict
+ * by (the job id is also the public share id), gives every earlier job one
+ * and then makes it unique. A concurrent process doing the same is fine. */
+async function addPrivateIdColumn(db: Client): Promise<void> {
+  const info = await db.execute("PRAGMA table_info(verdict_jobs)");
+  if (!info.rows.some((r) => String(r.name) === "private_id")) {
+    try {
+      await db.execute("ALTER TABLE verdict_jobs ADD COLUMN private_id TEXT");
+    } catch (e) {
+      if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
+    }
+  }
+  await db.execute("UPDATE verdict_jobs SET private_id = lower(hex(randomblob(16))) WHERE private_id IS NULL");
+  await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS verdict_jobs_private ON verdict_jobs (private_id) WHERE private_id IS NOT NULL");
 }
 
 async function jobsDb(): Promise<Client> {
@@ -144,13 +163,13 @@ type NewJob = { id: string; kind: VerdictJob["kind"]; reservationId?: string | n
 
 /** The insert of a job in 'judging', skipped unless `guard` holds. */
 export function jobInsertStatement(job: NewJob, nowIso: string, guard?: StatementGuard): InStatement {
-  const args = [job.id, job.kind, job.reservationId ?? null, job.ownerUserId ?? null, nowIso, nowIso];
+  const args = [job.id, job.kind, job.reservationId ?? null, job.ownerUserId ?? null, nowIso, nowIso, randomBytes(16).toString("hex")];
   return guard
     ? {
-        sql: `INSERT INTO verdict_jobs (${COLUMNS}) SELECT ?, ?, 'judging', NULL, ?, ?, ?, ? WHERE ${guard.sql}`,
+        sql: `INSERT INTO verdict_jobs (${COLUMNS}, private_id) SELECT ?, ?, 'judging', NULL, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
         args: [...args, ...guard.args],
       }
-    : { sql: `INSERT INTO verdict_jobs (${COLUMNS}) VALUES (?, ?, 'judging', NULL, ?, ?, ?, ?)`, args };
+    : { sql: `INSERT INTO verdict_jobs (${COLUMNS}, private_id) VALUES (?, ?, 'judging', NULL, ?, ?, ?, ?, ?)`, args };
 }
 
 /** Starts a job in 'judging'. Throws when it cannot be written. */
@@ -164,6 +183,31 @@ export async function getVerdictJob(id: string): Promise<VerdictJob | null> {
   const db = await jobsDb();
   const rs = await db.execute({ sql: `SELECT ${READ} FROM verdict_jobs WHERE id = ?`, args: [id] });
   return rs.rows[0] ? toJob(rs.rows[0]) : null;
+}
+
+/** The private id of a job, made now for a job that has none (D1 has no
+ * backfill at start). Null when there is no such job. */
+export async function jobPrivateId(jobId: string): Promise<string | null> {
+  const db = await jobsDb();
+  const read = async () => {
+    const rs = await db.execute({ sql: "SELECT private_id FROM verdict_jobs WHERE id = ?", args: [jobId] });
+    return rs.rows[0] ? (rs.rows[0].private_id == null ? undefined : String(rs.rows[0].private_id)) : null;
+  };
+  const found = await read();
+  if (found !== undefined) return found;
+  await db.execute({
+    sql: "UPDATE verdict_jobs SET private_id = lower(hex(randomblob(16))) WHERE id = ? AND private_id IS NULL AND owner_user_id IS NOT NULL",
+    args: [jobId],
+  });
+  return (await read()) ?? null;
+}
+
+/** The job behind a private id: its verdict id, owner and state. */
+export async function jobByPrivateId(privateId: string): Promise<Pick<VerdictJob, "id" | "ownerUserId" | "status"> | null> {
+  const db = await jobsDb();
+  const rs = await db.execute({ sql: "SELECT id, owner_user_id, status FROM verdict_jobs WHERE private_id = ?", args: [privateId] });
+  const r = rs.rows[0];
+  return r ? { id: String(r.id), ownerUserId: r.owner_user_id == null ? null : String(r.owner_user_id), status: String(r.status) as VerdictJobStatus } : null;
 }
 
 /** The job still judging on this user's Idempotency-Key, if any (a retried
