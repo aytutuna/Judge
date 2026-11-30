@@ -31,6 +31,10 @@ describe("scrubPath", () => {
     expect(scrubPath("/api/auth/reset-password/tok_SECRET")).toBe("/api/auth/:all");
     expect(scrubPath("/api/verdict")).toBe("/api/verdict");
     expect(scrubPath("/verdicts")).toBe("/verdicts");
+    expect(scrubPath("/api/v1/friends/cases/CASE1/send/DELIV1")).toBe("/api/v1/friends/cases/:id/send/DELIV1");
+    expect(scrubPath("/api/v1/friends/cases/DELIV1/open")).toBe("/api/v1/friends/cases/:id/open");
+    expect(scrubPath("/api/v1/friends/requests/REQ1")).toBe("/api/v1/friends/requests/:id");
+    expect(scrubPath("/api/v1/friends/F1")).toBe("/api/v1/friends/:id");
   });
 
   it("leaves route templates readable", () => {

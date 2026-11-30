@@ -27,7 +27,8 @@ export const DYNAMIC_ROUTES = [
   "/v/[id]",
 ];
 
-const PATTERNS = DYNAMIC_ROUTES.map((route) => {
+// Longest route first, so /friends/cases/[id] is tried before /friends/[id].
+const PATTERNS = [...DYNAMIC_ROUTES].sort((a, b) => b.split("/").length - a.split("/").length).map((route) => {
   const parts = route.split("/").slice(1);
   const source = parts.map((p) => (p.startsWith("[...") ? ".+" : p.startsWith("[") ? "[^/]+" : p)).join("/");
   return {
