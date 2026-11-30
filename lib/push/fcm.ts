@@ -14,6 +14,8 @@ const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
 const TIMEOUT_MS = 5000;
 
+const limit = (outer?: AbortSignal) => (outer ? AbortSignal.any([outer, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS));
+
 type Account = { project_id: string; client_email: string; private_key: string; token_uri?: string };
 
 function account(env: Env): Account | null {
@@ -29,7 +31,7 @@ function account(env: Env): Account | null {
 
 export const fcmConfigured = (env: Env = process.env): boolean => account(env) !== null;
 
-export type FcmDeps = { fetch?: typeof fetch; env?: Env; now?: Date };
+export type FcmDeps = { fetch?: typeof fetch; env?: Env; now?: Date; signal?: AbortSignal };
 
 class Exchange extends Error {
   constructor(readonly transient: boolean) {
@@ -37,7 +39,7 @@ class Exchange extends Error {
   }
 }
 
-async function mintAccessToken(a: Account, doFetch: typeof fetch, now: Date): Promise<string> {
+async function mintAccessToken(a: Account, doFetch: typeof fetch, now: Date, outer?: AbortSignal): Promise<string> {
   const uri = a.token_uri ?? DEFAULT_TOKEN_URI;
   const iat = Math.floor(now.getTime() / 1000);
   const assertion = await signJwt("RS256", a.private_key, {}, { iss: a.client_email, scope: SCOPE, aud: uri, iat, exp: iat + 3600 });
@@ -47,7 +49,7 @@ async function mintAccessToken(a: Account, doFetch: typeof fetch, now: Date): Pr
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: limit(outer),
     });
   } catch {
     throw new Exchange(true);
@@ -76,12 +78,13 @@ export async function sendFcm(device: PushDevice, m: PushMessage, deps: FcmDeps 
   const a = account(env);
   if (!a) return { kind: "fail", reason: "fcm_unconfigured" };
   const post = async (access: string): Promise<Response | null> => {
+    if (deps.signal?.aborted) return null;
     try {
       return await doFetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(a.project_id)}/messages:send`, {
         method: "POST",
         headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
         body: JSON.stringify(fcmMessage(m, device.token)),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: limit(deps.signal),
       });
     } catch {
       return null;
@@ -90,14 +93,14 @@ export async function sendFcm(device: PushDevice, m: PushMessage, deps: FcmDeps 
 
   let access: string;
   try {
-    access = await providerToken("fcm", () => mintAccessToken(a, doFetch, now), now);
+    access = await providerToken("fcm", () => mintAccessToken(a, doFetch, now, deps.signal), now);
   } catch (e) {
     return e instanceof Exchange && e.transient ? { kind: "retry", reason: "token_exchange" } : { kind: "auth", reason: "token_exchange" };
   }
   let res = await post(access);
   if (res?.status === 401) {
     try {
-      access = await providerToken("fcm", () => mintAccessToken(a, doFetch, now), now, access);
+      access = await providerToken("fcm", () => mintAccessToken(a, doFetch, now, deps.signal), now, access);
     } catch (e) {
       return e instanceof Exchange && e.transient ? { kind: "retry", reason: "token_exchange" } : { kind: "auth", reason: "token_exchange" };
     }

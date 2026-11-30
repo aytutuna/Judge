@@ -362,6 +362,17 @@ describe("the budget", () => {
     expect((await outbox(to.id))[0]).toMatchObject({ status: "pending", attempts: 1 });
   });
 
+  it("aborts the sender it cuts off", async () => {
+    await recipient(1);
+    let seen: AbortSignal | undefined;
+    const hang: Sender = (_d, _m, signal) => {
+      seen = signal;
+      return new Promise(() => undefined);
+    };
+    await drainPush({ senders: { ios: hang }, sendTimeoutMs: 60 });
+    expect(seen?.aborted).toBe(true);
+  });
+
   it("a sender that throws is a retry, not a crash", async () => {
     const { to } = await recipient(1);
     const boom: Sender = async () => {

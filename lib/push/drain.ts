@@ -26,7 +26,8 @@ const AUTH_BACKOFF_MS = 120_000;
 const MAX_DEAD_FAILURES = 3;
 
 type Platform = "ios" | "android";
-export type Sender = (device: PushDevice, message: NonNullable<ReturnType<typeof buildPush>>) => Promise<SendResult>;
+/** The signal is aborted when the drain gives up on the call; a sender then makes no further request. */
+export type Sender = (device: PushDevice, message: NonNullable<ReturnType<typeof buildPush>>, signal?: AbortSignal) => Promise<SendResult>;
 export type Senders = Partial<Record<Platform, Sender>>;
 
 export type DrainDeps = {
@@ -44,8 +45,8 @@ export type DrainStats = { claimed: number; sent: number; dropped: number; faile
 /** The senders whose keys are in the environment. */
 export function configuredSenders(env: Record<string, string | undefined> = process.env): Senders {
   return {
-    ...(apnsConfigured(env) ? { ios: (d, m) => sendApns(d, m, { env }) } : {}),
-    ...(fcmConfigured(env) ? { android: (d, m) => sendFcm(d, m, { env }) } : {}),
+    ...(apnsConfigured(env) ? { ios: (d, m, signal) => sendApns(d, m, { env, signal }) } : {}),
+    ...(fcmConfigured(env) ? { android: (d, m, signal) => sendFcm(d, m, { env, signal }) } : {}),
   };
 }
 
@@ -66,9 +67,17 @@ const dropDevice = (deviceId: string) => [
   { sql: "DELETE FROM push_devices WHERE id = ?", args: [deviceId] },
 ];
 
-function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: T): Promise<T> {
+function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: T, cut: () => void): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([p, new Promise<T>((r) => (timer = setTimeout(() => r(onTimeout), ms)))]).finally(() => clearTimeout(timer));
+  return Promise.race([
+    p,
+    new Promise<T>((r) =>
+      (timer = setTimeout(() => {
+        cut();
+        r(onTimeout);
+      }, ms)),
+    ),
+  ]).finally(() => clearTimeout(timer));
 }
 
 /** Claims, sends and records one batch of due pushes. Never throws. */
@@ -132,10 +141,12 @@ export async function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
         return;
       }
       const device: PushDevice = { platform, token: row.device.token, apnsHost: row.device.apnsHost };
+      const abort = new AbortController();
       const result = await withTimeout<SendResult>(
-        senders[platform]!(device, message).catch(() => ({ kind: "retry", reason: "error" }) as SendResult),
+        senders[platform]!(device, message, abort.signal).catch(() => ({ kind: "retry", reason: "error" }) as SendResult),
         deps.sendTimeoutMs ?? SEND_TIMEOUT_MS + 1000,
         { kind: "retry", reason: "timeout" },
+        () => abort.abort(),
       );
       await record(c, row, platform, result);
     };

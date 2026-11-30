@@ -94,6 +94,19 @@ describe("sendFcm", () => {
     expect(body.message.data).toEqual({ k: "answered", p: "/c/case0001" });
   });
 
+  it("does not post once the caller has given up", async () => {
+    await clearState();
+    const stop = new AbortController();
+    const f = fakeFetch([{ status: 200, body: {} }]);
+    const slow = (async (url: string | URL | Request, init?: RequestInit) => {
+      const r = await f.fn(url, init);
+      stop.abort();
+      return r;
+    }) as typeof fetch;
+    expect(await sendFcm(device, message, { fetch: slow, env, now: nextNow(), signal: stop.signal })).toEqual({ kind: "retry", reason: "connection" });
+    expect(f.sends()).toHaveLength(0);
+  });
+
   it("deletes the token on UNREGISTERED and SENDER_ID_MISMATCH", async () => {
     await clearState();
     const now = nextNow();

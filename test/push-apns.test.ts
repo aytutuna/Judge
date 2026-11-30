@@ -125,6 +125,21 @@ describe("sendApns", () => {
     expect(back.seen.map((q) => q.host)).toEqual([APNS_HOSTS.sandbox, APNS_HOSTS.production]);
   });
 
+  it("makes no further request once the caller has given up", async () => {
+    await clearState();
+    const stop = new AbortController();
+    const seen: Req[] = [];
+    const t = {
+      request: async (r: Req): Promise<Res> => {
+        seen.push(r);
+        stop.abort();
+        return res(400, "BadDeviceToken");
+      },
+    };
+    expect(await sendApns(device, message, { transport: t, env, now: nextNow(), signal: stop.signal })).toEqual({ kind: "retry", reason: "timeout" });
+    expect(seen).toHaveLength(1);
+  });
+
   it("counts a failure on the token only after both hosts refuse it", async () => {
     await clearState();
     const t = fake([res(400, "BadDeviceToken")]);
