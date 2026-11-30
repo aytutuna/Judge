@@ -8,6 +8,7 @@
 import { randomBytes } from "node:crypto";
 import type { Client, InStatement } from "@libsql/client";
 import { getDb } from "@/lib/db";
+import { rebuildTable } from "@/lib/db-rebuild";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { DAY_MS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
 import { KEY_VERSION, lookalikeKey } from "./username";
@@ -95,13 +96,16 @@ export async function ensureFriendTables(): Promise<void> {
   const client = await getDb();
   const cached = globalForFriends.__judgeFriendsReady;
   if (cached?.client === client) return cached.ready;
-  const ready = client.batch(SCHEMA, "write").then(
-    () => undefined,
-    (e: unknown) => {
+  const ready = client
+    .batch(SCHEMA, "write")
+    // A table made before 'withdrawn' joined the status CHECK is rebuilt. On D1 that is a migration instead.
+    .then(async () => {
+      await rebuildTable(client, "case_deliveries", /status\s+IN\s*\(\s*'pending'\s*,\s*'declined'\s*\)/i, "status IN ('pending','declined','withdrawn')");
+    })
+    .catch((e: unknown) => {
       globalForFriends.__judgeFriendsReady = undefined;
       throw e;
-    },
-  );
+    });
   globalForFriends.__judgeFriendsReady = { client, ready };
   return ready;
 }
