@@ -186,15 +186,30 @@ export async function canJoinAt(userId: string, now: Date): Promise<string | nul
   return until > now.getTime() ? new Date(until).toISOString() : null;
 }
 
-/** Daily cleanup: requests past their expiry and leave marks past the rename wait. Returns the rows dropped. */
+/**
+ * Daily cleanup (6.3 of the design): requests past their expiry, leave marks
+ * past the rename wait, username holds that ran out, and friend codes that
+ * expired or were revoked with their uses. Deliveries are pruned in
+ * deliveries.ts, since they depend on the case. Returns the rows dropped.
+ */
 export async function pruneFriends(now: Date): Promise<number> {
   await ensureFriendTables();
   const db = await getDb();
-  const [requests, leaves] = await Promise.all([
-    db.execute({ sql: "DELETE FROM friend_requests WHERE expires_at <= ?", args: [now.toISOString()] }),
+  const nowIso = now.toISOString();
+  const [requests, leaves, holds] = await Promise.all([
+    db.execute({ sql: "DELETE FROM friend_requests WHERE expires_at <= ? OR status = 'accepted'", args: [nowIso] }),
     db.execute({ sql: "DELETE FROM friend_leaves WHERE left_at <= ?", args: [new Date(now.getTime() - NAME_WAIT_DAYS * DAY_MS).toISOString()] }),
+    db.execute({ sql: "DELETE FROM friend_username_holds WHERE until IS NOT NULL AND until <= ?", args: [nowIso] }),
   ]);
-  return requests.rowsAffected + leaves.rowsAffected;
+  // Uses go with their code, so the codes are dropped second.
+  const [uses, codes] = await db.batch(
+    [
+      { sql: "DELETE FROM friend_code_uses WHERE code_id IN (SELECT id FROM friend_codes WHERE expires_at <= ? OR revoked_at IS NOT NULL)", args: [nowIso] },
+      { sql: "DELETE FROM friend_codes WHERE expires_at <= ? OR revoked_at IS NOT NULL", args: [nowIso] },
+    ],
+    "write",
+  );
+  return requests.rowsAffected + leaves.rowsAffected + holds.rowsAffected + uses.rowsAffected + codes.rowsAffected;
 }
 
 /** When the account last left Friends, kept so leaving and rejoining does not skip the wait. */
