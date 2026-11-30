@@ -13,7 +13,8 @@ function fullTexts(): PushTexts {
 }
 
 const CASE_ID = "Ab3dEf6hJk9m";
-const JOB_ID = "Qw8rTy2uIo5p";
+const VERDICT_ID = "Qw8rTy2uIo5p";
+const JOB_ID = "0123456789abcdef0123456789abcdef";
 const REFS: Record<PushKind, string[]> = {
   answered: [CASE_ID],
   verdict: [caseVerdictRef(CASE_ID, "round-1"), jobVerdictRef(JOB_ID)],
@@ -67,7 +68,7 @@ describe("the payload", () => {
 
   it("carries the case id or nothing, never a verdict id, an invite token or a /v/ path", () => {
     const token = inviteToken(CASE_ID, "nonce-1")!;
-    const secrets = [JOB_ID, token, inviteHash(token), "verdict-0123456789"];
+    const secrets = [VERDICT_ID, token, inviteHash(token), "verdict-0123456789"];
     for (const { msg } of messages) {
       const text = JSON.stringify([msg, apnsBody(msg), fcmMessage(msg, "tok".padEnd(40, "x"))]);
       for (const s of secrets) expect(text).not.toContain(s);
@@ -76,17 +77,17 @@ describe("the payload", () => {
   });
 
   it("opens only a path from the short fixed list, within about 80 bytes", () => {
-    const allowed = [/^\/c\/[A-Za-z0-9_-]{12}$/, /^\/history$/, /^\/friends\/requests$/, /^\/friends\/cases\/[A-Za-z0-9_-]+$/];
+    const allowed = [/^\/c\/[A-Za-z0-9_-]{12}$/, /^\/j\/[0-9a-f]{32}$/, /^\/friends\/requests$/, /^\/friends\/cases\/[A-Za-z0-9_-]+$/];
     for (const { msg } of messages) {
       expect(allowed.some((re) => re.test(msg.path)), msg.path).toBe(true);
       expect(Buffer.byteLength(JSON.stringify({ k: msg.kind, p: msg.path }))).toBeLessThanOrEqual(80);
     }
   });
 
-  it("opens a case by its id and a one-sided verdict through the history list", () => {
+  it("opens a case by its id and a one-sided verdict by its private id", () => {
     expect(buildPush("answered", CASE_ID, "en", texts)?.path).toBe(`/c/${CASE_ID}`);
     expect(buildPush("verdict", caseVerdictRef(CASE_ID, "r2"), "en", texts)?.path).toBe(`/c/${CASE_ID}`);
-    expect(buildPush("verdict", jobVerdictRef(JOB_ID), "en", texts)?.path).toBe("/history");
+    expect(buildPush("verdict", jobVerdictRef(JOB_ID), "en", texts)?.path).toBe(`/j/${JOB_ID}`);
   });
 
   it("collapses by case, so a later round replaces an unread earlier one", () => {
@@ -99,11 +100,11 @@ describe("the payload", () => {
     for (const { msg } of messages) expect(Buffer.byteLength(msg.collapseId)).toBeLessThanOrEqual(64);
   });
 
-  it("a one-sided verdict collapses under a hash, not its id", () => {
+  it("a one-sided verdict collapses under its private id", () => {
     const msg = buildPush("verdict", jobVerdictRef(JOB_ID), "en", texts)!;
-    expect(msg.collapseId).toMatch(/^v:[0-9a-f]{16}$/);
-    expect(msg.threadId).toMatch(/^j:[0-9a-f]{16}$/);
-    expect(buildPush("verdict", jobVerdictRef("Other1234567"), "en", texts)!.collapseId).not.toBe(msg.collapseId);
+    expect(msg.collapseId).toBe(`v:${JOB_ID}`);
+    expect(msg.threadId).toBe(`j:${JOB_ID}`);
+    expect(buildPush("verdict", jobVerdictRef("f".repeat(32)), "en", texts)!.collapseId).not.toBe(msg.collapseId);
   });
 
   it("expires answered and verdict in a day and the friend kinds in three", () => {

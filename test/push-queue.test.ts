@@ -48,8 +48,11 @@ const { ensureCaseTables } = await import("../lib/cases/db");
 const { ensureVerdictJobTables } = await import("../lib/verdict-jobs");
 const { inviteHash, inviteToken } = await import("../lib/cases/invite");
 const { registerDevice, setSwitches } = await import("../lib/push/db");
-const { queuePush, queueCaseVerdict, sendCheck, dropReason } = await import("../lib/push/queue");
+const { queuePush, queueCaseVerdict, queueJobVerdict, sendCheck, dropReason } = await import("../lib/push/queue");
 const { caseVerdictRef, jobVerdictRef } = await import("../lib/push/payload");
+const jobs = await import("../lib/verdict-jobs");
+const route = await import("../lib/push/job");
+const keyOf = async (jobId: string) => (await jobs.jobPrivateId(jobId))!;
 const { emitFriendEvent } = await import("../lib/friends/events");
 enablePush();
 const { removeUserData } = await import("../lib/originals/removal");
@@ -530,12 +533,103 @@ describe("verdict ready", () => {
       const id = `job-${++n}`;
       return run("INSERT INTO verdict_jobs (id, kind, status, owner_user_id, created_at, updated_at) VALUES (?, 'premium', ?, ?, ?, ?)", [id, status, a.id, NOW, NOW]).then(() => id);
     };
-    const ready = await job("ready");
-    const judging = await job("judging");
+    const ready = await keyOf(await job("ready"));
+    const judging = await keyOf(await job("judging"));
     expect(await queuePush({ kind: "verdict", userId: x.id, ref: jobVerdictRef(ready) })).toBe(0);
     expect(await dropReason({ kind: "verdict", userId: x.id, ref: jobVerdictRef(ready) }, new Date())).toBe("not_party");
     expect(await dropReason({ kind: "verdict", userId: a.id, ref: jobVerdictRef(judging) }, new Date())).toBe("stale");
     expect(await queuePush({ kind: "verdict", userId: a.id, ref: jobVerdictRef(ready) })).toBe(1);
     expect(await queuePush({ kind: "verdict", userId: a.id, ref: "garbage" })).toBe(0);
+  });
+});
+
+describe("a one-sided verdict's private id", () => {
+  const open = (key: string, user?: string) =>
+    route.jobOpenHandler(
+      new Request(`http://localhost:3700/api/v1/me/jobs/${key}`, { headers: { "x-forwarded-for": freshIp(), ...(user ? { "x-test-user": user } : {}) } }),
+      key,
+    );
+
+  async function newJob(owner: string): Promise<string> {
+    const id = `vid-${++n}`;
+    await jobs.createVerdictJob({ id, kind: "premium", ownerUserId: owner });
+    return id;
+  }
+
+  it("is random, made with the job and never the verdict id", async () => {
+    const a = await member();
+    const [one, two] = [await newJob(a.id), await newJob(a.id)];
+    const [k1, k2] = [await jobs.jobPrivateId(one), await jobs.jobPrivateId(two)];
+    expect(k1).toMatch(/^[0-9a-f]{32}$/);
+    expect(k2).toMatch(/^[0-9a-f]{32}$/);
+    expect(k1).not.toBe(k2);
+    for (const [id, key] of [[one, k1], [two, k2]] as const) {
+      expect(key).not.toBe(id);
+      expect(key).not.toContain(id);
+    }
+    expect(await jobs.jobPrivateId("no-such-job")).toBeNull();
+  });
+
+  it("is filled in for jobs that were made without one, at start and on first use", async () => {
+    const a = await member();
+    await ensureVerdictJobTables();
+    const old = `old-${++n}`;
+    await run("INSERT INTO verdict_jobs (id, kind, status, owner_user_id, created_at, updated_at) VALUES (?, 'premium', 'ready', ?, ?, ?)", [old, a.id, NOW, NOW]);
+    expect((await rows("SELECT private_id FROM verdict_jobs WHERE id = ?", [old]))[0].private_id).toBeNull();
+    const key = await jobs.jobPrivateId(old);
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(await jobs.jobPrivateId(old)).toBe(key);
+
+    // A table from before the column: the next ensure adds it and fills it in.
+    const db = await getDb();
+    const legacy = `legacy-${++n}`;
+    await db.execute("DROP INDEX verdict_jobs_private");
+    await db.execute("ALTER TABLE verdict_jobs DROP COLUMN private_id");
+    await run("INSERT INTO verdict_jobs (id, kind, status, owner_user_id, created_at, updated_at) VALUES (?, 'free', 'ready', ?, ?, ?)", [legacy, a.id, NOW, NOW]);
+    (globalThis as unknown as { __verdictJobsReady?: unknown }).__verdictJobsReady = undefined;
+    await ensureVerdictJobTables();
+    const filled = await rows("SELECT id, private_id FROM verdict_jobs WHERE id IN (?, ?)", [old, legacy]);
+    expect(filled).toHaveLength(2);
+    for (const r of filled) expect(String(r.private_id)).toMatch(/^[0-9a-f]{32}$/);
+    expect(new Set(filled.map((r) => r.private_id)).size).toBe(2);
+  });
+
+  it("answers the owner with the verdict id", async () => {
+    const a = await member();
+    const id = await newJob(a.id);
+    const key = (await jobs.jobPrivateId(id))!;
+    const res = await open(key, a.id);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ verdictId: id, status: "judging" });
+  });
+
+  it("gives a stranger, a signed-out caller and an unknown id the same answer", async () => {
+    const [a, x] = await Promise.all([member(), member()]);
+    const key = (await jobs.jobPrivateId(await newJob(a.id)))!;
+    const answers = await Promise.all([open(key, x.id), open(key), open("0".repeat(32), a.id), open("nonsense", a.id), open(key.toUpperCase(), a.id)]);
+    const bodies = await Promise.all(answers.map(async (r) => [r.status, await r.text()]));
+    for (const b of bodies) expect(b).toEqual(bodies[0]);
+    expect(bodies[0][0]).toBe(404);
+    expect(JSON.parse(bodies[0][1] as string).code).toBe("not_found");
+  });
+
+  it("stops answering once the account is removed", async () => {
+    const a = await member();
+    const key = (await jobs.jobPrivateId(await newJob(a.id)))!;
+    await removeUserData(a.id);
+    expect((await open(key, a.id)).status).toBe(404);
+    expect((await rows("SELECT private_id FROM verdict_jobs WHERE private_id = ?", [key]))).toEqual([]);
+  });
+
+  it("queues the push under the private id and nothing in the outbox holds the verdict id", async () => {
+    const a = await member();
+    await device(a.id);
+    const id = await newJob(a.id);
+    await run("UPDATE verdict_jobs SET status = 'ready' WHERE id = ?", [id]);
+    expect(await queueJobVerdict(id, a.id)).toBe(1);
+    const key = await jobs.jobPrivateId(id);
+    const [row] = await outbox(a.id, "verdict");
+    expect(row.ref).toBe(`j:${key}`);
+    expect(JSON.stringify(row)).not.toContain(id);
   });
 });

@@ -3,11 +3,10 @@
  * per kind; nothing about the case, the people or the outcome. The data
  * carries a kind and a path the app opens after sign-in. No verdict id, invite
  * token or public /v/ path ever appears: a one-sided verdict's job id is its
- * verdict id, so that kind opens the history list and is collapsed under a
- * hash of the id. Server only.
+ * verdict id, so that kind is named by the job's private id instead, which
+ * the app turns into the verdict through an authenticated route. Server only.
  */
 
-import { createHash } from "node:crypto";
 import { pushText, type PushTexts, type PushTextKey, PUSH_TEXTS } from "./texts";
 
 export type PushKind = "answered" | "verdict" | "friend_request" | "friend_case";
@@ -37,16 +36,14 @@ const TTL: Record<PushKind, number> = { answered: 24 * HOUR, verdict: 24 * HOUR,
 
 /** The ref of a case verdict: the case and the judging round, so an appeal round sends again. */
 export const caseVerdictRef = (caseId: string, round: string) => `c:${caseId}:${round}`;
-/** The ref of a one-sided verdict. */
-export const jobVerdictRef = (jobId: string) => `j:${jobId}`;
+/** The ref of a one-sided verdict: the job's private id, never its verdict id. */
+export const jobVerdictRef = (privateId: string) => `j:${privateId}`;
 
 /** A verdict ref taken apart: a case round or a one-sided verdict job. */
 export function parseVerdictRef(ref: string): { type: "c" | "j"; id: string } | null {
   const [type, id] = ref.split(":");
   return (type === "c" || type === "j") && id ? { type, id } : null;
 }
-
-const hashOf =(id: string) => createHash("sha256").update(id).digest("hex").slice(0, 16);
 
 function route(kind: PushKind, ref: string): Pick<PushMessage, "path" | "collapseId" | "threadId"> | null {
   switch (kind) {
@@ -55,7 +52,7 @@ function route(kind: PushKind, ref: string): Pick<PushMessage, "path" | "collaps
     case "verdict": {
       const v = parseVerdictRef(ref);
       if (v?.type === "c") return { path: `/c/${v.id}`, collapseId: `v:${v.id}`, threadId: `c:${v.id}` };
-      if (v?.type === "j") return { path: "/history", collapseId: `v:${hashOf(v.id)}`, threadId: `j:${hashOf(v.id)}` };
+      if (v?.type === "j") return { path: `/j/${v.id}`, collapseId: `v:${v.id}`, threadId: `j:${v.id}` };
       return null;
     }
     case "friend_request":

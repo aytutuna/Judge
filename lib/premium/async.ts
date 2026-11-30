@@ -14,8 +14,7 @@ import type { OriginalPayload } from "@/lib/originals-types";
 import type { Lang } from "@/lib/i18n";
 import type { Venue } from "@/lib/venues";
 import { kickPush } from "@/lib/push/drain";
-import { jobVerdictRef } from "@/lib/push/payload";
-import { queuePush } from "@/lib/push/queue";
+import { queueJobVerdict } from "@/lib/push/queue";
 import { completeVerdictJob, failVerdictJob, maybeSweepVerdictJobs } from "@/lib/verdict-jobs";
 import { outcomeWord } from "./outcome-word";
 import { premiumLogLine, runPreparedPipeline, type PreparedPremium, type PremiumRun } from "./run";
@@ -81,7 +80,7 @@ export async function runPremiumJob(job: PremiumJobInput): Promise<void> {
       return;
     }
     console.info(premiumLogLine(job.id, outcomeWord(outcome), run));
-    if (!outcome.refused) await queuePush({ kind: "verdict", userId: job.userId, ref: jobVerdictRef(job.id) });
+    if (!outcome.refused) await queueJobVerdict(job.id, job.userId);
     void track("verdict_ready", {
       userId: job.userId,
       props: { kind: "verdict", ...(job.prepared.parties ? { mode: "many_sided" } : {}) },

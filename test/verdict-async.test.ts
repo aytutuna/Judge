@@ -599,7 +599,9 @@ describe("push for a one-sided verdict", () => {
     const accepted = (await (await post({}, { prefer: "respond-async" })).json()) as VerdictAcceptedResponse;
     expect(await queued(id)).toEqual([]);
     await drain();
-    expect(await queued(id)).toEqual([{ kind: "verdict", ref: `j:${accepted.id}` }]);
+    const privateId = await jobs.jobPrivateId(accepted.id);
+    expect(privateId).toMatch(/^[0-9a-f]{32}$/);
+    expect(await queued(id)).toEqual([{ kind: "verdict", ref: `j:${privateId}` }]);
   });
 
   it("queues nothing for a can't-judge result or a run that failed", async () => {

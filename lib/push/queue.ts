@@ -19,7 +19,8 @@ import { listIncoming } from "@/lib/friends/requests";
 import type { PartyLetter } from "@/lib/case-types";
 import { pushEnabled } from "@/lib/features";
 import { ensurePushTables, SWITCHES } from "./db";
-import { caseVerdictRef, parseVerdictRef, type PushKind } from "./payload";
+import { jobPrivateId } from "@/lib/verdict-jobs";
+import { caseVerdictRef, jobVerdictRef, parseVerdictRef, type PushKind } from "./payload";
 
 const HOUR_MS = 60 * 60_000;
 const EXPIRY_MS: Record<PushKind, number> = { answered: 24 * HOUR_MS, verdict: 24 * HOUR_MS, friend_request: 72 * HOUR_MS, friend_case: 72 * HOUR_MS };
@@ -84,12 +85,12 @@ async function caseRule(kind: "answered" | "verdict", userId: string, caseId: st
   return blocked.every(Boolean) ? "blocked" : null;
 }
 
-async function jobRule(userId: string, jobId: string): Promise<DropReason | null> {
+async function jobRule(userId: string, privateId: string): Promise<DropReason | null> {
   const rs = await (await getDb()).execute({
     sql: `SELECT j.status, j.owner_user_id,
             EXISTS (SELECT 1 FROM verdict_meta m WHERE m.verdict_id = j.id AND m.removed_at IS NOT NULL) AS removed
-          FROM verdict_jobs j WHERE j.id = ?`,
-    args: [jobId],
+          FROM verdict_jobs j WHERE j.private_id = ?`,
+    args: [privateId],
   });
   const j = rs.rows[0];
   if (!j || String(j.owner_user_id ?? "") !== userId) return "not_party";
@@ -144,6 +145,17 @@ export async function queuePush(t: Trigger, now: Date = new Date()): Promise<num
     return done.rowsAffected;
   } catch (e) {
     console.error(`[push] queue ${t.kind} failed:`, e instanceof Error ? e.message : String(e));
+    return 0;
+  }
+}
+
+/** "Verdict ready" for the owner of a one-sided job, named by its private id. */
+export async function queueJobVerdict(jobId: string, userId: string, now: Date = new Date()): Promise<number> {
+  try {
+    const privateId = await jobPrivateId(jobId);
+    return privateId ? await queuePush({ kind: "verdict", userId, ref: jobVerdictRef(privateId) }, now) : 0;
+  } catch (e) {
+    console.error("[push] queue job verdict failed:", e instanceof Error ? e.message : String(e));
     return 0;
   }
 }

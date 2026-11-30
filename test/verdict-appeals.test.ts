@@ -722,6 +722,8 @@ describe("push for an appeal round of a one-sided verdict", () => {
     expect(await queued(o)).toEqual([]);
     const round = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
     await drain();
-    expect(await queued(o)).toEqual([{ kind: "verdict", ref: `j:${round.appeal.id}` }]);
+    const privateId = await (await import("../lib/verdict-jobs")).jobPrivateId(round.appeal.id);
+    expect(privateId).not.toBe(round.appeal.id);
+    expect(await queued(o)).toEqual([{ kind: "verdict", ref: `j:${privateId}` }]);
   });
 });
