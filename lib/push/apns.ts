@@ -62,7 +62,6 @@ export function createH2Transport(connect: (host: string) => ClientHttp2Session 
     new Promise((resolve, reject) => {
       const session = sessionFor(r.host);
       let settled = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
       const finish = (fn: () => void) => {
         if (settled) return;
         settled = true;
@@ -76,7 +75,7 @@ export function createH2Transport(connect: (host: string) => ClientHttp2Session 
         drop(r.host, session);
         return reject(e);
       }
-      timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         finish(() => reject(new TimedOut("timeout")));
         req.close(http2.constants.NGHTTP2_CANCEL);
         drop(r.host, session);

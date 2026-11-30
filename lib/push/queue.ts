@@ -17,6 +17,7 @@ import { entitlementWriteBatch } from "@/lib/entitlements";
 import { listReceived } from "@/lib/friends/deliveries";
 import { listIncoming } from "@/lib/friends/requests";
 import type { PartyLetter } from "@/lib/case-types";
+import { pushEnabled } from "@/lib/features";
 import { ensurePushTables, SWITCHES } from "./db";
 import { caseVerdictRef, parseVerdictRef, type PushKind } from "./payload";
 
@@ -126,7 +127,7 @@ export async function dropReason(t: Trigger, now: Date): Promise<DropReason | nu
  */
 export async function queuePush(t: Trigger, now: Date = new Date()): Promise<number> {
   try {
-    if (t.actorId === t.userId && t.kind !== "verdict") return 0;
+    if (!pushEnabled() || (t.actorId === t.userId && t.kind !== "verdict")) return 0;
     await ensurePushTables();
     if (await dropReason(t, now)) return 0;
     const nowIso = now.toISOString();

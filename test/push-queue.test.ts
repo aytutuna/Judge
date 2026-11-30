@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { enablePush } from "./push-on";
 
 /**
  * Queueing a push and re-checking it at send time, against a temporary
@@ -50,6 +51,7 @@ const { registerDevice, setSwitches } = await import("../lib/push/db");
 const { queuePush, queueCaseVerdict, sendCheck, dropReason } = await import("../lib/push/queue");
 const { caseVerdictRef, jobVerdictRef } = await import("../lib/push/payload");
 const { emitFriendEvent } = await import("../lib/friends/events");
+enablePush();
 const { removeUserData } = await import("../lib/originals/removal");
 
 afterAll(() => {

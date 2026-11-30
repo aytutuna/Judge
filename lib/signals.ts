@@ -22,7 +22,8 @@ export type Signal =
   | "schema_drift"
   | "grant_skipped"
   | "code_email_cap"
-  | "review_guess_cap";
+  | "review_guess_cap"
+  | "push_failed";
 
 export function signal(name: Signal, detail?: string): void {
   console.warn(detail ? `[signal:${name}] ${detail}` : `[signal:${name}]`);
