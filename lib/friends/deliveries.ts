@@ -25,10 +25,10 @@ import { ageHeld, NO_BLOCK, stopped, UNBLOCKED_FOR } from "./requests";
 const newId = () => randomBytes(9).toString("base64url");
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 
-/** The case `c` is still waiting for an answer. Arg: now. */
 /** Rows that count against the caps: a withdrawn one counts for nothing, as if it were gone. */
 const KEPT = "status != 'withdrawn'";
 
+/** The case `c` is still waiting for an answer. Arg: now. */
 const LIVE_CASE = "c.status = 'awaiting_respondent' AND c.expires_at > ? AND c.removed_at IS NULL";
 
 export type SendResult = { ok: true; id: string } | { ok: false; code: "not_found" | "case_closed" | "friend_limit" };
@@ -205,7 +205,7 @@ export async function declineDelivery(userId: string, deliveryId: string, now: D
   return done.rowsAffected === 1;
 }
 
-/** Takes the delivery away from both sides; a declined one stays on file so it cannot be sent again. */
+/** Takes the delivery away from both sides; a declined one stays on file, so a resend comes back declined and the recipient never sees it again. */
 export async function withdrawDelivery(ownerId: string, caseId: string, deliveryId: string): Promise<boolean> {
   await ensureFriendTables();
   const [gone, kept] = await entitlementWriteBatch([
