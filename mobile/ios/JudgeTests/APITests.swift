@@ -57,7 +57,7 @@ final class StubURLProtocol: URLProtocol {
         return observer
     }()
 
-    private static func newScope() {
+    static func newScope() {
         lock.withLock {
             storedScope = UUID().uuidString
             storedHandler = nil
@@ -180,6 +180,23 @@ final class JudgeAPITests: XCTestCase {
 
     private func request() -> VerdictRequest {
         VerdictRequest(argument: "My friend Sam says a hot dog is a sandwich.", lang: .en)
+    }
+
+    func testARequestLeftFromAnEarlierTestIsTurnedAway() async throws {
+        let url = try XCTUnwrap(URL(string: "https://okjudge.com/api/v1/me"))
+        let earlier = StubURLProtocol.session()
+        StubURLProtocol.newScope()
+        StubURLProtocol.handler = { _ in StubURLProtocol.Reply(body: Data("{}".utf8)) }
+        do {
+            _ = try await earlier.data(from: url)
+            XCTFail("a request from an earlier scope was answered")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cancelled)
+        }
+        XCTAssertTrue(StubURLProtocol.requests.isEmpty)
+
+        _ = try await StubURLProtocol.session().data(from: url)
+        XCTAssertEqual(StubURLProtocol.requests.count, 1)
     }
 
     private func reply(_ status: Int, json: Any?, headers: [String: String] = [:]) throws -> StubURLProtocol.Reply {
