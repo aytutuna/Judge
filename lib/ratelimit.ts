@@ -197,7 +197,8 @@ export type UserBucket =
   | "friend_profile"
   | "friend_code"
   | "friend_code_redeem"
-  | "friend_request";
+  | "friend_request"
+  | "friend_send";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -334,6 +335,11 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
   friend_request: [
     { limit: 5, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fq1h" },
     { limit: 20, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fqday" },
+  ],
+  /** Sending a case to a friend. */
+  friend_send: [
+    { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fsd1h" },
+    { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fsdday" },
   ],
 };
 

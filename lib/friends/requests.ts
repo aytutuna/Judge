@@ -35,12 +35,14 @@ const INBOX = "status = 'pending' AND hidden = 0 AND expires_at > ?";
  * made from a case side only works the first way, like case invites.
  * Args: receiver, sender, sender, receiver.
  */
-const NO_BLOCK = `NOT EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ? AND source = '${FRIENDS_SOURCE}'))`;
+export const NO_BLOCK = `NOT EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ? AND source = '${FRIENDS_SOURCE}'))`;
 /** The same rule for the request row `r`. */
-const UNBLOCKED = `NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = r.to_id AND b.blocked_id = r.from_id) OR (b.blocker_id = r.from_id AND b.blocked_id = r.to_id AND b.source = '${FRIENDS_SOURCE}'))`;
+export const UNBLOCKED_FOR = (row: string) =>
+  `NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ${row}.to_id AND b.blocked_id = ${row}.from_id) OR (b.blocker_id = ${row}.from_id AND b.blocked_id = ${row}.to_id AND b.source = '${FRIENDS_SOURCE}'))`;
+const UNBLOCKED = UNBLOCKED_FOR("r");
 const FRIEND_COUNT = "(SELECT COUNT(*) FROM friendships WHERE user_lo = ? OR user_hi = ?)";
 
-async function stopped(fromId: string, toId: string): Promise<boolean> {
+export async function stopped(fromId: string, toId: string): Promise<boolean> {
   if (fromId === toId) return false;
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
@@ -311,7 +313,13 @@ export async function cancelRequest(senderId: string, requestId: string): Promis
 
 export async function unfriend(userId: string, friendId: string): Promise<boolean> {
   await ensureFriendTables();
-  const [done] = await entitlementWriteBatch([
+  // The deliveries between the two go first, while the friendship still says who they are.
+  const [, done] = await entitlementWriteBatch([
+    {
+      sql: `DELETE FROM case_deliveries WHERE EXISTS (SELECT 1 FROM friendships f WHERE f.id = ? AND (f.user_lo = ? OR f.user_hi = ?)
+              AND ((from_id = f.user_lo AND to_id = f.user_hi) OR (from_id = f.user_hi AND to_id = f.user_lo)))`,
+      args: [friendId, userId, userId],
+    },
     { sql: "DELETE FROM friendships WHERE id = ? AND (user_lo = ? OR user_hi = ?)", args: [friendId, userId, userId] },
   ]);
   return done.rowsAffected === 1;

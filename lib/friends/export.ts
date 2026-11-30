@@ -5,6 +5,22 @@ import { liveCode } from "./codes";
 import { ensureFriendTables, getProfile, leftAt } from "./db";
 import { listFriends, listIncoming, listOutgoing } from "./requests";
 
+/** Names and times only: a delivery has no case id here, since that would help find the case link. */
+async function deliveries(userId: string) {
+  const db = await getDb();
+  const sent = await db.execute({
+    sql: "SELECT p.username, d.created_at FROM case_deliveries d JOIN friend_profiles p ON p.user_id = d.to_id WHERE d.from_id = ? ORDER BY d.created_at, d.id",
+    args: [userId],
+  });
+  const got = await db.execute({
+    sql: `SELECT p.username, d.created_at FROM case_deliveries d JOIN friend_profiles p ON p.user_id = d.from_id
+          WHERE d.to_id = ? AND d.status = 'pending' AND d.hidden = 0 ORDER BY d.created_at, d.id`,
+    args: [userId],
+  });
+  const view = (r: Record<string, unknown>) => ({ username: String(r.username), createdAt: String(r.created_at) });
+  return { deliveriesSent: sent.rows.map(view), deliveriesReceived: got.rows.map(view) };
+}
+
 /** The code itself is not stored, so only its expiry and uses left are exported. */
 export async function friendsExport(userId: string) {
   await ensureFriendTables();
@@ -20,6 +36,7 @@ export async function friendsExport(userId: string) {
     requestsReceived: (await listIncoming(userId)).map((r) => ({ username: r.username, createdAt: r.createdAt })),
     requestsSent: (await listOutgoing(userId)).map((r) => ({ username: r.username, createdAt: r.createdAt })),
     code: await liveCode(userId),
+    ...(await deliveries(userId)),
     leftAt: await leftAt(userId),
     heldUntil: holds.rows.map((r) => (r.until == null ? null : String(r.until))),
   };

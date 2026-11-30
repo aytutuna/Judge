@@ -273,6 +273,8 @@ describe("leaving and deleting", () => {
       usernameChangedAt: null,
       friends: [],
       requestsReceived: [],
+      deliveriesSent: [],
+      deliveriesReceived: [],
       requestsSent: [],
       code: null,
       leftAt: null,

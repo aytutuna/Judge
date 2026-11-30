@@ -33,6 +33,8 @@ const { friendsExport } = await import("../lib/friends/export");
 const { ensureBlockTables, addFriendBlock, friendsBlockById, isBlocked } = await import("../lib/blocks/db");
 const { relationOf } = await import("../lib/friends/requests");
 const { removeUserData } = await import("../lib/originals/removal");
+const dl = await import("../lib/friends/deliveries-http");
+const { ensureCaseTables } = await import("../lib/cases/db");
 
 afterAll(() => {
   const g = globalThis as unknown as { __verdictLibsql?: { close(): void } };
@@ -122,6 +124,26 @@ const home = async (user: string) => (await (await http.friendsGetHandler(reques
 const search = async (user: string, q: string) =>
   ((await (await http.searchGetHandler(request("GET", `/api/v1/friends/search?q=${q}`, user))).json()) as { results: { relation: string }[] }).results[0]?.relation;
 const makeCode = async (owner: string) => (await createCode(owner))!.code;
+
+/** A friendship made directly, as if it had come before whatever hides the target. */
+async function befriend(a: string, b: string): Promise<string> {
+  const id = `fr-${++n}`;
+  const [lo, hi] = a < b ? [a, b] : [b, a];
+  await run("INSERT INTO friendships (id, user_lo, user_hi, created_at) VALUES (?, ?, ?, ?)", [id, lo, hi, NOW]);
+  return id;
+}
+
+async function waitingCase(owner: string): Promise<string> {
+  await ensureCaseTables();
+  const id = `case-${++n}`;
+  const at = new Date().toISOString();
+  await run(
+    `INSERT INTO cases (id, owner_id, status, framework, lang, invite_nonce, invite_hash, sides, expires_at, created_at, updated_at)
+     VALUES (?, ?, 'awaiting_respondent', '{}', 'en', 'n', ?, 2, ?, ?, ?)`,
+    [id, owner, `h-${id}`, new Date(Date.now() + 7 * DAY).toISOString(), at, at],
+  );
+  return id;
+}
 
 const hold = {
   blocked: { age_blocked_at: NOW, age_block_final: "1" },
@@ -617,6 +639,11 @@ describe("the same answer for every target", () => {
     ["repeat request", async (s, t) => {
       await send(s.id, { username: t.name });
       return send(s.id, { username: t.name });
+    }],
+    ["case send", async (s, t) => {
+      const friend = await befriend(s.id, t.id);
+      const caseId = await waitingCase(s.id);
+      return dl.sendPostHandler(request("POST", `/api/v1/friends/cases/${caseId}/send`, s.id, { friend }), caseId);
     }],
     ["block by username", (s, t) => blockHttp.blockPostHandler(request("POST", "/api/v1/blocks", s.id, { username: t.name }))],
     ["report by username", (s, t) =>

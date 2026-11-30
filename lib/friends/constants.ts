@@ -17,3 +17,9 @@ export const MAX_FRIENDS = 100;
 export const MAX_OUTGOING = 20;
 export const MAX_INCOMING = 100;
 export const REQUEST_DAYS = 30;
+
+/** Cases sent to friends. A case's own cap is its sides - 1. */
+export const MAX_DELIVERIES_PAIR = 3;
+export const MAX_DELIVERIES_INBOX = 30;
+/** A delivery outlives its ended case by this long. */
+export const DELIVERY_KEEP_DAYS = 30;

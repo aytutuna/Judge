@@ -22,6 +22,7 @@ import { publicOrigin } from "@/lib/cases/invite";
 import { createCode, liveCode, ownerOfCode, revokeCode, showCode } from "./codes";
 import { canChangeAt, canJoinAt, getProfile, keyUnavailable, leaveFriends, profileByUsername, saveUsername, type Profile } from "./db";
 import { fail, friendRoute, json, readJson } from "./gate";
+import { listReceived } from "./deliveries";
 import { listFriends, listIncoming, relationOf } from "./requests";
 import { checkUsername, foldUsername, hasValidShape } from "./username";
 
@@ -39,8 +40,8 @@ export function friendsGetHandler(req: Request): Promise<NextResponse> {
   return friendRoute("home", { write: false, user: "friend_read" }, async ({ userId }) => {
     const profile = await getProfile(userId);
     const canJoin = profile ? null : await canJoinAt(userId, new Date());
-    const [friends, incoming] = profile ? await Promise.all([listFriends(userId), listIncoming(userId)]) : [[], []];
-    return json({ profile: profile ? view(profile) : null, ...(profile ? {} : { canJoinAt: canJoin }), friends, counts: { incoming: incoming.length, casesWaiting: 0 } });
+    const [friends, incoming, cases] = profile ? await Promise.all([listFriends(userId), listIncoming(userId), listReceived(userId)]) : [[], [], []];
+    return json({ profile: profile ? view(profile) : null, ...(profile ? {} : { canJoinAt: canJoin }), friends, counts: { incoming: incoming.length, casesWaiting: cases.length } });
   }, req);
 }
 

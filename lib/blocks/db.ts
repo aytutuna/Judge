@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import type { Client } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
-import { ensureFriendTables } from "@/lib/friends/db";
+import { deliveriesBetween, ensureFriendTables } from "@/lib/friends/db";
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS user_blocks (
@@ -93,8 +93,8 @@ export const FRIENDS_SOURCE = "friends";
  * Blocks someone from Friends: one row per person, whichever way it was made.
  * The label is their username now and does not follow a rename. In the same
  * batch the friendship and the blocker's own request go and the other's request
- * is hidden from the blocker (it stays "sent" for them), with no event and no
- * notice; unblocking restores nothing. No
+ * is hidden from the blocker (it stays "sent" for them) and the case deliveries
+ * between the two go, with no event and no notice; unblocking restores nothing. No
  * case seat is touched. A repeat keeps the earlier row. `friendId` is the
  * friendship it was made from, kept beside the row so a repeat by that id still
  * finds the block after the friendship is gone; the row's own id is fresh, since
@@ -119,7 +119,7 @@ export async function addFriendBlock(
     { sql: "DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?", args: [blockerId, blockedId] },
     // The blocked person's own request stays in their sent list, out of the blocker's sight.
     { sql: "UPDATE friend_requests SET hidden = 1 WHERE from_id = ? AND to_id = ?", args: [blockedId, blockerId] },
-    // TODO: slice 6 also deletes case_deliveries between the two here.
+    deliveriesBetween(blockerId, blockedId),
   ]);
   const rs = await (await getDb()).execute({
     sql: "SELECT id FROM user_blocks WHERE blocker_id = ? AND source = ? AND blocked_id = ?",
