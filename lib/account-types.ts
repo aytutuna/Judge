@@ -140,6 +140,8 @@ export type AppConfig = {
     history?: boolean;
     /** Send usage events to POST /api/v1/events. Absent on older servers: don't send. */
     analytics?: boolean;
+    /** Show the notification settings and ask for permission. Absent on older servers: don't. */
+    push?: boolean;
   };
   /** Always false: every verdict is premium. Absent on older servers, which had a free tier. */
   freeTier?: boolean;

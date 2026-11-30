@@ -1,4 +1,5 @@
 import { premiumEnabled } from "./auth";
+import { pushTextsComplete, type PushTexts } from "./push/texts";
 
 type Env = Record<string, string | undefined>;
 
@@ -22,4 +23,11 @@ export function purchasesEnabled(env: Env = process.env): boolean {
  * `features.analytics` so the apps stop sending; the server stops storing. */
 export function analyticsEnabled(env: Env = process.env): boolean {
   return env.ANALYTICS_ENABLED?.trim() !== "0";
+}
+
+/** Push is on: PUSH_ENABLED=1 and the texts exist in every shipped language.
+ * Reported as `features.push` so the apps hide the notification settings
+ * and never ask for permission before then. */
+export function pushEnabled(env: Env = process.env, texts?: PushTexts): boolean {
+  return env.PUSH_ENABLED?.trim() === "1" && pushTextsComplete(texts);
 }

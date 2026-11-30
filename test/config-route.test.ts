@@ -57,7 +57,7 @@ describe("GET /api/v1/config", () => {
         ],
         monthly: { id: "monthly", priceUsd: 15, fairUseCap: 35, periodDays: 30 },
       },
-      features: { cases: false, evidence: false, history: true, analytics: true },
+      features: { cases: false, evidence: false, history: true, analytics: true, push: false },
       freeTier: false,
       welcomeCredits: 1,
     });
@@ -97,20 +97,20 @@ describe("GET /api/v1/config", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
     vi.stubEnv("CASES_ENABLED", "");
     vi.stubEnv("EVIDENCE_ENABLED", "");
-    expect((await call()).body.features).toEqual({ cases: true, evidence: true, history: true, analytics: true });
+    expect((await call()).body.features).toEqual({ cases: true, evidence: true, history: true, analytics: true, push: false });
     vi.stubEnv("CASES_ENABLED", "0");
-    expect((await call()).body.features).toEqual({ cases: false, evidence: true, history: true, analytics: true });
+    expect((await call()).body.features).toEqual({ cases: false, evidence: true, history: true, analytics: true, push: false });
     vi.stubEnv("EVIDENCE_ENABLED", "0");
-    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true });
+    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true, push: false });
     vi.stubEnv("CASES_ENABLED", "1");
     vi.stubEnv("EVIDENCE_ENABLED", "1");
     vi.stubEnv("PREMIUM_ENABLED", "0");
-    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true });
+    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true, push: false });
     vi.stubEnv("ANTHROPIC_API_KEY", "");
-    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true });
+    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true, push: false });
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
     vi.stubEnv("BETTER_AUTH_SECRET", "");
-    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true });
+    expect((await call()).body.features).toEqual({ cases: false, evidence: false, history: true, analytics: true, push: false });
   });
 
   it("features.analytics follows ANALYTICS_ENABLED", async () => {
@@ -118,6 +118,13 @@ describe("GET /api/v1/config", () => {
     expect((await call()).body.features?.analytics).toBe(true);
     vi.stubEnv("ANALYTICS_ENABLED", "0");
     expect((await call()).body.features?.analytics).toBe(false);
+  });
+
+  it("features.push stays false while there are no push texts", async () => {
+    clearAuthEnv();
+    expect((await call()).body.features?.push).toBe(false);
+    vi.stubEnv("PUSH_ENABLED", "1");
+    expect((await call()).body.features?.push).toBe(false);
   });
 
   it("development: the test login shows only with DEV_LOGIN=1 on localhost", async () => {
