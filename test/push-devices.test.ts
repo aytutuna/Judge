@@ -339,6 +339,20 @@ describe("what ends a device", () => {
   });
 });
 
+describe("the daily cleanup of the outbox", () => {
+  it("removes rows that expired unsent, whatever their platform, and keeps live ones", async () => {
+    const u = await account();
+    await put({ user: u, body: body("expiry") });
+    const [d] = await rows("SELECT id FROM push_devices WHERE user_id = ?", [u]);
+    const add = (ref: string, expires: string) =>
+      run("INSERT INTO push_outbox (id, device_id, user_id, kind, ref, actor_id, status, next_at, expires_at, created_at) VALUES (?, ?, ?, 'friend_request', ?, 'someone', 'pending', ?, ?, ?)", [`ob-${++n}`, String(d.id), u, ref, NOW, expires, NOW]);
+    await add("lapsed", ago(1));
+    await add("live", ago(-1));
+    await db.prunePush(new Date());
+    expect((await rows("SELECT ref FROM push_outbox WHERE user_id = ?", [u])).map((r) => r.ref)).toEqual(["live"]);
+  });
+});
+
 describe("every push table", () => {
   it("is listed here, so a new one cannot skip the download or the deletion", async () => {
     await db.ensurePushTables();

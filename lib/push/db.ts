@@ -201,8 +201,8 @@ export async function setSwitches(userId: string, patch: Partial<Switches>, now:
 
 /**
  * Daily cleanup: delivery records a week after they finished, devices idle
- * for 90 days, devices of blocked accounts, and any outbox row whose device
- * is gone. Returns the rows dropped.
+ * for 90 days, devices of blocked accounts, rows that expired unsent, and
+ * any outbox row whose device is gone. Returns the rows dropped.
  */
 export async function prunePush(now: Date): Promise<number> {
   await ensurePushTables();
@@ -227,6 +227,8 @@ export async function prunePush(now: Date): Promise<number> {
   const rs = await db.batch(
     [
       { sql: "DELETE FROM push_outbox WHERE done_at IS NOT NULL AND done_at < ?", args: [done] },
+      // Past its expiry nothing can send it, and a platform with no sender never closes its rows.
+      { sql: "DELETE FROM push_outbox WHERE done_at IS NULL AND expires_at < ?", args: [now.toISOString()] },
       { sql: "DELETE FROM push_outbox WHERE device_id IN (SELECT id FROM push_devices WHERE updated_at < ?)", args: [idle] },
       { sql: "DELETE FROM push_devices WHERE updated_at < ?", args: [idle] },
       { sql: "DELETE FROM push_outbox WHERE device_id NOT IN (SELECT id FROM push_devices)", args: [] },
