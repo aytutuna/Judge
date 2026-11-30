@@ -17,6 +17,7 @@ export const DYNAMIC_ROUTES = [
   "/api/v1/friends/[id]",
   "/api/v1/friends/cases/[id]",
   "/api/v1/friends/requests/[id]",
+  "/api/v1/me/jobs/[key]",
   "/api/v1/parent/[token]",
   "/api/v1/respond/[token]",
   "/api/v1/verdicts/[id]",
