@@ -45,6 +45,7 @@ const blockHttp = await import("../lib/blocks/http");
 const { registerDevice, ensurePushTables } = await import("../lib/push/db");
 await ensurePushTables();
 const { drainPush, BUDGET_MS } = await import("../lib/push/drain");
+const { pushMetricLines } = await import("../lib/push/metrics");
 type Sender = import("../lib/push/drain").Sender;
 type SendResult = import("../lib/push/result").SendResult;
 
@@ -368,5 +369,44 @@ describe("the budget", () => {
     };
     expect(await drainPush({ senders: { ios: boom } })).toMatchObject({ retried: 1 });
     expect((await outbox(to.id))[0].status).toBe("pending");
+  });
+});
+
+describe("observability", () => {
+  it("counts the outbox by kind, platform and state, with nothing about people", async () => {
+    const a = await recipient(2);
+    const b = await recipient(1, "android");
+    await drainPush({ senders: { ios: recorder().sender, android: recorder({ kind: "fail", reason: "bad" }).sender } });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const lines = await pushMetricLines();
+    expect(lines).toEqual([
+      "# HELP judge_push_24h Push notifications queued in the last 24 hours, by their state now.",
+      "# TYPE judge_push_24h gauge",
+      'judge_push_24h{kind="friend_request",platform="android",status="failed"} 1',
+      'judge_push_24h{kind="friend_request",platform="ios",status="sent"} 2',
+    ]);
+    expect(lines.join("\n")).not.toContain(a.to.id);
+    expect(lines.join("\n")).not.toContain(b.to.id);
+    vi.restoreAllMocks();
+  });
+
+  it("logs no token, text, account or case id on any outcome", async () => {
+    const seen: string[] = [];
+    for (const level of ["info", "warn", "error", "log"] as const) vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void seen.push(args.map(String).join(" ")));
+    const results: SendResult[] = [ok, { kind: "dead" }, { kind: "token_fault", reason: "bad_device_token" }, { kind: "retry", reason: "503" }, { kind: "auth", reason: "InvalidProviderToken" }, { kind: "fail", reason: "invalid_argument", alert: true }];
+    const people: string[] = [];
+    for (const r of results) {
+      const { to, deviceRow } = await recipient(1);
+      people.push(to.id, deviceRow);
+      await drainPush({ senders: { ios: recorder(r).sender } });
+    }
+    vi.restoreAllMocks();
+    expect(seen.length).toBeGreaterThan(5);
+    const all = seen.join("\n");
+    expect(all).not.toMatch(/tok-/);
+    expect(all).not.toMatch(/push\.friendRequest/);
+    for (const id of people) expect(all).not.toContain(id);
+    expect(all).toMatch(/\[alert:push\]/);
+    expect(all).toMatch(/\[signal:push_failed\]/);
   });
 });
