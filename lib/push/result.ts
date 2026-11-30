@@ -10,6 +10,6 @@ export type SendResult =
   /** The provider refuses our key even after a new token: pause the platform. */
   | { kind: "auth"; reason: string }
   /** Our request is wrong or the answer is final: no retry. */
-  | { kind: "fail"; reason: string };
+  | { kind: "fail"; reason: string; alert?: boolean };
 
 export type PushDevice = { platform: "ios" | "android"; token: string; apnsHost: "production" | "sandbox" };
