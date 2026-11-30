@@ -584,6 +584,13 @@ function buildOptions(env: Env, secret: string, client: Awaited<ReturnType<typeo
             await noteSignIn(session.userId, headers);
           },
         },
+        delete: {
+          after: async (session) => {
+            if (!session) return;
+            const { dropSessionDevices } = await import("./push/db");
+            await dropSessionDevices(session.id);
+          },
+        },
       },
       // Provider access/refresh/ID tokens are never written to the account
       // row. A website Apple refresh token is kept apart, sealed, only to be

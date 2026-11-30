@@ -24,6 +24,7 @@ import { pruneDeliveries } from "@/lib/friends/deliveries";
 import { retryPendingStripeCancels } from "@/lib/stripe-billing";
 import { deleteBlockedAccounts, deleteParentAccounts } from "@/lib/minor-deletion";
 import { pruneParentRecords } from "@/lib/parent-consent";
+import { prunePush } from "@/lib/push/db";
 import { pruneRemovalLog } from "@/lib/originals/removal-log";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -86,10 +87,11 @@ export type CleanupCounts = {
   stripeCancels: number;
   friends: number;
   deliveries: number;
+  push: number;
 };
 
 export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts> {
-  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0, stripeCancels: 0, friends: 0, deliveries: 0 };
+  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0, stripeCancels: 0, friends: 0, deliveries: 0, push: 0 };
   const steps: [keyof CleanupCounts, () => Promise<number>][] = [
     ["verification", () => purgeVerification(now.toISOString())],
     ["ledger", () => pruneLedger()],
@@ -103,6 +105,7 @@ export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts>
     ["stripeCancels", () => retryPendingStripeCancels()],
     ["friends", () => pruneFriends(now)],
     ["deliveries", () => pruneDeliveries(now)],
+    ["push", () => prunePush(now)],
   ];
   for (const [name, step] of steps) {
     try {

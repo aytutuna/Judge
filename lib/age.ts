@@ -72,6 +72,7 @@ function openWhenBlocked(method: string, path: string, age: AgeState): boolean {
   return (
     (path === "/api/v1/me" && (method === "GET" || method === "DELETE")) ||
     (path === "/api/v1/me/export" && method === "GET") ||
+    (path === "/api/v1/me/push/device" && method === "DELETE") ||
     (path === "/api/v1/me/age" && (method === "POST" || method === "GET") && age.needsDob) ||
     path.startsWith("/api/v1/auth/")
   );

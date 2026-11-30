@@ -23,6 +23,7 @@ import { openCaseDisplayName, openVerdictDisplay } from "@/lib/originals/display
 import type { OriginalPayload } from "@/lib/originals-types";
 import { friendsExport } from "@/lib/friends/export";
 import { hasPassword } from "@/lib/password";
+import { pushExport } from "@/lib/push/export";
 import { POLICY_VERSION } from "@/lib/policy";
 import { checkUserLimits } from "@/lib/ratelimit";
 
@@ -380,6 +381,7 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     consent: await consent(userId),
     ...(await safetyExport(userId)),
     friends: await friendsExport(userId),
+    push: await pushExport(userId),
     usage: await usage(userId),
     purchases: await purchases(userId),
   };

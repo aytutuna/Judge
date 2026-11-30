@@ -18,6 +18,7 @@ import { entitlementWriteBatch, refundStatements } from "@/lib/entitlements";
 import { ensureFeedbackTables, ratingWithdrawStatement } from "@/lib/feedback/db";
 import { deleteReportsStatements, ensureReportTables } from "@/lib/reports/db";
 import { deleteFriendsStatements, ensureFriendTables } from "@/lib/friends/db";
+import { deletePushStatements, ensurePushTables } from "@/lib/push/db";
 import type { RemovalReason } from "@/lib/originals-types";
 import type { SignInRevocation } from "@/lib/signin-tokens";
 import { getDb, getVerdict } from "@/lib/db";
@@ -233,6 +234,7 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
   await ensureBlockTables();
   await ensureReportTables();
   await ensureFriendTables();
+  await ensurePushTables();
   const nowIso = now.toISOString();
   // Answers waiting for an owner's side hold that owner's unit; it comes back
   // now instead of at the entitlements backstop.
@@ -288,6 +290,7 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
     deleteBlocksStatement(userId),
     ...deleteReportsStatements(userId),
     ...deleteFriendsStatements(userId, nowIso),
+    ...deletePushStatements(userId),
   ]);
   if (opts.log !== false) {
     await appendRemovalLog({

@@ -198,7 +198,9 @@ export type UserBucket =
   | "friend_code"
   | "friend_code_redeem"
   | "friend_request"
-  | "friend_send";
+  | "friend_send"
+  | "push_device"
+  | "push_settings";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -341,6 +343,13 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
     { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fsd1h" },
     { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fsdday" },
   ],
+  /** Registering and removing a push device. */
+  push_device: [
+    { limit: 20, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:pd10m" },
+    { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:pdday" },
+  ],
+  /** Reading and changing the notification switches. */
+  push_settings: [{ limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:ps10m" }],
 };
 
 /** Per-IP buckets for the no-account endpoints (keyed by visitorKey):
