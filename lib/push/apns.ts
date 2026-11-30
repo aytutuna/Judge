@@ -217,7 +217,7 @@ export async function sendApns(device: PushDevice, m: PushMessage, deps: ApnsDep
     let host = device.apnsHost;
     let res = await attempt(host, jwt);
     if ("status" in res && res.status === 403 && /^(Invalid|Expired)ProviderToken$/.test(reasonOf(res.body))) {
-      const fresh = await providerToken("apns", () => mintJwt(env, now), now, jwt, MIN_REFRESH_MS);
+      const fresh = await providerToken("apns", () => mintJwt(env, now), now, jwt, MIN_REFRESH_MS, env.APNS_KEY_ID!.trim());
       if (fresh !== jwt) {
         jwt = fresh;
         res = await attempt(host, jwt);

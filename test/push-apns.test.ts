@@ -320,3 +320,23 @@ describe("the HTTP/2 transport", () => {
     s.stop();
   });
 });
+
+describe("rotated apns key", () => {
+  it("does not reuse a refused token minted with the old key", async () => {
+    await clearState();
+    const keyFor = async (kid: string) => {
+      const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      const der = Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).toString("base64");
+      return { ...env, APNS_KEY_ID: kid, APNS_PRIVATE_KEY: `-----BEGIN PRIVATE KEY-----\n${der}\n-----END PRIVATE KEY-----` };
+    };
+    const oldEnv = await keyFor("OLDKEY");
+    const newEnv = await keyFor("NEWKEY");
+    const t0 = nextNow();
+    await sendApns(device, message, { transport: fake([res(200)]), env: oldEnv, now: t0 });
+    const t = fake([res(403, "InvalidProviderToken"), res(200)]);
+    const r = await sendApns(device, message, { transport: t, env: newEnv, now: new Date(t0.getTime() + 5 * 60_000) });
+    expect(r.kind).toBe("ok");
+    const kid = (h: string) => JSON.parse(Buffer.from(h.split(" ")[1].split(".")[0], "base64url").toString()).kid;
+    expect(t.seen.map((q) => kid(q.headers.authorization))).toEqual(["OLDKEY", "NEWKEY"]);
+  });
+});

@@ -38,6 +38,14 @@ export async function signJwt(alg: JwtAlg, pem: string, header: Record<string, s
   return `${input}.${b64url(sig)}`;
 }
 
+function jwtKid(jwt: string): string | undefined {
+  try {
+    return JSON.parse(Buffer.from(jwt.split(".")[0], "base64url").toString("utf8")).kid;
+  } catch {
+    return undefined;
+  }
+}
+
 async function readState(name: string): Promise<{ value: string; issuedAt: string } | null> {
   const rs = await (await getDb()).execute({ sql: "SELECT value, issued_at FROM push_state WHERE name = ?", args: [name] });
   const r = rs.rows[0];
@@ -49,14 +57,15 @@ async function readState(name: string): Promise<{ value: string; issuedAt: strin
  * TOKEN_REUSE_MS, otherwise a new one from `mint`. `stale` names a token the
  * provider just refused; it is replaced even when young, unless another drain
  * already did. With `minRefreshMs`, a refused token younger than that stays:
- * the caller gets it back and treats the refusal as its own.
+ * the caller gets it back and treats the refusal as its own, unless `kid`
+ * is given and the stored token was signed with another key (a rotated key).
  */
-export async function providerToken(name: string, mint: () => Promise<string>, now: Date = new Date(), stale?: string, minRefreshMs = 0): Promise<string> {
+export async function providerToken(name: string, mint: () => Promise<string>, now: Date = new Date(), stale?: string, minRefreshMs = 0, kid?: string): Promise<string> {
   await ensurePushTables();
   const cur = await readState(name);
   const young = cur && now.getTime() - Date.parse(cur.issuedAt) < TOKEN_REUSE_MS;
   if (cur && young && cur.value !== stale) return cur.value;
-  if (cur && cur.value === stale && now.getTime() - Date.parse(cur.issuedAt) < minRefreshMs) return cur.value;
+  if (cur && cur.value === stale && now.getTime() - Date.parse(cur.issuedAt) < minRefreshMs && (!kid || jwtKid(cur.value) === kid)) return cur.value;
   const value = await mint();
   const issuedAt = now.toISOString();
   const [rs] = await entitlementWriteBatch([
