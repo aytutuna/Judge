@@ -62,13 +62,16 @@ function partiesOf(row: CaseRow, invites: Awaited<ReturnType<typeof getInvites>>
   return found;
 }
 
+/** A case judged on side A alone belongs to its owner; whoever else was invited sits it out. */
+const verdictParties = (row: CaseRow, parties: { userId: string; party: PartyLetter }[]) => (row.mode === "one_sided" ? parties.filter((p) => p.userId === row.ownerId) : parties);
+
 async function caseRule(kind: "answered" | "verdict", userId: string, caseId: string, actorId: string | null | undefined, now: Date): Promise<DropReason | null> {
   await ensureCaseTables();
   const row = await getCase(caseId);
-  if (!row || row.mode !== "two_sided" || row.removedAt) return "removed";
+  if (!row || row.removedAt || (row.mode !== "two_sided" && !(kind === "verdict" && row.mode === "one_sided"))) return "removed";
   const invites = await getInvites(caseId);
   const parties = partiesOf(row, invites);
-  if (kind === "verdict") return parties.some((p) => p.userId === userId) ? null : "not_party";
+  if (kind === "verdict") return verdictParties(row, parties).some((p) => p.userId === userId) ? null : "not_party";
   if (row.ownerId !== userId) return "not_party";
   // Still waiting for the owner's side, with an answer in.
   const sides = await (await getDb()).execute({ sql: "SELECT party FROM case_sides WHERE case_id = ?", args: [caseId] });
@@ -150,8 +153,8 @@ export async function queueCaseVerdict(caseId: string, round: string, now: Date 
   try {
     await ensureCaseTables();
     const row = await getCase(caseId);
-    if (!row || row.mode !== "two_sided") return 0;
-    const parties = partiesOf(row, await getInvites(caseId));
+    if (!row || (row.mode !== "two_sided" && row.mode !== "one_sided")) return 0;
+    const parties = verdictParties(row, partiesOf(row, await getInvites(caseId)));
     const counts = await Promise.all(parties.map((p) => queuePush({ kind: "verdict", userId: p.userId, ref: caseVerdictRef(caseId, round) }, now)));
     return counts.reduce((a, b) => a + b, 0);
   } catch (e) {

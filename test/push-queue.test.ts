@@ -494,6 +494,18 @@ describe("verdict ready", () => {
     expect(await dropReason({ kind: "verdict", userId: a.id, ref }, new Date())).toBe("removed");
   });
 
+  it("a case judged on the owner's side alone still tells the owner, and only the owner", async () => {
+    const [a, b] = await Promise.all([member(), member()]);
+    await device(a.id);
+    await device(b.id);
+    const id = await judged(a.id, b.id);
+    await run("UPDATE cases SET mode = 'one_sided', sides = 2 WHERE id = ?", [id]);
+    expect(await queueCaseVerdict(id, "r1")).toBe(1);
+    expect(await outbox(a.id, "verdict")).toHaveLength(1);
+    expect(await outbox(b.id, "verdict")).toEqual([]);
+    expect(await dropReason({ kind: "verdict", userId: b.id, ref: caseVerdictRef(id, "r1") }, new Date())).toBe("not_party");
+  });
+
   it("is not stopped by a block: a verdict is the account's own result", async () => {
     const [a, b] = await Promise.all([member(), member()]);
     await device(a.id);
