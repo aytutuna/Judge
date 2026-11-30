@@ -97,7 +97,7 @@ import {
 import { blockedByOwner } from "@/lib/blocks/db";
 import { acceptsManySides } from "./capability";
 import { claimMatches, inviteHash, inviteUrl, isInviteToken, publicOrigin } from "./invite";
-import { provenParty } from "./party";
+import { partyOfViewer, provenParty } from "./party";
 import { claimSeat, heldSide, liveSides, nextOpenSide, recordTyping, releaseSeat, sideIsOpen, touchSeat } from "./seats";
 import { respondToSide } from "./sides";
 import {
@@ -371,6 +371,18 @@ async function ownedCase(id: string, viewerId: string, req: Request): Promise<Ca
   return row;
 }
 
+/** The case for an account that holds side B, C or D of it (it answered, or took the side through its claim), or null
+ * for anyone else. A missing case, a stranger and a side that was removed all look alike. */
+async function partyCase(id: string, viewerId: string, req: Request): Promise<{ row: CaseRow; party: PartyLetter } | null> {
+  if (!CASE_ID.test(id)) return null;
+  const row = await getCase(id);
+  if (!row || row.mode !== "two_sided") return null;
+  const party = partyOfViewer(row, await getInvites(row.id), viewerId);
+  if (!party || party === "a" || { b: row.removedBAt, c: row.removedCAt, d: row.removedDAt }[party]) return null;
+  gateSides(req, row);
+  return { row, party };
+}
+
 type Found = { row: CaseRow; party: "b" | "c" | "d"; shared: boolean; retired: boolean };
 
 /** The case behind an invite link. A per-side link names its side; the
@@ -539,7 +551,7 @@ export function listCasesHandler(req: Request): Promise<NextResponse> {
   });
 }
 
-/** GET /api/v1/cases/{id} */
+/** GET /api/v1/cases/{id}: the owner's view, or a respondent's view for an account holding another side. */
 export function getCaseHandler(req: Request, id: string): Promise<NextResponse> {
   return guarded("get", async () => {
     if (!casesEnabled()) return fail("not_configured");
@@ -548,7 +560,13 @@ export function getCaseHandler(req: Request, id: string): Promise<NextResponse> 
     if (!viewer) return fail("signin_required");
     await maybeSweepCases();
     const row = await ownedCase(id, viewer.user.id, req);
-    if (!row) return fail("not_found");
+    if (!row) {
+      // Not the owner's: a respondent reads it as the page their link shows.
+      const party = await partyCase(id, viewer.user.id, req);
+      if (!party) return fail("not_found");
+      const seen: CaseResponse = { case: await respondentView(party.row, party.party, viewer.user.id) };
+      return json(seen);
+    }
     const body: CaseResponse = { case: await ownerView(row, req, viewer.user.id) };
     return json(body);
   });

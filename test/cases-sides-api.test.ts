@@ -1450,3 +1450,64 @@ describe("answering and seats", () => {
     expect(await claimSeat(stale, uid("late"), new Date())).toBeNull();
   });
 });
+
+describe("the case read by an account that holds another side", () => {
+  const read = (user: string | undefined, id: string, headers: Record<string, string> = {}) =>
+    http.getCaseHandler(req("GET", `/api/v1/cases/${id}`, { user, headers }), id);
+
+  it("a respondent who answered reads the page their link shows, and a stranger gets the missing-case answer", async () => {
+    const o = await owner();
+    const { data } = await create(o);
+    const token = tokenOf(data.case);
+    const bob = uid("bob");
+    expect((await respond(token, { user: bob })).status).toBe(202);
+    const res = await read(bob, data.case.id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const seen = (await body<{ case: CaseView }>(res)).case;
+    expect(seen.role).toBe("respondent");
+    expect(seen.yourParty).toBe("b");
+    expect(seen.inviteUrl).toBeNull();
+    const viaLink = (await getRespondent(token, bob)).view!;
+    expect({ ...seen, serverTime: undefined }).toEqual({ ...viaLink, serverTime: undefined });
+    // The owner's read is unchanged.
+    expect((await getOwner(o, data.case.id)).role).toBe("owner");
+    const stranger = await read(uid("stranger"), data.case.id);
+    const missing = await read(uid("stranger"), "NoSuchCase12");
+    expect(stranger.status).toBe(404);
+    expect(await stranger.json()).toEqual(await missing.json());
+    expect((await read(undefined, data.case.id)).status).toBe(401);
+  });
+
+  it("an account that opened the link but has not answered is not a party", async () => {
+    const o = await owner();
+    const { data } = await create(o);
+    const token = tokenOf(data.case);
+    const carol = uid("carol");
+    expect((await openLink(token, carol)).res.status).toBe(200);
+    expect((await read(carol, data.case.id)).status).toBe(404);
+  });
+
+  it("sides C and D read their own page, and only with the sides header", async () => {
+    const o = await owner(2);
+    const made = await createMany(o, 3);
+    const [bob, carol] = [uid("bob"), uid("carol")];
+    for (const who of [bob, carol]) expect((await respondAs(made.shared, who, SIDE_B)).status).toBe(202);
+    const seen = await read(carol, made.data.case.id, SIDES);
+    expect(seen.status).toBe(200);
+    expect((await body<{ case: CaseView }>(seen)).case.yourParty).toBe("c");
+    const old = await read(carol, made.data.case.id);
+    expect(old.status).toBe(426);
+    expect((await read(uid("stranger"), made.data.case.id)).status).toBe(404);
+  });
+
+  it("a side that was removed no longer reads the case", async () => {
+    const o = await owner();
+    const { data } = await create(o);
+    const bob = uid("bob");
+    expect((await respond(tokenOf(data.case), { user: bob })).status).toBe(202);
+    expect((await read(bob, data.case.id)).status).toBe(200);
+    await (await getDb()).execute({ sql: "UPDATE cases SET removed_b_at = ?, removed_at = ? WHERE id = ?", args: [new Date().toISOString(), new Date().toISOString(), data.case.id] });
+    expect((await read(bob, data.case.id)).status).toBe(404);
+  });
+});
