@@ -214,6 +214,34 @@ describe("the HTTP/2 transport", () => {
     s.stop();
   });
 
+  it("a timed-out request does not make its siblings on the session run twice", async () => {
+    const seen: Record<string, number> = {};
+    const s = await serve((stream, h) => {
+      const p = String(h[":path"]);
+      seen[p] = (seen[p] ?? 0) + 1;
+      if (p === "/hang") return;
+      setTimeout(() => ok200(stream, h, 0), 600);
+    });
+    const [a, b] = await Promise.allSettled([s.transport.request({ ...req(250), path: "/hang" }), s.transport.request({ ...req(3000), path: "/sib" })]);
+    expect(a.status).toBe("rejected");
+    expect(b).toMatchObject({ status: "fulfilled", value: { status: 200 } });
+    expect(seen).toEqual({ "/hang": 1, "/sib": 1 });
+    s.stop();
+  });
+
+  it("a graceful goaway lets the open request finish without repeating it", async () => {
+    const seen: Record<string, number> = {};
+    const s = await serve((stream, h) => {
+      const p = String(h[":path"]);
+      seen[p] = (seen[p] ?? 0) + 1;
+      stream.session?.goaway(0, stream.id);
+      setTimeout(() => ok200(stream, h, 0), 300);
+    });
+    expect((await s.transport.request({ ...req(3000), path: "/one" })).status).toBe(200);
+    expect(seen).toEqual({ "/one": 1 });
+    s.stop();
+  });
+
   it("times out a server that never answers", async () => {
     const s = await serve(() => undefined);
     const t0 = Date.now();
