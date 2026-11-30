@@ -130,7 +130,14 @@ describe("sendFcm", () => {
     expect(await sendFcm(device, message, { fetch: fakeFetch([err(503, "UNAVAILABLE")]).fn, env, now })).toMatchObject({ kind: "retry" });
     expect(await sendFcm(device, message, { fetch: fakeFetch([err(429, "QUOTA_EXCEEDED")]).fn, env, now })).toMatchObject({ kind: "retry" });
     expect(await sendFcm(device, message, { fetch: fakeFetch([new Error("down")]).fn, env, now })).toEqual({ kind: "retry", reason: "connection" });
-    expect(await sendFcm(device, message, { fetch: fakeFetch([err(403, "PERMISSION_DENIED")]).fn, env, now })).toMatchObject({ kind: "fail" });
+    expect(await sendFcm(device, message, { fetch: fakeFetch([err(400, "FAILED_PRECONDITION")]).fn, env, now })).toMatchObject({ kind: "fail" });
+  });
+
+  it("pauses the platform when the service account lacks the role or the project is wrong", async () => {
+    await clearState();
+    const plain = (status: number, code: string) => ({ status, body: { error: { status: code } } });
+    expect(await sendFcm(device, message, { fetch: fakeFetch([plain(403, "PERMISSION_DENIED")]).fn, env, now: nextNow() })).toMatchObject({ kind: "auth" });
+    expect(await sendFcm(device, message, { fetch: fakeFetch([plain(404, "NOT_FOUND")]).fn, env, now: nextNow() })).toMatchObject({ kind: "auth" });
   });
 
   it("gets a new access token once on 401, then pauses on a second", async () => {

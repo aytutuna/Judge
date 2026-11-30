@@ -116,5 +116,8 @@ export async function sendFcm(device: PushDevice, m: PushMessage, deps: FcmDeps 
     // Only an error that points at the token says the token is bad; any other field is our request.
     return fields.includes("message.token") ? { kind: "token_fault", reason: "invalid_token" } : { kind: "fail", reason: "invalid_argument", alert: true };
   }
+  // Without a token-specific errorCode these name our side: the service account lacks the FCM role
+  // (403) or the project id in the URL is wrong (404; a dead token comes as UNREGISTERED).
+  if (code === "PERMISSION_DENIED" || code === "NOT_FOUND") return { kind: "auth", reason: code.toLowerCase() };
   return { kind: "fail", reason: `${res.status}${code ? ` ${code}` : ""}` };
 }
