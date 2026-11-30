@@ -15,6 +15,7 @@ type Env = Record<string, string | undefined>;
 export const APNS_HOSTS = { production: "api.push.apple.com", sandbox: "api.sandbox.push.apple.com" } as const;
 export const SEND_TIMEOUT_MS = 5000;
 const IDLE_MS = 5 * 60_000;
+const PING_MS = 2000;
 
 export type ApnsRequest = { host: string; path: string; headers: Record<string, string>; body: string; timeoutMs: number; signal?: AbortSignal };
 export type ApnsResponse = { status: number; apnsId?: string; body: string };
@@ -34,7 +35,8 @@ class TimedOut extends Error {}
  * A long-lived HTTP/2 session per host. A session that says goaway or goes
  * idle is closed gracefully, so requests already taken keep their answer, and
  * one that errors is destroyed; the next send reconnects. A timeout cancels
- * only its own stream. A request that dies with its session before any answer
+ * only its own stream and pings the session, which is destroyed if the ping
+ * goes unanswered. A request that dies with its session before any answer
  * is repeated once on a fresh one. Sessions are
  * unref'd (an idle connection never keeps the process alive) and close after
  * five idle minutes. `connect` is only swapped by tests.
@@ -62,10 +64,39 @@ export function createH2Transport(connect: (host: string) => ClientHttp2Session 
     return s;
   };
 
-  const once = (r: ApnsRequest): Promise<ApnsResponse> =>
-    new Promise((resolve, reject) => {
+  // A timeout may mean the connection is dead, not just the stream. Ping the
+  // session; no ack in time and it is destroyed. Later sends wait for the verdict.
+  const probes = new Map<ClientHttp2Session, Promise<void>>();
+  const probe = (host: string, s: ClientHttp2Session) => {
+    if (probes.has(s) || s.closed || s.destroyed) return;
+    const p = new Promise<void>((done) => {
+      const timer = setTimeout(() => {
+        drop(host, s);
+        done();
+      }, PING_MS);
+      try {
+        s.ping((err) => {
+          clearTimeout(timer);
+          if (err) drop(host, s);
+          done();
+        });
+      } catch {
+        clearTimeout(timer);
+        drop(host, s);
+        done();
+      }
+    }).finally(() => probes.delete(s));
+    probes.set(s, p);
+  };
+
+  const once = async (r: ApnsRequest): Promise<ApnsResponse> => {
+    let session = sessionFor(r.host);
+    while (probes.has(session)) {
+      await probes.get(session);
+      session = sessionFor(r.host);
+    }
+    return new Promise((resolve, reject) => {
       if (r.signal?.aborted) return reject(new TimedOut("aborted"));
-      const session = sessionFor(r.host);
       let settled = false;
       const finish = (fn: () => void) => {
         if (settled) return;
@@ -85,7 +116,10 @@ export function createH2Transport(connect: (host: string) => ClientHttp2Session 
         finish(() => reject(why));
         req.close(http2.constants.NGHTTP2_CANCEL);
       };
-      const timer = setTimeout(() => cancel(new TimedOut("timeout")), r.timeoutMs);
+      const timer = setTimeout(() => {
+        cancel(new TimedOut("timeout"));
+        probe(r.host, session);
+      }, r.timeoutMs);
       const onAbort = () => cancel(new TimedOut("aborted"));
       r.signal?.addEventListener("abort", onAbort, { once: true });
       let status = 0;
@@ -109,6 +143,7 @@ export function createH2Transport(connect: (host: string) => ClientHttp2Session 
       req.on("error", (e) => finish(() => reject(e)));
       req.end(r.body);
     });
+  };
 
   return {
     async request(r) {

@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import http2 from "node:http2";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -190,6 +190,8 @@ describe("the HTTP/2 transport", () => {
   async function serve(handler: Handler) {
     let n = 0;
     const server = http2.createServer();
+    let connections = 0;
+    server.on("session", () => (connections += 1));
     server.on("stream", (stream, headers) => handler(stream, headers, ++n));
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as AddressInfo).port;
@@ -197,6 +199,7 @@ describe("the HTTP/2 transport", () => {
     return {
       transport,
       count: () => n,
+      connections: () => connections,
       stop: () => {
         transport.close();
         server.close();
@@ -274,6 +277,38 @@ describe("the HTTP/2 transport", () => {
     });
     expect((await s.transport.request({ ...req(3000), path: "/one" })).status).toBe(200);
     expect(seen).toEqual({ "/one": 1 });
+    s.stop();
+  });
+
+  it("opens a new session after a timeout on a connection that is silently dead", async () => {
+    let conns = 0;
+    const sockets: net.Socket[] = [];
+    const dead = net.createServer((sock) => {
+      conns += 1;
+      sockets.push(sock);
+      sock.on("error", () => undefined);
+    });
+    await new Promise<void>((r) => dead.listen(0, "127.0.0.1", r));
+    const port = (dead.address() as AddressInfo).port;
+    const transport = createH2Transport(() => http2.connect(`http://127.0.0.1:${port}`));
+    await expect(transport.request(req(150))).rejects.toThrow("timeout");
+    await expect(transport.request(req(150))).rejects.toThrow("timeout");
+    expect(conns).toBe(2);
+    transport.close();
+    sockets.forEach((x) => x.destroy());
+    dead.close();
+  });
+
+  it("keeps a healthy session when one stream on it hangs", async () => {
+    const s = await serve((stream, h) => {
+      if (String(h[":path"]) === "/hang") return;
+      ok200(stream, h, 0);
+    });
+    const [a, b] = await Promise.allSettled([s.transport.request({ ...req(150), path: "/hang" }), s.transport.request({ ...req(3000), path: "/sib" })]);
+    expect(a.status).toBe("rejected");
+    expect(b).toMatchObject({ status: "fulfilled", value: { status: 200 } });
+    expect((await s.transport.request(req())).status).toBe(200);
+    expect(s.connections()).toBe(1);
     s.stop();
   });
 
