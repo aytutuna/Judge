@@ -149,13 +149,33 @@ describe("sendApns", () => {
 
   it("mints a new provider token once on an expired one, then pauses on a second refusal", async () => {
     await clearState();
+    const t0 = nextNow();
+    await sendApns(device, message, { transport: fake([res(200)]), env, now: t0 });
+    const later = new Date(t0.getTime() + 30 * 60_000);
     const ok = fake([res(403, "ExpiredProviderToken"), res(200)]);
-    expect((await sendApns(device, message, { transport: ok, env, now: nextNow() })).kind).toBe("ok");
+    expect((await sendApns(device, message, { transport: ok, env, now: later })).kind).toBe("ok");
     expect(ok.seen[1].headers.authorization).not.toBe(ok.seen[0].headers.authorization);
     await clearState();
     const bad = fake([res(403, "InvalidProviderToken")]);
     expect(await sendApns(device, message, { transport: bad, env, now: nextNow() })).toMatchObject({ kind: "auth" });
-    expect(bad.seen).toHaveLength(2);
+    expect(bad.seen).toHaveLength(1);
+  });
+
+  it("never mints a provider token more often than Apple allows when the key stays bad", async () => {
+    await clearState();
+    const t0 = nextNow();
+    const bad = fake([res(403, "InvalidProviderToken")]);
+    for (let i = 0; i < 6; i++) {
+      const r = await sendApns(device, message, { transport: bad, env, now: new Date(t0.getTime() + i * 3 * 60_000) });
+      expect(r).toMatchObject({ kind: "auth" });
+    }
+    expect(new Set(bad.seen.map((q) => q.headers.authorization)).size).toBe(1);
+  });
+
+  it("pauses instead of retrying when Apple says provider tokens were refreshed too often", async () => {
+    await clearState();
+    const t = fake([res(429, "TooManyProviderTokenUpdates")]);
+    expect(await sendApns(device, message, { transport: t, env, now: nextNow() })).toMatchObject({ kind: "auth" });
   });
 
   it("is a final failure, not a crash, when the key is missing or unreadable", async () => {

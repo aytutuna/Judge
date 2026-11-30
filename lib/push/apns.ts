@@ -8,7 +8,7 @@ import http2, { type ClientHttp2Session } from "node:http2";
 import type { PushMessage } from "./payload";
 import { apnsBody } from "./payload";
 import type { PushDevice, SendResult } from "./result";
-import { providerToken, signJwt } from "./token";
+import { MIN_REFRESH_MS, providerToken, signJwt } from "./token";
 
 type Env = Record<string, string | undefined>;
 
@@ -182,8 +182,11 @@ export async function sendApns(device: PushDevice, m: PushMessage, deps: ApnsDep
     let host = device.apnsHost;
     let res = await attempt(host, jwt);
     if ("status" in res && res.status === 403 && /^(Invalid|Expired)ProviderToken$/.test(reasonOf(res.body))) {
-      jwt = await providerToken("apns", () => mintJwt(env, now), now, jwt);
-      res = await attempt(host, jwt);
+      const fresh = await providerToken("apns", () => mintJwt(env, now), now, jwt, MIN_REFRESH_MS);
+      if (fresh !== jwt) {
+        jwt = fresh;
+        res = await attempt(host, jwt);
+      }
     }
     if ("status" in res && res.status === 400 && reasonOf(res.body) === "BadDeviceToken") {
       // A token belongs to one host: try the other, and keep the one that takes it.
@@ -195,7 +198,7 @@ export async function sendApns(device: PushDevice, m: PushMessage, deps: ApnsDep
     const reason = reasonOf(res.body);
     if (res.status === 200) return { kind: "ok", apnsHost: host };
     if (res.status === 410 || reason === "Unregistered") return { kind: "dead" };
-    if (res.status === 403 && /^(Invalid|Expired)ProviderToken$|^MissingProviderToken$/.test(reason)) return { kind: "auth", reason: reason || "auth" };
+    if ((res.status === 403 && /^(Invalid|Expired)ProviderToken$|^MissingProviderToken$/.test(reason)) || reason === "TooManyProviderTokenUpdates") return { kind: "auth", reason: reason || "auth" };
     if (res.status === 400 && reason === "DeviceTokenNotForTopic") return { kind: "token_fault", reason: "wrong_topic" };
     if (res.status === 429 || res.status >= 500) return { kind: "retry", reason: String(res.status) };
     return { kind: "fail", reason: `${res.status}${reason ? ` ${reason}` : ""}` };

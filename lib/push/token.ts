@@ -12,6 +12,8 @@ import { getDb } from "@/lib/db";
 import { ensurePushTables } from "./db";
 
 export const TOKEN_REUSE_MS = 45 * 60_000;
+/** Apple answers a refresh sooner than every 20 minutes with 429; keep clear of that. */
+export const MIN_REFRESH_MS = 25 * 60_000;
 
 const b64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString("base64url");
 
@@ -46,13 +48,15 @@ async function readState(name: string): Promise<{ value: string; issuedAt: strin
  * The provider token for `name`: the stored one while it is younger than
  * TOKEN_REUSE_MS, otherwise a new one from `mint`. `stale` names a token the
  * provider just refused; it is replaced even when young, unless another drain
- * already did.
+ * already did. With `minRefreshMs`, a refused token younger than that stays:
+ * the caller gets it back and treats the refusal as its own.
  */
-export async function providerToken(name: string, mint: () => Promise<string>, now: Date = new Date(), stale?: string): Promise<string> {
+export async function providerToken(name: string, mint: () => Promise<string>, now: Date = new Date(), stale?: string, minRefreshMs = 0): Promise<string> {
   await ensurePushTables();
   const cur = await readState(name);
   const young = cur && now.getTime() - Date.parse(cur.issuedAt) < TOKEN_REUSE_MS;
   if (cur && young && cur.value !== stale) return cur.value;
+  if (cur && cur.value === stale && now.getTime() - Date.parse(cur.issuedAt) < minRefreshMs) return cur.value;
   const value = await mint();
   const issuedAt = now.toISOString();
   const [rs] = await entitlementWriteBatch([
