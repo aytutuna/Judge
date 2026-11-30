@@ -16,12 +16,12 @@ export const TOKEN_REUSE_MS = 45 * 60_000;
 const b64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString("base64url");
 
 /** The DER bytes of a PKCS8 PEM; keys set through an env file may carry literal \n. */
-function pemToDer(pem: string): Uint8Array {
+function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem
     .replace(/\\n/g, "\n")
     .replace(/-----(BEGIN|END) [A-Z ]+-----/g, "")
     .replace(/\s+/g, "");
-  return new Uint8Array(Buffer.from(body, "base64"));
+  return Uint8Array.from(Buffer.from(body, "base64"));
 }
 
 export type JwtAlg = "ES256" | "RS256";

@@ -1,0 +1,200 @@
+/**
+ * The APNs sender: token auth (ES256 key from the environment), one HTTP/2
+ * request per push through a transport the caller can swap, so Workers can
+ * plug in another later and tests never reach Apple. Server only.
+ */
+
+import http2, { type ClientHttp2Session } from "node:http2";
+import type { PushMessage } from "./payload";
+import { apnsBody } from "./payload";
+import type { PushDevice, SendResult } from "./result";
+import { providerToken, signJwt } from "./token";
+
+type Env = Record<string, string | undefined>;
+
+export const APNS_HOSTS = { production: "api.push.apple.com", sandbox: "api.sandbox.push.apple.com" } as const;
+export const SEND_TIMEOUT_MS = 5000;
+const IDLE_MS = 5 * 60_000;
+
+export type ApnsRequest = { host: string; path: string; headers: Record<string, string>; body: string; timeoutMs: number };
+export type ApnsResponse = { status: number; apnsId?: string; body: string };
+
+/** Resolves with any HTTP answer; rejects on a connection error or a timeout. */
+export type ApnsTransport = { request(r: ApnsRequest): Promise<ApnsResponse> };
+
+export function apnsConfigured(env: Env = process.env): boolean {
+  return Boolean(env.APNS_KEY_ID?.trim() && env.APNS_PRIVATE_KEY?.trim() && env.APPLE_TEAM_ID?.trim() && env.APPLE_APP_BUNDLE_ID?.trim());
+}
+
+const RETRY_ON_NEW_SESSION = new Set(["ERR_HTTP2_GOAWAY_SESSION", "ERR_HTTP2_INVALID_SESSION", "ERR_HTTP2_STREAM_CANCEL", "ERR_HTTP2_STREAM_ERROR", "ECONNRESET", "EPIPE", "ERR_HTTP2_ERROR"]);
+
+class TimedOut extends Error {}
+
+/**
+ * A long-lived HTTP/2 session per host. A session that says goaway, closes or
+ * errors is dropped, so the next send reconnects; a request that dies with
+ * its session before any answer is repeated once on a fresh one. Sessions are
+ * unref'd (an idle connection never keeps the process alive) and close after
+ * five idle minutes. `connect` is only swapped by tests.
+ */
+export function createH2Transport(connect: (host: string) => ClientHttp2Session = (host) => http2.connect(`https://${host}`)): ApnsTransport & { close(): void } {
+  const sessions = new Map<string, ClientHttp2Session>();
+
+  const drop = (host: string, s: ClientHttp2Session) => {
+    if (sessions.get(host) === s) sessions.delete(host);
+    if (!s.destroyed) s.destroy();
+  };
+
+  const sessionFor = (host: string): ClientHttp2Session => {
+    const have = sessions.get(host);
+    if (have && !have.closed && !have.destroyed) return have;
+    const s = connect(host);
+    sessions.set(host, s);
+    s.unref();
+    s.setTimeout(IDLE_MS, () => drop(host, s));
+    s.on("goaway", () => drop(host, s));
+    s.on("close", () => drop(host, s));
+    s.on("error", () => drop(host, s));
+    return s;
+  };
+
+  const once = (r: ApnsRequest): Promise<ApnsResponse> =>
+    new Promise((resolve, reject) => {
+      const session = sessionFor(r.host);
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn();
+      };
+      let req: ReturnType<ClientHttp2Session["request"]>;
+      try {
+        req = session.request({ ":method": "POST", ":path": r.path, ...r.headers });
+      } catch (e) {
+        drop(r.host, session);
+        return reject(e);
+      }
+      timer = setTimeout(() => {
+        finish(() => reject(new TimedOut("timeout")));
+        req.close(http2.constants.NGHTTP2_CANCEL);
+        drop(r.host, session);
+      }, r.timeoutMs);
+      let status = 0;
+      let apnsId: string | undefined;
+      const chunks: Buffer[] = [];
+      req.on("response", (h) => {
+        status = Number(h[":status"]);
+        const id = h["apns-id"];
+        apnsId = Array.isArray(id) ? id[0] : id;
+      });
+      req.on("data", (c: Buffer) => chunks.push(c));
+      const complete = () =>
+        finish(() => {
+          if (status === 0) {
+            drop(r.host, session);
+            reject(Object.assign(new Error("session closed"), { code: "ERR_HTTP2_GOAWAY_SESSION" }));
+          } else resolve({ status, apnsId, body: Buffer.concat(chunks).toString("utf8") });
+        });
+      req.on("end", complete);
+      req.on("close", complete);
+      req.on("error", (e) => {
+        drop(r.host, session);
+        finish(() => reject(e));
+      });
+      req.end(r.body);
+    });
+
+  return {
+    async request(r) {
+      try {
+        return await once(r);
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (e instanceof TimedOut || !code || !RETRY_ON_NEW_SESSION.has(code)) throw e;
+        return once(r);
+      }
+    },
+    close() {
+      for (const s of sessions.values()) s.destroy();
+      sessions.clear();
+    },
+  };
+}
+
+let shared: ReturnType<typeof createH2Transport> | undefined;
+export const defaultApnsTransport = (): ApnsTransport => (shared ??= createH2Transport());
+
+const mintJwt = (env: Env, now: Date) =>
+  signJwt("ES256", env.APNS_PRIVATE_KEY!, { kid: env.APNS_KEY_ID!.trim() }, { iss: env.APPLE_TEAM_ID!.trim(), iat: Math.floor(now.getTime() / 1000) });
+
+function reasonOf(body: string): string {
+  try {
+    const r = (JSON.parse(body) as { reason?: unknown }).reason;
+    return typeof r === "string" ? r : "";
+  } catch {
+    return "";
+  }
+}
+
+export type ApnsDeps = { transport?: ApnsTransport; env?: Env; now?: Date };
+
+/** One push to one device. Never throws. */
+export async function sendApns(device: PushDevice, m: PushMessage, deps: ApnsDeps = {}): Promise<SendResult> {
+  const env = deps.env ?? process.env;
+  const now = deps.now ?? new Date();
+  const transport = deps.transport ?? defaultApnsTransport();
+  if (!apnsConfigured(env)) return { kind: "fail", reason: "apns_unconfigured" };
+  const body = JSON.stringify(apnsBody(m));
+  const expiration = Math.floor(now.getTime() / 1000) + m.ttlSec;
+
+  const attempt = async (host: "production" | "sandbox", jwt: string): Promise<ApnsResponse | { error: string }> => {
+    try {
+      return await transport.request({
+        host: APNS_HOSTS[host],
+        path: `/3/device/${device.token}`,
+        timeoutMs: SEND_TIMEOUT_MS,
+        body,
+        headers: {
+          authorization: `bearer ${jwt}`,
+          "apns-push-type": "alert",
+          "apns-priority": "10",
+          "apns-topic": env.APPLE_APP_BUNDLE_ID!.trim(),
+          "apns-collapse-id": m.collapseId,
+          "apns-expiration": String(expiration),
+          "content-type": "application/json",
+        },
+      });
+    } catch (e) {
+      return { error: e instanceof TimedOut || (e as Error).message === "timeout" ? "timeout" : "connection" };
+    }
+  };
+
+  try {
+    let jwt = await providerToken("apns", () => mintJwt(env, now), now);
+    let host = device.apnsHost;
+    let res = await attempt(host, jwt);
+    if ("status" in res && res.status === 403 && /^(Invalid|Expired)ProviderToken$/.test(reasonOf(res.body))) {
+      jwt = await providerToken("apns", () => mintJwt(env, now), now, jwt);
+      res = await attempt(host, jwt);
+    }
+    if ("status" in res && res.status === 400 && reasonOf(res.body) === "BadDeviceToken") {
+      // A token belongs to one host: try the other, and keep the one that takes it.
+      host = host === "production" ? "sandbox" : "production";
+      res = await attempt(host, jwt);
+      if ("status" in res && res.status === 400 && reasonOf(res.body) === "BadDeviceToken") return { kind: "token_fault", reason: "bad_device_token" };
+    }
+    if ("error" in res) return { kind: "retry", reason: res.error };
+    const reason = reasonOf(res.body);
+    if (res.status === 200) return { kind: "ok", apnsHost: host };
+    if (res.status === 410 || reason === "Unregistered") return { kind: "dead" };
+    if (res.status === 403 && /^(Invalid|Expired)ProviderToken$|^MissingProviderToken$/.test(reason)) return { kind: "auth", reason: reason || "auth" };
+    if (res.status === 400 && reason === "DeviceTokenNotForTopic") return { kind: "token_fault", reason: "wrong_topic" };
+    if (res.status === 429 || res.status >= 500) return { kind: "retry", reason: String(res.status) };
+    return { kind: "fail", reason: `${res.status}${reason ? ` ${reason}` : ""}` };
+  } catch (e) {
+    // Minting or reading the cached token failed: ours, not the provider's.
+    return { kind: "auth", reason: e instanceof Error ? e.name : "token" };
+  }
+}
