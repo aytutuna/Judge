@@ -486,14 +486,29 @@ describe("friend codes", () => {
     expect((await send((await member("snd")).id, { code })).status).toBe(404);
   });
 
-  it("does not use up a code on a request to an owner who cannot be reached", async () => {
+  it("uses up a code the same way when the owner cannot be reached", async () => {
     const [owner, a] = [await member("own"), await member("snd")];
     const code = await makeCode(owner.id);
     await setUser(owner.id, hold.blocked);
     const res = await send(a.id, { code });
     expect(res.status).toBe(200);
-    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 0 }]);
+    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 1 }]);
     expect((await lists(a.id)).outgoing).toHaveLength(1);
+  });
+
+  it("keeps a full code working for the account that took its last use, blocked or not", async () => {
+    for (const blocked of [false, true]) {
+      const owner = await member("own");
+      const code = await makeCode(owner.id);
+      for (let i = 0; i < 9; i++) await send((await member("snd")).id, { code });
+      const last = await member("snd");
+      if (blocked) await addBlock(owner.id, last.id, "side:case-20:b");
+      const first = await send(last.id, { code });
+      const { id } = (await first.json()) as { id: string };
+      const again = await send(last.id, { code });
+      expect([again.status, ((await again.json()) as { id: string }).id], String(blocked)).toEqual([200, id]);
+      expect((await send((await member("snd")).id, { code })).status, String(blocked)).toBe(404);
+    }
   });
 
   it("counts a redeem against the redeem limits", async () => {

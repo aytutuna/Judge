@@ -36,7 +36,7 @@ export function requestPostHandler(req: Request): Promise<NextResponse> {
     if ("code" in parsed.data) {
       const more = await extraLimits(req, userId, "friend_code_redeem", "friend_code_ip");
       if (more) return more;
-      const live = await liveCodeOf(parsed.data.code);
+      const live = await liveCodeOf(parsed.data.code, userId);
       if (!live) return fail("not_found");
       if (live.owner.userId === userId) return fail("own_code");
       target = live.owner;

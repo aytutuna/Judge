@@ -129,7 +129,7 @@ export function codeLookupHandler(req: Request): Promise<NextResponse> {
   return friendRoute("code lookup", { write: true, user: "friend_code_redeem", ip: "friend_code_ip" }, async ({ userId }) => {
     const parsed = LookupRequest.safeParse(await readJson(req));
     if (!parsed.success) return fail("invalid", 'Send { "code": <a friend code> }.');
-    const owner = await ownerOfCode(parsed.data.code);
+    const owner = await ownerOfCode(parsed.data.code, userId);
     if (!owner) return fail("not_found");
     if (owner.userId === userId) return fail("own_code");
     return json({ username: owner.username, relation: await relationOf(userId, owner.userId) });

@@ -76,19 +76,21 @@ export async function revokeCode(userId: string, now: Date = new Date()): Promis
 }
 
 /** A live code (not revoked, not expired, uses left) and the profile behind it, or null for any other reason. */
-export async function liveCodeOf(raw: string, now: Date = new Date()): Promise<{ id: string; owner: Profile } | null> {
+/** A full code stays live for an account that already used it, so its own repeat answers as before. */
+export async function liveCodeOf(raw: string, userId: string, now: Date = new Date()): Promise<{ id: string; owner: Profile } | null> {
   await ensureFriendTables();
   const hash = codeHash(normalizeCode(raw));
   if (!hash) return null;
   const rs = await (await getDb()).execute({
     sql: `SELECT p.*, c.id AS code_id FROM friend_codes c JOIN friend_profiles p ON p.user_id = c.owner_id
-          WHERE c.hash = ? AND c.revoked_at IS NULL AND c.expires_at > ? AND c.uses < c.max_uses`,
-    args: [hash, now.toISOString()],
+          WHERE c.hash = ? AND c.revoked_at IS NULL AND c.expires_at > ?
+            AND (c.uses < c.max_uses OR EXISTS (SELECT 1 FROM friend_code_uses u WHERE u.code_id = c.id AND u.user_id = ?))`,
+    args: [hash, now.toISOString(), userId],
   });
   return rs.rows[0] ? { id: String(rs.rows[0].code_id), owner: mapProfile(rs.rows[0]) } : null;
 }
 
-export async function ownerOfCode(raw: string, now: Date = new Date()): Promise<Profile | null> {
-  return (await liveCodeOf(raw, now))?.owner ?? null;
+export async function ownerOfCode(raw: string, userId: string, now: Date = new Date()): Promise<Profile | null> {
+  return (await liveCodeOf(raw, userId, now))?.owner ?? null;
 }
 
