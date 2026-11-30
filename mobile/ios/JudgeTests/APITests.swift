@@ -68,7 +68,7 @@ final class StubURLProtocol: URLProtocol {
     /// A session that stamps its requests with the scope of the running test.
     static func session() -> URLSession {
         _ = observer
-        let base = StubURLProtocol.session()
+        let base = JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
         let configuration = base.configuration
         var headers = configuration.httpAdditionalHeaders ?? [:]
         headers[scopeHeader] = lock.withLock { storedScope }
