@@ -58,7 +58,7 @@ final class ParentConsentTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: MemoryTokenStore(token: token),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             ageGate: sink
         )
         let account = AccountModel(api: api, storeCountry: { storeCountry })

@@ -21,7 +21,7 @@ final class ConsentTests: XCTestCase {
         JudgeAPI(
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 
@@ -110,7 +110,7 @@ final class ConsentTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: HeldToken(),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             askAgreement: { asked.next() > 0 }
         )
         let state = try await agreeing.setConsent(on: true, source: .card, wordingKey: "consent.cardBody", lang: .en)
@@ -125,7 +125,7 @@ final class ConsentTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: HeldToken(),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             askAgreement: { false }
         )
         do {
@@ -273,7 +273,7 @@ extension ConsentTests {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: store,
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
         StubURLProtocol.handler = { request in
             request.httpMethod == "PUT"

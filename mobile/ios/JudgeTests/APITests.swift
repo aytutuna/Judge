@@ -39,19 +39,62 @@ final class StubURLProtocol: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var storedHandler: (@Sendable (URLRequest) -> Reply)?
     nonisolated(unsafe) private static var storedRequests: [URLRequest] = []
+    nonisolated(unsafe) private static var storedScope = UUID().uuidString
+
+    private static let scopeHeader = "X-Stub-Scope"
+
+    /// Starts a fresh scope before every test, so a request that an earlier
+    /// test left in flight is turned away instead of landing in this one's log.
+    private final class ScopeObserver: NSObject, XCTestObservation, @unchecked Sendable {
+        func testCaseWillStart(_ testCase: XCTestCase) {
+            StubURLProtocol.newScope()
+        }
+    }
+
+    private static let observer: ScopeObserver = {
+        let observer = ScopeObserver()
+        XCTestObservationCenter.shared.addTestObserver(observer)
+        return observer
+    }()
+
+    private static func newScope() {
+        lock.withLock {
+            storedScope = UUID().uuidString
+            storedHandler = nil
+            storedRequests = []
+        }
+    }
+
+    /// A session that stamps its requests with the scope of the running test.
+    static func session() -> URLSession {
+        _ = observer
+        let base = StubURLProtocol.session()
+        let configuration = base.configuration
+        var headers = configuration.httpAdditionalHeaders ?? [:]
+        headers[scopeHeader] = lock.withLock { storedScope }
+        configuration.httpAdditionalHeaders = headers
+        base.finishTasksAndInvalidate()
+        return URLSession(configuration: configuration)
+    }
 
     static var handler: (@Sendable (URLRequest) -> Reply)? {
-        get { lock.withLock { storedHandler } }
-        set { lock.withLock { storedHandler = newValue } }
+        get { _ = observer; return lock.withLock { storedHandler } }
+        set { _ = observer; lock.withLock { storedHandler = newValue } }
     }
 
     static var requests: [URLRequest] {
-        get { lock.withLock { storedRequests } }
-        set { lock.withLock { storedRequests = newValue } }
+        get { _ = observer; return lock.withLock { storedRequests } }
+        set { _ = observer; lock.withLock { storedRequests = newValue } }
     }
 
-    private static func record(_ request: URLRequest) {
-        lock.withLock { storedRequests.append(request) }
+    /// Records the request and hands back the handler to answer it with.
+    /// The outer nil means the request belongs to another test's scope.
+    private static func accept(_ request: URLRequest, scope: String) -> (@Sendable (URLRequest) -> Reply)?? {
+        lock.withLock { () -> (@Sendable (URLRequest) -> Reply)?? in
+            guard scope == storedScope else { return nil }
+            storedRequests.append(request)
+            return .some(storedHandler)
+        }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -59,11 +102,20 @@ final class StubURLProtocol: URLProtocol {
 
     override func startLoading() {
         var recorded = request
+        guard let scope = recorded.value(forHTTPHeaderField: Self.scopeHeader) else {
+            XCTFail("request \(request.url?.absoluteString ?? "?") has no stub scope; build the session with StubURLProtocol.session()")
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+        recorded.setValue(nil, forHTTPHeaderField: Self.scopeHeader)
         if recorded.httpBody == nil, let stream = request.httpBodyStream {
             recorded.httpBody = Self.read(stream)
         }
-        Self.record(recorded)
-        let reply = Self.handler?(recorded) ?? Reply(error: URLError(.unknown))
+        guard let handled = Self.accept(recorded, scope: scope) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+            return
+        }
+        let reply = handled?(recorded) ?? Reply(error: URLError(.unknown))
         if let gate = reply.gate {
             gate.whenOpen { [self] in answer(reply) }
         } else {
@@ -122,7 +174,7 @@ final class JudgeAPITests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: tokenStore,
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 

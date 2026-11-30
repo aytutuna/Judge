@@ -60,7 +60,7 @@ final class VerdictPollingTests: XCTestCase {
         JudgeAPI(
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             pollPolicy: policy
         )
     }
@@ -420,7 +420,7 @@ final class HomeResumeTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: MemoryTokenStore(token: token),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             pollPolicy: PollPolicy(
                 firstMs: 10, factor: 1.5, maxMs: 20, errorMaxMs: 40, capMs: 100,
                 deadlineMs: 10_000, requestTimeout: 5, maxConsecutiveErrors: 3

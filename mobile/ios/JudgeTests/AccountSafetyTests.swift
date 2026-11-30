@@ -43,7 +43,7 @@ final class AccountSafetyTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: store,
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
         let account = AccountModel(api: api, appleCodes: MemoryTokenStore(), defaults: defaults)
         await account.refresh()

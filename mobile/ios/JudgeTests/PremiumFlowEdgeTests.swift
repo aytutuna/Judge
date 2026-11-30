@@ -220,7 +220,7 @@ final class PremiumFlowEdgeTests: XCTestCase {
         let api = JudgeAPI(
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
         await evidence.process(ids, files: [Data(count: ImagePreparation.maxSourceBytes + 1)], api: api)
         XCTAssertEqual(evidence.items.map(\.status), [.tooLarge])
