@@ -52,6 +52,7 @@ const SCHEMA = [
     user_id      TEXT NOT NULL,
     kind         TEXT NOT NULL CHECK (kind IN ('answered','verdict','friend_request','friend_case')),
     ref          TEXT NOT NULL,
+    actor_id     TEXT,
     status       TEXT NOT NULL CHECK (status IN ('pending','sending','sent','dropped','failed')),
     reason       TEXT,
     attempts     INTEGER NOT NULL DEFAULT 0,

@@ -422,6 +422,25 @@ describe("the other side answered", () => {
     expect(await sendCheck(String((await outbox(o2.id))[0].id))).toEqual({ ok: false, reason: "blocked" });
   });
 
+  it("a block of the actor made after queueing drops the row even when another side is not blocked", async () => {
+    const [o, x, y] = await Promise.all([member(), member(), member()]);
+    await device(o.id);
+    const id = await answeredCase(o.id, x.id);
+    await run("INSERT INTO case_invites (case_id, party, invite_nonce, invite_hash, user_id, created_at, updated_at) VALUES (?, 'c', 'n', ?, ?, ?, ?)", [id, `h-${id}`, y.id, NOW, NOW]);
+    expect(await queuePush({ kind: "answered", userId: o.id, ref: id, actorId: x.id })).toBe(1);
+    await blockHttp.blockPostHandler(request("POST", "/api/v1/blocks", o.id, { username: x.name }));
+    expect(await sendCheck(String((await outbox(o.id))[0].id))).toEqual({ ok: false, reason: "blocked" });
+  });
+
+  it("is dropped once the case expired, before the sweep marks it", async () => {
+    const [o, r] = await Promise.all([member(), member()]);
+    await device(o.id);
+    const id = await answeredCase(o.id, r.id);
+    expect(await queuePush({ kind: "answered", userId: o.id, ref: id, actorId: r.id })).toBe(1);
+    await run("UPDATE cases SET expires_at = ? WHERE id = ?", [ago(1), id]);
+    expect(await sendCheck(String((await outbox(o.id))[0].id))).toEqual({ ok: false, reason: "stale" });
+  });
+
   it("is dropped once the owner wrote, the case was removed or the recipient is not the owner", async () => {
     const [o, r, x] = await Promise.all([member(), member(), member()]);
     await device(o.id);

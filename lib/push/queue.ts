@@ -10,6 +10,7 @@
 import { readAge } from "@/lib/age";
 import { ensureBlockTables, isBlocked } from "@/lib/blocks/db";
 import { ensureCaseTables, getCase, getInvites, type CaseRow } from "@/lib/cases/db";
+import { effectiveStatus } from "@/lib/cases/sweep";
 import { partyOfViewer } from "@/lib/cases/party";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
@@ -60,7 +61,7 @@ function partiesOf(row: CaseRow, invites: Awaited<ReturnType<typeof getInvites>>
   return found;
 }
 
-async function caseRule(kind: "answered" | "verdict", userId: string, caseId: string, actorId: string | null | undefined): Promise<DropReason | null> {
+async function caseRule(kind: "answered" | "verdict", userId: string, caseId: string, actorId: string | null | undefined, now: Date): Promise<DropReason | null> {
   await ensureCaseTables();
   const row = await getCase(caseId);
   if (!row || row.mode !== "two_sided" || row.removedAt) return "removed";
@@ -71,7 +72,7 @@ async function caseRule(kind: "answered" | "verdict", userId: string, caseId: st
   // Still waiting for the owner's side, with an answer in.
   const sides = await (await getDb()).execute({ sql: "SELECT party FROM case_sides WHERE case_id = ?", args: [caseId] });
   const written = new Set(sides.rows.map((r) => String(r.party)));
-  if (row.status !== "awaiting_respondent" || written.has("a") || written.size === 0) return "stale";
+  if (effectiveStatus(row, now) !== "awaiting_respondent" || written.has("a") || written.size === 0) return "stale";
   await ensureBlockTables();
   const others = actorId ? [actorId] : parties.filter((p) => p.userId !== userId).map((p) => p.userId);
   if (others.length === 0) return "stale";
@@ -94,7 +95,7 @@ async function jobRule(userId: string, jobId: string): Promise<DropReason | null
 
 /**
  * Why this push should not go to this account, or null. The same answer at
- * queue time and at send time (the actor only exists at queue time).
+ * queue time and at send time.
  */
 export async function dropReason(t: Trigger, now: Date): Promise<DropReason | null> {
   if (!(await accountExists(t.userId))) return "deleted";
@@ -109,11 +110,11 @@ export async function dropReason(t: Trigger, now: Date): Promise<DropReason | nu
     case "friend_case":
       return (await listReceived(t.userId, now, t.ref)).length === 1 ? null : "stale";
     case "answered":
-      return caseRule("answered", t.userId, t.ref, t.actorId);
+      return caseRule("answered", t.userId, t.ref, t.actorId, now);
     case "verdict": {
       const parsed = parseVerdictRef(t.ref);
       if (!parsed) return "stale";
-      return parsed.type === "c" ? caseRule("verdict", t.userId, parsed.id, null) : jobRule(t.userId, parsed.id);
+      return parsed.type === "c" ? caseRule("verdict", t.userId, parsed.id, null, now) : jobRule(t.userId, parsed.id);
     }
   }
 }
@@ -131,9 +132,9 @@ export async function queuePush(t: Trigger, now: Date = new Date()): Promise<num
     const nowIso = now.toISOString();
     const [done] = await entitlementWriteBatch([
       {
-        sql: `INSERT OR IGNORE INTO push_outbox (id, device_id, user_id, kind, ref, status, attempts, next_at, expires_at, created_at)
-              SELECT lower(hex(randomblob(9))), d.id, d.user_id, ?, ?, 'pending', 0, ?, ?, ? FROM push_devices d WHERE d.user_id = ?`,
-        args: [t.kind, t.ref, nowIso, new Date(now.getTime() + EXPIRY_MS[t.kind]).toISOString(), nowIso, t.userId],
+        sql: `INSERT OR IGNORE INTO push_outbox (id, device_id, user_id, kind, ref, actor_id, status, attempts, next_at, expires_at, created_at)
+              SELECT lower(hex(randomblob(9))), d.id, d.user_id, ?, ?, ?, 'pending', 0, ?, ?, ? FROM push_devices d WHERE d.user_id = ?`,
+        args: [t.kind, t.ref, t.actorId ?? null, nowIso, new Date(now.getTime() + EXPIRY_MS[t.kind]).toISOString(), nowIso, t.userId],
       },
     ]);
     return done.rowsAffected;
@@ -175,7 +176,7 @@ export type SendableRow = {
 export async function sendCheck(id: string, now: Date = new Date()): Promise<{ ok: true; row: SendableRow } | { ok: false; reason: DropReason }> {
   const db = await getDb();
   const rs = await db.execute({
-    sql: `SELECT o.kind, o.ref, o.user_id, o.expires_at, d.id AS device_row, d.platform, d.token, d.apns_host, d.locale, d.session_id
+    sql: `SELECT o.kind, o.ref, o.actor_id, o.user_id, o.expires_at, d.id AS device_row, d.platform, d.token, d.apns_host, d.locale, d.session_id
           FROM push_outbox o LEFT JOIN push_devices d ON d.id = o.device_id AND d.user_id = o.user_id WHERE o.id = ?`,
     args: [id],
   });
@@ -199,6 +200,6 @@ export async function sendCheck(id: string, now: Date = new Date()): Promise<{ o
       locale: String(r.locale),
     },
   };
-  const reason = await dropReason({ kind: row.kind, userId: row.userId, ref: row.ref }, now);
+  const reason = await dropReason({ kind: row.kind, userId: row.userId, ref: row.ref, actorId: r.actor_id == null ? null : String(r.actor_id) }, now);
   return reason ? { ok: false, reason } : { ok: true, row };
 }
