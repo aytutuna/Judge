@@ -6,7 +6,8 @@
  * (a block, an age hold or a full inbox) is stored for the sender only,
  * hidden, and answers like any other. A declined delivery stays "sent" for
  * the sender; a withdrawn pending one is deleted, a declined one is kept as
- * withdrawn so a resend cannot undo the decline. Server only.
+ * withdrawn, and a resend over it takes a new id and goes back to declined,
+ * so the sender sees a fresh send and the recipient nothing. Server only.
  */
 
 import { randomBytes } from "node:crypto";
@@ -25,6 +26,9 @@ const newId = () => randomBytes(9).toString("base64url");
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 
 /** The case `c` is still waiting for an answer. Arg: now. */
+/** Rows that count against the caps: a withdrawn one counts for nothing, as if it were gone. */
+const KEPT = "status != 'withdrawn'";
+
 const LIVE_CASE = "c.status = 'awaiting_respondent' AND c.expires_at > ? AND c.removed_at IS NULL";
 
 export type SendResult = { ok: true; id: string } | { ok: false; code: "not_found" | "case_closed" | "friend_limit" };
@@ -51,13 +55,15 @@ export async function sendDelivery(ownerId: string, caseId: string, friendId: st
   if (existing) return { ok: true, id: existing };
 
   const [perCase, perPair, inbox] = await Promise.all([
-    count("SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ?", [caseId]),
-    count(`SELECT COUNT(*) AS n FROM case_deliveries d JOIN cases c ON c.id = d.case_id WHERE d.from_id = ? AND d.to_id = ? AND ${LIVE_CASE}`, [ownerId, toId, nowIso]),
+    count(`SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ? AND ${KEPT}`, [caseId]),
+    count(`SELECT COUNT(*) AS n FROM case_deliveries d JOIN cases c ON c.id = d.case_id WHERE d.from_id = ? AND d.to_id = ? AND d.status != 'withdrawn' AND ${LIVE_CASE}`, [ownerId, toId, nowIso]),
     count(`SELECT COUNT(*) AS n FROM case_deliveries d JOIN cases c ON c.id = d.case_id WHERE d.to_id = ? AND d.status = 'pending' AND d.hidden = 0 AND ${LIVE_CASE}`, [toId, nowIso]),
   ]);
   if (perCase >= row.sides - 1 || perPair >= MAX_DELIVERIES_PAIR) return { ok: false, code: "friend_limit" };
 
-  const hidden = (await stopped(ownerId, toId)) || (await ageHeld(toId)) || inbox >= MAX_DELIVERIES_INBOX;
+  // A decline the sender withdrew is brought back as a hidden decline under a new id, so it reads as a fresh send.
+  const revive = (await count("SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ? AND to_id = ? AND status = 'withdrawn'", [caseId, toId])) > 0;
+  const hidden = revive || (await stopped(ownerId, toId)) || (await ageHeld(toId)) || inbox >= MAX_DELIVERIES_INBOX;
   const [lo, hi] = pair(ownerId, toId);
 
   // Writes the row unless a guard refuses it; gives the stored id or null.
@@ -71,16 +77,23 @@ export async function sendDelivery(ownerId: string, caseId: string, friendId: st
           args: [toId, ownerId, ownerId, toId, toId, nowIso, MAX_DELIVERIES_INBOX],
         };
     try {
-      await entitlementWriteBatch([
-        {
-          sql: `INSERT INTO case_deliveries (id, case_id, from_id, to_id, status, hidden, created_at)
-                SELECT ?, ?, ?, ?, 'pending', ?, ?
-                WHERE EXISTS (SELECT 1 FROM cases WHERE id = ? AND owner_id = ? AND status = 'awaiting_respondent' AND expires_at > ? AND removed_at IS NULL)
+      const guards = `EXISTS (SELECT 1 FROM cases WHERE id = ? AND owner_id = ? AND status = 'awaiting_respondent' AND expires_at > ? AND removed_at IS NULL)
                   AND EXISTS (SELECT 1 FROM friendships WHERE user_lo = ? AND user_hi = ?)
-                  AND (SELECT COUNT(*) FROM case_deliveries WHERE case_id = ?) < (SELECT sides FROM cases WHERE id = ?) - 1
-                  AND (SELECT COUNT(*) FROM case_deliveries d JOIN cases c ON c.id = d.case_id WHERE d.from_id = ? AND d.to_id = ? AND ${LIVE_CASE}) < ?${visible.sql}`,
-          args: [id, caseId, ownerId, toId, hide ? 1 : 0, nowIso, caseId, ownerId, nowIso, lo, hi, caseId, caseId, ownerId, toId, nowIso, MAX_DELIVERIES_PAIR, ...visible.args],
-        },
+                  AND (SELECT COUNT(*) FROM case_deliveries WHERE case_id = ? AND ${KEPT}) < (SELECT sides FROM cases WHERE id = ?) - 1
+                  AND (SELECT COUNT(*) FROM case_deliveries d JOIN cases c ON c.id = d.case_id WHERE d.from_id = ? AND d.to_id = ? AND d.status != 'withdrawn' AND ${LIVE_CASE}) < ?${visible.sql}`;
+      const guardArgs = [caseId, ownerId, nowIso, lo, hi, caseId, caseId, ownerId, toId, nowIso, MAX_DELIVERIES_PAIR, ...visible.args];
+      await entitlementWriteBatch([
+        revive
+          ? {
+              sql: `UPDATE case_deliveries SET id = ?, status = 'declined', hidden = 1, created_at = ?, decided_at = ?
+                    WHERE case_id = ? AND to_id = ? AND from_id = ? AND status = 'withdrawn' AND ${guards}`,
+              args: [id, nowIso, nowIso, caseId, toId, ownerId, ...guardArgs],
+            }
+          : {
+              sql: `INSERT INTO case_deliveries (id, case_id, from_id, to_id, status, hidden, created_at)
+                    SELECT ?, ?, ?, ?, 'pending', ?, ? WHERE ${guards}`,
+              args: [id, caseId, ownerId, toId, hide ? 1 : 0, nowIso, ...guardArgs],
+            },
       ]);
     } catch (e) {
       if (!isUnique(e)) throw e;
@@ -99,7 +112,7 @@ export async function sendDelivery(ownerId: string, caseId: string, friendId: st
   if (!(await friendOf(ownerId, friendId))) return { ok: false, code: "not_found" };
   const fresh = await getCase(caseId);
   if (!fresh || fresh.removedAt || effectiveStatus(fresh, now) !== "awaiting_respondent") return { ok: false, code: "case_closed" };
-  if ((await count("SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ?", [caseId])) >= fresh.sides - 1) return { ok: false, code: "friend_limit" };
+  if ((await count(`SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ? AND ${KEPT}`, [caseId])) >= fresh.sides - 1) return { ok: false, code: "friend_limit" };
   // A block, a full inbox or an age hold landed in between: keep the row for the sender only.
   const quiet = await insert(true);
   if (quiet) return { ok: true, id: quiet };
@@ -116,7 +129,7 @@ async function friendOf(userId: string, friendId: string): Promise<string | null
 }
 
 async function existingId(caseId: string, toId: string): Promise<string | null> {
-  const rs = await (await getDb()).execute({ sql: "SELECT id FROM case_deliveries WHERE case_id = ? AND to_id = ?", args: [caseId, toId] });
+  const rs = await (await getDb()).execute({ sql: "SELECT id FROM case_deliveries WHERE case_id = ? AND to_id = ? AND status != 'withdrawn'", args: [caseId, toId] });
   return rs.rows[0] ? String(rs.rows[0].id) : null;
 }
 

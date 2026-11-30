@@ -423,7 +423,69 @@ describe("opening, declining and withdrawing", () => {
     expect((await withdraw(a.id, c.id, id)).status).toBe(404);
     await send(a.id, c.id, friend);
     expect(await received(b.id)).toEqual([]);
-    expect(await rows("SELECT status FROM case_deliveries WHERE case_id = ?", [c.id])).toEqual([{ status: "withdrawn" }]);
+    expect(await rows("SELECT status, hidden FROM case_deliveries WHERE case_id = ?", [c.id])).toEqual([{ status: "declined", hidden: 1 }]);
+  });
+
+  it("answers a resend after a withdraw like a fresh send, whatever the first one became", async () => {
+    type Path = [string, (a: Member, b: Member, c: Waiting, friend: string) => Promise<string>];
+    const paths: Path[] = [
+      ["a plain send", async (a, _b, c, friend) => sentId(await send(a.id, c.id, friend))],
+      [
+        "a pending one withdrawn",
+        async (a, _b, c, friend) => {
+          const id = await sentId(await send(a.id, c.id, friend));
+          await withdraw(a.id, c.id, id);
+          return sentId(await send(a.id, c.id, friend));
+        },
+      ],
+      [
+        "a declined one withdrawn",
+        async (a, b, c, friend) => {
+          const id = await sentId(await send(a.id, c.id, friend));
+          await decline(b.id, id);
+          await withdraw(a.id, c.id, id);
+          const again = await send(a.id, c.id, friend);
+          expect(again.status).toBe(200);
+          const fresh = await sentId(again);
+          expect(fresh).not.toBe(id);
+          expect(await received(b.id)).toEqual([]);
+          return fresh;
+        },
+      ],
+      [
+        "a hidden one withdrawn",
+        async (a, b, c, friend) => {
+          await setUser(b.id, hold.region);
+          const id = await sentId(await send(a.id, c.id, friend));
+          await withdraw(a.id, c.id, id);
+          return sentId(await send(a.id, c.id, friend));
+        },
+      ],
+    ];
+    const seen: unknown[] = [];
+    for (const [label, path] of paths) {
+      const [a, b, other] = [await member("own"), await member("fri"), await member("fri")];
+      const friend = await befriend(a, b);
+      const c = await waitingCase(a, { sides: 2 });
+      const id = await path(a, b, c, friend);
+      const list = await sentList(a.id, c.id);
+      expect(list, label).toEqual([{ id, friend: b.name, state: "sent" }]);
+      expect(await rows("SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ? AND status != 'withdrawn'", [c.id]), label).toEqual([{ n: 1 }]);
+      // The cap holds the same way.
+      expect(await errorCode(await send(a.id, c.id, await befriend(a, other))), label).toBe("friend_limit");
+      seen.push({ shape: list.map(({ friend: f, state }) => ({ f: f === b.name, state })), idLen: id.length });
+    }
+    for (const one of seen) expect(one).toEqual(seen[0]);
+  });
+
+  it("frees the case's slot when a declined delivery is withdrawn, as a pending one does", async () => {
+    const [a, b, other] = [await member("own"), await member("fri"), await member("fri")];
+    const friend = await befriend(a, b);
+    const c = await waitingCase(a, { sides: 2 });
+    const id = await sentId(await send(a.id, c.id, friend));
+    await decline(b.id, id);
+    await withdraw(a.id, c.id, id);
+    expect((await send(a.id, c.id, await befriend(a, other))).status).toBe(200);
   });
 
   it("leaves the idle-seat rule alone: an idle seat frees for the next person and the delivery still opens", async () => {
