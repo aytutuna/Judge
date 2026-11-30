@@ -3,22 +3,23 @@
 import { getDb } from "@/lib/db";
 import { liveCode } from "./codes";
 import { ensureFriendTables, getProfile, leftAt } from "./db";
-import { listFriends, listIncoming, listOutgoing } from "./requests";
+import { ageHeld, listFriends, listIncoming, listOutgoing } from "./requests";
 
 /** Names and times only: a delivery has no case id here, since that would help find the case link. */
 async function deliveries(userId: string) {
   const db = await getDb();
   const sent = await db.execute({
-    sql: "SELECT p.username, d.created_at FROM case_deliveries d JOIN friend_profiles p ON p.user_id = d.to_id WHERE d.from_id = ? ORDER BY d.created_at, d.id",
+    sql: "SELECT p.username, d.created_at FROM case_deliveries d JOIN friend_profiles p ON p.user_id = d.to_id WHERE d.from_id = ? AND d.status != 'withdrawn' ORDER BY d.created_at, d.id",
     args: [userId],
   });
   const got = await db.execute({
-    sql: `SELECT p.username, d.created_at FROM case_deliveries d JOIN friend_profiles p ON p.user_id = d.from_id
-          WHERE d.to_id = ? AND d.status = 'pending' AND d.hidden = 0 ORDER BY d.created_at, d.id`,
+    sql: `SELECT p.username, d.from_id, d.status, d.created_at FROM case_deliveries d JOIN friend_profiles p ON p.user_id = d.from_id
+          WHERE d.to_id = ? AND d.status IN ('pending','declined') AND d.hidden = 0 ORDER BY d.created_at, d.id`,
     args: [userId],
   });
+  const held = await Promise.all(got.rows.map((r) => ageHeld(String(r.from_id))));
   const view = (r: Record<string, unknown>) => ({ username: String(r.username), createdAt: String(r.created_at) });
-  return { deliveriesSent: sent.rows.map(view), deliveriesReceived: got.rows.map(view) };
+  return { deliveriesSent: sent.rows.map(view), deliveriesReceived: got.rows.filter((_, i) => !held[i]).map((r) => ({ username: String(r.username), status: String(r.status), createdAt: String(r.created_at) })) };
 }
 
 /** The code itself is not stored, so only its expiry and uses left are exported. */

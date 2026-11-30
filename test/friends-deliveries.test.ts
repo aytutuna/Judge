@@ -412,6 +412,20 @@ describe("opening, declining and withdrawing", () => {
     expect((await send(a.id, c.id, friend)).status).toBe(200);
   });
 
+  it("keeps a decline final: withdrawing a declined delivery does not let a resend through", async () => {
+    const [a, b] = [await member("own"), await member("fri")];
+    const c = await waitingCase(a);
+    const friend = await befriend(a, b);
+    const id = await sentId(await send(a.id, c.id, friend));
+    await decline(b.id, id);
+    expect(await (await withdraw(a.id, c.id, id)).json()).toEqual({ withdrawn: true });
+    expect(await sentList(a.id, c.id)).toEqual([]);
+    expect((await withdraw(a.id, c.id, id)).status).toBe(404);
+    await send(a.id, c.id, friend);
+    expect(await received(b.id)).toEqual([]);
+    expect(await rows("SELECT status FROM case_deliveries WHERE case_id = ?", [c.id])).toEqual([{ status: "withdrawn" }]);
+  });
+
   it("leaves the idle-seat rule alone: an idle seat frees for the next person and the delivery still opens", async () => {
     const [a, b, d] = [await member("own"), await member("fri"), await member("fri")];
     const c = await waitingCase(a, { sides: 2 });
@@ -463,12 +477,21 @@ describe("export", () => {
     const mine = await friendsExport(a.id);
     expect(mine.deliveriesSent).toHaveLength(2);
     expect(mine.deliveriesSent).toEqual(expect.arrayContaining([{ username: b.name, createdAt: expect.any(String) }, { username: c.name, createdAt: expect.any(String) }]));
-    expect(mine.deliveriesReceived).toEqual([{ username: b.name, createdAt: expect.any(String) }]);
+    expect(mine.deliveriesReceived).toEqual([{ username: b.name, status: "pending", createdAt: expect.any(String) }]);
     const text = JSON.stringify(mine);
     for (const secret of [k.id, inbound.id, one, two, three, k.token, inbound.token]) expect(text).not.toContain(secret);
     const theirs = await friendsExport(b.id);
-    expect(theirs.deliveriesReceived).toEqual([{ username: a.name, createdAt: expect.any(String) }]);
+    expect(theirs.deliveriesReceived).toEqual([{ username: a.name, status: "pending", createdAt: expect.any(String) }]);
+    expect((await friendsExport(c.id)).deliveriesReceived).toEqual([{ username: a.name, status: "declined", createdAt: expect.any(String) }]);
     expect(JSON.stringify(theirs)).not.toContain(k.id);
+  });
+
+  it("leaves out a delivery from a sender held by their age", async () => {
+    const [a, b] = [await member("own"), await member("fri")];
+    const friend = await befriend(a, b);
+    await send(a.id, (await waitingCase(a)).id, friend);
+    await setUser(a.id, hold.blocked);
+    expect((await friendsExport(b.id)).deliveriesReceived).toEqual([]);
   });
 
   it("leaves out a delivery that was hidden from its recipient", async () => {

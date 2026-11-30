@@ -79,7 +79,7 @@ const SCHEMA = [
     case_id    TEXT NOT NULL,
     from_id    TEXT NOT NULL,
     to_id      TEXT NOT NULL,
-    status     TEXT NOT NULL CHECK (status IN ('pending','declined')),
+    status     TEXT NOT NULL CHECK (status IN ('pending','declined','withdrawn')),
     hidden     INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     decided_at TEXT,

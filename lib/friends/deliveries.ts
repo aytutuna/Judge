@@ -5,7 +5,8 @@
  * the only step that takes a seat). A send to someone who cannot be reached
  * (a block, an age hold or a full inbox) is stored for the sender only,
  * hidden, and answers like any other. A declined delivery stays "sent" for
- * the sender; a withdrawn one is deleted. Server only.
+ * the sender; a withdrawn pending one is deleted, a declined one is kept as
+ * withdrawn so a resend cannot undo the decline. Server only.
  */
 
 import { randomBytes } from "node:crypto";
@@ -150,7 +151,7 @@ export async function listSent(ownerId: string, caseId: string, now: Date = new 
   await ensureCaseTables();
   const rs = await (await getDb()).execute({
     sql: `SELECT d.id, p.username FROM case_deliveries d JOIN cases c ON c.id = d.case_id JOIN friend_profiles p ON p.user_id = d.to_id
-          WHERE d.from_id = ? AND d.case_id = ? AND ${LIVE_CASE} ORDER BY d.created_at DESC, d.id`,
+          WHERE d.from_id = ? AND d.case_id = ? AND d.status != 'withdrawn' AND ${LIVE_CASE} ORDER BY d.created_at DESC, d.id`,
     args: [ownerId, caseId, now.toISOString()],
   });
   return rs.rows.map((r) => ({ id: String(r.id), friend: String(r.username), state: "sent" as const }));
@@ -191,13 +192,14 @@ export async function declineDelivery(userId: string, deliveryId: string, now: D
   return done.rowsAffected === 1;
 }
 
-/** Takes the delivery away from both sides. */
+/** Takes the delivery away from both sides; a declined one stays on file so it cannot be sent again. */
 export async function withdrawDelivery(ownerId: string, caseId: string, deliveryId: string): Promise<boolean> {
   await ensureFriendTables();
-  const [done] = await entitlementWriteBatch([
-    { sql: "DELETE FROM case_deliveries WHERE id = ? AND case_id = ? AND from_id = ?", args: [deliveryId, caseId, ownerId] },
+  const [gone, kept] = await entitlementWriteBatch([
+    { sql: "DELETE FROM case_deliveries WHERE id = ? AND case_id = ? AND from_id = ? AND status = 'pending'", args: [deliveryId, caseId, ownerId] },
+    { sql: "UPDATE case_deliveries SET status = 'withdrawn' WHERE id = ? AND case_id = ? AND from_id = ? AND status = 'declined'", args: [deliveryId, caseId, ownerId] },
   ]);
-  return done.rowsAffected === 1;
+  return gone.rowsAffected + kept.rowsAffected === 1;
 }
 
 /**
