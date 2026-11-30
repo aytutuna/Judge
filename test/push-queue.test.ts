@@ -621,6 +621,15 @@ describe("a one-sided verdict's private id", () => {
     expect((await rows("SELECT private_id FROM verdict_jobs WHERE private_id = ?", [key]))).toEqual([]);
   });
 
+  it("stays empty for a removed account's jobs after a restart", async () => {
+    const a = await member();
+    const id = await newJob(a.id);
+    await removeUserData(a.id);
+    (globalThis as unknown as { __verdictJobsReady?: unknown }).__verdictJobsReady = undefined;
+    await ensureVerdictJobTables();
+    expect((await rows("SELECT private_id FROM verdict_jobs WHERE id = ?", [id]))[0].private_id).toBeNull();
+  });
+
   it("queues the push under the private id and nothing in the outbox holds the verdict id", async () => {
     const a = await member();
     await device(a.id);

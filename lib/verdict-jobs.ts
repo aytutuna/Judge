@@ -119,7 +119,7 @@ async function addPrivateIdColumn(db: Client): Promise<void> {
       if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
     }
   }
-  await db.execute("UPDATE verdict_jobs SET private_id = lower(hex(randomblob(16))) WHERE private_id IS NULL");
+  await db.execute("UPDATE verdict_jobs SET private_id = lower(hex(randomblob(16))) WHERE private_id IS NULL AND owner_user_id IS NOT NULL");
   await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS verdict_jobs_private ON verdict_jobs (private_id) WHERE private_id IS NOT NULL");
 }
 
