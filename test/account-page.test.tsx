@@ -89,9 +89,9 @@ describe("AccountPanel", () => {
     expect(html).toContain("Signed in as ada@example.org");
     expect(html).not.toContain(">Free<");
     expect(html).toContain("<dd>0</dd>");
-    expect(html).toContain(t("en", "account.getPremium"));
+    expect(html).toContain(t("en", "upgrade.action"));
     expect(html).toContain(t("en", "account.subscriptionNone"));
-    expect(html).toContain('href="/pricing"');
+    expect(html).toContain('href="/upgrade"');
     expect(html).toContain('href="/settings/account"');
     expect(html).not.toContain(t("en", "account.signOut"));
     expect(html).not.toContain(t("en", "account.delete"));

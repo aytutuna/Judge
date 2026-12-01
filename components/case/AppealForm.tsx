@@ -232,7 +232,7 @@ export function AppealSection({
             {t(lang, "appeal.signIn")}
           </Link>
         ) : (
-          <Link href="/pricing" className={`${account.btn} ${account.secondary}`}>
+          <Link href="/upgrade" className={`${account.btn} ${account.secondary}`}>
             {t(lang, "tier.getPremium")}
           </Link>
         )}

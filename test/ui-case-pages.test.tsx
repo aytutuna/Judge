@@ -478,7 +478,7 @@ describe("appealArea", () => {
       />,
     );
     expect(html).toContain(esc(t("en", "error.no_credits")));
-    expect(html).toContain('href="/pricing"');
+    expect(html).toContain('href="/upgrade"');
   });
 });
 

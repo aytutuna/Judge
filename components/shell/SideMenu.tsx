@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { accountEntry, AccountPicture, returnPath, signOutNow } from "@/components/AccountMenu";
 import { saveDraftForSignIn } from "@/lib/draft";
+import { accountLinks } from "@/lib/menu-links";
 import { t, type Key, type Lang } from "@/lib/i18n";
 import { useViewer } from "@/lib/use-viewer";
 import { filterItems, liveLabel, stateLabel, titleOf, tone } from "./history-labels";
@@ -351,9 +352,11 @@ export function Panel({ lang, pathname, onHome, onClosed }: Props & { onClosed: 
             </div>
           ) : null}
           <div id={profileId} className={styles.profileItems} hidden={!profileOpen}>
-            <Link href="/pricing" className={styles.menuRow} onClick={close}>
-              {t(lang, "nav.pricing")}
-            </Link>
+            {accountLinks(viewer.me).map((l) => (
+              <Link key={l.href} href={l.href} className={styles.menuRow} onClick={close}>
+                {t(lang, l.label)}
+              </Link>
+            ))}
             {user ? (
               <button
                 type="button"

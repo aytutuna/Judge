@@ -1,0 +1,243 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { BillingView } from "@/lib/billing-view";
+import { formatDate, t, type Lang } from "@/lib/i18n";
+import { useLang } from "@/lib/lang";
+import { langTag } from "@/lib/langs";
+import { PRICING, formatPrice } from "@/lib/pricing";
+import { call } from "@/lib/social-client";
+import { useViewer } from "@/lib/use-viewer";
+import { Gate } from "../social/Gate";
+import social from "../social/social.module.css";
+import styles from "./AccountPages.module.css";
+import { PageShell } from "./PageShell";
+
+/** GET /api/v1/me/billing once signed in. `view` is null until it answers. */
+function useBilling(): { view: BillingView | null; failed: boolean } {
+  const signedIn = Boolean(useViewer().me?.user);
+  const [view, setView] = useState<BillingView | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    void call<BillingView>("GET", "/api/v1/me/billing").then((r) => {
+      if (!live) return;
+      setFailed(!r.ok);
+      if (r.ok) setView(r.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
+  return { view, failed };
+}
+
+function useRedirect(to: string | null) {
+  const router = useRouter();
+  useEffect(() => {
+    if (to) router.replace(to);
+  }, [to, router]);
+}
+
+function Failed({ lang, text }: { lang: Lang; text: "billing.loadFailed" | "usage.loadFailed" }) {
+  return (
+    <section className={styles.card}>
+      <p className={styles.error} role="alert">
+        {t(lang, text)}
+      </p>
+    </section>
+  );
+}
+
+/** /upgrade: the monthly plan, then the packs. Signed out goes to /pricing, a subscriber to /billing. */
+export function UpgradeScreen() {
+  const lang = useLang();
+  const viewer = useViewer();
+  const known = viewer.status === "ready";
+  const signedIn = Boolean(viewer.me?.user);
+  const subscribed = Boolean(viewer.me?.entitlement?.subscription);
+  useRedirect(known && !signedIn ? "/pricing" : known && subscribed ? "/billing" : null);
+
+  const pricing = viewer.config?.pricing ?? PRICING;
+  const web = pricing.webCheckout === true;
+  const [buying, setBuying] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  async function buy(product: string) {
+    setBuying(product);
+    setFailed(false);
+    const r = await call<{ url?: unknown }>("POST", "/api/v1/billing/checkout", { product });
+    if (r.ok && typeof r.data.url === "string") return window.location.assign(r.data.url);
+    setBuying(null);
+    setFailed(true);
+  }
+  // Coming back from Stripe through the back button restores the page as it was left.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => {
+      if (e.persisted) setBuying(null);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  const button = (label: string, product: string, primary: boolean) => (
+    <button
+      type="button"
+      className={`${styles.btn} ${primary ? styles.primary : styles.secondary}`}
+      disabled={!web || buying !== null}
+      onClick={() => void buy(product)}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <PageShell lang={lang} wide>
+      <Gate lang={lang} next="/upgrade">
+        <section className={styles.card} aria-label={t(lang, "upgrade.plan.title")}>
+          <h2 className={styles.sectionTitle}>{t(lang, "upgrade.plan.title")}</h2>
+          <p className={styles.offerName}>{t(lang, "upgrade.plan.price", { price: formatPrice(pricing.monthly.priceUsd, lang) })}</p>
+          <p className={styles.offerMeta}>{t(lang, "upgrade.plan.cap", { n: pricing.monthly.fairUseCap })}</p>
+          {button(t(lang, "upgrade.plan.cta"), pricing.monthly.id, true)}
+        </section>
+        <div className={styles.group}>
+          <h2 className={styles.groupTitle}>{t(lang, "upgrade.packs.title")}</h2>
+          <p className={styles.small}>{t(lang, "upgrade.packs.lead")}</p>
+          <ul className={styles.offers}>
+            {pricing.packs.map((p) => (
+              <li key={p.id} className={styles.offer}>
+                <p className={styles.offerName}>
+                  {p.credits === 1 ? t(lang, "pricing.pack.one") : t(lang, "pricing.pack", { n: p.credits })}
+                </p>
+                <p className={styles.offerMeta}>{formatPrice(p.priceUsd, lang)}</p>
+                {button(t(lang, "upgrade.pack.buy"), p.id, false)}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {failed || !web ? (
+          <p className={styles.error} role="alert">
+            {t(lang, failed ? "upgrade.failed" : "upgrade.unavailable")}
+          </p>
+        ) : null}
+      </Gate>
+    </PageShell>
+  );
+}
+
+/** /billing: the plan's status, and a way to manage it where it was bought. */
+export function BillingScreen() {
+  const lang = useLang();
+  const { view, failed } = useBilling();
+  const [opening, setOpening] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
+  useRedirect(view && !view.plan ? "/upgrade" : null);
+  const plan = view?.plan ?? null;
+
+  async function manage() {
+    setOpening(true);
+    setOpenFailed(false);
+    const r = await call<{ url?: unknown }>("POST", "/api/v1/billing/portal");
+    if (r.ok && typeof r.data.url === "string") return window.location.assign(r.data.url);
+    setOpening(false);
+    setOpenFailed(true);
+  }
+
+  const date = plan ? (formatDate(lang, plan.periodEnd) ?? "") : "";
+  return (
+    <PageShell lang={lang} title={t(lang, "billing.title")}>
+      <Gate lang={lang} next="/billing">
+        {failed ? <Failed lang={lang} text="billing.loadFailed" /> : null}
+        {plan ? (
+          <section className={styles.card}>
+            <dl className={styles.facts}>
+              <div className={styles.fact}>
+                <dt>{t(lang, "billing.plan")}</dt>
+                <dd>
+                  {t(
+                    lang,
+                    plan.status === "cancelling"
+                      ? "billing.status.cancelling"
+                      : plan.status === "payment_failed"
+                        ? "billing.status.past"
+                        : "billing.status.active",
+                    { date },
+                  )}
+                  {plan.status === "active" ? <span className={styles.factSub}>{t(lang, "billing.renews", { date })}</span> : null}
+                  {plan.source !== "other" ? <span className={styles.factSub}>{t(lang, `billing.source.${plan.source}`)}</span> : null}
+                </dd>
+              </div>
+            </dl>
+            {plan.source === "stripe" ? (
+              <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={opening} onClick={() => void manage()}>
+                {t(lang, "billing.manage.web")}
+              </button>
+            ) : plan.source !== "other" ? (
+              <p className={styles.small}>{t(lang, "billing.otherPlatform")}</p>
+            ) : null}
+            {openFailed ? (
+              <p className={styles.error} role="alert">
+                {t(lang, "billing.openFailed")}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+      </Gate>
+    </PageShell>
+  );
+}
+
+/** /usage: verdicts used this period out of the plan's cap, and the extra credits. */
+export function UsageScreen() {
+  const lang = useLang();
+  const { view, failed } = useBilling();
+  useRedirect(view && !view.plan ? "/upgrade" : null);
+  const plan = view?.plan ?? null;
+  const date = plan ? (formatDate(lang, plan.periodEnd) ?? "") : "";
+  const used = plan ? Math.min(plan.used, plan.cap) : 0;
+  const full = plan !== null && plan.used >= plan.cap;
+  return (
+    <PageShell lang={lang} title={t(lang, "usage.title")}>
+      <Gate lang={lang} next="/usage">
+        {failed ? <Failed lang={lang} text="usage.loadFailed" /> : null}
+        {plan && view ? (
+          <section className={styles.card} aria-labelledby="usage-period">
+            <h2 id="usage-period" className={styles.sectionTitle}>
+              {t(lang, "usage.period")}
+            </h2>
+            <p className={styles.offerName}>{t(lang, "usage.used", { used: plan.used, cap: plan.cap })}</p>
+            <div
+              className={social.bar}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={plan.cap}
+              aria-valuenow={used}
+              aria-label={t(lang, "usage.period")}
+            >
+              <span className={social.barFill} style={{ width: `${plan.cap > 0 ? (used / plan.cap) * 100 : 0}%` }} />
+            </div>
+            <p className={styles.small}>{t(lang, "usage.left", { n: Math.max(0, plan.cap - plan.used) })}</p>
+            {full ? (
+              <p className={styles.small}>
+                {t(lang, "usage.full", { date })} {view.credits > 0 ? t(lang, "usage.fullExtra") : ""}
+              </p>
+            ) : plan.status === "cancelling" ? null : (
+              <p className={styles.small}>{t(lang, "usage.resets", { date })}</p>
+            )}
+            <dl className={styles.facts}>
+              <div className={styles.fact}>
+                <dt>{t(lang, "usage.extra")}</dt>
+                <dd>{t(lang, "usage.extra.value", { n: view.credits.toLocaleString(langTag(lang)) })}</dd>
+              </div>
+              <div className={styles.fact}>
+                <dt>{t(lang, plan.status === "cancelling" ? "billing.status.cancelling" : "usage.renews", { date })}</dt>
+              </div>
+            </dl>
+          </section>
+        ) : null}
+      </Gate>
+    </PageShell>
+  );
+}

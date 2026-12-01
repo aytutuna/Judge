@@ -121,7 +121,7 @@ describe("Add context on a one-sided verdict", () => {
       <AppealSection lang="en" view={subject({ allowed: false, blockedBy: "premium_required" })} signInHref="/signin" draft={draft} />,
     );
     expect(free).toContain(esc(t("en", "error.premium_required")));
-    expect(free).toContain('href="/pricing"');
+    expect(free).toContain('href="/upgrade"');
 
     const failed = subject({ allowed: true, blockedBy: null }, [{ party: "a", status: "failed", error: "unavailable" }]);
     expect(appealArea(failed)).toEqual({ kind: "form", failed: "failed" });

@@ -11,8 +11,8 @@ export function Balance({ lang, entitlement: e }: { lang: Lang; entitlement: Ent
   return (
     <>
       {t(lang, "home.out")}{" "}
-      <Link href="/pricing" onClick={saveDraftForSignIn}>
-        {t(lang, "home.pricing")}
+      <Link href={sub ? "/usage" : "/upgrade"} onClick={saveDraftForSignIn}>
+        {t(lang, sub ? "usage.title" : "upgrade.action")}
       </Link>
     </>
   );
