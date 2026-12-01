@@ -7,7 +7,7 @@
 
 import { emailCopy, loadLocales, t, type EmailCopy, type Lang } from "./i18n";
 import { contactEmail } from "../app/site";
-import { acceptLanguageTags, isLang, langDir, langTag, matchLang } from "./langs";
+import { acceptLanguageTags, ENABLED, isLang, langDir, langOfTag, langTag, matchLang } from "./langs";
 import { PALETTE as P } from "./palette";
 import { friendText } from "./friends/label";
 
@@ -118,6 +118,24 @@ export function langFromRequest(req: Request): Lang {
     // fall through to the header
   }
   return matchLang(acceptLanguageTags(req.headers.get("accept-language") ?? ""));
+}
+
+/** The language a request names, by `lang` or by Accept-Language, or null
+ * when it names none, so a caller can keep what it already stored. */
+export function requestedLang(req: Request): Lang | null {
+  let url: URL;
+  try {
+    url = new URL(req.url, "http://localhost");
+  } catch {
+    return null;
+  }
+  const asked = url.searchParams.get("lang");
+  if (isLang(asked)) return asked;
+  for (const tag of acceptLanguageTags(req.headers.get("accept-language") ?? "")) {
+    const l = langOfTag(tag);
+    if (l && ENABLED.includes(l)) return l;
+  }
+  return null;
 }
 
 export function signInCodeEmailContent(code: string, lang: Lang): EmailContent {

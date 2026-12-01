@@ -109,6 +109,14 @@ async function member(displayName: string | null = null): Promise<Member> {
   return { id, name, displayName };
 }
 
+async function caseIn(owner: string, lang: string) {
+  await (await import("../lib/cases/db")).ensureCaseTables();
+  await run(
+    "INSERT INTO cases (id, owner_id, status, framework, lang, invite_nonce, invite_hash, expires_at, created_at, updated_at) VALUES (?, ?, 'judged', 'f', ?, 'n', ?, ?, ?, ?)",
+    [`case-${owner}`, owner, lang, `h-${owner}`, NOW, NOW, NOW],
+  );
+}
+
 const forgetLang = (id: string) => run("UPDATE friend_profiles SET lang = NULL WHERE user_id = ?", [id]);
 const send = (from: string, body: unknown) => rq.requestPostHandler(request("POST", "/api/v1/friends/requests", from, body));
 const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
@@ -158,8 +166,7 @@ describe("friend emails", () => {
   it("without a device it falls back to the language of the account's latest case", async () => {
     const [a, b] = [await member(), await member()];
     await forgetLang(b.id);
-    await run("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, owner_id TEXT, lang TEXT, created_at TEXT)");
-    await run("INSERT INTO cases (id, owner_id, lang, created_at) VALUES (?, ?, ?, ?)", [`case-${b.id}`, b.id, "tr", NOW]);
+    await caseIn(b.id, "tr");
     await send(a.id, { username: b.name });
     await flush();
     expect(sent()).toEqual([expect.objectContaining({ to: `${b.id}@judge.local`, lang: "tr" })]);
@@ -225,6 +232,15 @@ describe("friend email language from the profile", () => {
     await send(a.id, { username: bname });
     await flush();
     expect(sent().filter((x) => x.to === `${bid}@judge.local`)).toEqual([expect.objectContaining({ lang: "tr" })]);
+  });
+
+  it("a request that names no language does not overwrite the case language with English", async () => {
+    const [a, b] = [await member(), await member()];
+    await caseIn(b.id, "tr");
+    expect((await profile.friendsGetHandler(request("GET", "/api/v1/friends", b.id))).status).toBe(200);
+    await send(a.id, { username: b.name });
+    await flush();
+    expect(sent().filter((x) => x.to === `${b.id}@judge.local`)).toEqual([expect.objectContaining({ lang: "tr" })]);
   });
 });
 
