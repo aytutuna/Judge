@@ -158,7 +158,11 @@ fun UsageScreen(
         when {
             state.loading && view == null -> Text(s.respondLoading, style = JudgeType.body.copy(color = Palette.ink2))
             state.failed && view == null -> LoadFailed(s.usageLoadFailed, onRetry)
-            view == null || plan == null -> Unit
+            view == null -> Unit
+            plan == null -> {
+                PackOffers(pricing, store, onBuy)
+                StoreNotice(store)
+            }
             else -> {
                 val date = Errors.formatDate(lang, plan.periodEnd) ?: plan.periodEnd
                 val used = plan.used.coerceAtLeast(0)
