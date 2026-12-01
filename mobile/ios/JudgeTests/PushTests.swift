@@ -207,6 +207,42 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(router.count("POST", "/api/auth/sign-out"), 1)
     }
 
+    @MainActor
+    func testASeenAskedBeforeTheConfigIsSentWhenTheConfigArrives() async throws {
+        let (push, account, _, router) = try setUp(push: false)
+        await push.becameActive()
+        XCTAssertEqual(router.count("POST", "/api/v1/me/push/seen"), 0)
+        var config = try PremiumFixtures.object("config", "full")
+        var features = config["features"] as? [String: Any] ?? [:]
+        features["push"] = true
+        config["features"] = features
+        account.preload(config: try PremiumFixtures.decode(ServerConfig.self, config), info: try PremiumFixtures.me("credits7"))
+        await push.syncAndSeen()
+        await push.syncAndSeen()
+        XCTAssertEqual(router.count("POST", "/api/v1/me/push/seen"), 1)
+    }
+
+    @MainActor
+    func testANewLanguageIsSentAgain() async throws {
+        var lang = "en"
+        let router = StubRouter()
+        router.on("PUT", "/api/v1/me/push/device", try PremiumFixtures.json(200, ["ok": true]))
+        router.install()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        let client = api()
+        let account = AccountModel(api: client, defaults: defaults)
+        var config = try PremiumFixtures.object("config", "full")
+        var features = config["features"] as? [String: Any] ?? [:]
+        features["push"] = true
+        config["features"] = features
+        account.preload(config: try PremiumFixtures.decode(ServerConfig.self, config), info: try PremiumFixtures.me("credits7"))
+        let push = PushModel(api: client, account: account, system: FakeSystem(), appVersion: "1.0_7", locale: { lang })
+        await push.didRegister(deviceToken: token)
+        lang = "tr"
+        await push.didRegister(deviceToken: token)
+        XCTAssertEqual(router.count("PUT", "/api/v1/me/push/device"), 2)
+    }
+
     // MARK: - Opening the app
 
     @MainActor

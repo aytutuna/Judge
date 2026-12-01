@@ -29,6 +29,7 @@ extension JudgeAPI {
     /// DELETE /api/v1/me/push/device: this phone stops getting pushes for the account.
     func removePushDevice() async throws {
         guard var request = pushRequest("me/push/device", method: "DELETE") else { return }
+        request.timeoutInterval = 4
         request.httpBody = Data("{}".utf8)
         _ = try await send(request)
     }

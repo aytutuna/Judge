@@ -40,6 +40,7 @@ final class PushModel {
     private var token: String?
     /// The account and token the server last accepted.
     private var registered: String?
+    private var seenWanted = false
 
     init(api: JudgeAPI, account: AccountModel, system: any PushSystem = SystemPush(), appVersion: String, locale: @escaping () -> String) {
         self.api = api
@@ -59,6 +60,21 @@ final class PushModel {
         await putToken()
     }
 
+    /// The app came to the front from the background: register and mark seen, the latter once the
+    /// config and the account are known if they are not yet.
+    func becameActive() async {
+        seenWanted = true
+        await syncAndSeen()
+    }
+
+    /// For the config or the account arriving: the same as `sync`, plus a pending seen.
+    func syncAndSeen() async {
+        await sync()
+        guard seenWanted, isActive else { return }
+        seenWanted = false
+        await seen()
+    }
+
     /// The system handed over a token (or a new one).
     func didRegister(deviceToken: Data) async {
         token = deviceToken.map { String(format: "%02x", $0) }.joined()
@@ -67,10 +83,11 @@ final class PushModel {
 
     private func putToken() async {
         guard isActive, let token, let user = account.user?.id else { return }
-        let key = user + "|" + token
+        let lang = locale()
+        let key = user + "|" + token + "|" + lang
         guard registered != key else { return }
         do {
-            try await api.registerPushDevice(token: token, appVersion: appVersion, locale: locale())
+            try await api.registerPushDevice(token: token, appVersion: appVersion, locale: lang)
             registered = key
         } catch {}
     }
@@ -79,6 +96,11 @@ final class PushModel {
     func removeDevice() async {
         guard isActive else { return }
         try? await api.removePushDevice()
+        forgetDevice()
+    }
+
+    /// The account is gone with its device rows: only this phone's side is left to drop.
+    func forgetDevice() {
         registered = nil
         token = nil
         system.unregister()

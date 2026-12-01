@@ -185,8 +185,8 @@ final class AppModel {
         purchases = PurchaseModel(gateway: gateway, account: account)
         push = PushModel(
             api: judgeAPI, account: account,
-            appVersion: DeviceIdentity.token("(config.version)_(config.build)", max: 32) ?? "0",
-            locale: { Locale.current.identifier(.bcp47) }
+            appVersion: DeviceIdentity.token("\(config.version)_\(config.build)", max: 32) ?? "0",
+            locale: { [weak self] in self?.lang.rawValue ?? "en" }
         )
         let names = self.caseNames
         let list = historyList
@@ -200,9 +200,10 @@ final class AppModel {
         account.onUnderEighteen = { [weak self] _ in self?.syncUsageStats() }
         account.onConfig = { [weak analytics, weak push] config in
             analytics?.setServerOn(config.features.analytics)
-            Task { await push?.sync() }
+            Task { await push?.syncAndSeen() }
         }
         account.beforeSessionEnds = { [weak push] in await push?.removeDevice() }
+        account.onAccountDeleted = { [weak push] in push?.forgetDevice() }
         purchases.onPurchased = { [weak analytics] in
             analytics?.track("purchase_completed")
         }
@@ -237,7 +238,7 @@ final class AppModel {
         account.language = { [weak self] in self?.lang ?? .en }
         account.onUserKnown = { [weak self, weak purchases, weak push] id in
             purchases?.userSignedIn(id)
-            Task { await push?.sync() }
+            Task { await push?.syncAndSeen() }
             try? store.setAccount(id)
             self?.historyUser = id
             if let self, self.home.accountKnown(id) { self.home.resumeSaved(app: self) }
@@ -282,6 +283,7 @@ final class AppModel {
     func setLangPreference(_ preference: LangPreference) {
         langPreference = preference
         defaults.set(preference.stored, forKey: Self.langKey)
+        Task { await push.sync() }
     }
 
     func setAppearance(_ value: Appearance) {
@@ -503,7 +505,11 @@ final class AppModel {
     func openJob(_ privateId: String) async {
         guard account.isSignedIn, usesNetwork, let job = try? await api.pushJob(privateId: privateId) else { return }
         let item = HistoryItem(kind: "verdict", id: job.verdictId, at: ISO8601DateFormatter().string(from: .now), state: job.status)
-        guard await historyList.openVerdict(item, user: historyUser) else { return }
+        guard await historyList.openVerdict(item, user: historyUser) else {
+            // The list's notice says it; the menu is where the list is.
+            menuOpen = true
+            return
+        }
         home.path = [.saved(id: job.verdictId)]
     }
 }

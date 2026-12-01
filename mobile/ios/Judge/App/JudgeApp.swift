@@ -51,6 +51,7 @@ enum RootTab: Hashable {
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @State private var showLaunchMark = true
+    @State private var cameFromBackground = true
     @State private var ageWindow = AgeGateWindow()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -87,12 +88,15 @@ struct RootView: View {
             if phase == .active {
                 app.analytics.becameActive()
                 Task { await app.account.retryAppleCode() }
-                Task {
-                    await app.push.sync()
-                    await app.push.seen()
+                if cameFromBackground {
+                    cameFromBackground = false
+                    Task { await app.push.becameActive() }
                 }
             }
-            if phase == .background { app.analytics.enteredBackground() }
+            if phase == .background {
+                cameFromBackground = true
+                app.analytics.enteredBackground()
+            }
         }
         .onChange(of: app.account.isSignedIn) { _, signedIn in
             if signedIn { app.analytics.track("sign_in_completed") }
