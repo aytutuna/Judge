@@ -281,7 +281,7 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
     var shown by rememberSaveable(name) { mutableStateOf(name) }
     val normal = FriendRules.normalize(user)
     val valid = FriendRules.usernameValid(normal)
-    val tooLong = shown.trim().length > FriendRules.NAME_MAX
+    val tooLong = FriendRules.nameLength(shown) > FriendRules.NAME_MAX
     LaunchedEffect(normal) {
         if (normal != username && valid) {
             kotlinx.coroutines.delay(400)

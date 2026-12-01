@@ -96,7 +96,7 @@ class FriendsViewModel(private val api: JudgeApi) : ViewModel() {
         val name = FriendRules.normalize(username)
         val shown = displayName.trim()
         if (_state.value.busy) return
-        if (!FriendRules.usernameValid(name) || shown.length > FriendRules.NAME_MAX) return
+        if (!FriendRules.usernameValid(name) || FriendRules.nameLength(shown) > FriendRules.NAME_MAX) return
         _state.update { it.copy(busy = true, profileError = null, profileSaved = false) }
         viewModelScope.launch {
             val current = _state.value.home?.profile
@@ -276,7 +276,7 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         viewModelScope.launch {
             val r = if (s.viaCode != null) api.sendFriendRequest(code = s.viaCode) else api.sendFriendRequest(username = found.username)
             when (r) {
-                is ApiResult.Err -> _state.update { it.copy(sending = false, error = r.error, errorCall = FriendCall.REQUEST) }
+                is ApiResult.Err -> _state.update { it.copy(sending = false, error = r.error, errorCall = if (s.viaCode != null) FriendCall.REQUEST_CODE else FriendCall.REQUEST) }
                 is ApiResult.Ok -> _state.update {
                     it.copy(
                         sending = false,

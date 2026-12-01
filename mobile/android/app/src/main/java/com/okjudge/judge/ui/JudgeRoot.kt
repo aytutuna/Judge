@@ -107,6 +107,7 @@ import com.okjudge.judge.core.model.Side
 import com.okjudge.judge.core.push.PushPermission
 import com.okjudge.judge.ui.friends.AddFriendDialog
 import com.okjudge.judge.ui.friends.AddFriendViewModel
+import com.okjudge.judge.ui.friends.FriendRules
 import com.okjudge.judge.ui.friends.FriendsActions
 import com.okjudge.judge.ui.friends.FriendsScreen
 import com.okjudge.judge.ui.friends.FriendsViewModel
@@ -1125,6 +1126,7 @@ fun JudgeRoot(
                                             onSend = addVm::send,
                                             onAccept = addVm::accept,
                                             onDismiss = { adding = false; vm.refreshed() },
+                                            atFriendCap = st.home?.friends.orEmpty().size >= FriendRules.FRIEND_MAX,
                                         )
                                     }
                                 }

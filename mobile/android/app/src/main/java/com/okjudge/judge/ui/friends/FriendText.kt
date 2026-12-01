@@ -5,9 +5,10 @@ import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.model.FriendFound
 import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.i18n.Strings
+import java.text.Normalizer
 
 /** Which action failed; the same server code reads differently in each. */
-enum class FriendCall { LOAD, PROFILE, REQUEST, REQUEST_ACTION, LEAVE, CODE, SEARCH, SEND, OPEN_CASE }
+enum class FriendCall { LOAD, PROFILE, REQUEST, REQUEST_CODE, REQUEST_ACTION, LEAVE, CODE, SEARCH, SEND, OPEN_CASE }
 
 object FriendRules {
     const val NAME_MAX = 30
@@ -20,13 +21,19 @@ object FriendRules {
 
     fun normalize(username: String): String = username.trim().removePrefix("@").lowercase()
 
+    /** The server's count: code points after NFC, with runs of spaces folded and the ends trimmed. */
+    fun nameLength(text: String): Int {
+        val folded = Normalizer.normalize(text, Normalizer.Form.NFC).replace(Regex(" +"), " ").trim(' ')
+        return folded.codePointCount(0, folded.length)
+    }
+
     /** The server's shape: 3 to 20 of a-z, 0-9 and _, a letter first, at least two letters. */
     fun usernameValid(username: String): Boolean =
         USERNAME.matches(username) && username.count { it in 'a'..'z' } >= 2
 }
 
 internal object FriendText {
-    fun error(s: Strings, lang: AppLang, call: FriendCall, error: UiError): String {
+    fun error(s: Strings, lang: AppLang, call: FriendCall, error: UiError, atFriendCap: Boolean = false): String {
         val api = error as? UiError.Api ?: return Errors.message(error, s, lang)
         val code = api.code
         return when (call) {
@@ -39,11 +46,12 @@ internal object FriendText {
                 "rate_limited" -> s.friendsLimitProfile
                 else -> s.friendsRequestFailed
             }
-            FriendCall.REQUEST -> when (code) {
-                "friend_limit" -> s.friendsLimitFriends
-                "username_required" -> s.friendsNeedProfile
-                "rate_limited" -> s.friendsLimitRequests
-                "pending_limit" -> s.friendsLimitPending
+            FriendCall.REQUEST, FriendCall.REQUEST_CODE -> when {
+                // The server answers friend_limit for both caps; only the phone knows which one it hit.
+                code == "friend_limit" -> if (atFriendCap) s.friendsLimitFriends else s.friendsLimitPending
+                code == "username_required" -> s.friendsNeedProfile
+                code == "rate_limited" -> s.friendsLimitRequests
+                code == "not_found" && call == FriendCall.REQUEST_CODE -> s.friendsCodeInvalid
                 else -> s.friendsRequestFailed
             }
             FriendCall.REQUEST_ACTION -> when (code) {
@@ -53,7 +61,7 @@ internal object FriendText {
             }
             FriendCall.LEAVE -> s.friendsLeaveFailed
             FriendCall.CODE -> when (code) {
-                "not_found" -> s.friendsCodeInvalid
+                "invalid", "not_found" -> s.friendsCodeInvalid
                 "own_code" -> s.friendsCodeOwn
                 "rate_limited" -> s.friendsLimitCode
                 else -> s.friendsRequestFailed
@@ -62,7 +70,7 @@ internal object FriendText {
             FriendCall.SEND -> when (code) {
                 "case_closed", "not_found" -> s.friendsSendClosed
                 "rate_limited" -> s.friendsSendLimit
-                "invalid" -> s.friendsSendNoRoom
+                "friend_limit" -> s.friendsSendNoRoom
                 else -> s.friendsSendFailed
             }
             FriendCall.OPEN_CASE -> when (code) {
@@ -75,7 +83,7 @@ internal object FriendText {
 
     /** "Name (@username)", or "@username" when there is no display name. */
     fun label(s: Strings, username: String, displayName: String?): String =
-        displayName?.trim()?.takeIf { it.isNotEmpty() }?.let { s.friendsCodePreview(it, username) } ?: "@$username"
+        displayName?.trim()?.takeIf { it.isNotEmpty() }?.let { s.friendsCodePreview(it, username) } ?: s.friendsCodePreviewNoName(username)
 
     fun label(s: Strings, found: FriendFound): String = label(s, found.username, found.displayName)
 }

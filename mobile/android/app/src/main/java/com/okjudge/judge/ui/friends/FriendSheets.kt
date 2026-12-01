@@ -65,8 +65,9 @@ fun AddFriendDialog(
     onSend: () -> Unit,
     onAccept: () -> Unit,
     onDismiss: () -> Unit,
+    atFriendCap: Boolean = false,
 ) {
-    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss) }
+    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss, atFriendCap) }
 }
 
 /** An exact username, or a friend code behind "Have a code?". */
@@ -79,6 +80,7 @@ fun AddFriendSheet(
     onSend: () -> Unit,
     onAccept: () -> Unit,
     onDismiss: () -> Unit,
+    atFriendCap: Boolean = false,
 ) {
     val s = LocalStrings.current
     val lang = LocalLang.current
@@ -125,7 +127,7 @@ fun AddFriendSheet(
             if (state.none) Text(s.friendsNotFound, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendSheetTags.NONE))
             state.error?.let { e ->
                 Text(
-                    FriendText.error(s, lang, state.errorCall ?: FriendCall.REQUEST, e),
+                    FriendText.error(s, lang, state.errorCall ?: FriendCall.REQUEST, e, atFriendCap),
                     style = JudgeType.footnote.copy(color = Palette.danger),
                     modifier = Modifier.testTag(FriendSheetTags.ERROR),
                 )

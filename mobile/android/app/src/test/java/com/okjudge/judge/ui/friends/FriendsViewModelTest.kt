@@ -417,4 +417,26 @@ class FriendsViewModelTest {
         assertFalse(FriendRules.usernameValid("a".repeat(21)))
         assertEquals("ada", FriendRules.normalize("  @Ada "))
     }
+
+    @Test
+    fun friendRules_countNamesLikeTheServer() {
+        // 16 emoji are 16 code points (32 UTF-16 units).
+        assertEquals(16, FriendRules.nameLength("\uD83D\uDE00".repeat(16)))
+        // NFC folds a letter and its accent into one; extra spaces fold and the ends are trimmed.
+        assertEquals(1, FriendRules.nameLength("e\u0301"))
+        assertEquals(3, FriendRules.nameLength("  a   b "))
+    }
+
+    @Test
+    fun saveProfile_sixteenEmojiAreAllowedAndThirtyOneAreNot() = runBlocking {
+        routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{}}"""))
+        routes.on("PUT /api/v1/friends/profile", Routes.json(200, """{"profile":{"username":"ada","displayName":null}}"""))
+        val vm = FriendsViewModel(api())
+        vm.load()
+        vm.state.until { it.load == FriendsLoad.READY }
+        vm.saveProfile("ada", "\uD83D\uDE00".repeat(31))
+        assertTrue(routes.requestsTo("PUT /api/v1/friends/profile").isEmpty())
+        vm.saveProfile("ada", "\uD83D\uDE00".repeat(16))
+        withTimeout(5_000) { while (routes.requestsTo("PUT /api/v1/friends/profile").isEmpty()) delay(10) }
+    }
 }
