@@ -453,6 +453,31 @@ describe("the badge count", () => {
     expect(await unseen(to.id)).toBe(1);
   });
 
+  it("keeps the count in order when a second drain starts while the first is sending", async () => {
+    const { to } = await recipient(1);
+    const seen: (number | undefined)[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow: Sender = async (_d, msg) => {
+      seen.push(msg.badge);
+      await gate;
+      return ok;
+    };
+    const first = drainPush({ senders: { ios: slow } });
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    await requestFrom(to);
+    const quick: Sender = async (_d, msg) => {
+      seen.push(msg.badge);
+      return ok;
+    };
+    const second = drainPush({ senders: { ios: quick } });
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await Promise.all([first, second]);
+    expect(seen).toEqual([1, 2]);
+    expect(await unseen(to.id)).toBe(2);
+  });
+
   it("is left out when the badge switch is off, and the count still goes up", async () => {
     const { to } = await recipient(1);
     await run("INSERT INTO push_settings (user_id, badge, updated_at) VALUES (?, 0, ?)", [to.id, NOW]);

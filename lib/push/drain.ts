@@ -80,8 +80,20 @@ function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: T, cut: () => void
   ]).finally(() => clearTimeout(timer));
 }
 
-/** Claims, sends and records one batch of due pushes. Never throws. */
-export async function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
+let tail: Promise<unknown> = Promise.resolve();
+
+/**
+ * Claims, sends and records one batch of due pushes. Never throws. Drains in
+ * this process run one after the other, so the badge a push carries already
+ * counts the pushes the drain before it sent.
+ */
+export function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
+  const run = tail.then(() => drainOnce(deps));
+  tail = run.catch(() => undefined);
+  return run;
+}
+
+async function drainOnce(deps: DrainDeps): Promise<DrainStats> {
   const stats: DrainStats = { claimed: 0, sent: 0, dropped: 0, failed: 0, retried: 0, returned: 0 };
   try {
     if (!pushEnabled()) return stats;
