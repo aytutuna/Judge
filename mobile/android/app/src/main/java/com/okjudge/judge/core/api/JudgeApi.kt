@@ -743,16 +743,18 @@ class JudgeApi(
 
     private val ignore: (String) -> Unit = {}
 
-    /** GET /api/v1/friends: the profile (null until joined), the friends and the badge counts. */
-    suspend fun friends(): ApiResult<FriendsHome> = read(url("api", "v1", "friends"), kind(FriendsHome.serializer()))
+    /** GET /api/v1/friends: the profile (null until joined), the friends and the badge counts. [lang] is stored as the language of friend emails. */
+    suspend fun friends(lang: AppLang): ApiResult<FriendsHome> =
+        read(url("api", "v1", "friends").newBuilder().addQueryParameter("lang", lang.tag).build(), kind(FriendsHome.serializer()))
 
     /** PUT /api/v1/friends/profile: join with a username, or change it or the display name (an empty name clears it). */
-    suspend fun saveFriendProfile(username: String?, displayName: String?): ApiResult<ProfileAnswer> {
+    suspend fun saveFriendProfile(username: String?, displayName: String?, lang: AppLang): ApiResult<ProfileAnswer> {
         val body = buildJsonObject {
             if (username != null) put("username", username)
             if (displayName != null) put("displayName", displayName)
         }
-        return write("PUT", url("api", "v1", "friends", "profile"), body, kind(ProfileAnswer.serializer()))
+        val url = url("api", "v1", "friends", "profile").newBuilder().addQueryParameter("lang", lang.tag).build()
+        return write("PUT", url, body, kind(ProfileAnswer.serializer()))
     }
 
     /** DELETE /api/v1/friends/profile. */

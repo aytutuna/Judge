@@ -6,6 +6,7 @@ import com.okjudge.judge.core.model.BlockTarget
 import com.okjudge.judge.core.model.EventChange
 import com.okjudge.judge.core.model.EventSwitch
 import com.okjudge.judge.core.model.ReportTarget
+import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -53,7 +54,7 @@ class SocialApiTest {
                    "counts":{"incoming":2,"casesWaiting":1}}""",
             ),
         )
-        val home = (api().friends() as ApiResult.Ok).value
+        val home = (api().friends(AppLang.TR) as ApiResult.Ok).value
         assertEquals("ada", home.profile?.username)
         assertNull(home.profile?.displayName)
         assertEquals("Sam K", home.friends.single().displayName)
@@ -64,7 +65,7 @@ class SocialApiTest {
     @Test
     fun friends_beforeJoining_hasNoProfile() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{"incoming":0,"casesWaiting":0},"canJoinAt":null}"""))
-        val home = (api().friends() as ApiResult.Ok).value
+        val home = (api().friends(AppLang.TR) as ApiResult.Ok).value
         assertNull(home.profile)
         assertTrue(home.friends.isEmpty())
     }
@@ -72,16 +73,17 @@ class SocialApiTest {
     @Test
     fun saveFriendProfile_sendsOnlyWhatChanged() = runBlocking {
         routes.on("PUT /api/v1/friends/profile", Routes.json(200, """{"profile":{"username":"ada","displayName":null}}"""))
-        api().saveFriendProfile(null, "")
+        api().saveFriendProfile(null, "", AppLang.TR)
         val sent = body("PUT /api/v1/friends/profile")
         assertFalse("username" in sent)
         assertEquals("", sent["displayName"]!!.jsonPrimitive.content)
+        assertEquals("tr", routes.requestsTo("PUT /api/v1/friends/profile").single().url.queryParameter("lang"))
     }
 
     @Test
     fun usernameWait_keepsTheServerWait() = runBlocking {
         routes.on("PUT /api/v1/friends/profile", Routes.json(429, """{"code":"username_wait","error":"Wait","retryAfterSec":86400}"""))
-        val err = (api().saveFriendProfile("ada2", null) as ApiResult.Err).error as UiError.Api
+        val err = (api().saveFriendProfile("ada2", null, AppLang.TR) as ApiResult.Err).error as UiError.Api
         assertEquals("username_wait", err.code)
         assertEquals(86400.0, err.retryAfterSec!!, 0.0)
     }

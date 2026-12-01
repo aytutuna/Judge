@@ -239,6 +239,7 @@ fun JudgeRoot(
     val appContext = LocalContext.current
     val deviceTags = remember(configuration) { deviceLanguageTags(appContext) }
     val lang = langPref.resolve(deviceTags)
+    val langNow by rememberUpdatedState(lang)
     val strings = remember(lang) { container.strings.of(lang) }
     val scope = rememberCoroutineScope()
 
@@ -1081,7 +1082,7 @@ fun JudgeRoot(
                                     )
                                 }
                                 entry<FriendsKey> {
-                                    val vm = viewModel { FriendsViewModel(container.api) }
+                                    val vm = viewModel { FriendsViewModel(container.api) { langNow } }
                                     val st by vm.state.collectAsStateWithLifecycle()
                                     var adding by rememberSaveable { mutableStateOf(false) }
                                     val addVm = viewModel(key = "add-friend") { AddFriendViewModel(container.api, st.home?.profile?.username) }
@@ -1360,7 +1361,7 @@ fun JudgeRoot(
                             BlockDialog(form, onDismiss = { blockAsk = null })
                         }
                         sendCaseTo?.let { caseId ->
-                            val vm = viewModel(key = "send-friend-$caseId") { SendToFriendViewModel(container.api, caseId) }
+                            val vm = viewModel(key = "send-friend-$caseId") { SendToFriendViewModel(container.api, caseId) { langNow } }
                             val st by vm.state.collectAsStateWithLifecycle()
                             // What the dialog read goes when it closes, so a reopened one reads again.
                             LaunchedEffect(vm) { vm.ensureLoaded() }

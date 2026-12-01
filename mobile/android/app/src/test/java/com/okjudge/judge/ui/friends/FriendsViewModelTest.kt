@@ -3,6 +3,7 @@ package com.okjudge.judge.ui.friends
 import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.display.UiError
+import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -24,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FriendsViewModelTest {
@@ -64,7 +67,7 @@ class FriendsViewModelTest {
     @Test
     fun load_beforeJoining_readsOnlyTheProfile() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{"incoming":0,"casesWaiting":0}}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         val s = vm.state.until { it.load == FriendsLoad.READY }
         assertFalse(s.joined)
@@ -74,7 +77,7 @@ class FriendsViewModelTest {
     @Test
     fun load_whenJoined_readsRequestsAndCasesToo() = runBlocking {
         joinedPage()
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         val s = vm.state.until { it.load == FriendsLoad.READY }
         assertTrue(s.joined)
@@ -87,7 +90,7 @@ class FriendsViewModelTest {
     @Test
     fun load_anAccountWithoutADateOfBirthSeesTheGate() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(403, """{"code":"age_unconfirmed","error":"Add your date of birth"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         assertEquals(FriendsLoad.NEED_DOB, vm.state.until { it.load != FriendsLoad.LOADING }.load)
     }
@@ -95,7 +98,7 @@ class FriendsViewModelTest {
     @Test
     fun load_aHeldAccountIsToldItCannotUseFriends() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(403, """{"code":"age_parent_pending","error":"Waiting"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         assertEquals(FriendsLoad.HELD, vm.state.until { it.load != FriendsLoad.LOADING }.load)
     }
@@ -103,7 +106,7 @@ class FriendsViewModelTest {
     @Test
     fun load_aServerErrorOffersARetry() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(503, """{"code":"unavailable","error":"Later"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         assertEquals(FriendsLoad.FAILED, vm.state.until { it.load != FriendsLoad.LOADING }.load)
     }
@@ -115,7 +118,7 @@ class FriendsViewModelTest {
         routes.on("GET /api/v1/friends", Routes.json(200, joined))
         routes.always("GET /api/v1/friends/requests", Routes.json(200, requests))
         routes.always("GET /api/v1/friends/cases", Routes.json(200, cases))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.load == FriendsLoad.READY }
         vm.saveProfile("@Ada", "")
@@ -128,7 +131,7 @@ class FriendsViewModelTest {
     @Test
     fun saveProfile_aBadUsernameNeverLeavesThePhone() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{}}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.load == FriendsLoad.READY }
         vm.saveProfile("a1", "")
@@ -140,7 +143,7 @@ class FriendsViewModelTest {
     fun saveProfile_changingOnlyTheNameLeavesTheUsernameOut() = runBlocking {
         joinedPage()
         routes.on("PUT /api/v1/friends/profile", Routes.json(200, """{"profile":{"username":"ada","displayName":"New"}}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         vm.saveProfile("ada", "New")
@@ -154,7 +157,7 @@ class FriendsViewModelTest {
     fun saveProfile_aTakenNameShowsTheServersAnswer() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{}}"""))
         routes.on("PUT /api/v1/friends/profile", Routes.json(409, """{"code":"username_taken","error":"Taken"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.load == FriendsLoad.READY }
         vm.saveProfile("ada", "")
@@ -165,7 +168,7 @@ class FriendsViewModelTest {
     @Test
     fun checkUsername_asksOnlyForAShapeTheServerCouldTake() = runBlocking {
         routes.always("GET /api/v1/friends/username", Routes.json(200, """{"available":false}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.checkUsername("no")
         assertTrue(routes.requestsTo("GET /api/v1/friends/username").isEmpty())
         vm.checkUsername("Ada")
@@ -176,7 +179,7 @@ class FriendsViewModelTest {
     fun accept_announcesItAndReadsTheListsAgain() = runBlocking {
         joinedPage()
         routes.on("POST /api/v1/friends/requests/r1/accept", Routes.json(200, """{"friend":{"id":"f2","username":"kim","since":"2026-12-01T00:00:00.000Z"}}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         vm.accept("r1")
@@ -188,7 +191,7 @@ class FriendsViewModelTest {
     fun accept_aVanishedRequestSaysSoAndRefreshes() = runBlocking {
         joinedPage()
         routes.on("POST /api/v1/friends/requests/r1/accept", Routes.json(404, """{"code":"not_found","error":"Gone"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         vm.accept("r1")
@@ -202,7 +205,7 @@ class FriendsViewModelTest {
     fun openCase_handsTheInviteToTheShell() = runBlocking {
         joinedPage()
         routes.on("POST /api/v1/friends/cases/d1/open", Routes.json(200, """{"invite":"inv-77"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         vm.openCase("d1")
@@ -215,7 +218,7 @@ class FriendsViewModelTest {
     fun openCase_aClosedCaseIsAnErrorNotAnInvite() = runBlocking {
         joinedPage()
         routes.on("POST /api/v1/friends/cases/d1/open", Routes.json(410, """{"code":"case_expired","error":"Over"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         vm.openCase("d1")
@@ -228,7 +231,7 @@ class FriendsViewModelTest {
     fun unfriend_sendsTheFriendshipId() = runBlocking {
         joinedPage()
         routes.on("DELETE /api/v1/friends/f1", Routes.json(200, """{"removed":true}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         vm.unfriend("f1")
@@ -239,7 +242,7 @@ class FriendsViewModelTest {
     fun leave_dropsBackToTheJoinScreen() = runBlocking {
         joinedPage()
         routes.on("DELETE /api/v1/friends/profile", Routes.json(200, """{"left":true}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.joined }
         routes.always("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{}}"""))
@@ -252,7 +255,7 @@ class FriendsViewModelTest {
     fun makeCode_theFirstOneShowsNoNoticeAboutAnOldOne() = runBlocking {
         routes.on("GET /api/v1/friends/code", Routes.json(200, """{"active":false}"""))
         routes.on("POST /api/v1/friends/code", Routes.json(200, """{"code":"ABCD-1234","url":"https://okjudge.com/f/ABCD-1234"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.checkCode()
         assertEquals(false, vm.state.until { it.codeActive != null }.codeActive)
         vm.makeCode()
@@ -265,7 +268,7 @@ class FriendsViewModelTest {
     fun makeCode_replacingOneSaysTheOldOneIsOff() = runBlocking {
         routes.on("GET /api/v1/friends/code", Routes.json(200, """{"active":true}"""))
         routes.on("POST /api/v1/friends/code", Routes.json(200, """{"code":"WXYZ-9999","url":"https://okjudge.com/f/WXYZ-9999"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.checkCode()
         vm.state.until { it.codeActive == true }
         vm.makeCode()
@@ -275,7 +278,7 @@ class FriendsViewModelTest {
     @Test
     fun checkCode_neverMakesACode() = runBlocking {
         routes.on("GET /api/v1/friends/code", Routes.json(200, """{"active":true}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.checkCode()
         vm.state.until { it.codeActive == true }
         assertTrue(routes.requestsTo("POST /api/v1/friends/code").isEmpty())
@@ -284,7 +287,7 @@ class FriendsViewModelTest {
     @Test
     fun sendCase_fromTheListNamesTheFriendAndTheCase() = runBlocking {
         routes.on("POST /api/v1/friends/cases/c9/send", Routes.json(200, """{"sent":true,"id":"d5"}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.sendCase("f1", "sam", "c9")
         val s = vm.state.until { it.notice != null }
         assertEquals(FriendNotice.Kind.SENT_CASE, s.notice!!.kind)
@@ -360,7 +363,7 @@ class FriendsViewModelTest {
     fun sendToFriend_listsFriendsMarksWhoHasItAndSends() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"},{"id":"f2","username":"kim","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[{"id":"d1","friend":"sam","friendDisplayName":null,"state":"sent"}]}"""))
-        val vm = SendToFriendViewModel(api(), "c1")
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
         val first = vm.state.until { !it.loading }
         assertEquals(2, first.friends.size)
         assertEquals(setOf("sam"), first.sent.keys)
@@ -400,7 +403,7 @@ class FriendsViewModelTest {
     fun sendToFriend_clearDropsWhatWasReadAndTheNextOpenReadsAgain() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
-        val vm = SendToFriendViewModel(api(), "c1")
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
         vm.state.until { !it.loading }
         vm.clear()
         assertTrue(vm.state.value.friends.isEmpty())
@@ -413,7 +416,7 @@ class FriendsViewModelTest {
     fun sendToFriend_aHiddenRecipientStillReadsAsSent() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
-        val vm = SendToFriendViewModel(api(), "c1")
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
         val first = vm.state.until { !it.loading }
         routes.on("POST /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":true,"id":"d3"}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
@@ -426,7 +429,7 @@ class FriendsViewModelTest {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[{"id":"d1","friend":"sam","friendDisplayName":null,"state":"sent"}]}"""))
         routes.on("DELETE /api/v1/friends/cases/c1/send/d1", Routes.json(200, """{"withdrawn":true}"""))
-        val vm = SendToFriendViewModel(api(), "c1")
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
         val first = vm.state.until { !it.loading }
         vm.withdraw(first.sent.getValue("sam"))
         val after = vm.state.until { it.notice == SendToFriendUiState.Notice.Withdrawn }
@@ -438,10 +441,37 @@ class FriendsViewModelTest {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
         routes.on("POST /api/v1/friends/cases/c1/send", Routes.json(409, """{"code":"case_closed","error":"Closed"}"""))
-        val vm = SendToFriendViewModel(api(), "c1")
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
         val first = vm.state.until { !it.loading }
         vm.send(first.friends.single())
         assertEquals("case_closed", (vm.state.until { it.error != null }.error as UiError.Api).code)
+    }
+
+    @Test
+    fun sendToFriend_aSendStillFinishesOnTheServerAfterClear() = runBlocking {
+        routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
+        routes.always("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[{"id":"d1","friend":"sam","friendDisplayName":null,"state":"sent"}]}"""))
+        routes.on(
+            "POST /api/v1/friends/cases/c1/send",
+            MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body("""{"sent":true,"id":"d1"}""")
+                .headersDelay(300, TimeUnit.MILLISECONDS).build(),
+        )
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
+        val first = vm.state.until { !it.loading }
+        vm.send(first.friends.single())
+        vm.clear()
+        withTimeout(5_000) { while (routes.requestsTo("GET /api/v1/friends/cases/c1/send").size < 2) delay(20) }
+        delay(100)
+        assertEquals(SendToFriendUiState(), vm.state.value)
+    }
+
+    @Test
+    fun friends_askForTheAppLanguage() = runBlocking {
+        routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{"incoming":0,"casesWaiting":0},"canJoinAt":null}"""))
+        val vm = FriendsViewModel(api()) { AppLang.TR }
+        vm.load()
+        vm.state.until { it.load == FriendsLoad.READY }
+        assertEquals("tr", routes.requestsTo("GET /api/v1/friends").single().url.queryParameter("lang"))
     }
 
     @Test
@@ -468,7 +498,7 @@ class FriendsViewModelTest {
     fun saveProfile_sixteenEmojiAreAllowedAndThirtyOneAreNot() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":null,"friends":[],"counts":{}}"""))
         routes.on("PUT /api/v1/friends/profile", Routes.json(200, """{"profile":{"username":"ada","displayName":null}}"""))
-        val vm = FriendsViewModel(api())
+        val vm = FriendsViewModel(api()) { AppLang.EN }
         vm.load()
         vm.state.until { it.load == FriendsLoad.READY }
         vm.saveProfile("ada", "\uD83D\uDE00".repeat(31))
@@ -498,7 +528,7 @@ class FriendsViewModelTest {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
         routes.on("POST /api/v1/friends/cases/c1/send", slow(200, """{"sent":true,"id":"d2"}"""))
-        val vm = SendToFriendViewModel(api(), "c1")
+        val vm = SendToFriendViewModel(api(), "c1") { AppLang.EN }
         val first = vm.state.until { !it.loading }
         vm.send(first.friends.single())
         withTimeout(5_000) { while (routes.requestsTo("POST /api/v1/friends/cases/c1/send").isEmpty()) delay(10) }

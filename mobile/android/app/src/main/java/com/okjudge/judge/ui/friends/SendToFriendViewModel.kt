@@ -7,6 +7,7 @@ import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.model.FriendRow
 import com.okjudge.judge.core.model.SentDelivery
+import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,12 +33,15 @@ data class SendToFriendUiState(
 }
 
 /** "Send to a friend" on a case that waits for answers: the friends, and who already has it. */
-class SendToFriendViewModel(private val api: JudgeApi, private val caseId: String) : ViewModel() {
+class SendToFriendViewModel(private val api: JudgeApi, private val caseId: String, private val lang: () -> AppLang) : ViewModel() {
     private val _state = MutableStateFlow(SendToFriendUiState())
     val state: StateFlow<SendToFriendUiState> = _state.asStateFlow()
 
     private var loaded = false
-    private var job: Job? = null
+    private var readJob: Job? = null
+
+    /** Bumped by clear(): a write that finishes later no longer touches the state. */
+    private var generation = 0
 
     init {
         load()
@@ -45,7 +49,8 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
 
     /** The dialog was closed: nothing of this case or this friend list stays in memory. */
     fun clear() {
-        job?.cancel()
+        readJob?.cancel()
+        generation++
         _state.value = SendToFriendUiState()
         loaded = false
     }
@@ -58,8 +63,8 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     fun load() {
         loaded = true
         _state.update { it.copy(loading = true, failed = false) }
-        job = viewModelScope.launch {
-            val home = api.friends()
+        readJob = viewModelScope.launch {
+            val home = api.friends(lang())
             if (home !is ApiResult.Ok) {
                 _state.update { it.copy(loading = false, failed = true) }
                 return@launch
@@ -72,15 +77,16 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     fun send(friend: FriendRow) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
-        job = viewModelScope.launch {
+        val gen = generation
+        viewModelScope.launch {
             when (val r = api.sendCaseToFriend(caseId, friend.id)) {
-                is ApiResult.Err -> _state.update { it.copy(busy = false, error = r.error) }
+                is ApiResult.Err -> if (gen == generation) _state.update { it.copy(busy = false, error = r.error) }
                 is ApiResult.Ok -> {
                     val sent = (api.sentToFriends(caseId) as? ApiResult.Ok)?.value?.sent
                     // A hidden recipient is not in the list: still shown as sent.
                     val kept = sent?.associateBy { d -> d.friend }
                         ?: (withDelivery(friend.username, r.value.id))
-                    _state.update { it.copy(busy = false, sent = kept, notice = SendToFriendUiState.Notice.Sent(friend.username)) }
+                    if (gen == generation) _state.update { it.copy(busy = false, sent = kept, notice = SendToFriendUiState.Notice.Sent(friend.username)) }
                 }
             }
         }
@@ -92,10 +98,11 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     fun withdraw(delivery: SentDelivery) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
-        job = viewModelScope.launch {
+        val gen = generation
+        viewModelScope.launch {
             when (val r = api.withdrawFromFriend(caseId, delivery.id)) {
-                is ApiResult.Err -> _state.update { it.copy(busy = false, error = r.error) }
-                is ApiResult.Ok -> _state.update {
+                is ApiResult.Err -> if (gen == generation) _state.update { it.copy(busy = false, error = r.error) }
+                is ApiResult.Ok -> if (gen == generation) _state.update {
                     it.copy(busy = false, sent = it.sent - delivery.friend, notice = SendToFriendUiState.Notice.Withdrawn)
                 }
             }
