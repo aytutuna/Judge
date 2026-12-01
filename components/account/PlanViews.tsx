@@ -8,7 +8,7 @@ import { useLang } from "@/lib/lang";
 import { langTag } from "@/lib/langs";
 import { PRICING, formatPrice } from "@/lib/pricing";
 import { call } from "@/lib/social-client";
-import { useViewer } from "@/lib/use-viewer";
+import { refreshViewer, useViewer } from "@/lib/use-viewer";
 import { Gate } from "../social/Gate";
 import social from "../social/social.module.css";
 import styles from "./AccountPages.module.css";
@@ -22,16 +22,40 @@ function useBilling(): { view: BillingView | null; failed: boolean } {
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
-    void call<BillingView>("GET", "/api/v1/me/billing").then((r) => {
-      if (!live) return;
-      setFailed(!r.ok);
-      if (r.ok) setView(r.data);
+    const load = () =>
+      void call<BillingView>("GET", "/api/v1/me/billing").then((r) => {
+        if (!live) return;
+        setFailed(!r.ok);
+        if (r.ok) setView(r.data);
+      });
+    load();
+    // Back from Stripe restores the page as it was left: read the credits again.
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) load();
+    };
+    window.addEventListener("pageshow", back);
+    return () => {
+      live = false;
+      window.removeEventListener("pageshow", back);
+    };
+  }, [signedIn]);
+  return { view, failed };
+}
+
+/** Without a plan, go to /upgrade, deciding from a fresh viewer so the two pages cannot send each other back and forth. */
+function useLeaveWithoutPlan(view: BillingView | null) {
+  const router = useRouter();
+  const none = view !== null && !view.plan;
+  useEffect(() => {
+    if (!none) return;
+    let live = true;
+    void refreshViewer().then(() => {
+      if (live) router.replace("/upgrade");
     });
     return () => {
       live = false;
     };
-  }, [signedIn]);
-  return { view, failed };
+  }, [none, router]);
 }
 
 function useRedirect(to: string | null) {
@@ -151,7 +175,7 @@ export function BillingScreen() {
   const { view, failed } = useBilling();
   const [opening, setOpening] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
-  useRedirect(view && !view.plan ? "/upgrade" : null);
+  useLeaveWithoutPlan(view);
   const plan = view?.plan ?? null;
 
   async function manage() {
@@ -211,7 +235,7 @@ export function BillingScreen() {
 export function UsageScreen() {
   const lang = useLang();
   const { view, failed } = useBilling();
-  useRedirect(view && !view.plan ? "/upgrade" : null);
+  useLeaveWithoutPlan(view);
   const plan = view?.plan ?? null;
   const date = plan ? (formatDate(lang, plan.periodEnd) ?? "") : "";
   const used = plan ? Math.min(plan.used, plan.cap) : 0;
