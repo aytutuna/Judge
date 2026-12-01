@@ -509,7 +509,7 @@ const zhHans: Locale = {
     "error.seat_moved": "你的位置已空出。请重新打开链接。",
     "cantJudge.notArgument.headline": "这里没有可评判的内容",
     "cantJudge.notArgument.body": "告诉我们分歧是什么，以及双方各自怎么说。你的裁决次数已退还。",
-    "cantJudge.refused.headline": "评审们无法对这件事发表意见",
+    "cantJudge.refused.headline": "评委们无法对这件事发表意见",
     "cantJudge.refused.body": "换个说法再试试。你的裁决次数已退还。",
     "cantJudge.support.headline": "这听起来比一次裁决更严重",
     "cantJudge.support.body": "如果你或其他人正处于危险中，或者你在考虑伤害自己，请和信任的人聊聊，或联系当地的求助热线。你的裁决次数已退还。",

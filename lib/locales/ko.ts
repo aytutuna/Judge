@@ -519,7 +519,7 @@ const ko: Locale = {
     "error.seat_moved": "자리가 비워졌어요. 링크를 다시 열어 주세요.",
     "cantJudge.notArgument.headline": "여기에는 판결할 내용이 없어요",
     "cantJudge.notArgument.body": "무엇을 두고 의견이 갈리는지, 양쪽이 각각 뭐라고 하는지 알려 주세요. 판결 횟수는 그대로 돌려드렸어요.",
-    "cantJudge.refused.headline": "이 건은 심판관들이 판단할 수 없어요",
+    "cantJudge.refused.headline": "이 건은 판사들이 판단할 수 없어요",
     "cantJudge.refused.body": "다른 방식으로 다시 써 보세요. 판결 횟수는 그대로 돌려드렸어요.",
     "cantJudge.support.headline": "판결보다 더 큰 일처럼 들려요",
     "cantJudge.support.body": "본인이나 다른 사람이 위험하거나 스스로를 해치려는 생각이 든다면, 믿을 수 있는 사람이나 가까운 상담 전화에 꼭 이야기해 주세요. 판결 횟수는 그대로 돌려드렸어요.",

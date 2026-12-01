@@ -67130,7 +67130,7 @@
         "gu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "આ બાબતે ન્યાયાધીશો અભિપ્રાય આપી શકતા નથી"
+            "value" : "આ બાબતે જજ અભિપ્રાય આપી શકતા નથી"
           }
         },
         "he" : {
@@ -67172,19 +67172,19 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この件には、ジャッジは意見を述べられません"
+            "value" : "この件には、審査員は意見を述べられません"
           }
         },
         "kn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ಈ ವಿಷಯದಲ್ಲಿ ನ್ಯಾಯಾಧೀಶರು ಅಭಿಪ್ರಾಯ ನೀಡಲಾಗದು"
+            "value" : "ಈ ವಿಷಯದಲ್ಲಿ ತೀರ್ಪುಗಾರರು ಅಭಿಪ್ರಾಯ ನೀಡಲಾಗದು"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 건은 심판관들이 판단할 수 없어요"
+            "value" : "이 건은 판사들이 판단할 수 없어요"
           }
         },
         "ml" : {
@@ -67196,7 +67196,7 @@
         "mr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "या बाबतीत न्यायाधीश मत देऊ शकत नाहीत"
+            "value" : "या बाबतीत परीक्षक मत देऊ शकत नाहीत"
           }
         },
         "ms" : {
@@ -67280,25 +67280,25 @@
         "ta" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "இந்த விஷயத்தில் நீதிபதிகளால் கருத்து சொல்ல இயலாது"
+            "value" : "இந்த விஷயத்தில் நடுவர்களால் கருத்து சொல்ல இயலாது"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "దీని మీద న్యాయమూర్తులు అభిప్రాయం చెప్పలేరు"
+            "value" : "దీని మీద జడ్జీలు అభిప్రాయం చెప్పలేరు"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ผู้ตัดสินให้ความเห็นเรื่องนี้ไม่ได้"
+            "value" : "กรรมการให้ความเห็นเรื่องนี้ไม่ได้"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hakemler bu konuda görüş bildiremiyor"
+            "value" : "Yargıçlar bu konuda görüş bildiremiyor"
           }
         },
         "uk" : {
@@ -67316,13 +67316,13 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Các thẩm phán không thể đưa ra ý kiến về vụ này"
+            "value" : "Các giám khảo không thể đưa ra ý kiến về vụ này"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "评审们无法对这件事发表意见"
+            "value" : "评委们无法对这件事发表意见"
           }
         },
         "zh-Hant" : {

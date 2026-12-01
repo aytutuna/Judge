@@ -536,7 +536,7 @@ const tr: Locale = {
     "error.seat_moved": "Yerin boşaltıldı. Bağlantıyı yeniden aç.",
     "cantJudge.notArgument.headline": "Burada karara bağlanacak bir şey yok",
     "cantJudge.notArgument.body": "Anlaşmazlığın ne olduğunu ve tarafların ne dediğini anlat. Kararın sana geri verildi.",
-    "cantJudge.refused.headline": "Hakemler bu konuda görüş bildiremiyor",
+    "cantJudge.refused.headline": "Yargıçlar bu konuda görüş bildiremiyor",
     "cantJudge.refused.body": "Başka türlü anlatmayı dene. Kararın sana geri verildi.",
     "cantJudge.support.headline": "Bu, bir karardan daha büyük bir şeye benziyor",
     "cantJudge.support.body": "Sen ya da başka biri tehlikedeyse ya da kendine zarar vermeyi düşünüyorsan, lütfen güvendiğin biriyle ya da yerel bir yardım hattıyla konuş. Kararın sana geri verildi.",

@@ -527,7 +527,7 @@ const ja: Locale = {
     "error.seat_moved": "あなたの枠は解放されました。もう一度リンクを開いてください。",
     "cantJudge.notArgument.headline": "判定できる内容がありません",
     "cantJudge.notArgument.body": "何について揉めているのか、それぞれの言い分を教えてください。判定の回数は戻っています。",
-    "cantJudge.refused.headline": "この件には、ジャッジは意見を述べられません",
+    "cantJudge.refused.headline": "この件には、審査員は意見を述べられません",
     "cantJudge.refused.body": "言い方を変えて試してみてください。判定の回数は戻っています。",
     "cantJudge.support.headline": "判定よりも大きな話のようです",
     "cantJudge.support.body": "あなたや誰かが危険な状況にあったり、自分を傷つけることを考えていたりするなら、信頼できる人や、お住まいの地域の相談窓口に話してみてください。判定の回数は戻っています。",
