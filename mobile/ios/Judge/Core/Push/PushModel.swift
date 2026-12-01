@@ -36,13 +36,14 @@ final class PushModel {
     private let account: AccountModel
     private let system: any PushSystem
     private let appVersion: String
-    private let locale: () -> String
+    /// The app language sent with the token; set by the app model once it exists.
+    var locale: () -> String
     private var token: String?
     /// The account and token the server last accepted.
     private var registered: String?
     private var seenWanted = false
 
-    init(api: JudgeAPI, account: AccountModel, system: any PushSystem = SystemPush(), appVersion: String, locale: @escaping () -> String) {
+    init(api: JudgeAPI, account: AccountModel, system: any PushSystem = SystemPush(), appVersion: String, locale: @escaping () -> String = { "en" }) {
         self.api = api
         self.account = account
         self.system = system

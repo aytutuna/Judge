@@ -185,8 +185,7 @@ final class AppModel {
         purchases = PurchaseModel(gateway: gateway, account: account)
         push = PushModel(
             api: judgeAPI, account: account,
-            appVersion: DeviceIdentity.token("\(config.version)_\(config.build)", max: 32) ?? "0",
-            locale: { [weak self] in self?.lang.rawValue ?? "en" }
+            appVersion: DeviceIdentity.token("\(config.version)_\(config.build)", max: 32) ?? "0"
         )
         let names = self.caseNames
         let list = historyList
@@ -202,6 +201,7 @@ final class AppModel {
             analytics?.setServerOn(config.features.analytics)
             Task { await push?.syncAndSeen() }
         }
+        push.locale = { [weak self] in self?.lang.rawValue ?? "en" }
         account.beforeSessionEnds = { [weak push] in await push?.removeDevice() }
         account.onAccountDeleted = { [weak push] in push?.forgetDevice() }
         purchases.onPurchased = { [weak analytics] in
