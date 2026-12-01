@@ -42,6 +42,7 @@ import com.okjudge.judge.core.display.CantJudge
 import com.okjudge.judge.core.display.PartyNames
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
+import com.okjudge.judge.ui.report.ReportLink
 import com.okjudge.judge.ui.cases.AppealDraft
 import com.okjudge.judge.ui.cases.AppealFormActions
 import com.okjudge.judge.ui.cases.AppealNote
@@ -82,6 +83,8 @@ fun VerdictRoute(
     askConsent: Boolean = false,
     onConsent: (Boolean) -> Unit = {},
     onConsentInfo: () -> Unit = {},
+    /** Opens the report sheet for this verdict; null leaves the link out. */
+    onReport: (() -> Unit)? = null,
 ) {
     val lang = LocalLang.current
     LaunchedEffect(lang) { viewModel.onUiLang(lang) }
@@ -202,6 +205,7 @@ fun VerdictRoute(
                     RatingRow(rating, onRate = { if (signedOut) signInSheet = true else viewModel.rate(it) }, modifier = width.padding(bottom = 24.dp))
                 }
             }
+            if (onReport != null && !cant) ReportLink(onReport, width.padding(bottom = 24.dp))
         }
         if (appeal != null && appealState != null && appealState.open && area.opensSheet) {
             AppealSheet(

@@ -93,6 +93,19 @@ class PremiumScreensTest {
     }
 
     @Test
+    fun home_upgradeEntryOnlyWhenAskedFor() {
+        var upgrades = 0
+        var offered by mutableStateOf(true)
+        compose.setContent {
+            Themed(AppLang.EN) { HomeScreen(premiumHome(EvidenceState(max = 3)), {}, {}, {}, onUpgrade = if (offered) ({ upgrades++ }) else null) }
+        }
+        compose.onNodeWithTag(HomeTags.UPGRADE).assertTextEquals(en.upgradeAction).performClick()
+        assertEquals(1, upgrades)
+        offered = false
+        compose.onAllNodesWithTag(HomeTags.UPGRADE).assertCountEquals(0)
+    }
+
+    @Test
     fun clarify_answersSubmitSkipAndBack() {
         val questions = WireJson.json.decodeFromString(
             ClarifyResponse.serializer(),

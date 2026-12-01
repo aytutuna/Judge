@@ -62,6 +62,11 @@ object SettingsTags {
     const val EXPORT_NOTE = "settings.exportNote"
     const val ACCOUNT = "settings.account"
     const val PRICING = "settings.pricing"
+    const val UPGRADE = "settings.upgrade"
+    const val BILLING = "settings.billing"
+    const val USAGE = "settings.usage"
+    const val NOTIFICATIONS = "settings.notifications"
+    const val BLOCKED = "settings.blocked"
     const val RESTORE = "settings.restore"
     const val RESTORE_NOTE = "settings.restoreNote"
     const val LANGUAGE = "settings.language"
@@ -94,6 +99,12 @@ fun SettingsScreen(
     onSignOut: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onOpenPricing: (() -> Unit)? = null,
+    /** Signed in without a plan: Upgrade; with one: Billing and Usage. Signed out keeps Pricing. */
+    onOpenUpgrade: (() -> Unit)? = null,
+    onOpenBilling: (() -> Unit)? = null,
+    onOpenUsage: (() -> Unit)? = null,
+    onOpenNotifications: (() -> Unit)? = null,
+    onOpenBlocked: (() -> Unit)? = null,
     restore: RestoreUi? = null,
     onRestore: () -> Unit = {},
     /** Gets the stored choice: dark for the switch on, light for off. */
@@ -131,7 +142,19 @@ fun SettingsScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            AccountGroup(account, accountBusy, onSignIn, onOpenAccount, onOpenPricing, restore, onRestore)
+            AccountGroup(account, accountBusy, onSignIn, onOpenAccount, onOpenPricing, onOpenUpgrade, onOpenBilling, onOpenUsage, restore, onRestore)
+
+            if (signedIn && (onOpenNotifications != null || onOpenBlocked != null)) {
+                Group(null) {
+                    if (onOpenNotifications != null) {
+                        ActionRow(s.settingsNotifications, Modifier.testTag(SettingsTags.NOTIFICATIONS), trailing = "›", onClick = onOpenNotifications)
+                    }
+                    if (onOpenNotifications != null && onOpenBlocked != null) HorizontalDivider(color = Palette.line)
+                    if (onOpenBlocked != null) {
+                        ActionRow(s.blockListTitle, Modifier.testTag(SettingsTags.BLOCKED), trailing = "›", onClick = onOpenBlocked)
+                    }
+                }
+            }
 
             Group(s.appSettingsLanguage) {
                 ActionRow(
@@ -213,6 +236,9 @@ private fun AccountGroup(
     onSignIn: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenPricing: (() -> Unit)?,
+    onOpenUpgrade: (() -> Unit)?,
+    onOpenBilling: (() -> Unit)?,
+    onOpenUsage: (() -> Unit)?,
     restore: RestoreUi?,
     onRestore: () -> Unit,
 ) {
@@ -252,7 +278,22 @@ private fun AccountGroup(
             HorizontalDivider(color = Palette.line)
             RestoreRow(restore, enabled = !busy, if (account is Account.State.SignedIn) onRestore else onSignIn)
         }
-        if (onOpenPricing != null) {
+        val subscribed = (account as? Account.State.SignedIn)?.me?.entitlement?.subscription != null
+        if (account is Account.State.SignedIn) {
+            if (subscribed) {
+                if (onOpenBilling != null) {
+                    HorizontalDivider(color = Palette.line)
+                    ActionRow(s.billingTitle, Modifier.testTag(SettingsTags.BILLING), trailing = "›", onClick = onOpenBilling)
+                }
+                if (onOpenUsage != null) {
+                    HorizontalDivider(color = Palette.line)
+                    ActionRow(s.usageTitle, Modifier.testTag(SettingsTags.USAGE), trailing = "›", onClick = onOpenUsage)
+                }
+            } else if (onOpenUpgrade != null) {
+                HorizontalDivider(color = Palette.line)
+                ActionRow(s.upgradeAction, Modifier.testTag(SettingsTags.UPGRADE), trailing = "›", onClick = onOpenUpgrade)
+            }
+        } else if (onOpenPricing != null) {
             HorizontalDivider(color = Palette.line)
             ActionRow(s.navPricing, Modifier.testTag(SettingsTags.PRICING), trailing = "›", onClick = onOpenPricing)
         }

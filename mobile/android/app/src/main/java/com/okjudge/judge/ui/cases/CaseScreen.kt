@@ -117,6 +117,7 @@ import com.okjudge.judge.ui.verdict.CardActions
 import com.okjudge.judge.ui.verdict.RatingRow
 import com.okjudge.judge.ui.verdict.RulingSummary
 import com.okjudge.judge.ui.verdict.showsRating
+import com.okjudge.judge.ui.report.ReportLink
 import com.okjudge.judge.ui.verdict.ShareActions
 import com.okjudge.judge.ui.verdict.TranslationStatus
 import com.okjudge.judge.ui.verdict.TranslationView
@@ -156,6 +157,9 @@ object CaseTags {
     const val NAMES_NOTE = "case.namesNote"
     const val VERDICT = "case.verdict"
     const val HISTORY = "case.history"
+    const val SEND_FRIEND = "case.sendFriend"
+    fun reportSide(party: String) = "case.reportSide.$party"
+    fun blockSide(party: String) = "case.blockSide.$party"
 }
 
 /** Everything the case screen can ask for; the route wires these to [CaseViewModel] and the app shell. */
@@ -187,6 +191,13 @@ data class CaseActions(
     val onCopyVerdict: ((id: String) -> Unit)? = null,
     val onLoadRating: (verdictId: String) -> Unit = {},
     val onRate: (Rating) -> Unit = {},
+    /** Report the case's current verdict; null leaves the link out. */
+    val onReportVerdict: ((verdictId: String) -> Unit)? = null,
+    /** Report or block another side by its letter. */
+    val onReportSide: ((party: String) -> Unit)? = null,
+    val onBlockSide: ((party: String) -> Unit)? = null,
+    /** Opens "Send to a friend" for this case while it waits for answers. */
+    val onSendToFriend: (() -> Unit)? = null,
 )
 
 private enum class Confirm { JUDGE_NOW, JUDGE_ANSWERED, RESET, REMOVE }
@@ -344,6 +355,8 @@ private fun CaseScreenBody(
                     appeals = if (bothRead || view.oneSided) view.appeals else emptyList(),
                     yourParty = view.yourParty,
                     sideCount = view.sideCount,
+                    onReport = actions.onReportSide,
+                    onBlock = actions.onBlockSide,
                 )
                 val canRemove = view.status != CaseStatus.JUDGING && !view.appealJudging && view.removed == null
                 if (canRemove) {
@@ -533,6 +546,9 @@ private fun Body(
             view.live.orEmpty().forEach { LiveRow(it) }
             view.inviteUrl?.let { url ->
                 PrimaryButton(s.caseInviteShare, true, { actions.onShareInvite(url) }, Modifier.fillMaxWidth().testTag(CaseTags.SHARE))
+                actions.onSendToFriend?.let { send ->
+                    GhostButton(s.friendsSendAction, null, send, Modifier.fillMaxWidth().testTag(CaseTags.SEND_FRIEND))
+                }
                 if (view.canRotate) {
                     TextAction(s.caseInviteReset, { if (!state.busy) ask(Confirm.RESET) }, Modifier.testTag(CaseTags.RESET), color = Palette.ink2)
                 }
@@ -586,6 +602,7 @@ private fun Body(
                     // The case's current verdict, an appeal round's included; the viewer is always signed in here.
                     LaunchedEffect(current.id) { actions.onLoadRating(current.id) }
                     if (showsRating(signedOut = false, canRate = state.canRate)) RatingRow(state.rating, actions.onRate)
+                    actions.onReportVerdict?.let { report -> ReportLink({ report(current.id) }) }
                 }
                 AppealNote(CaseLogic.appealArea(view))
                 VerdictHistory(view, state.names, reducedMotion)
@@ -1055,7 +1072,15 @@ private fun NamesTools(state: CaseUiState, view: CaseView, actions: CaseActions)
  * viewer's own side marked as theirs. Names are deliberately not restored.
  */
 @Composable
-private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List<CaseAppealView>, yourParty: String, sideCount: Int = 2) {
+private fun AccountsRead(
+    title: String,
+    sides: List<CaseSideView>,
+    appeals: List<CaseAppealView>,
+    yourParty: String,
+    sideCount: Int = 2,
+    onReport: ((party: String) -> Unit)? = null,
+    onBlock: ((party: String) -> Unit)? = null,
+) {
     if (sides.isEmpty()) return
     val s = LocalStrings.current
     val label = { p: String -> Side.of(p)?.let { PartyNames.label(it, s) } ?: s.partyB }
@@ -1085,6 +1110,8 @@ private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List
                 evidence = if (side.removed) emptyList() else side.evidence,
                 s = s,
                 sides = sideCount,
+                onReport = if (side.party != yourParty && !side.removed) onReport?.let { r -> { r(side.party) } } else null,
+                onBlock = if (side.party != yourParty && !side.removed) onBlock?.let { b -> { b(side.party) } } else null,
             )
         }
         appeals.filter { it.status != "failed" && it.text.isNotBlank() }.forEach { a ->
@@ -1101,7 +1128,16 @@ private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List
 }
 
 @Composable
-private fun Account(head: String, party: String, text: String?, evidence: List<CaseEvidenceView>, s: Strings, sides: Int = 2) {
+private fun Account(
+    head: String,
+    party: String,
+    text: String?,
+    evidence: List<CaseEvidenceView>,
+    s: Strings,
+    sides: Int = 2,
+    onReport: (() -> Unit)? = null,
+    onBlock: (() -> Unit)? = null,
+) {
     val side = LocalSides.current.of(party)
     Column(
         Modifier
@@ -1130,6 +1166,12 @@ private fun Account(head: String, party: String, text: String?, evidence: List<C
                         style = JudgeType.slotText.copy(color = Palette.ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp),
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.paper).padding(10.dp),
                     )
+                }
+            }
+            if (onReport != null || onBlock != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    onReport?.let { ReportLink(it, Modifier.testTag(CaseTags.reportSide(party))) }
+                    onBlock?.let { TextAction(s.blockAction, it, Modifier.testTag(CaseTags.blockSide(party)), color = Palette.ink2) }
                 }
             }
         }

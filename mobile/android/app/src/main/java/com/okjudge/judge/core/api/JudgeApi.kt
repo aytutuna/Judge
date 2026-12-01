@@ -6,7 +6,26 @@ import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.evidence.PreparedImage
 import com.okjudge.judge.core.model.AgeHint
 import com.okjudge.judge.core.model.AgeStatus
+import com.okjudge.judge.core.model.BillingView
+import com.okjudge.judge.core.model.BlockList
+import com.okjudge.judge.core.model.BlockTarget
 import com.okjudge.judge.core.model.CaseListResponse
+import com.okjudge.judge.core.model.CodeActive
+import com.okjudge.judge.core.model.EventChange
+import com.okjudge.judge.core.model.FriendCasesAnswer
+import com.okjudge.judge.core.model.FriendCode
+import com.okjudge.judge.core.model.FriendFound
+import com.okjudge.judge.core.model.FriendRequests
+import com.okjudge.judge.core.model.FriendSearchAnswer
+import com.okjudge.judge.core.model.FriendsHome
+import com.okjudge.judge.core.model.OpenedFriendCase
+import com.okjudge.judge.core.model.ProfileAnswer
+import com.okjudge.judge.core.model.PushSettings
+import com.okjudge.judge.core.model.ReportTarget
+import com.okjudge.judge.core.model.RequestSent
+import com.okjudge.judge.core.model.SentCase
+import com.okjudge.judge.core.model.SentDeliveries
+import com.okjudge.judge.core.model.UsernameCheck
 import com.okjudge.judge.core.model.CaseRemovalResponse
 import com.okjudge.judge.core.model.CaseResponse
 import com.okjudge.judge.core.model.CaseView
@@ -54,6 +73,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -707,6 +727,147 @@ class JudgeApi(
         val req = request(url("api", "v1", "me", "push", "seen")).post(JsonObject(emptyMap()).toString().toRequestBody(JSON)).build()
         return execute(getClient, req) { _, _ -> }
     }
+
+    private suspend fun <T> read(url: HttpUrl, decode: (String) -> T): ApiResult<T> {
+        val req = request(url).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> decode(text) }
+    }
+
+    private suspend fun <T> write(method: String, url: HttpUrl, body: JsonObject = JsonObject(emptyMap()), decode: (String) -> T): ApiResult<T> {
+        val req = request(url).method(method, body.toString().toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> decode(text) }
+    }
+
+    private fun <T> kind(serializer: KSerializer<T>): (String) -> T =
+        { WireJson.json.decodeFromString(serializer, it) }
+
+    private val ignore: (String) -> Unit = {}
+
+    /** GET /api/v1/friends: the profile (null until joined), the friends and the badge counts. [lang] is stored as the language of friend emails. */
+    suspend fun friends(lang: AppLang): ApiResult<FriendsHome> =
+        read(url("api", "v1", "friends").newBuilder().addQueryParameter("lang", lang.tag).build(), kind(FriendsHome.serializer()))
+
+    /** PUT /api/v1/friends/profile: join with a username, or change it or the display name (an empty name clears it). */
+    suspend fun saveFriendProfile(username: String?, displayName: String?, lang: AppLang): ApiResult<ProfileAnswer> {
+        val body = buildJsonObject {
+            if (username != null) put("username", username)
+            if (displayName != null) put("displayName", displayName)
+        }
+        val url = url("api", "v1", "friends", "profile").newBuilder().addQueryParameter("lang", lang.tag).build()
+        return write("PUT", url, body, kind(ProfileAnswer.serializer()))
+    }
+
+    /** DELETE /api/v1/friends/profile. */
+    suspend fun leaveFriends(): ApiResult<Unit> = write("DELETE", url("api", "v1", "friends", "profile"), decode = ignore)
+
+    /** GET /api/v1/friends/username?name=: whether a username is free. */
+    suspend fun usernameFree(name: String): ApiResult<UsernameCheck> =
+        read(url("api", "v1", "friends", "username").newBuilder().addQueryParameter("name", name).build(), kind(UsernameCheck.serializer()))
+
+    /** GET /api/v1/friends/search?q=: an exact username, at most one result. */
+    suspend fun findFriend(q: String): ApiResult<FriendSearchAnswer> =
+        read(url("api", "v1", "friends", "search").newBuilder().addQueryParameter("q", q).build(), kind(FriendSearchAnswer.serializer()))
+
+    /** GET /api/v1/friends/code: whether a code is on. */
+    suspend fun friendCodeActive(): ApiResult<CodeActive> = read(url("api", "v1", "friends", "code"), kind(CodeActive.serializer()))
+
+    /** POST /api/v1/friends/code: a new friend code, and with it the old one stops working. */
+    suspend fun makeFriendCode(): ApiResult<FriendCode> =
+        write("POST", url("api", "v1", "friends", "code"), decode = kind(FriendCode.serializer()))
+
+    /** POST /api/v1/friends/code/lookup: whose code this is. */
+    suspend fun lookupFriendCode(code: String): ApiResult<FriendFound> =
+        write("POST", url("api", "v1", "friends", "code", "lookup"), buildJsonObject { put("code", code) }, kind(FriendFound.serializer()))
+
+    /** GET /api/v1/friends/requests. */
+    suspend fun friendRequests(): ApiResult<FriendRequests> = read(url("api", "v1", "friends", "requests"), kind(FriendRequests.serializer()))
+
+    /** POST /api/v1/friends/requests with a username or a friend code. */
+    suspend fun sendFriendRequest(username: String? = null, code: String? = null): ApiResult<RequestSent> {
+        val body = buildJsonObject {
+            if (username != null) put("username", username)
+            if (code != null) put("code", code)
+        }
+        return write("POST", url("api", "v1", "friends", "requests"), body, kind(RequestSent.serializer()))
+    }
+
+    /** POST /api/v1/friends/requests/{id}/accept. */
+    suspend fun acceptFriendRequest(id: String): ApiResult<Unit> = write("POST", url("api", "v1", "friends", "requests", id, "accept"), decode = ignore)
+
+    /** POST /api/v1/friends/requests/{id}/decline: the sender is not told. */
+    suspend fun declineFriendRequest(id: String): ApiResult<Unit> = write("POST", url("api", "v1", "friends", "requests", id, "decline"), decode = ignore)
+
+    /** DELETE /api/v1/friends/requests/{id}: takes back a request this account sent. */
+    suspend fun cancelFriendRequest(id: String): ApiResult<Unit> = write("DELETE", url("api", "v1", "friends", "requests", id), decode = ignore)
+
+    /** DELETE /api/v1/friends/{friendId}. */
+    suspend fun removeFriend(friendshipId: String): ApiResult<Unit> = write("DELETE", url("api", "v1", "friends", friendshipId), decode = ignore)
+
+    /** GET /api/v1/friends/cases: cases friends sent. */
+    suspend fun friendCases(): ApiResult<FriendCasesAnswer> = read(url("api", "v1", "friends", "cases"), kind(FriendCasesAnswer.serializer()))
+
+    /** POST /api/v1/friends/cases/{deliveryId}/open: the invite token to open on the normal invite screen. */
+    suspend fun openFriendCase(deliveryId: String): ApiResult<OpenedFriendCase> =
+        write("POST", url("api", "v1", "friends", "cases", deliveryId, "open"), decode = kind(OpenedFriendCase.serializer()))
+
+    /** POST /api/v1/friends/cases/{deliveryId}/decline. */
+    suspend fun declineFriendCase(deliveryId: String): ApiResult<Unit> =
+        write("POST", url("api", "v1", "friends", "cases", deliveryId, "decline"), decode = ignore)
+
+    /** POST /api/v1/friends/cases/{caseId}/send. */
+    suspend fun sendCaseToFriend(caseId: String, friendshipId: String): ApiResult<SentCase> =
+        write("POST", url("api", "v1", "friends", "cases", caseId, "send"), buildJsonObject { put("friend", friendshipId) }, kind(SentCase.serializer()))
+
+    /** GET /api/v1/friends/cases/{caseId}/send: who this case was already sent to. */
+    suspend fun sentToFriends(caseId: String): ApiResult<SentDeliveries> =
+        read(url("api", "v1", "friends", "cases", caseId, "send"), kind(SentDeliveries.serializer()))
+
+    /** DELETE /api/v1/friends/cases/{caseId}/send/{deliveryId}. */
+    suspend fun withdrawFromFriend(caseId: String, deliveryId: String): ApiResult<Unit> =
+        write("DELETE", url("api", "v1", "friends", "cases", caseId, "send", deliveryId), decode = ignore)
+
+    /** POST /api/v1/reports. */
+    suspend fun report(target: ReportTarget, reason: String, note: String?): ApiResult<Unit> {
+        val body = buildJsonObject {
+            put("target", target.json())
+            put("reason", reason)
+            if (!note.isNullOrBlank()) put("note", note)
+        }
+        return write("POST", url("api", "v1", "reports"), body, ignore)
+    }
+
+    /** POST /api/v1/blocks. */
+    suspend fun block(target: BlockTarget): ApiResult<Unit> = write("POST", url("api", "v1", "blocks"), target.json(), ignore)
+
+    /** GET /api/v1/blocks. */
+    suspend fun blocks(): ApiResult<BlockList> = read(url("api", "v1", "blocks"), kind(BlockList.serializer()))
+
+    /** DELETE /api/v1/blocks/{id}. */
+    suspend fun unblock(id: String): ApiResult<Unit> = write("DELETE", url("api", "v1", "blocks", id), decode = ignore)
+
+    /** GET /api/v1/me/push: the email and push switch of every event, and the badge. */
+    suspend fun pushSettings(): ApiResult<PushSettings> = read(url("api", "v1", "me", "push"), kind(PushSettings.serializer()))
+
+    /** PATCH /api/v1/me/push: [events] maps an event name to the channels to send. */
+    suspend fun changePushSettings(events: Map<String, EventChange>? = null, badge: Boolean? = null): ApiResult<PushSettings> {
+        val body = buildJsonObject {
+            if (events != null) {
+                put("events", buildJsonObject {
+                    events.forEach { (name, channels) ->
+                        put(name, buildJsonObject {
+                            channels.push?.let { put("push", it) }
+                            channels.email?.let { put("email", it) }
+                        })
+                    }
+                })
+            }
+            if (badge != null) put("badge", badge)
+        }
+        return write("PATCH", url("api", "v1", "me", "push"), body, kind(PushSettings.serializer()))
+    }
+
+    /** GET /api/v1/me/billing. */
+    suspend fun billing(): ApiResult<BillingView> = read(url("api", "v1", "me", "billing"), kind(BillingView.serializer()))
 
     /** GET /api/v1/me/jobs/{privateId}: the verdict a one-sided push opens. */
     suspend fun pushJob(privateId: String): ApiResult<PushJob> {

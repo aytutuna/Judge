@@ -140,6 +140,10 @@ object PageBarTags {
     const val PROFILE = "bar.menu.profile"
     const val SETTINGS = "bar.menu.settings"
     const val PRICING = "bar.menu.pricing"
+    const val FRIENDS = "bar.menu.friends"
+    const val UPGRADE = "bar.menu.upgrade"
+    const val BILLING = "bar.menu.billing"
+    const val USAGE = "bar.menu.usage"
     const val SIGN_IN = "bar.menu.signIn"
     const val SIGN_OUT = "bar.menu.signOut"
     const val VERDICTS = "bar.menu.verdicts"
@@ -165,6 +169,12 @@ internal class AccountActions(
     val onPricing: () -> Unit,
     val onSignIn: () -> Unit,
     val onSignOut: () -> Unit,
+    /** The account has a plan: Billing and Usage take the place of Upgrade. */
+    val subscriber: Boolean = false,
+    val onFriends: () -> Unit = {},
+    val onUpgrade: () -> Unit = {},
+    val onBilling: () -> Unit = {},
+    val onUsage: () -> Unit = {},
 )
 
 /** First letter of the name (or email) for the avatar circle. */
@@ -503,7 +513,15 @@ internal fun MenuPanel(
                 ) {
                     if (profileOpen) {
                         Column(Modifier.fillMaxWidth().floating(RoundedCornerShape(20.dp)).padding(vertical = 4.dp)) {
-                            ProfileItem(s.navPricing, PageBarTags.PRICING) { onClose(); account.onPricing() }
+                            ProfileItem(s.friendsTitle, PageBarTags.FRIENDS) { onClose(); account.onFriends() }
+                            when {
+                                !account.signedIn -> ProfileItem(s.navPricing, PageBarTags.PRICING) { onClose(); account.onPricing() }
+                                account.subscriber -> {
+                                    ProfileItem(s.billingTitle, PageBarTags.BILLING) { onClose(); account.onBilling() }
+                                    ProfileItem(s.usageTitle, PageBarTags.USAGE) { onClose(); account.onUsage() }
+                                }
+                                else -> ProfileItem(s.upgradeAction, PageBarTags.UPGRADE) { onClose(); account.onUpgrade() }
+                            }
                             if (account.signedIn) {
                                 ProfileItem(s.navSignOut, PageBarTags.SIGN_OUT, Palette.danger) { onClose(); account.onSignOut() }
                             } else {

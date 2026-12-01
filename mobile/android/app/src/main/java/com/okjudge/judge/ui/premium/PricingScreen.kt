@@ -245,7 +245,7 @@ fun PricingScreen(
 }
 
 @Composable
-private fun PlanCard(content: @Composable () -> Unit) {
+internal fun PlanCard(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -275,7 +275,7 @@ private fun FeatureList(keys: List<String>) {
 }
 
 @Composable
-private fun PurchaseNotice(text: String, working: Boolean, failed: Boolean) {
+internal fun PurchaseNotice(text: String, working: Boolean, failed: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -293,7 +293,7 @@ private fun PurchaseNotice(text: String, working: Boolean, failed: Boolean) {
 }
 
 @Composable
-private fun Offer(
+internal fun Offer(
     name: String,
     meta: String?,
     price: String,
@@ -302,6 +302,7 @@ private fun Offer(
     buying: Boolean,
     buyingLabel: String,
     onBuy: () -> Unit,
+    buyTag: String = PricingTags.BUY,
 ) {
     Row(
         Modifier
@@ -324,7 +325,7 @@ private fun Offer(
                     text = if (buying) buyingLabel else buyLabel,
                     icon = null,
                     onClick = onBuy,
-                    modifier = Modifier.testTag(PricingTags.BUY),
+                    modifier = Modifier.testTag(buyTag),
                     enabled = enabled,
                 )
             }

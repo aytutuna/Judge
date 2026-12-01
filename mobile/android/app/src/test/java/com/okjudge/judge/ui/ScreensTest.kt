@@ -679,7 +679,7 @@ class ScreensTest {
         assertTrue(finished)
     }
 
-    private fun menu(user: Viewer?, calls: MutableList<String>, signedIn: Boolean = user != null) {
+    private fun menu(user: Viewer?, calls: MutableList<String>, signedIn: Boolean = user != null, subscriber: Boolean = false) {
         compose.setContent {
             Themed(AppLang.EN) {
                 MenuPanel(
@@ -690,6 +690,11 @@ class ScreensTest {
                         onPricing = { calls += "pricing" },
                         onSignIn = { calls += "signIn" },
                         onSignOut = { calls += "signOut" },
+                        subscriber = subscriber,
+                        onFriends = { calls += "friends" },
+                        onUpgrade = { calls += "upgrade" },
+                        onBilling = { calls += "billing" },
+                        onUsage = { calls += "usage" },
                     ),
                 )
             }
@@ -709,16 +714,39 @@ class ScreensTest {
     }
 
     @Test
-    fun menu_profileShowsTheNameAndOpensPricingAndSignOutWhenSignedIn() {
+    fun menu_profileShowsTheNameAndOpensUpgradeAndSignOutWhenSignedIn() {
         val calls = mutableListOf<String>()
         menu(Viewer(id = "u1", email = "sam@example.com", name = "Sam"), calls)
         compose.onNodeWithText("Sam").assertExists()
         compose.onNodeWithText("S").assertExists()
         compose.onNodeWithTag(PageBarTags.PROFILE).performClick()
         compose.onNodeWithTag(PageBarTags.SIGN_IN).assertDoesNotExist()
-        compose.onNodeWithTag(PageBarTags.PRICING).performClick()
+        // Signed in without a plan, Upgrade takes the place of Pricing.
+        compose.onNodeWithTag(PageBarTags.PRICING).assertDoesNotExist()
+        compose.onNodeWithTag(PageBarTags.UPGRADE).performClick()
         compose.onNodeWithTag(PageBarTags.SIGN_OUT).performClick()
-        assertEquals(listOf("close", "pricing", "close", "signOut"), calls)
+        assertEquals(listOf("close", "upgrade", "close", "signOut"), calls)
+    }
+
+    @Test
+    fun menu_aSubscriberGetsBillingAndUsageInsteadOfUpgrade() {
+        val calls = mutableListOf<String>()
+        menu(Viewer(id = "u1", email = "sam@example.com", name = "Sam"), calls, subscriber = true)
+        compose.onNodeWithTag(PageBarTags.PROFILE).performClick()
+        compose.onNodeWithTag(PageBarTags.UPGRADE).assertDoesNotExist()
+        compose.onNodeWithTag(PageBarTags.PRICING).assertDoesNotExist()
+        compose.onNodeWithTag(PageBarTags.BILLING).performClick()
+        compose.onNodeWithTag(PageBarTags.USAGE).performClick()
+        assertEquals(listOf("close", "billing", "close", "usage"), calls)
+    }
+
+    @Test
+    fun menu_friendsIsThereSignedInOrOut() {
+        val calls = mutableListOf<String>()
+        menu(null, calls)
+        compose.onNodeWithTag(PageBarTags.PROFILE).performClick()
+        compose.onNodeWithTag(PageBarTags.FRIENDS).performClick()
+        assertEquals(listOf("close", "friends"), calls)
     }
 
     @Test
