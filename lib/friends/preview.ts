@@ -1,11 +1,12 @@
 /**
- * POST /api/v1/friends/code/preview { code } -> { username, displayName }
+ * POST /api/v1/friend-link/preview { code } -> { username, displayName }
  *
  * The signed-out friend link page ("Sign in to add Name (@username)") has no
  * session, so this one needs none. It answers with the same two public
  * fields a signed-in lookup does and nothing else (no id, no relation), and
  * every code that does not work answers the same 404. Counted per address.
- * Server only.
+ * It lives outside /api/v1/friends on purpose: every route under that path
+ * runs behind the sign-in and age gate. Server only.
  */
 
 import type { NextResponse } from "next/server";

@@ -277,7 +277,7 @@ describe("the email itself", () => {
 describe("the signed-out friend link", () => {
   const preview = async (code: string) => {
     const { codePreviewHandler } = await import("../lib/friends/preview");
-    return codePreviewHandler(request("POST", "/api/v1/friends/code/preview", "", { code }));
+    return codePreviewHandler(request("POST", "/api/v1/friend-link/preview", "", { code }));
   };
   const makeCode = async (id: string) => ((await (await profile.codePostHandler(request("POST", "/api/v1/friends/code", id))).json()) as { code: string }).code;
 
