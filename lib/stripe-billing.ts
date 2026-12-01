@@ -145,6 +145,17 @@ async function planStatus(customer: string): Promise<"live" | "past_due" | null>
   return statuses.includes("past_due") ? "past_due" : null;
 }
 
+/** Whether Stripe has the account's web plan as past due (the card was refused). False without a customer or when Stripe cannot be asked. */
+export async function webPlanPastDue(userId: string): Promise<boolean> {
+  try {
+    const customer = await customerIdOf(userId);
+    return customer !== null && (await planStatus(customer)) === "past_due";
+  } catch (e) {
+    console.error("[stripe] plan status failed:", e instanceof Error ? e.message : String(e));
+    return false;
+  }
+}
+
 /** A hosted Checkout page for one product: `{ url }`, `{ refused }` when the
  * account already has a monthly plan in Stripe, or null when the product's
  * price is not set up there. */
