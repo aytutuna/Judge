@@ -937,3 +937,31 @@
 .consentButtons > * {
   flex: 1;
 }
+
+.cantJudge {
+  width: 100%;
+  padding: 18px;
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cantJudgeHead {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.cantJudgeAction {
+  color: var(--terra-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}

@@ -19,6 +19,7 @@ import { useVerdictTranslation, type TranslationView } from "@/lib/use-translati
 import { ShareButtons } from "./ShareButtons";
 import type { OwnerShare } from "./ShareDialog";
 import { FeedbackRow } from "./verdict/FeedbackRow";
+import { CantJudgeCard } from "./verdict/CantJudgeCard";
 import { VerdictCard } from "./verdict/VerdictCard";
 import { VerdictDetails, type WrittenSides } from "./verdict/VerdictDetails";
 import { AppealOutcomeBanner } from "./case/AppealOutcome";
@@ -172,6 +173,8 @@ export function VerdictView({
   const labelId = useId();
   const parties = { nameA, nameB, aIsSelf, bIsSelf, sides: sideNames };
   const you = selfParty.toLowerCase() as PartyId;
+
+  if (result.cant_judge) return <CantJudgeCard reason={result.cant_judge} lang={lang} />;
 
   return (
     <div className="flex flex-col gap-3 min-w-0" data-you={you}>

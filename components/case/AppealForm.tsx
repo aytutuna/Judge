@@ -13,13 +13,14 @@ import { keyHolder } from "@/lib/use-case";
 import { applyEntitlement, refreshViewer } from "@/lib/use-viewer";
 import { PremiumSpark } from "../PremiumBadge";
 import account from "../account/AccountPages.module.css";
+import { CantJudgeCard } from "../verdict/CantJudgeCard";
 import { EvidencePicker, useEvidence, type EvidenceController } from "./EvidencePicker";
 import styles from "./case.module.css";
 
 /** What the appeal area reads: a case view, or the same shape built for a
  * one-sided verdict (VerdictAppeal). */
 export type AppealSubject = Pick<CaseView, "status" | "role" | "yourParty" | "appeal"> & {
-  appeals: readonly Pick<CaseAppealView, "party" | "status" | "error">[];
+  appeals: readonly Pick<CaseAppealView, "party" | "status" | "error" | "reason">[];
 };
 
 /**
@@ -123,7 +124,7 @@ export function useAppealDraft<R extends { entitlement?: Entitlement }>({
 export type AppealArea =
   | { kind: "none" }
   | { kind: "judging" }
-  | { kind: "form"; failed: "failed" | "refused" | null }
+  | { kind: "form"; failed: "failed" | "refused" | "support" | null }
   | { kind: "upsell"; signIn: boolean }
   | { kind: "blocked"; reason: "no_credits" | "premium_required" | "fair_use" }
   | { kind: "used" }
@@ -137,7 +138,7 @@ export function appealArea(view: AppealSubject): AppealArea {
     return mine?.status === "judging" ? { kind: "judging" } : { kind: "busy" };
   }
   if (view.appeal.allowed) {
-    const failed = mine?.status === "failed" ? (mine.error === "refused" ? "refused" : "failed") : null;
+    const failed = mine?.status === "failed" ? (mine.error === "refused" ? (mine.reason === "support" ? "support" : "refused") : "failed") : null;
     return { kind: "form", failed };
   }
   switch (view.appeal.blockedBy) {
@@ -247,8 +248,10 @@ export function AppealSection({
         {t(lang, "appeal.title")}
       </h2>
       <p className={styles.note}>{t(lang, "appeal.lead")}</p>
-      {area.failed ? (
-        <p className={styles.banner}>{t(lang, area.failed === "refused" ? "appeal.refused" : "appeal.failed")}</p>
+      {area.failed === "refused" || area.failed === "support" ? (
+        <CantJudgeCard reason={area.failed} lang={lang} />
+      ) : area.failed ? (
+        <p className={styles.banner}>{t(lang, "appeal.failed")}</p>
       ) : null}
       <form
         className={styles.stack}
