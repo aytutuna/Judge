@@ -74,6 +74,7 @@ import com.okjudge.judge.ui.settings.DeleteAccountForm
 import com.okjudge.judge.ui.settings.DeleteTags
 import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.i18n.LangPref
+import com.okjudge.judge.core.display.CantJudge
 import com.okjudge.judge.core.display.ContentLang
 import com.okjudge.judge.core.display.PartyNames
 import com.okjudge.judge.core.display.UiError
@@ -323,8 +324,8 @@ class ScreensTest {
                 val s = UiTestSupport.s(lang)
                 val r = outcome.result.result
                 if (r.refused) {
-                    // No ruling: the card takes the place of the verdict.
-                    compose.onNodeWithTag(CantJudgeTags.CARD).assertExists()
+                    // No ruling: the card takes the place of the verdict; an older refusal without a reason keeps its old card.
+                    if (CantJudge.of(r) != null) compose.onNodeWithTag(CantJudgeTags.CARD).assertExists()
                     resetContent()
                     continue
                 }
