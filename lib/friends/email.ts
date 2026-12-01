@@ -1,7 +1,7 @@
 /**
  * Friend emails: a request, a case from a friend, an accepted request. They
  * follow the push rules (the queue's dropReason, with the email switch) and
- * go in the recipient's language, the one of their newest device. Never
+ * go in the recipient's newest known language (device, case or consent). Never
  * throws and never logs addresses. Server only.
  */
 
@@ -21,10 +21,22 @@ const KIND = { friend_request_received: "friendRequest", friend_request_accepted
 const PUSH_KIND = { friend_request_received: "friend_request", friend_request_accepted: "accepted", case_from_friend: "friend_case" } as const;
 const PATH = { friendRequest: "/friends/requests", friendAccepted: "/friends", friendCase: "/friends/cases" } as const;
 
+const LANGUAGE_SOURCES = [
+  "SELECT locale AS v FROM push_devices WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1",
+  "SELECT lang AS v FROM cases WHERE owner_id = ? ORDER BY created_at DESC LIMIT 1",
+  "SELECT lang AS v FROM consent_ledger WHERE user_id = ? AND unlinked_at IS NULL ORDER BY id DESC LIMIT 1",
+];
+
+/** The newest language we know for the account: its newest device, then its latest case, then its latest consent. */
 async function languageOf(userId: string): Promise<Lang> {
-  const rs = await (await getDb()).execute({ sql: "SELECT locale FROM push_devices WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1", args: [userId] });
-  const locale = String(rs.rows[0]?.locale ?? "");
-  return isLang(locale) ? locale : "en";
+  const db = await getDb();
+  for (const sql of LANGUAGE_SOURCES) {
+    // A source whose table does not exist yet just has nothing to say.
+    const rs = await db.execute({ sql, args: [userId] }).catch(() => null);
+    const v = String(rs?.rows[0]?.v ?? "");
+    if (isLang(v)) return v;
+  }
+  return "en";
 }
 
 export async function emailFriendEvent(e: FriendEvent, now: Date = new Date()): Promise<void> {
