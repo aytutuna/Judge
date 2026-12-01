@@ -9,7 +9,8 @@ const dir = mkdtempSync(path.join(tmpdir(), "judge-push-apns-"));
 process.env.DATABASE_URL = `file:${path.join(dir, "test.db").replace(/\\/g, "/")}`;
 
 const { getDb } = await import("../lib/db");
-const { sendApns, createH2Transport, APNS_HOSTS } = await import("../lib/push/apns");
+const { sendApns, APNS_HOSTS } = await import("../lib/push/apns");
+const { createH2Transport } = await import("../lib/push/apns-h2");
 const { buildPush } = await import("../lib/push/payload");
 type Req = import("../lib/push/apns").ApnsRequest;
 type Res = import("../lib/push/apns").ApnsResponse;
