@@ -537,7 +537,7 @@ const id: Locale = {
     "error.seat_moved": "Tempatmu sudah dikosongkan. Buka tautannya lagi.",
     "cantJudge.notArgument.headline": "Tidak ada yang bisa diputuskan di sini",
     "cantJudge.notArgument.body": "Ceritakan apa yang diperdebatkan dan apa kata masing-masing pihak. Putusanmu dikembalikan.",
-    "cantJudge.refused.headline": "Para juri tidak bisa menilai yang satu ini",
+    "cantJudge.refused.headline": "Para hakim tidak bisa menilai yang satu ini",
     "cantJudge.refused.body": "Coba sampaikan dengan cara lain. Putusanmu dikembalikan.",
     "cantJudge.support.headline": "Ini terdengar lebih serius daripada sekadar putusan",
     "cantJudge.support.body": "Kalau kamu atau orang lain dalam bahaya, atau kamu berpikir untuk menyakiti diri sendiri, bicaralah dengan orang yang kamu percaya atau hubungi layanan bantuan setempat. Putusanmu dikembalikan.",

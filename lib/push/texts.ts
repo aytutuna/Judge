@@ -556,7 +556,7 @@ export const PUSH_TEXTS: PushTexts = {
     fi: "Tuomiosi palautuu sinulle. Napauta nähdäksesi syyn.",
     fr: "Ton verdict t’est rendu. Touche pour voir pourquoi.",
     gu: "તમારો ચુકાદો પાછો મળી ગયો છે. કારણ જોવા ટૅપ કરો.",
-    he: "פסק הדין שלך חוזר אליך. הקישו כדי לראות למה.",
+    he: "פסק הדין שלך חוזר אליך. אפשר להקיש כדי לראות למה.",
     hi: "आपका फ़ैसला वापस मिल गया है। वजह देखने के लिए टैप करें।",
     hr: "Tvoja presuda ti se vraća. Dodirni da vidiš zašto.",
     hu: "Az ítéleted visszajár. Koppints, és megtudod, miért.",
