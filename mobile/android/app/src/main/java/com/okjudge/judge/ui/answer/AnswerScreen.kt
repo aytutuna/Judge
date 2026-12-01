@@ -19,9 +19,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.okjudge.judge.core.cases.RespondStage
 import com.okjudge.judge.core.display.ArgumentRules
+import com.okjudge.judge.core.display.ContentLang
+import com.okjudge.judge.core.display.PartyNames
 import com.okjudge.judge.core.evidence.ImageSource
 import com.okjudge.judge.core.model.CaseView
 import com.okjudge.judge.i18n.LocalLang
@@ -54,6 +58,7 @@ import com.okjudge.judge.ui.components.TopBar
 import com.okjudge.judge.ui.components.clearFocusOnTap
 import com.okjudge.judge.ui.components.dragDismissesKeyboard
 import com.okjudge.judge.ui.components.neonEdge
+import com.okjudge.judge.ui.judging.rememberReducedMotion
 import com.okjudge.judge.ui.premium.AddContextButton
 import com.okjudge.judge.ui.premium.EvidenceRows
 import com.okjudge.judge.ui.premium.rememberEvidencePicker
@@ -61,6 +66,12 @@ import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.LocalSides
 import com.okjudge.judge.ui.theme.Palette
+import com.okjudge.judge.ui.theme.Sides
+import com.okjudge.judge.ui.verdict.CardActions
+import com.okjudge.judge.ui.verdict.RulingSummary
+import com.okjudge.judge.ui.verdict.TranslationStatus
+import com.okjudge.judge.ui.verdict.TranslationView
+import com.okjudge.judge.ui.verdict.VerdictDetails
 import java.text.NumberFormat
 
 object AnswerTags {
@@ -112,6 +123,7 @@ fun AnswerScreen(
     val stage = state.stage
     val closed = state.full || state.load == InviteLoad.CLOSED
     val shut = closed || stage?.shut == true
+    val bystander = stage == RespondStage.VERDICT && view?.inAccount != true
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = actions.onBack, backLabel = s.navVerdicts)
         val scroll = rememberScrollState()
@@ -130,7 +142,7 @@ fun AnswerScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    if (shut || stage == RespondStage.OWN_INVITE) s.respondInviteTitle else s.respondTitle,
+                    if (shut || bystander || stage == RespondStage.OWN_INVITE) s.respondInviteTitle else s.respondTitle,
                     style = JudgeType.sectionTitle.copy(fontSize = JudgeType.sectionTitle.fontSize * 1.3f),
                     modifier = Modifier.semantics { heading() },
                 )
@@ -147,10 +159,30 @@ fun AnswerScreen(
                             else -> Form(state, suggestedName, evidenceOn, actions)
                         }
                     }
+                    // Someone who took no part reads the ruling from the neutral side.
+                    stage == RespondStage.VERDICT && view.inAccount != true -> Bystander(view)
                     // Taking part: the case screen is drawn instead.
                     else -> Unit
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Bystander(view: CaseView) {
+    val current = view.current ?: return
+    val s = LocalStrings.current
+    var details by rememberSaveable { mutableStateOf(false) }
+    val lang = ContentLang.verdictLang(current.result)
+    val shown = remember(current.result) { TranslationView(current.result, TranslationStatus.ORIGINAL, lang) }
+    val parties = PartyNames.partyNames(emptyList(), lang, s, current.result.sideCount)
+    val actions = CardActions(onShare = null, onCopy = null, copied = false)
+    CompositionLocalProvider(LocalSides provides Sides.forViewer(null, Palette)) {
+        if (details) {
+            VerdictDetails(shown, parties, emptyList(), actions, showShare = false)
+        } else {
+            RulingSummary(shown, parties, actions, onDetails = { details = true }, reducedMotion = rememberReducedMotion(), showShare = false)
         }
     }
 }

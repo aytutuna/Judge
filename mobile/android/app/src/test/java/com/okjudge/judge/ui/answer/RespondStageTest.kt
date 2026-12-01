@@ -57,14 +57,15 @@ class RespondStageTest {
     }
 
     @Test
-    fun judged_isTheVerdictForTheAnswerer_andClosedForEveryoneElse() {
+    fun judged_isTheVerdictForEveryone_andClosedWithoutOne() {
         val judged = Fixtures.verdicts["cases"]!!.jsonObject["views"]!!.jsonObject["judged"]!!.jsonObject
         fun judgedView(vararg over: Pair<String, JsonElement>): CaseView = WireJson.json.decodeFromString(
             CaseView.serializer(),
             JsonObject(judged + mapOf("role" to str("respondent"), "yourParty" to str("b")) + over).toString(),
         )
         assertEquals(RespondStage.VERDICT, RespondStage.of(judgedView(*answered)))
-        assertEquals(RespondStage.CLOSED, RespondStage.of(judgedView("respondentAnswered" to flag(false), "inAccount" to flag(false))))
+        // Someone who took a seat but never wrote, or came through another account, reads it as the website does.
+        assertEquals(RespondStage.VERDICT, RespondStage.of(judgedView("respondentAnswered" to flag(false), "inAccount" to flag(false))))
         assertEquals(RespondStage.CLOSED, RespondStage.of(judgedView("verdicts" to JsonArray(emptyList()), *answered)))
     }
 

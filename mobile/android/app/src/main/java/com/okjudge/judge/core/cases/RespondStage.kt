@@ -25,14 +25,14 @@ enum class RespondStage {
     companion object {
         fun of(view: CaseView): RespondStage {
             if (view.ownInvite) return OWN_INVITE
-            // Only the account that answered is spoken to as that side; anyone else meets a closed invite, a verdict included.
+            // Only the account that answered is spoken to as that side; anyone else meets a closed invite, or the verdict from the neutral side.
             val answered = view.respondentAnswered && view.inAccount == true
             val oneSided = view.mode == "one_sided"
             return when (view.status) {
                 CaseStatus.AWAITING -> if (answered) WAITING else FORM
                 CaseStatus.EXPIRED -> if (answered) EXPIRED_ANSWERED else EXPIRED
                 CaseStatus.JUDGING -> if (oneSided) WITHOUT_YOU else if (answered) JUDGING else CLOSED
-                CaseStatus.JUDGED -> if (oneSided) WITHOUT_YOU else if (answered && view.verdicts.isNotEmpty()) VERDICT else CLOSED
+                CaseStatus.JUDGED -> if (oneSided) WITHOUT_YOU else if (view.verdicts.isNotEmpty()) VERDICT else CLOSED
                 CaseStatus.FAILED -> if (oneSided) WITHOUT_YOU else if (answered) FAILED else CLOSED
             }
         }

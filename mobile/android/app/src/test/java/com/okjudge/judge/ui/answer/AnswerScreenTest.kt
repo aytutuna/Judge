@@ -10,11 +10,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.okjudge.judge.Fixtures
+import com.okjudge.judge.core.model.CaseView
+import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.ui.Themed
 import com.okjudge.judge.ui.UiTestSupport
 import com.okjudge.judge.ui.answer.InviteViews.flag
 import com.okjudge.judge.ui.answer.InviteViews.str
+import com.okjudge.judge.ui.verdict.VerdictTags
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -102,6 +108,18 @@ class AnswerScreenTest {
     fun settledWithoutYourSide_saysSo() {
         show(ready("mode" to str("one_sided"), "status" to str("judged"), *InviteViews.answered()))
         compose.onNodeWithText(en.respondWithoutYou).assertExists()
+    }
+
+    @Test
+    fun aJudgedCase_isReadByASeatHolderWhoNeverWrote() {
+        val judged = Fixtures.verdicts["cases"]!!.jsonObject["views"]!!.jsonObject["judged"]!!.jsonObject
+        val view = WireJson.json.decodeFromString(
+            CaseView.serializer(),
+            JsonObject(judged + mapOf("role" to str("respondent"), "respondentAnswered" to flag(false), "inAccount" to flag(false))).toString(),
+        )
+        show(AnswerUiState(load = InviteLoad.READY, view = view))
+        compose.onNodeWithTag(VerdictTags.RULING).assertExists()
+        compose.onNodeWithText(en.respondClosed).assertDoesNotExist()
     }
 
     @Test
