@@ -55,7 +55,6 @@ fun UpgradeScreen(
     val storeOn = pricing.purchasesEnabled && store.available
     val monthlyId = pricing.monthly.id.ifEmpty { StoreProducts.MONTHLY }
     val monthly = if (storeOn) store.offers[monthlyId] else null
-    val noOffers = !storeOn || store.offers.isEmpty()
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = onBack, backLabel = s.appClose)
         Column(
@@ -82,46 +81,8 @@ fun UpgradeScreen(
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(s.upgradePacksTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-                    Text(s.upgradePacksLead, style = JudgeType.slotText)
-                }
-                PlanCard {
-                    pricing.packs.forEach { pack ->
-                        val offer = if (storeOn) store.offers[pack.id] else null
-                        Offer(
-                            name = s.pricingPack(pack.credits),
-                            meta = null,
-                            price = offer?.price.orEmpty(),
-                            buyLabel = s.upgradePackBuy,
-                            enabled = offer != null && store.buying == null,
-                            buying = store.buying == pack.id,
-                            buyingLabel = s.appPurchaseBuying,
-                            onBuy = { onBuy(pack.id) },
-                            buyTag = UpgradeTags.PACK_BUY,
-                        )
-                    }
-                }
-                if (noOffers) Text(s.upgradeUnavailable, style = JudgeType.footnote, modifier = Modifier.testTag(UpgradeTags.UNAVAILABLE))
-
-                val notice = when (store.notice) {
-                    PurchaseController.Notice.ARRIVING, PurchaseController.Notice.ARRIVED -> s.appPurchaseSuccess
-                    PurchaseController.Notice.SLOW -> "${s.appPurchaseSuccess} ${s.appPurchaseSlow}"
-                    PurchaseController.Notice.FAILED -> s.upgradeFailed
-                    PurchaseController.Notice.AGE_UNCONFIRMED -> s.errorAgeUnconfirmed
-                    PurchaseController.Notice.AGE_CHECKING -> s.appPurchaseFailed
-                    PurchaseController.Notice.AGE_BLOCKED -> s.errorAgeBlocked
-                    null -> if (store.subscriptionPending) s.appPurchasePending else null
-                }
-                if (notice != null) {
-                    PurchaseNotice(
-                        text = notice,
-                        working = store.notice == PurchaseController.Notice.ARRIVING,
-                        failed = store.notice == PurchaseController.Notice.FAILED ||
-                            store.notice == PurchaseController.Notice.AGE_UNCONFIRMED ||
-                            store.notice == PurchaseController.Notice.AGE_BLOCKED,
-                    )
-                }
+                PackOffers(pricing, store, onBuy)
+                StoreNotice(store)
 
                 Kicker(s.upgradeTitle)
                 Text(s.appPricingAutoRenew, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -131,5 +92,60 @@ fun UpgradeScreen(
                 }
             }
         }
+    }
+}
+
+/** The packs under "Or buy verdicts": a price from the store on each, or the note that the store has none. */
+@Composable
+internal fun PackOffers(pricing: PricingInfo, store: StoreUi, onBuy: (productId: String) -> Unit) {
+    val s = LocalStrings.current
+    val storeOn = pricing.purchasesEnabled && store.available
+    val noOffers = !storeOn || store.offers.isEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(s.upgradePacksTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
+            Text(s.upgradePacksLead, style = JudgeType.slotText)
+        }
+        PlanCard {
+            pricing.packs.forEach { pack ->
+                val offer = if (storeOn) store.offers[pack.id] else null
+                Offer(
+                    name = s.pricingPack(pack.credits),
+                    meta = null,
+                    price = offer?.price.orEmpty(),
+                    buyLabel = s.upgradePackBuy,
+                    enabled = offer != null && store.buying == null,
+                    buying = store.buying == pack.id,
+                    buyingLabel = s.appPurchaseBuying,
+                    onBuy = { onBuy(pack.id) },
+                    buyTag = UpgradeTags.PACK_BUY,
+                )
+            }
+        }
+        if (noOffers) Text(s.upgradeUnavailable, style = JudgeType.footnote, modifier = Modifier.testTag(UpgradeTags.UNAVAILABLE))
+    }
+}
+
+/** What the last purchase did, under the offers. */
+@Composable
+internal fun StoreNotice(store: StoreUi) {
+    val s = LocalStrings.current
+    val notice = when (store.notice) {
+        PurchaseController.Notice.ARRIVING, PurchaseController.Notice.ARRIVED -> s.appPurchaseSuccess
+        PurchaseController.Notice.SLOW -> "${s.appPurchaseSuccess} ${s.appPurchaseSlow}"
+        PurchaseController.Notice.FAILED -> s.upgradeFailed
+        PurchaseController.Notice.AGE_UNCONFIRMED -> s.errorAgeUnconfirmed
+        PurchaseController.Notice.AGE_CHECKING -> s.appPurchaseFailed
+        PurchaseController.Notice.AGE_BLOCKED -> s.errorAgeBlocked
+        null -> if (store.subscriptionPending) s.appPurchasePending else null
+    }
+    if (notice != null) {
+        PurchaseNotice(
+            text = notice,
+            working = store.notice == PurchaseController.Notice.ARRIVING,
+            failed = store.notice == PurchaseController.Notice.FAILED ||
+                store.notice == PurchaseController.Notice.AGE_UNCONFIRMED ||
+                store.notice == PurchaseController.Notice.AGE_BLOCKED,
+        )
     }
 }

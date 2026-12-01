@@ -32,6 +32,7 @@ import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.display.Errors
 import com.okjudge.judge.core.model.BillingPlan
 import com.okjudge.judge.core.model.BillingView
+import com.okjudge.judge.core.model.PricingInfo
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.ui.components.GhostButton
@@ -118,7 +119,8 @@ fun BillingScreen(state: BillingUiState, onManage: () -> Unit, onRetry: () -> Un
                 }
                 if (canManageHere(plan)) {
                     GhostButton(s.billingManageGoogle, null, onManage, Modifier.testTag(BillingTags.MANAGE))
-                } else {
+                } else if (plan.source != "other") {
+                    // A plan we granted has nothing to manage anywhere; a store or web plan is managed where it was bought.
                     Text(s.billingOtherPlatform, style = JudgeType.footnote, modifier = Modifier.testTag(BillingTags.OTHER_PLATFORM))
                 }
             }
@@ -137,9 +139,17 @@ private fun sourceLabel(plan: BillingPlan): String? {
     }
 }
 
-/** Settings > Usage, for a subscriber: this period's verdicts, extra credits and the dates. */
+/** Settings > Usage, for a subscriber: this period's verdicts, extra credits and the dates, then the packs to buy more. */
 @Composable
-fun UsageScreen(state: BillingUiState, onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun UsageScreen(
+    state: BillingUiState,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    pricing: PricingInfo = PricingInfo(),
+    store: StoreUi = StoreUi(),
+    onBuy: (productId: String) -> Unit = {},
+) {
     val s = LocalStrings.current
     val lang = LocalLang.current
     Page(s.usageTitle, onBack, modifier) {
@@ -177,6 +187,8 @@ fun UsageScreen(state: BillingUiState, onRetry: () -> Unit, onBack: () -> Unit, 
                         null, BillingTags.RENEWS_ROW,
                     )
                 }
+                PackOffers(pricing, store, onBuy)
+                StoreNotice(store)
             }
         }
     }

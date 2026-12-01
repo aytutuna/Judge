@@ -1246,7 +1246,27 @@ fun JudgeRoot(
                                         if (accountNow is Account.State.SignedOut) backStack.removeAll { it is UsageKey }
                                     }
                                     ScreenView(container.analytics, "usage")
-                                    UsageScreen(st, onRetry = vm::load, onBack = { backStack.removeAll { it is UsageKey } })
+                                    val providers by account.providers.collectAsStateWithLifecycle()
+                                    val config = (providers as? Account.Providers.Ready)?.config
+                                    val purchases = container.purchases
+                                    val store by purchases.state.collectAsStateWithLifecycle()
+                                    LaunchedEffect(Unit) { purchases.refresh() }
+                                    UsageScreen(
+                                        st,
+                                        onRetry = vm::load,
+                                        onBack = { backStack.removeAll { it is UsageKey } },
+                                        pricing = config?.pricing ?: PricingInfo(),
+                                        store = StoreUi(
+                                            available = store.available,
+                                            offers = if (purchases.isReady(store)) store.offers else emptyMap(),
+                                            buying = store.buying,
+                                            notice = store.notice,
+                                        ),
+                                        onBuy = { productId ->
+                                            container.analytics.track("buy_tapped", mapOf("product" to productId))
+                                            purchases.buy(context, productId)
+                                        },
+                                    )
                                 }
                                 entry<SignInKey> { key ->
                                     val vm = viewModel { SignInViewModel(account, container.lastSignIn) }

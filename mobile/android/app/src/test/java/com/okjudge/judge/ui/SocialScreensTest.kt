@@ -333,10 +333,20 @@ class SocialScreensTest {
     }
 
     @Test
+    fun billing_aPlanWeGrantedShowsStatusAndDatesOnly() {
+        compose.setContent { Themed(AppLang.EN) { BillingScreen(plan(source = "other"), {}, {}, {}) } }
+        compose.onNodeWithTag(BillingTags.STATUS).assertTextContains(en.billingStatusActive)
+        compose.onNodeWithTag(BillingTags.RENEWS).assertExists()
+        assertEquals(0, compose.onAllNodesWithTag(BillingTags.MANAGE).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag(BillingTags.OTHER_PLATFORM).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag(BillingTags.SOURCE).fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun billing_aPlanFromAnotherPlatformHasNoButton() {
         var source by mutableStateOf("stripe")
         compose.setContent { Themed(AppLang.EN) { BillingScreen(plan(source = source), {}, {}, {}) } }
-        for (other in listOf("stripe", "apple", "other")) {
+        for (other in listOf("stripe", "apple")) {
             source = other
             compose.waitForIdle()
             compose.onNodeWithTag(BillingTags.OTHER_PLATFORM).assertTextContains(en.billingOtherPlatform)
@@ -407,6 +417,21 @@ class SocialScreensTest {
         "pack_1" to StoreOffer("pack_1", "CA\$1.49", 1_490_000, "CAD"),
         "pack_10" to StoreOffer("pack_10", "CA\$9.99", 9_990_000, "CAD"),
     )
+
+    @Test
+    fun usage_aSubscriberCanStillBuyPacksUnderTheExtraCredits() {
+        val bought = mutableListOf<String>()
+        compose.setContent {
+            Themed(AppLang.EN) { UsageScreen(plan(), {}, {}, pricing = pricing, store = StoreUi(available = true, offers = offers()), onBuy = { bought += it }) }
+        }
+        compose.onNodeWithText(en.upgradePacksTitle).performScrollTo().assertExists()
+        compose.onNodeWithText(en.upgradePacksLead).assertExists()
+        compose.onNodeWithText("CA\$1.49").assertExists()
+        val buttons = compose.onAllNodesWithTag(UpgradeTags.PACK_BUY)
+        assertEquals(2, buttons.fetchSemanticsNodes().size)
+        buttons[0].performScrollTo().performClick()
+        assertEquals(listOf("pack_1"), bought)
+    }
 
     @Test
     fun upgrade_showsThePlanFirstWithTheStoresPriceAndTheCap() {
