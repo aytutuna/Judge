@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { refreshViewer } from "@/lib/use-viewer";
 import { formatDate, t, type Key, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/lang";
 import {
   call,
   friendError,
+  requestLimitKey,
   waitText,
   whoText,
   type Friend,
@@ -23,10 +25,9 @@ import account from "../account/AccountPages.module.css";
 import { Gate } from "./Gate";
 import { BlockButton } from "./BlockButton";
 import { ReportButton } from "./ReportDialog";
+import { SendCaseToFriend } from "./SendCaseToFriend";
 import styles from "./social.module.css";
 
-const MAX_FRIENDS = 300;
-const MAX_PENDING = 20;
 const NEAR_CAP = 250;
 const DISPLAY_NAME_MAX = 30;
 
@@ -99,6 +100,11 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
             {t(lang, "case.retry")}
           </button>
         ) : null}
+        {problem === "friends.needDob" ? (
+          <button type="button" className={`${account.btn} ${account.primary}`} onClick={() => void refreshViewer().then(() => load())}>
+            {t(lang, "age.title")}
+          </button>
+        ) : null}
       </section>
     );
   }
@@ -153,6 +159,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
                     removeRef.current?.showModal();
                   }}
                   onBlocked={() => void load()}
+                  show={show}
                 />
               ))}
             </ul>
@@ -298,7 +305,7 @@ function ProfileForm({
 
   async function save() {
     setError(null);
-    if (name.trim().length > DISPLAY_NAME_MAX) return setError(t(lang, "friends.name.tooLong", { n: DISPLAY_NAME_MAX }));
+    if ([...name.trim().normalize("NFC")].length > DISPLAY_NAME_MAX) return setError(t(lang, "friends.name.tooLong", { n: DISPLAY_NAME_MAX }));
     setBusy(true);
     const body: { username?: string; displayName?: string } = {};
     if (changed) body.username = username;
@@ -386,11 +393,13 @@ function FriendRow({
   friend,
   onRemove,
   onBlocked,
+  show,
 }: {
   lang: Lang;
   friend: Friend;
   onRemove: () => void;
   onBlocked: () => void;
+  show: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -412,7 +421,8 @@ function FriendRow({
           <button type="button" className={account.textBtn} onClick={onRemove}>
             {t(lang, "friends.list.unfriend")}
           </button>
-          <BlockButton lang={lang} target={{ friend: friend.id }} label={friend.username} onDone={onBlocked} />
+          <BlockButton lang={lang} target={{ friend: friend.id }} label={friend.username} onDone={onBlocked} show={show} />
+          <SendCaseToFriend lang={lang} friend={friend} show={show} />
           <ReportButton lang={lang} target={{ type: "person", friend: friend.id }} name={friend.username} />
         </div>
       ) : null}
@@ -461,7 +471,7 @@ function RequestsSection({ lang, data, reload, show }: Shared & { data: Data }) 
                   </button>
                 </span>
                 <div className={styles.actionRow}>
-                  <BlockButton lang={lang} target={{ username: q.username }} label={q.username} onDone={() => void reload()} />
+                  <BlockButton lang={lang} target={{ username: q.username }} label={q.username} onDone={() => void reload()} show={show} />
                   <ReportButton lang={lang} target={{ type: "person", request: q.id }} name={q.username} />
                 </div>
               </li>
@@ -556,9 +566,7 @@ function AddSection({ lang, data, reload, show }: Shared & { data: Data }) {
   const own = data.home.profile?.username.toLowerCase();
 
   const sendError = (r: Failure) => {
-    if (r.code === "friend_limit") {
-      return t(lang, data.home.friends.length >= MAX_FRIENDS ? "friends.limit.friends" : data.outgoing.length >= MAX_PENDING ? "friends.limit.pending" : "friends.limit.theirs");
-    }
+    if (r.code === "friend_limit") return t(lang, requestLimitKey(data.home.friends.length));
     return friendError(lang, r, "friends.requestFailed", "friends.limit.requests");
   };
 
@@ -576,7 +584,7 @@ function AddSection({ lang, data, reload, show }: Shared & { data: Data }) {
     setError(null);
     setByCode(null);
     const r = await call<Found>("POST", "/api/v1/friends/code/lookup", { code: code.trim() });
-    if (!r.ok) return setError(r.code === "own_code" ? t(lang, "friends.code.own") : r.code === "not_found" ? t(lang, "friends.code.invalid") : friendError(lang, r, "friends.requestFailed", "friends.limit.code"));
+    if (!r.ok) return setError(r.code === "own_code" ? t(lang, "friends.code.own") : r.code === "not_found" || r.code === "invalid" ? t(lang, "friends.code.invalid") : friendError(lang, r, "friends.requestFailed", "friends.limit.code"));
     setByCode(r.data);
   }
   async function add(who: Found, body: { username: string } | { code: string }) {
@@ -619,6 +627,22 @@ function AddSection({ lang, data, reload, show }: Shared & { data: Data }) {
         <button type="button" className={`${account.btn} ${account.primary} ${styles.small}`} onClick={onAdd}>
           {t(lang, "friends.add.button")}
         </button>
+      )}
+      {mine ? null : (
+        <div className={styles.actionRow}>
+          <BlockButton
+            lang={lang}
+            target={{ username: who.username }}
+            label={who.username}
+            show={show}
+            onDone={() => {
+              setResult(undefined);
+              setByCode(null);
+              void reload();
+            }}
+          />
+          <ReportButton lang={lang} target={{ type: "person", username: who.username }} name={who.username} />
+        </div>
       )}
     </div>
   );
@@ -751,7 +775,7 @@ function CodeSection({ lang, show }: { lang: Lang; show: (m: string) => void }) 
         <p className={styles.plain}>{t(lang, "friends.code.lead")}</p>
         {made ? (
           <>
-            <p className={styles.codeText}>{made.code.length > 4 ? `${made.code.slice(0, 4)}-${made.code.slice(4)}` : made.code}</p>
+            <p className={styles.codeText}>{made.code}</p>
             <div className={account.row}>
               <button type="button" className={`${account.btn} ${account.secondary} ${styles.small}`} onClick={() => void copy(made.code)}>
                 {t(lang, "friends.code.copy")}
