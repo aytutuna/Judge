@@ -3,8 +3,14 @@
  *
  *   PUT    /api/v1/me/push/device { platform, token, appVersion, locale } -> { ok: true }
  *   DELETE /api/v1/me/push/device {} or { token }                         -> { ok: true }
- *   GET    /api/v1/me/push                                                -> { switches, devices }
- *   PATCH  /api/v1/me/push { answered?, verdict?, friend_request?, friend_case? } -> { switches, devices }
+ *   GET    /api/v1/me/push                                                -> { switches, events, badge, devices }
+ *   PATCH  /api/v1/me/push { answered?, verdict?, friend_request?, friend_case?,
+ *                            events?: { <event>: { push?, email? } }, badge? } -> the same as GET
+ *   POST   /api/v1/me/push/seen                                            -> { ok: true }
+ *
+ * `switches` is the push channel of the first four events, as before; `events`
+ * has every event (answered, verdict, failed, friend_request, accepted,
+ * friend_case) with its push and email channel.
  *
  * The device is named by the Device-Id header, never by the body. The token
  * is never returned. Server only.
@@ -18,7 +24,7 @@ import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
 import { langFromRequest } from "@/lib/email";
 import { isLang } from "@/lib/langs";
 import { checkUserLimits, type LimitDecision, type UserBucket } from "@/lib/ratelimit";
-import { deviceCount, getSwitches, registerDevice, removeDevice, setSwitches } from "./db";
+import { badgeOn, deviceCount, EVENTS, getEventSwitches, getSwitches, markSeen, registerDevice, removeDevice, setPreferences, setSwitches } from "./db";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const TAG = /^[A-Za-z0-9._-]{1,32}$/;
@@ -30,11 +36,14 @@ const DeviceBody = z.strictObject({
   locale: z.string().regex(TAG),
 });
 const RemoveBody = z.strictObject({ token: z.string().min(32).max(4096).regex(/^[\x21-\x7e]+$/).optional() });
+const Channels = z.strictObject({ push: z.boolean().optional(), email: z.boolean().optional() });
 const SwitchBody = z.strictObject({
   answered: z.boolean().optional(),
   verdict: z.boolean().optional(),
   friend_request: z.boolean().optional(),
   friend_case: z.boolean().optional(),
+  events: z.strictObject(Object.fromEntries(EVENTS.map((e) => [e, Channels.optional()]))).optional(),
+  badge: z.boolean().optional(),
 });
 
 function fail(code: ApiErrorCode, error: string, retryAfterSec?: number): NextResponse {
@@ -113,8 +122,8 @@ export function deviceDeleteHandler(req: Request): Promise<NextResponse> {
 }
 
 async function view(userId: string) {
-  const [switches, devices] = await Promise.all([getSwitches(userId), deviceCount(userId)]);
-  return { switches, devices };
+  const [switches, events, badge, devices] = await Promise.all([getSwitches(userId), getEventSwitches(userId), badgeOn(userId), deviceCount(userId)]);
+  return { switches, events, badge, devices };
 }
 
 /** GET /api/v1/me/push */
@@ -127,7 +136,17 @@ export function settingsPatchHandler(req: Request): Promise<NextResponse> {
   return pushRoute("settings patch", "push_settings", async ({ userId }) => {
     const parsed = SwitchBody.safeParse(await readJson(req));
     if (!parsed.success) return fail("invalid", "Invalid request");
-    await setSwitches(userId, parsed.data);
+    const { events, badge, ...legacy } = parsed.data;
+    await setSwitches(userId, legacy);
+    await setPreferences(userId, { events, badge });
     return json(await view(userId));
+  }, req);
+}
+
+/** POST /api/v1/me/push/seen: the app was opened, so the badge count starts again. */
+export function seenPostHandler(req: Request): Promise<NextResponse> {
+  return pushRoute("seen", "push_settings", async ({ userId }) => {
+    await markSeen(userId);
+    return json({ ok: true });
   }, req);
 }

@@ -1,5 +1,5 @@
 /**
- * Push storage: device tokens, the four switches and the outbox. Ids are
+ * Push storage: device tokens, the per-event switches, the badge counter and the outbox. Ids are
  * random and opaque; no foreign keys, as elsewhere. The token is never
  * returned by a route, logged or exported. Server only.
  */
@@ -15,9 +15,42 @@ export const MAX_DEVICES = 10;
 export const IDLE_DEVICE_DAYS = 90;
 export const OUTBOX_KEEP_DAYS = 7;
 
+/** What a person can switch, per channel. The name is also the push kind. */
+export const EVENTS = ["answered", "verdict", "failed", "friend_request", "accepted", "friend_case"] as const;
+export type PushEvent = (typeof EVENTS)[number];
+export type EventSwitches = Record<PushEvent, { push: boolean; email: boolean }>;
+export type EventPatch = Partial<Record<PushEvent, { push?: boolean; email?: boolean }>>;
+
+/** The push switches of the first four events: the shape the apps read before the others existed. */
 export const SWITCHES = ["answered", "verdict", "friend_request", "friend_case"] as const;
 export type Switch = (typeof SWITCHES)[number];
 export type Switches = Record<Switch, boolean>;
+
+const pushColumn = (e: PushEvent): string => e;
+const emailColumn = (e: PushEvent): string => `email_${e}`;
+const SETTING_COLUMNS = [...EVENTS.map(pushColumn), ...EVENTS.map(emailColumn), "badge"];
+
+const OUTBOX_DDL = `CREATE TABLE IF NOT EXISTS push_outbox (
+    id           TEXT PRIMARY KEY,
+    device_id    TEXT NOT NULL,
+    user_id      TEXT NOT NULL,
+    kind         TEXT NOT NULL CHECK (kind IN (${EVENTS.map((e) => `'${e}'`).join(",")})),
+    ref          TEXT NOT NULL,
+    actor_id     TEXT,
+    status       TEXT NOT NULL CHECK (status IN ('pending','sending','sent','dropped','failed')),
+    reason       TEXT,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    next_at      TEXT NOT NULL,
+    locked_until TEXT,
+    expires_at   TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    done_at      TEXT,
+    UNIQUE (device_id, kind, ref)
+  )`;
+const OUTBOX_INDEXES = [
+  "CREATE INDEX IF NOT EXISTS push_outbox_due ON push_outbox (next_at) WHERE status IN ('pending','sending')",
+  "CREATE INDEX IF NOT EXISTS push_outbox_done ON push_outbox (done_at) WHERE done_at IS NOT NULL",
+];
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS push_devices (
@@ -44,27 +77,24 @@ const SCHEMA = [
     verdict        INTEGER NOT NULL DEFAULT 1,
     friend_request INTEGER NOT NULL DEFAULT 1,
     friend_case    INTEGER NOT NULL DEFAULT 1,
+    failed         INTEGER NOT NULL DEFAULT 1,
+    accepted       INTEGER NOT NULL DEFAULT 1,
+    email_answered INTEGER NOT NULL DEFAULT 1,
+    email_verdict  INTEGER NOT NULL DEFAULT 1,
+    email_failed   INTEGER NOT NULL DEFAULT 1,
+    email_friend_request INTEGER NOT NULL DEFAULT 1,
+    email_accepted INTEGER NOT NULL DEFAULT 1,
+    email_friend_case INTEGER NOT NULL DEFAULT 1,
+    badge          INTEGER NOT NULL DEFAULT 1,
     updated_at     TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS push_outbox (
-    id           TEXT PRIMARY KEY,
-    device_id    TEXT NOT NULL,
-    user_id      TEXT NOT NULL,
-    kind         TEXT NOT NULL CHECK (kind IN ('answered','verdict','friend_request','friend_case')),
-    ref          TEXT NOT NULL,
-    actor_id     TEXT,
-    status       TEXT NOT NULL CHECK (status IN ('pending','sending','sent','dropped','failed')),
-    reason       TEXT,
-    attempts     INTEGER NOT NULL DEFAULT 0,
-    next_at      TEXT NOT NULL,
-    locked_until TEXT,
-    expires_at   TEXT NOT NULL,
-    created_at   TEXT NOT NULL,
-    done_at      TEXT,
-    UNIQUE (device_id, kind, ref)
+  `CREATE TABLE IF NOT EXISTS push_badge (
+    user_id    TEXT PRIMARY KEY,
+    unseen     INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
   )`,
-  "CREATE INDEX IF NOT EXISTS push_outbox_due ON push_outbox (next_at) WHERE status IN ('pending','sending')",
-  "CREATE INDEX IF NOT EXISTS push_outbox_done ON push_outbox (done_at) WHERE done_at IS NOT NULL",
+  OUTBOX_DDL,
+  ...OUTBOX_INDEXES,
   `CREATE TABLE IF NOT EXISTS push_state (
     name      TEXT PRIMARY KEY,
     value     TEXT NOT NULL,
@@ -72,19 +102,48 @@ const SCHEMA = [
   )`,
 ];
 
+/**
+ * Brings a database made before the newer events up to date: the switch
+ * columns are added, and the outbox, whose kind check cannot be altered, is
+ * rebuilt with its rows. Nothing happens on a current database.
+ */
+async function upgradeTables(client: Client): Promise<void> {
+  const info = await client.execute("PRAGMA table_info(push_settings)");
+  const have = new Set(info.rows.map((r) => String(r.name)));
+  for (const col of SETTING_COLUMNS.filter((c) => !have.has(c))) {
+    await client.execute(`ALTER TABLE push_settings ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 1`);
+  }
+  const outbox = await client.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'push_outbox'");
+  if (!String(outbox.rows[0]?.sql ?? "").includes("'accepted'")) {
+    await client.batch(
+      [
+        "ALTER TABLE push_outbox RENAME TO push_outbox_old",
+        OUTBOX_DDL,
+        "INSERT INTO push_outbox SELECT id, device_id, user_id, kind, ref, actor_id, status, reason, attempts, next_at, locked_until, expires_at, created_at, done_at FROM push_outbox_old",
+        "DROP TABLE push_outbox_old",
+        ...OUTBOX_INDEXES,
+      ],
+      "write",
+    );
+  }
+}
+
 const globalForPush = globalThis as unknown as { __judgePushReady?: { client: Client; ready: Promise<void> } };
 
 export async function ensurePushTables(): Promise<void> {
   const client = await getDb();
   const cached = globalForPush.__judgePushReady;
   if (cached?.client === client) return cached.ready;
-  const ready = client.batch(SCHEMA, "write").then(
-    () => undefined,
-    (e: unknown) => {
-      globalForPush.__judgePushReady = undefined;
-      throw e;
-    },
-  );
+  const ready = client
+    .batch(SCHEMA, "write")
+    .then(() => upgradeTables(client))
+    .then(
+      () => undefined,
+      (e: unknown) => {
+        globalForPush.__judgePushReady = undefined;
+        throw e;
+      },
+    );
   globalForPush.__judgePushReady = { client, ready };
   return ready;
 }
@@ -166,6 +225,7 @@ export function deletePushStatements(userId: string): InStatement[] {
     { sql: "DELETE FROM push_outbox WHERE user_id = ? OR device_id IN (SELECT id FROM push_devices WHERE user_id = ?)", args: [userId, userId] },
     { sql: "DELETE FROM push_devices WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM push_settings WHERE user_id = ?", args: [userId] },
+    { sql: "DELETE FROM push_badge WHERE user_id = ?", args: [userId] },
   ];
 }
 
@@ -175,28 +235,77 @@ export async function deviceCount(userId: string): Promise<number> {
   return Number(rs.rows[0].n);
 }
 
-export async function getSwitches(userId: string): Promise<Switches> {
+async function settingsRow(userId: string): Promise<Record<string, unknown> | undefined> {
   await ensurePushTables();
-  const rs = await (await getDb()).execute({ sql: "SELECT answered, verdict, friend_request, friend_case FROM push_settings WHERE user_id = ?", args: [userId] });
-  const row = rs.rows[0];
-  return Object.fromEntries(SWITCHES.map((s) => [s, row ? Number(row[s]) === 1 : true])) as Switches;
+  const rs = await (await getDb()).execute({ sql: `SELECT ${SETTING_COLUMNS.join(", ")} FROM push_settings WHERE user_id = ?`, args: [userId] });
+  return rs.rows[0];
 }
 
-/** Changes only the switches given; a first write fills the rest with their default (on). */
-export async function setSwitches(userId: string, patch: Partial<Switches>, now: Date = new Date()): Promise<Switches> {
+const isOn = (row: Record<string, unknown> | undefined, column: string) => (row ? Number(row[column]) === 1 : true);
+
+/** The push switches of the first four events. */
+export async function getSwitches(userId: string): Promise<Switches> {
+  const row = await settingsRow(userId);
+  return Object.fromEntries(SWITCHES.map((s) => [s, isOn(row, s)])) as Switches;
+}
+
+/** Push and email for every event; everything is on until the person says otherwise. */
+export async function getEventSwitches(userId: string): Promise<EventSwitches> {
+  const row = await settingsRow(userId);
+  return Object.fromEntries(EVENTS.map((e) => [e, { push: isOn(row, pushColumn(e)), email: isOn(row, emailColumn(e)) }])) as EventSwitches;
+}
+
+export async function badgeOn(userId: string): Promise<boolean> {
+  return isOn(await settingsRow(userId), "badge");
+}
+
+/** Whether this event's email may go to the account. Sign-in, password and parent mails never ask. */
+export async function emailOn(userId: string, event: PushEvent): Promise<boolean> {
+  return isOn(await settingsRow(userId), emailColumn(event));
+}
+
+/** Writes the given columns only; a first write leaves the rest at their default (on). */
+async function writeColumns(userId: string, values: Record<string, boolean>, now: Date): Promise<void> {
+  const cols = Object.keys(values);
+  if (cols.length === 0) return;
   await ensurePushTables();
-  const given = SWITCHES.filter((s) => patch[s] !== undefined);
-  if (given.length > 0) {
-    const nowIso = now.toISOString();
-    await entitlementWriteBatch([
-      {
-        sql: `INSERT INTO push_settings (user_id, ${SWITCHES.join(", ")}, updated_at) VALUES (?, ${SWITCHES.map(() => "?").join(", ")}, ?)
-              ON CONFLICT (user_id) DO UPDATE SET ${[...given.map((s) => `${s} = excluded.${s}`), "updated_at = excluded.updated_at"].join(", ")}`,
-        args: [userId, ...SWITCHES.map((s) => (patch[s] === false ? 0 : 1)), nowIso],
-      },
-    ]);
-  }
+  await entitlementWriteBatch([
+    {
+      sql: `INSERT INTO push_settings (user_id, ${cols.join(", ")}, updated_at) VALUES (?, ${cols.map(() => "?").join(", ")}, ?)
+            ON CONFLICT (user_id) DO UPDATE SET ${[...cols.map((c) => `${c} = excluded.${c}`), "updated_at = excluded.updated_at"].join(", ")}`,
+      args: [userId, ...cols.map((c) => (values[c] ? 1 : 0)), now.toISOString()],
+    },
+  ]);
+}
+
+/** Changes only the push switches given. */
+export async function setSwitches(userId: string, patch: Partial<Switches>, now: Date = new Date()): Promise<Switches> {
+  await writeColumns(userId, Object.fromEntries(SWITCHES.filter((s) => patch[s] !== undefined).map((s) => [s, patch[s] !== false])), now);
   return getSwitches(userId);
+}
+
+/** Changes only the channels and the badge given. */
+export async function setPreferences(userId: string, patch: { events?: EventPatch; badge?: boolean }, now: Date = new Date()): Promise<void> {
+  const values: Record<string, boolean> = {};
+  for (const e of EVENTS) {
+    const p = patch.events?.[e];
+    if (p?.push !== undefined) values[pushColumn(e)] = p.push;
+    if (p?.email !== undefined) values[emailColumn(e)] = p.email;
+  }
+  if (patch.badge !== undefined) values.badge = patch.badge;
+  await writeColumns(userId, values, now);
+}
+
+export async function unseenCount(userId: string): Promise<number> {
+  await ensurePushTables();
+  const rs = await (await getDb()).execute({ sql: "SELECT unseen FROM push_badge WHERE user_id = ?", args: [userId] });
+  return rs.rows[0] ? Number(rs.rows[0].unseen) : 0;
+}
+
+/** The app was opened: nothing is unseen any more. */
+export async function markSeen(userId: string, now: Date = new Date()): Promise<void> {
+  await ensurePushTables();
+  await entitlementWriteBatch([{ sql: "UPDATE push_badge SET unseen = 0, updated_at = ? WHERE user_id = ?", args: [now.toISOString(), userId] }]);
 }
 
 /**
