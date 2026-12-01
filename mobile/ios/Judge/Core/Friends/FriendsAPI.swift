@@ -3,16 +3,16 @@ import Foundation
 /// Friends calls under `/api/v1/friends`. Every one runs the server's age gate: a
 /// 403 `age_*` code reaches the account model through `JudgeAPI.ageGate` as usual.
 extension JudgeAPI {
-    func friendsOverview() async throws -> FriendsOverview {
-        try await call("GET", ["friends"], as: FriendsOverview.self)
+    func friendsOverview(lang: AppLang) async throws -> FriendsOverview {
+        try await call("GET", ["friends"], query: [URLQueryItem(name: "lang", value: lang.rawValue)], as: FriendsOverview.self)
     }
 
     /// Joins (first call, with a username) or edits. An empty display name clears it.
-    func saveFriendProfile(username: String?, displayName: String?) async throws -> FriendProfile {
+    func saveFriendProfile(username: String?, displayName: String?, lang: AppLang) async throws -> FriendProfile {
         var body: [String: any Sendable] = [:]
         if let username { body["username"] = username }
         if let displayName { body["displayName"] = displayName }
-        return try await call("PUT", ["friends", "profile"], body: body, as: ProfileReply.self).profile
+        return try await call("PUT", ["friends", "profile"], query: [URLQueryItem(name: "lang", value: lang.rawValue)], body: body, as: ProfileReply.self).profile
     }
 
     func leaveFriends() async throws {

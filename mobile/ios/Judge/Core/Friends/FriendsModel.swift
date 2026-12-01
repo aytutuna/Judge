@@ -144,6 +144,9 @@ final class FriendsModel {
     /// Bumped on reset, so an answer that arrives after a sign-out is dropped.
     @ObservationIgnored private var epoch = 0
 
+    /// The app language sent with the profile calls; set by the app model once it exists.
+    @ObservationIgnored var language: () -> AppLang = { .en }
+
     init(api: JudgeAPI) {
         self.api = api
     }
@@ -175,7 +178,7 @@ final class FriendsModel {
         let mine = epoch
         if overview == nil { load = .loading }
         do {
-            let fresh = try await api.friendsOverview()
+            let fresh = try await api.friendsOverview(lang: language())
             guard mine == epoch else { return }
             overview = fresh
             load = .loaded
@@ -230,7 +233,7 @@ final class FriendsModel {
             message = .failed(.server(status: 400, body: ApiErrorBody(code: "invalid")), .profile, atCap: false)
             return false
         }
-        guard let saved = await run(.profile, { try await api.saveFriendProfile(username: username, displayName: displayName) }) else { return false }
+        guard let saved = await run(.profile, { try await api.saveFriendProfile(username: username, displayName: displayName, lang: language()) }) else { return false }
         if var current = overview {
             current.profile = saved
             overview = current

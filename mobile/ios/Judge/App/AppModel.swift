@@ -252,6 +252,7 @@ final class AppModel {
             }
         }
         account.language = { [weak self] in self?.lang ?? .en }
+        friends.language = { [weak self] in self?.lang ?? .en }
         account.onUserKnown = { [weak self, weak purchases, weak push] id in
             purchases?.userSignedIn(id)
             Task { await push?.syncAndSeen() }
