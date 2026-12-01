@@ -7,6 +7,7 @@ import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.model.FriendRow
 import com.okjudge.judge.core.model.SentDelivery
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +37,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     val state: StateFlow<SendToFriendUiState> = _state.asStateFlow()
 
     private var loaded = false
+    private var job: Job? = null
 
     init {
         load()
@@ -43,6 +45,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
 
     /** The dialog was closed: nothing of this case or this friend list stays in memory. */
     fun clear() {
+        job?.cancel()
         _state.value = SendToFriendUiState()
         loaded = false
     }
@@ -55,7 +58,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     fun load() {
         loaded = true
         _state.update { it.copy(loading = true, failed = false) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             val home = api.friends()
             if (home !is ApiResult.Ok) {
                 _state.update { it.copy(loading = false, failed = true) }
@@ -69,7 +72,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     fun send(friend: FriendRow) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             when (val r = api.sendCaseToFriend(caseId, friend.id)) {
                 is ApiResult.Err -> _state.update { it.copy(busy = false, error = r.error) }
                 is ApiResult.Ok -> {
@@ -89,7 +92,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     fun withdraw(delivery: SentDelivery) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             when (val r = api.withdrawFromFriend(caseId, delivery.id)) {
                 is ApiResult.Err -> _state.update { it.copy(busy = false, error = r.error) }
                 is ApiResult.Ok -> _state.update {

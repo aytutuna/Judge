@@ -476,4 +476,34 @@ class FriendsViewModelTest {
         vm.saveProfile("ada", "\uD83D\uDE00".repeat(16))
         withTimeout(5_000) { while (routes.requestsTo("PUT /api/v1/friends/profile").isEmpty()) delay(10) }
     }
+
+    private fun slow(code: Int, body: String) = mockwebserver3.MockResponse.Builder().code(code).body(body).headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+
+    @Test
+    fun addFriend_aSendAnsweringAfterCloseDoesNotLandOnTheNextSheet() = runBlocking {
+        routes.on("GET /api/v1/friends/search", Routes.json(200, """{"results":[{"username":"sam","displayName":"Sam","relation":"none"}]}"""))
+        routes.on("POST /api/v1/friends/requests", slow(200, """{"state":"sent","id":"r5"}"""))
+        val vm = AddFriendViewModel(api(), "ada")
+        vm.search("sam")
+        vm.state.until { it.found != null }
+        vm.send()
+        withTimeout(5_000) { while (routes.requestsTo("POST /api/v1/friends/requests").isEmpty()) delay(10) }
+        vm.reset()
+        delay(800)
+        assertEquals(AddFriendUiState(), vm.state.value)
+    }
+
+    @Test
+    fun sendToFriend_aSendAnsweringAfterCloseLeavesNoNotice() = runBlocking {
+        routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
+        routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
+        routes.on("POST /api/v1/friends/cases/c1/send", slow(200, """{"sent":true,"id":"d2"}"""))
+        val vm = SendToFriendViewModel(api(), "c1")
+        val first = vm.state.until { !it.loading }
+        vm.send(first.friends.single())
+        withTimeout(5_000) { while (routes.requestsTo("POST /api/v1/friends/cases/c1/send").isEmpty()) delay(10) }
+        vm.clear()
+        delay(800)
+        assertEquals(SendToFriendUiState(), vm.state.value)
+    }
 }

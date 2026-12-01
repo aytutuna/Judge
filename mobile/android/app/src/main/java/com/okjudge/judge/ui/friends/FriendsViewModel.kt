@@ -240,8 +240,11 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
     private val _state = MutableStateFlow(AddFriendUiState())
     val state: StateFlow<AddFriendUiState> = _state.asStateFlow()
 
-    /** The sheet was closed: the next one starts empty. */
+    private var job: Job? = null
+
+    /** The sheet was closed: the next one starts empty, and an answer still on its way is dropped. */
     fun reset() {
+        job?.cancel()
         _state.value = AddFriendUiState()
     }
 
@@ -249,7 +252,7 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         val name = FriendRules.normalize(query)
         if (name.isEmpty() || _state.value.searching) return
         _state.update { AddFriendUiState(searching = true) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             when (val r = api.findFriend(name)) {
                 is ApiResult.Err -> _state.update { AddFriendUiState(error = r.error, errorCall = FriendCall.SEARCH) }
                 is ApiResult.Ok -> {
@@ -264,7 +267,7 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         val text = code.trim()
         if (text.isEmpty() || _state.value.searching) return
         _state.update { AddFriendUiState(searching = true) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             when (val r = api.lookupFriendCode(text)) {
                 is ApiResult.Err -> _state.update { AddFriendUiState(error = r.error, errorCall = FriendCall.CODE) }
                 is ApiResult.Ok -> _state.update { AddFriendUiState(found = r.value, viaCode = text) }
@@ -278,7 +281,7 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         val found = s.found ?: return
         if (s.sending) return
         _state.update { it.copy(sending = true, error = null) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             val r = if (s.viaCode != null) api.sendFriendRequest(code = s.viaCode) else api.sendFriendRequest(username = found.username)
             when (r) {
                 is ApiResult.Err -> _state.update { it.copy(sending = false, error = r.error, errorCall = if (s.viaCode != null) FriendCall.REQUEST_CODE else FriendCall.REQUEST) }
@@ -297,7 +300,7 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         if (_state.value.sending) return
         val name = _state.value.found?.username ?: return
         _state.update { it.copy(sending = true, error = null) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             val id = (api.friendRequests() as? ApiResult.Ok)?.value?.incoming?.firstOrNull { it.username == name }?.id
             val r = if (id == null) null else api.acceptFriendRequest(id)
             when (r) {
