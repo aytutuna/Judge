@@ -11,7 +11,7 @@ import { signal } from "@/lib/signals";
 import { pushEnabled } from "@/lib/features";
 import { sendApns, apnsConfigured, SEND_TIMEOUT_MS } from "./apns";
 import { sendFcm, fcmConfigured } from "./fcm";
-import { ensurePushTables } from "./db";
+import { badgeFor, countPushStatement, ensurePushTables } from "./db";
 import { buildPush } from "./payload";
 import { sendCheck, type SendableRow } from "./queue";
 import type { PushDevice, SendResult } from "./result";
@@ -50,7 +50,7 @@ export function configuredSenders(env: Record<string, string | undefined> = proc
   };
 }
 
-type Claimed = { id: string; attempts: number; expiresAt: string };
+type Claimed = { id: string; userId: string; attempts: number; expiresAt: string };
 
 const done = (id: string, status: "sent" | "dropped" | "failed", reason: string | null, nowIso: string) => ({
   sql: "UPDATE push_outbox SET status = ?, reason = ?, locked_until = NULL, done_at = ? WHERE id = ?",
@@ -105,12 +105,20 @@ export async function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
                 WHERE ((o.status = 'pending' AND o.next_at <= ?) OR (o.status = 'sending' AND o.locked_until <= ?))
                   AND (d.id IS NULL OR d.platform IN (${platforms.map(() => "?").join(", ")}))
                 ORDER BY o.next_at LIMIT ?)
-              RETURNING id, attempts, expires_at`,
+              RETURNING id, user_id, attempts, expires_at`,
         args: [iso(started + LOCK_MS), nowIso, nowIso, ...platforms, limit],
       },
     ]);
-    const rows: Claimed[] = claim.rows.map((r) => ({ id: String(r.id), attempts: Number(r.attempts), expiresAt: String(r.expires_at) }));
+    const rows: Claimed[] = claim.rows.map((r) => ({ id: String(r.id), userId: String(r.user_id), attempts: Number(r.attempts), expiresAt: String(r.expires_at) }));
     stats.claimed = rows.length;
+
+    // One person's pushes go one after the other, so each carries the count the one before left.
+    const lanes = new Map<string, Promise<void>>();
+    const inLane = (userId: string, fn: () => Promise<void>): Promise<void> => {
+      const run = (lanes.get(userId) ?? Promise.resolve()).then(fn);
+      lanes.set(userId, run.catch(() => undefined));
+      return run;
+    };
 
     const paused = new Set<Platform>();
     const alerted = new Set<Platform>();
@@ -134,6 +142,8 @@ export async function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
         await entitlementWriteBatch([done(c.id, "dropped", "no_text", at)]);
         return;
       }
+      const badge = await badgeFor(row.userId, row.kind, row.ref);
+      if (badge !== undefined) message.badge = badge;
       const platform = row.device.platform;
       if (paused.has(platform)) {
         stats.returned += 1;
@@ -160,6 +170,7 @@ export async function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
           console.info(`[push] sent ${tag}`);
           await entitlementWriteBatch([
             done(c.id, "sent", null, at),
+            countPushStatement(row.userId, row.kind, row.ref, c.id, at),
             {
               sql: "UPDATE push_devices SET last_ok_at = ?, failures = 0, apns_host = COALESCE(?, apns_host) WHERE id = ?",
               args: [at, r.apnsHost ?? null, row.device.id],
@@ -227,7 +238,7 @@ export async function drainPush(deps: DrainDeps = {}): Promise<DrainStats> {
           continue;
         }
         try {
-          await handle(c);
+          await inLane(c.userId, () => handle(c));
         } catch (e) {
           // The row stays 'sending' and is claimed again when its lock runs out.
           console.error("[push] drain row failed:", e instanceof Error ? e.message : String(e));

@@ -42,7 +42,7 @@ await (await getDb()).execute("CREATE TABLE IF NOT EXISTS session (id TEXT PRIMA
 const profile = await import("../lib/friends/http");
 const rq = await import("../lib/friends/requests-http");
 const blockHttp = await import("../lib/blocks/http");
-const { registerDevice, ensurePushTables } = await import("../lib/push/db");
+const { registerDevice, ensurePushTables, markSeen } = await import("../lib/push/db");
 await ensurePushTables();
 const { drainPush, BUDGET_MS } = await import("../lib/push/drain");
 const { pushMetricLines } = await import("../lib/push/metrics");
@@ -419,5 +419,67 @@ describe("observability", () => {
     for (const id of people) expect(all).not.toContain(id);
     expect(all).toMatch(/\[alert:push\]/);
     expect(all).toMatch(/\[signal:push_failed\]/);
+  });
+});
+
+describe("the badge count", () => {
+  const unseen = async (userId: string) => Number((await rows("SELECT unseen FROM push_badge WHERE user_id = ?", [userId]))[0]?.unseen ?? 0);
+  const badges = () => {
+    const seen: (number | undefined)[] = [];
+    const sender: Sender = async (_d, msg) => {
+      seen.push(msg.badge);
+      return ok;
+    };
+    return { seen, sender };
+  };
+
+  it("counts each push that goes out and sends the count with it", async () => {
+    const { to } = await recipient(3);
+    const { seen, sender } = badges();
+    await drainPush({ senders: { ios: sender } });
+    expect([...seen].sort()).toEqual([1, 2, 3]);
+    expect(await unseen(to.id)).toBe(3);
+  });
+
+  it("counts a push once however many devices it reaches", async () => {
+    const to = await member();
+    await device(to.id, "ios");
+    await device(to.id, "android");
+    await requestFrom(to);
+    expect(await outbox(to.id)).toHaveLength(2);
+    const { seen, sender } = badges();
+    await drainPush({ senders: { ios: sender, android: sender } });
+    expect(seen).toEqual([1, 1]);
+    expect(await unseen(to.id)).toBe(1);
+  });
+
+  it("is left out when the badge switch is off, and the count still goes up", async () => {
+    const { to } = await recipient(1);
+    await run("INSERT INTO push_settings (user_id, badge, updated_at) VALUES (?, 0, ?)", [to.id, NOW]);
+    const { seen, sender } = badges();
+    await drainPush({ senders: { ios: sender } });
+    expect(seen).toEqual([undefined]);
+    expect(await unseen(to.id)).toBe(1);
+  });
+
+  it("does not count a push that was dropped or failed", async () => {
+    const dropped = await recipient(1);
+    await run('UPDATE "user" SET age_blocked_at = ? WHERE id = ?', [NOW, dropped.to.id]);
+    const failed = await recipient(1);
+    await drainPush({ senders: { ios: recorder({ kind: "fail", reason: "invalid_argument" }).sender } });
+    expect(await unseen(dropped.to.id)).toBe(0);
+    expect(await unseen(failed.to.id)).toBe(0);
+  });
+
+  it("starts again from one after the app reports it was opened", async () => {
+    const { to } = await recipient(1);
+    await drainPush({ senders: { ios: recorder().sender } });
+    expect(await unseen(to.id)).toBe(1);
+    await markSeen(to.id);
+    await requestFrom(to);
+    const { seen, sender } = badges();
+    await drainPush({ senders: { ios: sender } });
+    expect(seen).toEqual([1]);
+    expect(await unseen(to.id)).toBe(1);
   });
 });

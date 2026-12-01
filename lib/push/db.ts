@@ -296,6 +296,33 @@ export async function setPreferences(userId: string, patch: { events?: EventPatc
   await writeColumns(userId, values, now);
 }
 
+/**
+ * The count a push carries: the person's unseen count, one higher unless
+ * another device has already counted this same push. Undefined when they
+ * turned the badge off.
+ */
+export async function badgeFor(userId: string, kind: PushEvent, ref: string): Promise<number | undefined> {
+  await ensurePushTables();
+  const rs = await (await getDb()).execute({
+    sql: `SELECT COALESCE((SELECT badge FROM push_settings WHERE user_id = ?1), 1) AS shown,
+                 COALESCE((SELECT unseen FROM push_badge WHERE user_id = ?1), 0) AS unseen,
+                 EXISTS (SELECT 1 FROM push_outbox WHERE user_id = ?1 AND kind = ?2 AND ref = ?3 AND status = 'sent') AS counted`,
+    args: [userId, kind, ref],
+  });
+  const r = rs.rows[0];
+  return Number(r.shown) === 1 ? Number(r.unseen) + (Number(r.counted) === 1 ? 0 : 1) : undefined;
+}
+
+/** Counts one push for the person, unless another row of the same push (another device) is already sent. Runs after `id` is marked sent. */
+export function countPushStatement(userId: string, kind: PushEvent, ref: string, id: string, nowIso: string): InStatement {
+  return {
+    sql: `INSERT INTO push_badge (user_id, unseen, updated_at)
+          SELECT ?1, 1, ?2 WHERE NOT EXISTS (SELECT 1 FROM push_outbox WHERE user_id = ?1 AND kind = ?3 AND ref = ?4 AND status = 'sent' AND id <> ?5)
+          ON CONFLICT (user_id) DO UPDATE SET unseen = unseen + 1, updated_at = excluded.updated_at`,
+    args: [userId, nowIso, kind, ref, id],
+  };
+}
+
 export async function unseenCount(userId: string): Promise<number> {
   await ensurePushTables();
   const rs = await (await getDb()).execute({ sql: "SELECT unseen FROM push_badge WHERE user_id = ?", args: [userId] });
