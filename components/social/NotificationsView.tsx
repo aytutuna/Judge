@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t, type Key } from "@/lib/i18n";
 import { useLang } from "@/lib/lang";
 import { call } from "@/lib/social-client";
@@ -13,6 +13,10 @@ import styles from "./social.module.css";
 type Channel = "push" | "email";
 type EventName = "answered" | "verdict" | "failed" | "friend_request" | "accepted" | "friend_case";
 type Events = Record<EventName, Record<Channel, boolean>>;
+type Patch = Partial<Record<EventName, Partial<Record<Channel, boolean>>>>;
+
+/** The failed row has no email. */
+const noEmail = (row: { events: EventName[] }) => row.events.includes("failed");
 
 /** Each row's events. Friend requests also covers the accepted notice. */
 const ROWS: { label: Key; events: EventName[] }[] = [
@@ -32,6 +36,10 @@ export function NotificationsView() {
   const [events, setEvents] = useState<Events | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  // One PATCH at a time: taps made while it runs queue up and go out together.
+  const confirmed = useRef<Events | null>(null);
+  const queued = useRef<Patch>({});
+  const sending = useRef(false);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -39,7 +47,10 @@ export function NotificationsView() {
     void call<{ events: Events }>("GET", "/api/v1/me/push").then((r) => {
       if (!live) return;
       setLoadFailed(!r.ok);
-      if (r.ok) setEvents(r.data.events);
+      if (r.ok) {
+        confirmed.current = r.data.events;
+        setEvents(r.data.events);
+      }
     });
     return () => {
       live = false;
@@ -49,18 +60,32 @@ export function NotificationsView() {
   // A row reads on only when all of its events are on.
   const isOn = (row: (typeof ROWS)[number], c: Channel) => events !== null && row.events.every((e) => events[e][c]);
 
-  async function change(row: (typeof ROWS)[number], c: Channel, on: boolean) {
-    if (!events) return;
-    const before = events;
-    setSaveFailed(false);
-    setEvents({ ...events, ...Object.fromEntries(row.events.map((e) => [e, { ...events[e], [c]: on }])) } as Events);
-    const patch = Object.fromEntries(row.events.map((e) => [e, { [c]: on }]));
-    const r = await call<{ events: Events }>("PATCH", "/api/v1/me/push", { events: patch });
-    if (r.ok) setEvents(r.data.events);
-    else {
-      setEvents(before);
-      setSaveFailed(true);
+  async function flush() {
+    if (sending.current) return;
+    sending.current = true;
+    while (Object.keys(queued.current).length > 0) {
+      const patch = queued.current;
+      queued.current = {};
+      const r = await call<{ events: Events }>("PATCH", "/api/v1/me/push", { events: patch });
+      if (r.ok) {
+        confirmed.current = r.data.events;
+        // Newer taps are still queued: keep showing them until they are saved.
+        if (Object.keys(queued.current).length === 0) setEvents(r.data.events);
+      } else {
+        queued.current = {};
+        setEvents(confirmed.current);
+        setSaveFailed(true);
+      }
     }
+    sending.current = false;
+  }
+
+  function change(row: (typeof ROWS)[number], c: Channel, on: boolean) {
+    if (!events) return;
+    setSaveFailed(false);
+    setEvents((prev) => prev && ({ ...prev, ...Object.fromEntries(row.events.map((e) => [e, { ...prev[e], [c]: on }])) } as Events));
+    for (const e of row.events) queued.current[e] = { ...queued.current[e], [c]: on };
+    void flush();
   }
 
   return (
@@ -123,7 +148,7 @@ function Row({
     <>
       <span>{label}</span>
       {pushOn ? cell("push") : <span />}
-      {cell("email")}
+      {noEmail(row) ? <span /> : cell("email")}
     </>
   );
 }
