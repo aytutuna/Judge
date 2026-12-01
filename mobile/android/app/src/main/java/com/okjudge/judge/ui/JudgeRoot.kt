@@ -99,6 +99,36 @@ import com.okjudge.judge.ui.home.HomeScreen
 import com.okjudge.judge.ui.home.HomeViewModel
 import com.okjudge.judge.ui.home.SHORT_WINDOW
 import com.okjudge.judge.ui.home.Submitted
+import com.okjudge.judge.core.display.HELPLINE_URL
+import com.okjudge.judge.core.display.PartyNames
+import com.okjudge.judge.core.model.BlockTarget
+import com.okjudge.judge.core.model.ReportTarget
+import com.okjudge.judge.core.model.Side
+import com.okjudge.judge.core.push.PushPermission
+import com.okjudge.judge.ui.friends.AddFriendDialog
+import com.okjudge.judge.ui.friends.AddFriendViewModel
+import com.okjudge.judge.ui.friends.FriendsActions
+import com.okjudge.judge.ui.friends.FriendsScreen
+import com.okjudge.judge.ui.friends.FriendsViewModel
+import com.okjudge.judge.ui.friends.SendToFriendDialog
+import com.okjudge.judge.ui.friends.SendToFriendViewModel
+import com.okjudge.judge.ui.friends.WaitingCase
+import com.okjudge.judge.ui.premium.BillingScreen
+import com.okjudge.judge.ui.premium.BillingViewModel
+import com.okjudge.judge.ui.premium.UpgradeScreen
+import com.okjudge.judge.ui.premium.UsageScreen
+import com.okjudge.judge.ui.report.BlockAsk
+import com.okjudge.judge.ui.report.BlockDialog
+import com.okjudge.judge.ui.report.BlockForm
+import com.okjudge.judge.ui.report.BlockedScreen
+import com.okjudge.judge.ui.report.BlockedViewModel
+import com.okjudge.judge.ui.report.ReportAsk
+import com.okjudge.judge.ui.report.ReportDialog
+import com.okjudge.judge.ui.report.ReportForm
+import com.okjudge.judge.ui.settings.Channel
+import com.okjudge.judge.ui.settings.NotificationsScreen
+import com.okjudge.judge.ui.settings.NotificationsViewModel
+import com.okjudge.judge.ui.settings.NotifyPermissionDialog
 import com.okjudge.judge.ui.cases.CaseActions
 import com.okjudge.judge.ui.cases.CaseLoadStatus
 import com.okjudge.judge.ui.cases.CaseScreen
@@ -150,6 +180,12 @@ import java.time.LocalDate
 @Serializable data object ClarifyKey : NavKey
 @Serializable data object PricingKey : NavKey
 @Serializable data object AccountKey : NavKey
+@Serializable data object FriendsKey : NavKey
+@Serializable data object BlockedKey : NavKey
+@Serializable data object NotificationsKey : NavKey
+@Serializable data object UpgradeKey : NavKey
+@Serializable data object BillingKey : NavKey
+@Serializable data object UsageKey : NavKey
 /** [otherName]: who a case just created here waits for, as typed on Home. */
 @Serializable data class CaseKey(val id: String, val otherName: String? = null) : NavKey
 
@@ -163,7 +199,9 @@ import java.time.LocalDate
 private class Reopen(val key: NavKey, val user: String?)
 
 /** Screens that hold one account's text; they leave with it, and their view models with them. */
-internal fun isAccountBound(key: NavKey) = key is CaseKey || key is VerdictKey || key is InviteKey
+internal fun isAccountBound(key: NavKey) =
+    key is CaseKey || key is VerdictKey || key is InviteKey || key is FriendsKey || key is BlockedKey ||
+        key is NotificationsKey || key is BillingKey || key is UsageKey
 
 internal enum class Tab { NEW, SETTINGS }
 
@@ -250,7 +288,12 @@ fun JudgeRoot(
                         is DeepLinks.Target.Job -> if (account.state.first { it !is Account.State.Loading } is Account.State.SignedIn) {
                             (container.api.pushJob(target.privateId) as? ApiResult.Ok)?.let { jobVerdict = it.value.verdictId }
                         }
-                        DeepLinks.Target.Friends, null -> Unit
+                        DeepLinks.Target.Friends -> if (account.state.first { it !is Account.State.Loading } is Account.State.SignedIn) {
+                            if (backStack.lastOrNull() !is FriendsKey) backStack.add(FriendsKey)
+                        } else if (backStack.lastOrNull() !is SignInKey) {
+                            backStack.add(SignInKey(thenVerdict = false))
+                        }
+                        null -> Unit
                     }
                     if (link != null) onLinkHandled()
                 }
@@ -299,6 +342,17 @@ fun JudgeRoot(
                 val site = container.config.shareBaseUrl.trimEnd('/')
                 val ageGate by account.ageGate.collectAsStateWithLifecycle()
                 val accountNow by account.state.collectAsStateWithLifecycle()
+                val signInFirst: () -> Unit = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) }
+                // Report, Block and Friends ask a signed-out person to sign in first.
+                val ifSignedIn: (() -> Unit) -> Unit = { run -> if (accountNow is Account.State.SignedIn) run() else signInFirst() }
+                var reportAsk by remember { mutableStateOf<ReportAsk?>(null) }
+                var blockAsk by remember { mutableStateOf<BlockAsk?>(null) }
+                var sendCaseTo by remember { mutableStateOf<String?>(null) }
+                // Counted up when a person was blocked, so the Friends page reads its lists again.
+                var peopleChanged by remember { mutableIntStateOf(0) }
+                val openFriends: () -> Unit = { ifSignedIn { if (backStack.lastOrNull() !is FriendsKey) backStack.add(FriendsKey) } }
+                val openUpgrade: () -> Unit = { if (backStack.lastOrNull() !is UpgradeKey) backStack.add(UpgradeKey) }
+                val subscriber = (accountNow as? Account.State.SignedIn)?.me?.entitlement?.subscription != null
                 // The sign-in page after "Not you?" opens once the account is really signed out (the screen may have been recreated meanwhile).
                 LaunchedEffect(switching?.phase, accountNow) {
                     val now = switching ?: return@LaunchedEffect
@@ -469,6 +523,11 @@ fun JudgeRoot(
                                 onPricing = openPricing,
                                 onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
                                 onSignOut = { container.appScope.launch { account.signOut() } },
+                                subscriber = subscriber,
+                                onFriends = openFriends,
+                                onUpgrade = openUpgrade,
+                                onBilling = { if (backStack.lastOrNull() !is BillingKey) backStack.add(BillingKey) },
+                                onUsage = { if (backStack.lastOrNull() !is UsageKey) backStack.add(UsageKey) },
                             ),
                         )
                     },
@@ -566,6 +625,17 @@ fun JudgeRoot(
                                 onCopyVerdict = { id -> copyLink(context, shareUrl(shareBase, id)) },
                                 onLoadRating = vm::loadRating,
                                 onRate = vm::rate,
+                                onReportVerdict = { id -> reportAsk = ReportAsk(ReportTarget.Verdict(id)) },
+                                onReportSide = { party -> reportAsk = ReportAsk(ReportTarget.Side(vm.caseId, party)) },
+                                onBlockSide = { party ->
+                                    val label = Side.of(party)?.let { PartyNames.label(it, currentStrings) } ?: currentStrings.partyB
+                                    blockAsk = BlockAsk(BlockTarget.Side(vm.caseId, party), label)
+                                },
+                                onSendToFriend = if (state.view?.role == "owner" && (providers as? Account.Providers.Ready)?.config?.features?.cases == true) {
+                                    { sendCaseTo = vm.caseId }
+                                } else {
+                                    null
+                                },
                             ),
                         )
                     }
@@ -810,6 +880,7 @@ fun JudgeRoot(
                                         askConsent = askConsent,
                                         onConsent = { on -> container.consent.answer(on, "card", Consent.CARD_WORDING, lang) },
                                         onConsentInfo = { openLink(context, "$site/privacy#help-improve") },
+                                        onReport = { ifSignedIn { reportAsk = ReportAsk(ReportTarget.Verdict(key.id)) } },
                                     )
                                 }
                                 entry<CaseKey> { key ->
@@ -890,6 +961,7 @@ fun JudgeRoot(
                                                     shareVerdict(context, currentStrings.appShareTitle, headline, currentStrings.shareText, shareUrl(container.config.shareBaseUrl, id))
                                                 },
                                                 onCopyVerdict = { id -> copyLink(context, shareUrl(container.config.shareBaseUrl, id)) },
+                                                onReportVerdict = { id -> ifSignedIn { reportAsk = ReportAsk(ReportTarget.Verdict(id)) } },
                                             ),
                                         )
                                     }
@@ -941,6 +1013,11 @@ fun JudgeRoot(
                                         accountBusy = accountBusy,
                                         onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
                                         onOpenPricing = { if (backStack.lastOrNull() !is PricingKey) backStack.add(PricingKey) },
+                                        onOpenUpgrade = openUpgrade,
+                                        onOpenBilling = { if (backStack.lastOrNull() !is BillingKey) backStack.add(BillingKey) },
+                                        onOpenUsage = { if (backStack.lastOrNull() !is UsageKey) backStack.add(UsageKey) },
+                                        onOpenNotifications = { if (backStack.lastOrNull() !is NotificationsKey) backStack.add(NotificationsKey) },
+                                        onOpenBlocked = { if (backStack.lastOrNull() !is BlockedKey) backStack.add(BlockedKey) },
                                         // App scope: leaving the screen must not stop a sign-out or deletion halfway.
                                         onSignOut = { container.appScope.launch { account.signOut() } },
                                         onOpenAccount = { if (backStack.lastOrNull() !is AccountKey) backStack.add(AccountKey) },
@@ -990,6 +1067,173 @@ fun JudgeRoot(
                                             openLink(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
                                         },
                                     )
+                                }
+                                entry<FriendsKey> {
+                                    val vm = viewModel { FriendsViewModel(container.api) }
+                                    val st by vm.state.collectAsStateWithLifecycle()
+                                    var adding by rememberSaveable { mutableStateOf(false) }
+                                    LaunchedEffect(signedInUser, peopleChanged) { vm.load(quiet = peopleChanged > 0) }
+                                    LaunchedEffect(accountNow is Account.State.SignedOut) {
+                                        if (accountNow is Account.State.SignedOut) backStack.removeAll { it is FriendsKey }
+                                    }
+                                    LaunchedEffect(st.opened) {
+                                        val token = st.opened ?: return@LaunchedEffect
+                                        vm.clearOpened()
+                                        backStack.add(InviteKey(token))
+                                    }
+                                    ScreenView(container.analytics, "friends")
+                                    val waiting = history.orEmpty().mapNotNull { e ->
+                                        val id = e.waitingLinkId ?: return@mapNotNull null
+                                        val item = (e as? HistoryEntry.Account)?.item
+                                        WaitingCase(id, item?.excerpt?.takeIf { it.isNotBlank() } ?: item?.headline ?: currentStrings.friendsSendAction)
+                                    }
+                                    FriendsScreen(
+                                        state = st,
+                                        waitingCases = waiting,
+                                        actions = FriendsActions(
+                                            onBack = { backStack.removeAll { it is FriendsKey } },
+                                            onRetry = { vm.load() },
+                                            onSave = vm::saveProfile,
+                                            onCheckUsername = vm::checkUsername,
+                                            onProfileShown = vm::profileShown,
+                                            onAdd = { adding = true },
+                                            onShowCode = vm::showCode,
+                                            onMakeCode = vm::makeCode,
+                                            onCopyCode = { code -> copyText(context, code); scope.launch { snackbar.showSnackbar(currentStrings.friendsCodeCopied) } },
+                                            onShareCode = { url -> shareInvite(context, currentStrings.appShareTitle, currentStrings.friendsCodeShareText, url) },
+                                            onAccept = vm::accept,
+                                            onDecline = vm::decline,
+                                            onCancel = vm::cancel,
+                                            onOpenCase = vm::openCase,
+                                            onDeclineCase = vm::declineCase,
+                                            onUnfriend = vm::unfriend,
+                                            onBlock = { f -> blockAsk = BlockAsk(BlockTarget.Friend(f.id), f.username) },
+                                            onReport = { f -> reportAsk = ReportAsk(ReportTarget.Friend(f.id), f.username) },
+                                            onSendCase = { f, caseId -> vm.sendCase(f.id, f.username, caseId) },
+                                            onLeave = vm::leave,
+                                            onClearNotice = vm::clearNotice,
+                                        ),
+                                    )
+                                    if (adding) {
+                                        val addVm = viewModel(key = "add-friend") { AddFriendViewModel(container.api, st.home?.profile?.username) }
+                                        val addState by addVm.state.collectAsStateWithLifecycle()
+                                        AddFriendDialog(
+                                            state = addState,
+                                            isSelf = addVm::isSelf,
+                                            onSearch = addVm::search,
+                                            onLookup = addVm::lookup,
+                                            onSend = addVm::send,
+                                            onAccept = addVm::accept,
+                                            onDismiss = { adding = false; vm.refreshed() },
+                                        )
+                                    }
+                                }
+                                entry<BlockedKey> {
+                                    val vm = viewModel { BlockedViewModel(container.api) }
+                                    val st by vm.state.collectAsStateWithLifecycle()
+                                    LaunchedEffect(accountNow is Account.State.SignedOut) {
+                                        if (accountNow is Account.State.SignedOut) backStack.removeAll { it is BlockedKey }
+                                    }
+                                    ScreenView(container.analytics, "blocked")
+                                    BlockedScreen(st, onUnblock = vm::unblock, onRetry = vm::load, onBack = { backStack.removeAll { it is BlockedKey } })
+                                }
+                                entry<NotificationsKey> {
+                                    val vm = viewModel { NotificationsViewModel(container.api) }
+                                    val st by vm.state.collectAsStateWithLifecycle()
+                                    val providers by account.providers.collectAsStateWithLifecycle()
+                                    val pushOn = (providers as? Account.Providers.Ready)?.config?.features?.push == true
+                                    LaunchedEffect(accountNow is Account.State.SignedOut) {
+                                        if (accountNow is Account.State.SignedOut) backStack.removeAll { it is NotificationsKey }
+                                    }
+                                    ScreenView(container.analytics, "notifications")
+                                    LaunchedEffect(currentStrings) { PushPermission.ensureChannel(context, currentStrings.notifyChannel) }
+                                    var enabled by remember { mutableStateOf(PushPermission.enabled(context)) }
+                                    var askedBefore by remember { mutableStateOf(PushPermission.asked(context)) }
+                                    var asking by remember { mutableStateOf(false) }
+                                    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                                        enabled = granted || PushPermission.enabled(context)
+                                        PushPermission.markAsked(context)
+                                        askedBefore = true
+                                    }
+                                    LifecycleStartEffect(Unit) {
+                                        // Back from the system settings: read the state again.
+                                        enabled = PushPermission.enabled(context)
+                                        onStopOrDispose { }
+                                    }
+                                    NotificationsScreen(
+                                        state = st,
+                                        pushColumn = pushOn,
+                                        denied = !enabled && askedBefore,
+                                        onSet = { row, channel, on ->
+                                            vm.set(row, channel, on)
+                                            // The first push switch turned on asks once, before the system's own prompt.
+                                            if (on && channel == Channel.PUSH && !enabled && !askedBefore && PushPermission.needsPermission) asking = true
+                                        },
+                                        onBadge = vm::setBadge,
+                                        onOpenSettings = { context.startActivity(PushPermission.settingsIntent(context)) },
+                                        onRetry = vm::load,
+                                        onBack = { backStack.removeAll { it is NotificationsKey } },
+                                    )
+                                    if (asking) {
+                                        NotifyPermissionDialog(
+                                            onTurnOn = { asking = false; permission.launch(PushPermission.PERMISSION) },
+                                            onLater = { asking = false },
+                                        )
+                                    }
+                                }
+                                entry<UpgradeKey> {
+                                    val providers by account.providers.collectAsStateWithLifecycle()
+                                    val config = (providers as? Account.Providers.Ready)?.config
+                                    val signedIn = accountNow as? Account.State.SignedIn
+                                    val purchases = container.purchases
+                                    val store by purchases.state.collectAsStateWithLifecycle()
+                                    LaunchedEffect(Unit) {
+                                        purchases.refresh()
+                                        account.refresh()
+                                    }
+                                    // A plan that arrived leaves Upgrade behind.
+                                    LaunchedEffect(subscriber) { if (subscriber) backStack.removeAll { it is UpgradeKey } }
+                                    ScreenView(container.analytics, "upgrade")
+                                    UpgradeScreen(
+                                        pricing = config?.pricing ?: PricingInfo(),
+                                        store = StoreUi(
+                                            available = store.available,
+                                            offers = if (purchases.isReady(store)) store.offers else emptyMap(),
+                                            buying = store.buying,
+                                            notice = store.notice,
+                                            subscriptionPending = PurchaseController.subscriptionPending(store, signedIn?.me?.entitlement),
+                                        ),
+                                        onBack = { backStack.removeAll { it is UpgradeKey } },
+                                        onBuy = { productId ->
+                                            container.analytics.track("buy_tapped", mapOf("product" to productId))
+                                            purchases.buy(context, productId)
+                                        },
+                                        onOpenTerms = { openLink(context, "$site/terms") },
+                                        onOpenPrivacy = { openLink(context, "$site/privacy") },
+                                    )
+                                }
+                                entry<BillingKey> {
+                                    val vm = viewModel { BillingViewModel(container.api) }
+                                    val st by vm.state.collectAsStateWithLifecycle()
+                                    LaunchedEffect(accountNow is Account.State.SignedOut) {
+                                        if (accountNow is Account.State.SignedOut) backStack.removeAll { it is BillingKey }
+                                    }
+                                    ScreenView(container.analytics, "billing")
+                                    BillingScreen(
+                                        state = st,
+                                        onManage = { openLink(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}") },
+                                        onRetry = vm::load,
+                                        onBack = { backStack.removeAll { it is BillingKey } },
+                                    )
+                                }
+                                entry<UsageKey> {
+                                    val vm = viewModel { BillingViewModel(container.api) }
+                                    val st by vm.state.collectAsStateWithLifecycle()
+                                    LaunchedEffect(accountNow is Account.State.SignedOut) {
+                                        if (accountNow is Account.State.SignedOut) backStack.removeAll { it is UsageKey }
+                                    }
+                                    ScreenView(container.analytics, "usage")
+                                    UsageScreen(st, onRetry = vm::load, onBack = { backStack.removeAll { it is UsageKey } })
                                 }
                                 entry<SignInKey> { key ->
                                     val vm = viewModel { SignInViewModel(account, container.lastSignIn) }
@@ -1057,6 +1301,27 @@ fun JudgeRoot(
                         BackHandler(enabled = menuOpen) { setMenu(false) }
                         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding()) { data ->
                             Snackbar(data, containerColor = Palette.ink, contentColor = Palette.ivory)
+                        }
+                        reportAsk?.let { ask ->
+                            val form = remember(ask) { ReportForm(container.api, ask.target, scope) }
+                            ReportDialog(form, ask.name, onOpenHelp = { openLink(context, HELPLINE_URL) }, onDismiss = { reportAsk = null })
+                        }
+                        blockAsk?.let { ask ->
+                            val form = remember(ask) { BlockForm(container.api, ask, scope) }
+                            val done by form.state.collectAsStateWithLifecycle()
+                            LaunchedEffect(done.done) {
+                                if (done.done) {
+                                    blockAsk = null
+                                    peopleChanged++
+                                    snackbar.showSnackbar(currentStrings.blockDone)
+                                }
+                            }
+                            BlockDialog(form, onDismiss = { blockAsk = null })
+                        }
+                        sendCaseTo?.let { caseId ->
+                            val vm = viewModel(key = "send-friend-$caseId") { SendToFriendViewModel(container.api, caseId) }
+                            val st by vm.state.collectAsStateWithLifecycle()
+                            SendToFriendDialog(st, onSend = vm::send, onWithdraw = vm::withdraw, onRetry = vm::load, onDismiss = { sendCaseTo = null })
                         }
                     }
                 }
@@ -1332,7 +1597,7 @@ object DeepLinks {
         data class Invite(val token: String) : Target
         data class Job(val privateId: String) : Target
 
-        /** The friends area; the app has none yet, so it lands on home. */
+        /** The Friends page, from a push. */
         data object Friends : Target
     }
 
@@ -1356,3 +1621,7 @@ object DeepLinks {
     }
 }
 
+internal fun copyText(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Judge", text))
+}
