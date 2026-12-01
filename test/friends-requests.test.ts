@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), isSameOrigin: vi.fn(), track: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), isSameOrigin: vi.fn(), track: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn().catch(() => {})),
+}));
 
 vi.mock("@/lib/auth", () => ({
   getViewer: m.getViewer,
@@ -575,10 +579,12 @@ describe("events", () => {
   it("counts one received event per delivered request and one accepted event per accept", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     const { id } = await sendTo(a, b);
+    await Promise.all(m.pending.splice(0));
     expect(m.track.mock.calls.map((c) => c[0])).toEqual(["friend_request_received"]);
     expect(m.track.mock.calls[0][1]).toEqual({ userId: null });
     m.track.mockClear();
     await accept(b.id, id);
+    await Promise.all(m.pending.splice(0));
     expect(m.track.mock.calls.map((c) => c[0])).toEqual(["friend_request_accepted"]);
   });
 

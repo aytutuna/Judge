@@ -6,7 +6,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** What a change of age state does to an account that is already in Friends. */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), isSameOrigin: vi.fn(), track: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), isSameOrigin: vi.fn(), track: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn().catch(() => {})),
+}));
 
 vi.mock("@/lib/auth", () => ({
   getViewer: m.getViewer,
@@ -121,7 +125,10 @@ async function waitingCase(owner: string): Promise<string> {
 const setUser = (id: string, fields: Record<string, string>) =>
   Promise.all(Object.entries(fields).map(([k, v]) => run(`UPDATE "user" SET ${k} = ? WHERE id = ?`, [v, id])));
 
-const events = (name: string) => m.track.mock.calls.filter((c) => c[0] === name).length;
+const events = async (name: string) => {
+  await Promise.all(m.pending.splice(0));
+  return m.track.mock.calls.filter((c) => c[0] === name).length;
+};
 
 beforeEach(() => {
   m.track.mockClear();
@@ -143,7 +150,7 @@ describe("turning 18", () => {
     // A teen's events are off.
     m.track.mockClear();
     await send(adult.id, teen);
-    expect(events("friend_request_received")).toBe(0);
+    expect(await events("friend_request_received")).toBe(0);
 
     await setUser(teen.id, { age_dob: yearsAgo(19) });
     expect((await readAge(teen.id)).teen).toBe(false);
@@ -155,7 +162,7 @@ describe("turning 18", () => {
     m.track.mockClear();
     const third = await member();
     await send(third.id, teen);
-    expect(events("friend_request_received")).toBe(1);
+    expect(await events("friend_request_received")).toBe(1);
   });
 });
 
@@ -199,7 +206,7 @@ describe("an adult becoming a teen through a store signal", () => {
     const friendship = await befriend(v, x);
     m.track.mockClear();
     await send(w.id, x);
-    expect(events("friend_request_received")).toBe(1);
+    expect(await events("friend_request_received")).toBe(1);
     expect((await readAge(x.id)).teen).toBe(false);
 
     await setUser(x.id, { age_signal: "minor", age_signal_at: new Date().toISOString() });
@@ -209,7 +216,7 @@ describe("an adult becoming a teen through a store signal", () => {
     expect(await incoming(x.id)).toEqual([w.name]);
     m.track.mockClear();
     await send(z.id, x);
-    expect(events("friend_request_received")).toBe(0);
+    expect(await events("friend_request_received")).toBe(0);
     expect((await accept(x.id, (await rows("SELECT id FROM friend_requests WHERE from_id = ? AND to_id = ?", [w.id, x.id]))[0].id as string)).status).toBe(200);
   });
 });

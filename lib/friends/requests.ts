@@ -161,7 +161,7 @@ export async function sendRequest(
     });
     const made = reverse.rows[0] ? await makeFriends(String(reverse.rows[0].id), fromId, toId, now) : null;
     if (!made) return null;
-    await emitFriendEvent({ event: "friend_request_accepted", toUserId: toId, fromUserId: fromId, ref: made });
+    emitFriendEvent({ event: "friend_request_accepted", toUserId: toId, fromUserId: fromId, ref: made });
     return { ok: true, state: "friends", id: made };
   };
   const first = await mutual();
@@ -224,7 +224,7 @@ export async function sendRequest(
 
   const id = await insert(hidden);
   if (id) {
-    if (!hidden) await emitFriendEvent({ event: "friend_request_received", toUserId: toId, fromUserId: fromId, ref: id });
+    if (!hidden) emitFriendEvent({ event: "friend_request_received", toUserId: toId, fromUserId: fromId, ref: id });
     return { ok: true, state: "sent", id };
   }
   // A guard refused it: a concurrent request, a new friendship, or a full outbox.
@@ -264,7 +264,7 @@ export async function acceptRequest(receiverId: string, requestId: string, now: 
   if (!sender || (await stopped(senderId, receiverId)) || (await ageHeld(senderId))) return { ok: false, code: "not_found" };
   const id = await makeFriends(requestId, receiverId, senderId, now);
   if (!id) return { ok: false, code: "not_found" };
-  await emitFriendEvent({ event: "friend_request_accepted", toUserId: senderId, fromUserId: receiverId, ref: id });
+  emitFriendEvent({ event: "friend_request_accepted", toUserId: senderId, fromUserId: receiverId, ref: id });
   return { ok: true, friend: { id, username: sender.username, displayName: sender.displayName, since: nowIso } };
 }
 

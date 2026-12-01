@@ -1,7 +1,7 @@
 /**
  * Friend emails: a request, a case from a friend, an accepted request. They
  * follow the push rules (the queue's dropReason, with the email switch) and
- * go in the recipient's newest known language (device, case or consent). Never
+ * go in the recipient's newest known language (profile, device, case or consent). Never
  * throws and never logs addresses. Server only.
  */
 
@@ -22,12 +22,13 @@ const PUSH_KIND = { friend_request_received: "friend_request", friend_request_ac
 const PATH = { friendRequest: "/friends/requests", friendAccepted: "/friends", friendCase: "/friends/cases" } as const;
 
 const LANGUAGE_SOURCES = [
+  "SELECT lang AS v FROM friend_profiles WHERE user_id = ?",
   "SELECT locale AS v FROM push_devices WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1",
   "SELECT lang AS v FROM cases WHERE owner_id = ? ORDER BY created_at DESC LIMIT 1",
   "SELECT lang AS v FROM consent_ledger WHERE user_id = ? AND unlinked_at IS NULL ORDER BY id DESC LIMIT 1",
 ];
 
-/** The newest language we know for the account: its newest device, then its latest case, then its latest consent. */
+/** The newest language we know for the account: its Friends profile, then its newest device, then its latest case, then its latest consent. */
 async function languageOf(userId: string): Promise<Lang> {
   const db = await getDb();
   for (const sql of LANGUAGE_SOURCES) {
