@@ -137,6 +137,10 @@ final class FriendsModel {
     @ObservationIgnored private let api: JudgeAPI
     /// Told when a request, accept or friend lands: the moment to offer push.
     @ObservationIgnored var onFriendAdded: (@MainActor () -> Void)?
+    /// True while the Add sheet is up: the offer waits until it has closed, since a screen
+    /// can not be presented over it.
+    @ObservationIgnored var holdOffer = false
+    @ObservationIgnored private var offerWaiting = false
     /// Bumped on reset, so an answer that arrives after a sign-out is dropped.
     @ObservationIgnored private var epoch = 0
 
@@ -160,6 +164,8 @@ final class FriendsModel {
         codeActive = nil
         working = []
         message = nil
+        holdOffer = false
+        offerWaiting = false
     }
 
     // MARK: - Loading
@@ -288,8 +294,20 @@ final class FriendsModel {
 
     private func afterRequest(_ sent: RequestSent, username: String) async {
         message = sent.state == "friends" ? .nowFriends(username) : .requestSent
-        onFriendAdded?()
+        friendAdded()
         await refresh()
+    }
+
+    private func friendAdded() {
+        if holdOffer { offerWaiting = true } else { onFriendAdded?() }
+    }
+
+    /// The Add sheet closed: what waited for it can show now.
+    func addSheetClosed() {
+        holdOffer = false
+        guard offerWaiting else { return }
+        offerWaiting = false
+        onFriendAdded?()
     }
 
     func accept(_ request: IncomingRequest) async {
@@ -300,7 +318,7 @@ final class FriendsModel {
             return
         }
         message = .accepted
-        onFriendAdded?()
+        friendAdded()
         await refresh()
     }
 

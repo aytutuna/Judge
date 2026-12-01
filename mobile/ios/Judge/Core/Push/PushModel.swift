@@ -168,12 +168,18 @@ final class PushPromptModel {
         guard push.isActive, !isPresented, !defaults.bool(forKey: Self.askedKey) else { return }
         permission = await system.permission()
         guard permission == .notDetermined else { return }
-        defaults.set(true, forKey: Self.askedKey)
         isPresented = true
+    }
+
+    /// The screen is on screen now: only from here the offer counts as used, so a screen that
+    /// could not be presented is offered again.
+    func markShown() {
+        defaults.set(true, forKey: Self.askedKey)
     }
 
     /// "Turn on": the system's prompt, then this phone's token goes to the server.
     func accept() async {
+        markShown()
         isPresented = false
         let allowed = await system.requestPermission()
         permission = allowed ? .allowed : .denied
@@ -182,12 +188,13 @@ final class PushPromptModel {
 
     /// "Not now".
     func later() {
+        markShown()
         isPresented = false
     }
 
     /// Notifications page, when nothing was asked yet: the same system prompt without the screen.
     func turnOn() async {
-        defaults.set(true, forKey: Self.askedKey)
+        markShown()
         await accept()
     }
 }

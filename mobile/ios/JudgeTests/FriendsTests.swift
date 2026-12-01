@@ -238,6 +238,25 @@ final class FriendsTests: XCTestCase {
     }
 
     @MainActor
+    func testThePushOfferWaitsForTheAddSheetToClose() async throws {
+        let router = try routes()
+        router.on("POST", "/api/v1/friends/requests", try PremiumFixtures.json(200, ["state": "sent", "id": "r9"]))
+        router.install()
+        let model = FriendsModel(api: api())
+        var added = 0
+        model.onFriendAdded = { added += 1 }
+        model.holdOffer = true
+
+        _ = await model.request(username: "dee")
+        XCTAssertEqual(added, 0)
+
+        model.addSheetClosed()
+        XCTAssertEqual(added, 1)
+        model.addSheetClosed()
+        XCTAssertEqual(added, 1)
+    }
+
+    @MainActor
     func testAskingByCodeSendsTheCodeAndAMutualRequestMakesFriends() async throws {
         let router = try routes()
         router.on("POST", "/api/v1/friends/requests", try PremiumFixtures.json(200, ["state": "friends", "id": "r9"]))

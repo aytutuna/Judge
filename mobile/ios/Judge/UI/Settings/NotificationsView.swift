@@ -180,5 +180,6 @@ struct PushPromptView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.ivory.ignoresSafeArea())
+        .onAppear { app.pushPrompt.markShown() }
     }
 }

@@ -377,6 +377,27 @@ final class PushTests: XCTestCase {
     }
 
     @MainActor
+    func testAnOfferThatNeverReachedTheScreenIsMadeAgain() async throws {
+        let system = FakeSystem()
+        system.authorized = false
+        let (model, _, _, _) = try setUp(push: true, signedIn: true, system: system)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.(UUID().uuidString)"))
+
+        let first = PushPromptModel(push: model, system: system, defaults: defaults)
+        await first.offer()
+        XCTAssertTrue(first.isPresented)
+
+        let second = PushPromptModel(push: model, system: system, defaults: defaults)
+        await second.offer()
+        XCTAssertTrue(second.isPresented, "nothing was shown, so the offer is still open")
+        second.markShown()
+
+        let third = PushPromptModel(push: model, system: system, defaults: defaults)
+        await third.offer()
+        XCTAssertFalse(third.isPresented)
+    }
+
+    @MainActor
     func testItIsNotOfferedOnceTheSystemAnswered() async throws {
         let allowed = FakeSystem()
         let (first, _) = try makePrompt(system: allowed)

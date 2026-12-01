@@ -31,9 +31,10 @@ struct FriendsView: View {
                 // The first code is made when there is none, never over a code that exists.
                 if model.profile != nil, model.codeActive == false { await model.makeCode(reset: false) }
             }
-            .sheet(isPresented: $showAdd) {
+            .sheet(isPresented: $showAdd, onDismiss: { model.addSheetClosed() }) {
                 AddFriendSheet()
                     .environment(app)
+                    .onAppear { model.holdOffer = true }
             }
             .sheet(isPresented: $showProfile) {
                 FriendProfileSheet()
