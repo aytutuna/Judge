@@ -61,6 +61,7 @@ import com.okjudge.judge.ui.components.dragDismissesKeyboard
 import com.okjudge.judge.ui.components.neonEdge
 import com.okjudge.judge.ui.judging.rememberReducedMotion
 import com.okjudge.judge.ui.premium.AddContextButton
+import com.okjudge.judge.ui.report.ReportLink
 import com.okjudge.judge.ui.premium.EvidenceRows
 import com.okjudge.judge.ui.premium.rememberEvidencePicker
 import com.okjudge.judge.ui.theme.JudgeShapes
@@ -104,6 +105,8 @@ data class AnswerActions(
     val onTranslate: (String, AppLang) -> Unit = { _, _ -> },
     val onShareVerdict: (String, String) -> Unit = { _, _ -> },
     val onCopyVerdict: (String) -> Unit = {},
+    /** Report the ruling a bystander reads; null leaves the link out. */
+    val onReportVerdict: ((String) -> Unit)? = null,
 )
 
 /**
@@ -201,6 +204,7 @@ private fun Bystander(view: CaseView, state: AnswerUiState, answer: AnswerAction
         } else {
             RulingSummary(shown, parties, actions, onDetails = { details = true }, reducedMotion = rememberReducedMotion(), showShare = shareable)
         }
+        answer.onReportVerdict?.let { report -> ReportLink({ report(current.id) }) }
     }
 }
 
