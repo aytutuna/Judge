@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
  * who gets one, in what language, and the one-click unsubscribe.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), send: vi.fn(), pending: [] as Promise<void>[] }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), send: vi.fn(), pending: [] as Promise<void>[], hang: false }));
 
 vi.mock("@/lib/background", () => ({
   runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn()),
@@ -34,6 +34,10 @@ vi.mock("@/lib/auth", async () => {
       await (await getDb()).execute({ sql: 'DELETE FROM "user" WHERE id = ?', args: [id] });
     },
   };
+});
+vi.mock("@/lib/push/queue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../lib/push/queue")>();
+  return { ...real, queuePush: (...a: Parameters<typeof real.queuePush>) => (m.hang ? new Promise<number>(() => {}) : real.queuePush(...a)) };
 });
 vi.mock("@/lib/analytics/track", () => ({ track: m.track }));
 vi.mock("@/lib/email", async (importOriginal) => ({
@@ -105,6 +109,7 @@ async function member(displayName: string | null = null): Promise<Member> {
   return { id, name, displayName };
 }
 
+const forgetLang = (id: string) => run("UPDATE friend_profiles SET lang = NULL WHERE user_id = ?", [id]);
 const send = (from: string, body: unknown) => rq.requestPostHandler(request("POST", "/api/v1/friends/requests", from, body));
 const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
 const flush = async () => void (await Promise.all(m.pending.splice(0)));
@@ -140,6 +145,7 @@ describe("friend emails", () => {
 
   it("an accepted request emails the sender, in the language of their newest device", async () => {
     const [a, b] = [await member(), await member("Bo")];
+    await forgetLang(a.id);
     await registerDevice(a.id, `sess-${a.id}`, "dev-a-0000000001", { platform: "ios", token: "tok-a-".padEnd(48, "e"), appVersion: "1", locale: "tr" });
     const id = await idOf(await send(a.id, { username: b.name }));
     await flush();
@@ -151,6 +157,7 @@ describe("friend emails", () => {
 
   it("without a device it falls back to the language of the account's latest case", async () => {
     const [a, b] = [await member(), await member()];
+    await forgetLang(b.id);
     await run("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, owner_id TEXT, lang TEXT, created_at TEXT)");
     await run("INSERT INTO cases (id, owner_id, lang, created_at) VALUES (?, ?, ?, ?)", [`case-${b.id}`, b.id, "tr", NOW]);
     await send(a.id, { username: b.name });
@@ -192,6 +199,32 @@ describe("friend emails", () => {
     await vi.waitFor(() => expect(m.send).toHaveBeenCalled());
     release();
     await flush();
+  });
+});
+
+describe("friend event timing", () => {
+  it("a push that never finishes does not delay the response", async () => {
+    const [a, b] = [await member(), await member()];
+    m.hang = true;
+    try {
+      expect((await send(a.id, { username: b.name })).status).toBe(200);
+    } finally {
+      m.hang = false;
+      m.pending.splice(0);
+    }
+  });
+});
+
+describe("friend email language from the profile", () => {
+  it("a recipient with no device, case or consent gets the language their profile was made in", async () => {
+    const a = await member();
+    const bid = `acct-${++n}`;
+    await run('INSERT INTO "user" (id, email, age_confirmed_at, age_dob_at) VALUES (?, ?, ?, ?)', [bid, `${bid}@judge.local`, NOW, NOW]);
+    const bname = uname("fe");
+    expect((await profile.profilePutHandler(request("PUT", "/api/v1/friends/profile?lang=tr", bid, { username: bname }))).status).toBe(200);
+    await send(a.id, { username: bname });
+    await flush();
+    expect(sent().filter((x) => x.to === `${bid}@judge.local`)).toEqual([expect.objectContaining({ lang: "tr" })]);
   });
 });
 
@@ -271,6 +304,7 @@ describe("the email itself", () => {
     expect(c.text.split("\n")[0]).toBe("@alex_1 accepted your friend request on Judge.");
     expect(friendText("en", "friends.code.preview", { displayName: null, username: "alex_1" })).toBe("@alex_1");
     expect(friendText("en", "friends.code.preview", { displayName: "Alex", username: "alex_1" })).toBe("Alex (@alex_1)");
+    expect(friendText("en", "friends.code.preview", { displayName: "{username}", username: "alex_1" })).toBe("{username} (@alex_1)");
   });
 });
 
