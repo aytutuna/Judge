@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { refreshViewer } from "@/lib/use-viewer";
+import { refreshViewer, useViewer } from "@/lib/use-viewer";
 import { formatDate, t, type Key, type Lang } from "@/lib/i18n";
 import { useLang } from "@/lib/lang";
 import {
@@ -88,6 +88,12 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once on mount
     void load();
   }, [load]);
+  // The date-of-birth step finishing changes the viewer's age: load Friends again then.
+  const needsDob = useViewer().me?.age?.needsDob ?? null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reloads once the date is given
+    if (needsDob === false && problem === "friends.needDob") void load();
+  }, [needsDob, problem, load]);
 
   if (problem && !data) {
     return (
@@ -101,7 +107,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
           </button>
         ) : null}
         {problem === "friends.needDob" ? (
-          <button type="button" className={`${account.btn} ${account.primary}`} onClick={() => void refreshViewer().then(() => load())}>
+          <button type="button" className={`${account.btn} ${account.primary}`} onClick={() => void refreshViewer()}>
             {t(lang, "age.title")}
           </button>
         ) : null}
@@ -305,7 +311,7 @@ function ProfileForm({
 
   async function save() {
     setError(null);
-    if ([...name.trim().normalize("NFC")].length > DISPLAY_NAME_MAX) return setError(t(lang, "friends.name.tooLong", { n: DISPLAY_NAME_MAX }));
+    if ([...name.normalize("NFC").replace(/ +/g, " ").trim()].length > DISPLAY_NAME_MAX) return setError(t(lang, "friends.name.tooLong", { n: DISPLAY_NAME_MAX }));
     setBusy(true);
     const body: { username?: string; displayName?: string } = {};
     if (changed) body.username = username;
