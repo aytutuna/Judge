@@ -17,20 +17,15 @@ export type FriendEvent = {
   ref: string;
 };
 
+const PUSH_KIND = { friend_request_received: "friend_request", friend_request_accepted: "accepted", case_from_friend: "friend_case" } as const;
+
 export async function emitFriendEvent(e: FriendEvent): Promise<void> {
   // Push first and on its own: a teen has events off but still gets the push.
-  if (e.event !== "friend_request_accepted") {
-    try {
-      const queued = await queuePush({
-        kind: e.event === "friend_request_received" ? "friend_request" : "friend_case",
-        userId: e.toUserId,
-        ref: e.ref,
-        actorId: e.fromUserId,
-      });
-      if (queued > 0) runInBackground("push", () => kickPush());
-    } catch (err) {
-      console.error(`[friends] ${e.event} push not queued:`, err instanceof Error ? err.message : String(err));
-    }
+  try {
+    const queued = await queuePush({ kind: PUSH_KIND[e.event], userId: e.toUserId, ref: e.ref, actorId: e.fromUserId });
+    if (queued > 0) runInBackground("push", () => kickPush());
+  } catch (err) {
+    console.error(`[friends] ${e.event} push not queued:`, err instanceof Error ? err.message : String(err));
   }
   try {
     // Counts stay anonymous, and nothing is kept for an account that has events off.

@@ -9,6 +9,7 @@
 import type { InStatement } from "@libsql/client";
 import { entitlementWriteBatch, refundStatements } from "@/lib/entitlements";
 import type { CaseStatus } from "@/lib/case-types";
+import { pushEnabled } from "@/lib/features";
 import { caseDb, type CaseRow } from "./db";
 
 /** A judging run or appeal still "judging" after this long is failed and refunded. */
@@ -97,6 +98,12 @@ export function failAppealStatements(
   ];
 }
 
+/** The failed-judging push for the one whose credit came back. Loaded on use: the push queue reads this file. */
+async function tellFailed(caseId: string, userId: string | null, run: string): Promise<void> {
+  if (!userId || !pushEnabled()) return;
+  await import("@/lib/push/queue").then((m) => m.queueCaseFailed(caseId, userId, run)).catch(() => undefined);
+}
+
 export type SweepResult = { expired: number; failed: number; appealsFailed: number };
 
 /** One pass: expire unanswered cases, fail stale judging runs and appeals.
@@ -120,7 +127,7 @@ export async function sweepCases(now: Date = new Date()): Promise<SweepResult> {
   }
 
   const stale = await db.execute({
-    sql: `SELECT id, judging_token, reservation_id FROM cases
+    sql: `SELECT id, owner_id, judging_token, reservation_id FROM cases
           WHERE status = 'judging' AND judging_started_at < ? LIMIT ?`,
     args: [staleIso, BATCH_LIMIT],
   });
@@ -134,11 +141,14 @@ export async function sweepCases(now: Date = new Date()): Promise<SweepResult> {
         nowIso,
       ),
     );
-    if (rs[0].rowsAffected === 1) result.failed += 1;
+    if (rs[0].rowsAffected === 1) {
+      result.failed += 1;
+      if (r.reservation_id != null) await tellFailed(String(r.id), String(r.owner_id), String(r.judging_token ?? ""));
+    }
   }
 
   const appeals = await db.execute({
-    sql: `SELECT id, attempt_token, reservation_id FROM case_appeals
+    sql: `SELECT id, case_id, user_id, attempt_token, reservation_id FROM case_appeals
           WHERE status = 'judging' AND updated_at < ? LIMIT ?`,
     args: [staleIso, BATCH_LIMIT],
   });
@@ -146,7 +156,10 @@ export async function sweepCases(now: Date = new Date()): Promise<SweepResult> {
     const rs = await entitlementWriteBatch(
       failAppealStatements(String(r.id), String(r.attempt_token), String(r.reservation_id), "unavailable", nowIso),
     );
-    if (rs[0].rowsAffected === 1) result.appealsFailed += 1;
+    if (rs[0].rowsAffected === 1) {
+      result.appealsFailed += 1;
+      await tellFailed(String(r.case_id), r.user_id == null ? null : String(r.user_id), `${String(r.id)}:${String(r.attempt_token)}`);
+    }
   }
   return result;
 }

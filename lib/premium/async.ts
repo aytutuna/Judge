@@ -14,7 +14,7 @@ import type { OriginalPayload } from "@/lib/originals-types";
 import type { Lang } from "@/lib/i18n";
 import type { Venue } from "@/lib/venues";
 import { kickPush } from "@/lib/push/drain";
-import { queueJobVerdict } from "@/lib/push/queue";
+import { queueJobFailed, queueJobVerdict } from "@/lib/push/queue";
 import { completeVerdictJob, failVerdictJob, maybeSweepVerdictJobs } from "@/lib/verdict-jobs";
 import { outcomeWord } from "./outcome-word";
 import { premiumLogLine, runPreparedPipeline, type PreparedPremium, type PremiumRun } from "./run";
@@ -80,7 +80,9 @@ export async function runPremiumJob(job: PremiumJobInput): Promise<void> {
       return;
     }
     console.info(premiumLogLine(job.id, outcomeWord(outcome), run));
-    if (!outcome.refused) await queueJobVerdict(job.id, job.userId);
+    // A refusal is "can't judge this": the credit is back, so it is a failed push, not a verdict.
+    if (outcome.refused) await queueJobFailed(job.id);
+    else await queueJobVerdict(job.id, job.userId);
     void track("verdict_ready", {
       userId: job.userId,
       props: { kind: "verdict", ...(job.prepared.parties ? { mode: "many_sided" } : {}) },

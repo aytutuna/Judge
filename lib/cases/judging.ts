@@ -36,7 +36,7 @@ import { judgeAnonymized, premiumLogLine, type JudgedOutcome, type PremiumStats 
 import type { AppealInfo, AppealOutcome, Dispute, DisputedFact, EvidenceUsed, VerdictResult } from "@/lib/types";
 import { evidenceCounts, evidenceGroups, judgingParts, missingSides } from "./compose";
 import { getCase, loadCaseBundle, type AppealRow, type CaseBundle } from "./db";
-import { queueCaseVerdict } from "@/lib/push/queue";
+import { queueCaseFailed, queueCaseVerdict } from "@/lib/push/queue";
 import { notifyOwnerCaseReady } from "./notify";
 import { appealOutcome, confidenceChange } from "./outcome";
 import { failAppealStatements, failJudgingStatements } from "./sweep";
@@ -343,9 +343,10 @@ export async function runCaseJudging(
     console.error("[cases] originals tables failed:", e instanceof Error ? e.message : String(e));
   }
   const fail = async (code: "quota" | "unavailable") => {
-    await entitlementWriteBatch(failJudgingStatements(caseId, judgingToken, row.reservationId, code, nowIso())).catch(
+    const rs = await entitlementWriteBatch(failJudgingStatements(caseId, judgingToken, row.reservationId, code, nowIso())).catch(
       (e: unknown) => console.error("[cases] failing a run failed:", e instanceof Error ? e.message : String(e)),
     );
+    if (rs?.[0].rowsAffected === 1 && row.reservationId) await queueCaseFailed(caseId, row.ownerId, judgingToken);
   };
 
   let bundle: CaseBundle;
@@ -437,8 +438,9 @@ export async function runCaseJudging(
   run.log(verdictId, outcomeWord(outcome));
   void track("verdict_ready", { userId: row.ownerId, props: { kind: "case", mode: count > 2 ? "many_sided" : mode } });
   if (twoSided) await notifyOwnerCaseReady(row, origin);
-  // A refused case is "can't judge this": the credit is back and nobody is pinged.
+  // A refused case is "can't judge this": the credit is back, and only the one who paid hears it, as a failed push.
   if (!outcome.refused) await queueCaseVerdict(caseId, verdictId);
+  else if (row.reservationId) await queueCaseFailed(caseId, row.ownerId, verdictId);
 }
 
 /** Re-judging after an appeal: the whole record plus the new context. */
@@ -466,11 +468,12 @@ export async function runAppealJudging(
   if (!appeal || appeal.status !== "judging" || appeal.attemptToken !== attemptToken) return;
   const nowIso = () => new Date().toISOString();
   const fail = async (error: "quota" | "unavailable" | "refused", reason: "support" | null = null) => {
-    await entitlementWriteBatch(
+    const rs = await entitlementWriteBatch(
       failAppealStatements(appealId, attemptToken, appeal.reservationId, error, nowIso(), reason),
     ).catch(
       (e: unknown) => console.error("[cases] failing an appeal failed:", e instanceof Error ? e.message : String(e)),
     );
+    if (rs?.[0].rowsAffected === 1 && appeal.userId) await queueCaseFailed(caseId, appeal.userId, `${appealId}:${attemptToken}`);
   };
 
   const mode: CaseMode = row.mode ?? "two_sided";

@@ -36,6 +36,7 @@ import {
   type SaveVerdictInput,
   type SaveVerdictOutcome,
 } from "@/lib/originals/save";
+import { pushEnabled } from "@/lib/features";
 import { signal } from "@/lib/signals";
 import type { VerdictJobErrorCode, VerdictJobStatus } from "@/lib/verdict-poll";
 import { logId } from "./log-id";
@@ -268,7 +269,9 @@ export async function failVerdictJob(
 ): Promise<boolean> {
   await ensureVerdictJobTables();
   const rs = await entitlementWriteBatch(failJobStatements(id, reservationId, code, now.toISOString(), reason));
-  return rs[0].rowsAffected === 1;
+  const failed = rs[0].rowsAffected === 1;
+  if (failed && pushEnabled()) await import("./push/queue").then((m) => m.queueJobFailed(id, now)).catch(() => undefined);
+  return failed;
 }
 
 export type JobSettlement = "consume" | "refund" | "none";

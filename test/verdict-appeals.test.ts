@@ -710,7 +710,7 @@ describe("push for an appeal round of a one-sided verdict", () => {
       ref: String(r.ref),
     }));
 
-  it("pings the writer once for a finished round, and not for a failed or refused one", async () => {
+  it("pings the writer once for a finished round, and a failed one for a failed or refused round", async () => {
     const o = await writer();
     const { id } = await verdict(o);
     m.judgeAnonymized.mockResolvedValueOnce({ status: "failed", code: "unavailable", error: "down" });
@@ -719,11 +719,13 @@ describe("push for an appeal round of a one-sided verdict", () => {
     m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true }), { refused: true }));
     await post(id, { user: o });
     await drain();
-    expect(await queued(o)).toEqual([]);
+    const failedRows = await queued(o);
+    expect(failedRows.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    for (const r of failedRows) expect(r.ref).toMatch(/^j:[0-9a-f]{32}$/);
     const round = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
     await drain();
     const privateId = await (await import("../lib/verdict-jobs")).jobPrivateId(round.appeal.id);
     expect(privateId).not.toBe(round.appeal.id);
-    expect(await queued(o)).toEqual([{ kind: "verdict", ref: `j:${privateId}` }]);
+    expect((await queued(o)).slice(2)).toEqual([{ kind: "verdict", ref: `j:${privateId}` }]);
   });
 });

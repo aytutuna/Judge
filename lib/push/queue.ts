@@ -15,15 +15,23 @@ import { partyOfViewer } from "@/lib/cases/party";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { listReceived } from "@/lib/friends/deliveries";
-import { listIncoming } from "@/lib/friends/requests";
+import { ensureFriendTables } from "@/lib/friends/db";
+import { ageHeld, friendshipId, listIncoming } from "@/lib/friends/requests";
 import type { PartyLetter } from "@/lib/case-types";
 import { pushEnabled } from "@/lib/features";
-import { ensurePushTables, SWITCHES } from "./db";
-import { jobPrivateId } from "@/lib/verdict-jobs";
+import { ensurePushTables, EVENTS } from "./db";
+import { jobByPrivateId, jobPrivateId } from "@/lib/verdict-jobs";
 import { caseVerdictRef, jobVerdictRef, parseVerdictRef, type PushKind } from "./payload";
 
 const HOUR_MS = 60 * 60_000;
-const EXPIRY_MS: Record<PushKind, number> = { answered: 24 * HOUR_MS, verdict: 24 * HOUR_MS, friend_request: 72 * HOUR_MS, friend_case: 72 * HOUR_MS };
+const EXPIRY_MS: Record<PushKind, number> = {
+  answered: 24 * HOUR_MS,
+  verdict: 24 * HOUR_MS,
+  failed: 24 * HOUR_MS,
+  friend_request: 72 * HOUR_MS,
+  accepted: 72 * HOUR_MS,
+  friend_case: 72 * HOUR_MS,
+};
 
 export type DropReason = "deleted" | "held" | "switch_off" | "stale" | "blocked" | "not_party" | "removed" | "no_device" | "no_session" | "expired";
 
@@ -37,7 +45,7 @@ export type Trigger = {
   actorId?: string | null;
 };
 
-const FRIEND_KINDS: readonly PushKind[] = ["friend_request", "friend_case"];
+const FRIEND_KINDS: readonly PushKind[] = ["friend_request", "accepted", "friend_case"];
 
 async function accountExists(userId: string): Promise<boolean> {
   const rs = await (await getDb()).execute({ sql: 'SELECT 1 FROM "user" WHERE id = ?', args: [userId] });
@@ -45,7 +53,7 @@ async function accountExists(userId: string): Promise<boolean> {
 }
 
 async function switchOn(userId: string, kind: PushKind): Promise<boolean> {
-  if (!SWITCHES.includes(kind)) return false;
+  if (!EVENTS.includes(kind)) return false;
   const rs = await (await getDb()).execute({ sql: `SELECT ${kind} AS on_ FROM push_settings WHERE user_id = ?`, args: [userId] });
   return rs.rows[0] ? Number(rs.rows[0].on_) === 1 : true;
 }
@@ -85,7 +93,7 @@ async function caseRule(kind: "answered" | "verdict", userId: string, caseId: st
   return blocked.every(Boolean) ? "blocked" : null;
 }
 
-async function jobRule(userId: string, privateId: string): Promise<DropReason | null> {
+async function jobRule(userId: string, privateId: string, states: readonly string[] = ["ready"]): Promise<DropReason | null> {
   const rs = await (await getDb()).execute({
     sql: `SELECT j.status, j.owner_user_id,
             EXISTS (SELECT 1 FROM verdict_meta m WHERE m.verdict_id = j.id AND m.removed_at IS NOT NULL) AS removed
@@ -95,7 +103,28 @@ async function jobRule(userId: string, privateId: string): Promise<DropReason | 
   const j = rs.rows[0];
   if (!j || String(j.owner_user_id ?? "") !== userId) return "not_party";
   if (Number(j.removed) === 1) return "removed";
-  return String(j.status) === "ready" ? null : "stale";
+  return states.includes(String(j.status)) ? null : "stale";
+}
+
+/** Failed judging, for the account whose credit came back: its own failed job (or a can't-judge verdict), or a case it holds a side of. */
+async function failedRule(userId: string, ref: string): Promise<DropReason | null> {
+  const parsed = parseVerdictRef(ref);
+  if (!parsed) return "stale";
+  if (parsed.type === "j") return jobRule(userId, parsed.id, ["failed", "ready"]);
+  await ensureCaseTables();
+  const row = await getCase(parsed.id);
+  if (!row || row.removedAt || (row.mode !== "two_sided" && row.mode !== "one_sided")) return "removed";
+  return partiesOf(row, await getInvites(parsed.id)).some((p) => p.userId === userId) ? null : "not_party";
+}
+
+/** Whoever accepted is still a friend, alive, not held and not blocked either way. */
+async function acceptedRule(userId: string, ref: string, actorId: string | null | undefined): Promise<DropReason | null> {
+  if (!actorId) return "stale";
+  await ensureFriendTables();
+  if ((await friendshipId(userId, actorId)) !== ref) return "stale";
+  if (!(await accountExists(actorId)) || (await ageHeld(actorId))) return "stale";
+  await ensureBlockTables();
+  return (await isBlocked(userId, actorId)) ? "blocked" : null;
 }
 
 /**
@@ -114,6 +143,10 @@ export async function dropReason(t: Trigger, now: Date): Promise<DropReason | nu
       return (await listIncoming(t.userId, now, t.ref)).length === 1 ? null : "stale";
     case "friend_case":
       return (await listReceived(t.userId, now, t.ref)).length === 1 ? null : "stale";
+    case "accepted":
+      return acceptedRule(t.userId, t.ref, t.actorId);
+    case "failed":
+      return failedRule(t.userId, t.ref);
     case "answered":
       return caseRule("answered", t.userId, t.ref, t.actorId, now);
     case "verdict": {
@@ -156,6 +189,28 @@ export async function queueJobVerdict(jobId: string, userId: string, now: Date =
     return privateId ? await queuePush({ kind: "verdict", userId, ref: jobVerdictRef(privateId) }, now) : 0;
   } catch (e) {
     console.error("[push] queue job verdict failed:", e instanceof Error ? e.message : String(e));
+    return 0;
+  }
+}
+
+/** "Judging failed" for the owner of a one-sided job that failed, or ended can't-judge with the credit back. */
+export async function queueJobFailed(jobId: string, now: Date = new Date()): Promise<number> {
+  try {
+    const privateId = await jobPrivateId(jobId);
+    const job = privateId ? await jobByPrivateId(privateId) : null;
+    return privateId && job?.ownerUserId ? await queuePush({ kind: "failed", userId: job.ownerUserId, ref: jobVerdictRef(privateId) }, now) : 0;
+  } catch (e) {
+    console.error("[push] queue job failed failed:", e instanceof Error ? e.message : String(e));
+    return 0;
+  }
+}
+
+/** "Judging failed" for the one account whose credit came back; `run` tells one failed run from the next. */
+export async function queueCaseFailed(caseId: string, userId: string, run: string, now: Date = new Date()): Promise<number> {
+  try {
+    return await queuePush({ kind: "failed", userId, ref: caseVerdictRef(caseId, run) }, now);
+  } catch (e) {
+    console.error("[push] queue case failed failed:", e instanceof Error ? e.message : String(e));
     return 0;
   }
 }

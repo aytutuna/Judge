@@ -604,7 +604,7 @@ describe("push for a one-sided verdict", () => {
     expect(await queued(id)).toEqual([{ kind: "verdict", ref: `j:${privateId}` }]);
   });
 
-  it("queues nothing for a can't-judge result or a run that failed", async () => {
+  it("a can't-judge result and a run that failed each tell the owner a failed push, not a verdict", async () => {
     const id = await device();
     m.judgePremiumPanel.mockResolvedValue({ runs: [BLOCKED, BLOCKED, BLOCKED], models: [] });
     await post({}, { prefer: "respond-async" });
@@ -612,6 +612,9 @@ describe("push for a one-sided verdict", () => {
     m.judgePremiumPanel.mockResolvedValue({ runs: [QUOTA, QUOTA, QUOTA], models: PANEL_MODELS });
     await post({}, { prefer: "respond-async" });
     await drain();
-    expect(await queued(id)).toEqual([]);
+    const rows = await queued(id);
+    expect(rows.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    for (const r of rows) expect(r.ref).toMatch(/^j:[0-9a-f]{32}$/);
+    expect(new Set(rows.map((r) => r.ref)).size).toBe(2);
   });
 });

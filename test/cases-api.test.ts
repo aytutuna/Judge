@@ -1940,6 +1940,8 @@ describe("push hooks", () => {
       kind: String(r.kind),
       ref: String(r.ref),
     }));
+  const attemptTokenOf = async (appealId: string) =>
+    String((await (await getDb()).execute({ sql: "SELECT attempt_token FROM case_appeals WHERE id = ?", args: [appealId] })).rows[0].attempt_token);
   const bare = async (ownerId: string) => {
     const res = await http.createCaseHandler(req("POST", "/api/v1/cases", { user: ownerId, body: { lang: "en" } }));
     return (await body<{ case: CaseView }>(res)).case;
@@ -1992,7 +1994,7 @@ describe("push hooks", () => {
     expect(await queued(r)).toEqual([{ kind: "verdict", ref }]);
   });
 
-  it("a can't-judge result and a failed run queue nothing", async () => {
+  it("a can't-judge result and a failed run tell the owner a failed push, and nobody else", async () => {
     const o = await owner(3);
     const r = uid("resp");
     await pushUser(o);
@@ -2005,7 +2007,10 @@ describe("push hooks", () => {
     m.judgeAnonymized.mockResolvedValueOnce({ status: "failed", code: "unavailable", error: "down" });
     await respond(tokenOf(second.data.case), { user: r });
     await drain();
-    expect(await queued(o)).toEqual([]);
+    const rows = await queued(o);
+    expect(rows.map((x) => x.kind)).toEqual(["failed", "failed"]);
+    expect(rows[0].ref.startsWith(`c:${first.data.case.id}:`)).toBe(true);
+    expect(rows[1].ref.startsWith(`c:${second.data.case.id}:`)).toBe(true);
     expect(await queued(r)).toEqual([]);
   });
 
@@ -2025,6 +2030,23 @@ describe("push hooks", () => {
     for (const who of [o, r]) {
       expect((await queued(who)).map((q) => q.ref)).toEqual(view.verdicts.map((v) => `c:${data.case.id}:${v.id}`));
     }
+  });
+
+  it("a failed or refused appeal round tells only the person who appealed", async () => {
+    const o = await owner(3);
+    const r = uid("resp");
+    await pushUser(o);
+    await pushUser(r);
+    const { data } = await create(o);
+    await respond(tokenOf(data.case), { user: r });
+    await drain();
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true }));
+    await ownerAppeal(o, data.case.id);
+    await drain();
+    const view = await getOwner(o, data.case.id);
+    const failed = (await queued(o)).filter((q) => q.kind === "failed");
+    expect(failed).toEqual([{ kind: "failed", ref: `c:${data.case.id}:${view.appeals[0].id}:${await attemptTokenOf(view.appeals[0].id)}` }]);
+    expect((await queued(r)).filter((q) => q.kind === "failed")).toEqual([]);
   });
 
   it("a push queue that cannot write changes neither the verdict nor the credit", async () => {
