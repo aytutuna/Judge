@@ -609,8 +609,6 @@ const ru: Locale = {
     "case.list.untitled": "Дело от {date}",
     "case.list.untitledSoon": "Дело",
     "respond.title": "Расскажите свою версию",
-    "respond.privacy":
-      "Ещё до того, как судьи что-то прочтут, вместо имён появятся «Сторона A» и «Сторона B». Аккаунт не нужен.",
     "respond.lang": "Язык вердикта: {lang}.",
     "respond.lang.en": "английский",
     "respond.lang.tr": "турецкий",

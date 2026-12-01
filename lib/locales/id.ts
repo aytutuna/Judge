@@ -619,7 +619,6 @@ const id: Locale = {
     "case.list.untitled": "Kasus {date}",
     "case.list.untitledSoon": "Kasus",
     "respond.title": "Ceritakan versimu",
-    "respond.privacy": "Nama diganti dengan Pihak A dan Pihak B sebelum hakim membaca apa pun. Kamu tidak perlu akun.",
     "respond.lang": "Putusan akan ditulis dalam bahasa {lang}.",
     "respond.lang.en": "Inggris",
     "respond.lang.tr": "Turki",

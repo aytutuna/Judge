@@ -608,7 +608,6 @@ const ja: Locale = {
     "case.list.untitled": "{date}のケース",
     "case.list.untitledSoon": "ケース",
     "respond.title": "あなたの言い分を書く",
-    "respond.privacy": "審査員が読む前に、名前は当事者Aと当事者Bに置き換えられます。アカウントは必要ありません。",
     "respond.lang": "判定は{lang}で書かれます。",
     "respond.lang.en": "英語",
     "respond.lang.tr": "トルコ語",

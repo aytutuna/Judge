@@ -612,8 +612,6 @@ const pl: Locale = {
     "case.list.untitled": "Sprawa z {date}",
     "case.list.untitledSoon": "Sprawa",
     "respond.title": "Opowiedz swoją wersję",
-    "respond.privacy":
-      "Zanim sędziowie cokolwiek przeczytają, imiona zamieniamy na Stronę A i Stronę B. Nie potrzebujesz konta.",
     "respond.lang": "Język werdyktu: {lang}.",
     "respond.lang.en": "angielski",
     "respond.lang.tr": "turecki",

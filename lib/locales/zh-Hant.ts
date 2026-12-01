@@ -586,7 +586,6 @@ const zhHant: Locale = {
     "case.list.untitled": "{date} 的案子",
     "case.list.untitledSoon": "案子",
     "respond.title": "說說你的版本",
-    "respond.privacy": "評審讀取任何內容前，名字都會先換成當事人A和當事人B。你不需要帳號。",
     "respond.lang": "判決會以{lang}撰寫。",
     "respond.lang.en": "英文",
     "respond.lang.tr": "土耳其文",

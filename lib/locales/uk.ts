@@ -613,8 +613,6 @@ const uk: Locale = {
     "case.list.untitled": "Справа від {date}",
     "case.list.untitledSoon": "Справа",
     "respond.title": "Розкажи свою версію",
-    "respond.privacy":
-      "Перш ніж судді щось прочитають, імена замінюються на Сторону A і Сторону B. Акаунт не потрібен.",
     "respond.lang": "Мова вердикту: {lang}.",
     "respond.lang.en": "англійська",
     "respond.lang.tr": "турецька",

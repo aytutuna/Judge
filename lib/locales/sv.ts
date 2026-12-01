@@ -612,7 +612,6 @@ const sv: Locale = {
     "case.list.untitled": "Fall från {date}",
     "case.list.untitledSoon": "Fall",
     "respond.title": "Berätta din sida",
-    "respond.privacy": "Namnen byts ut mot Part A och Part B innan domarna läser något. Du behöver inget konto.",
     "respond.lang": "Domen skrivs på {lang}.",
     "respond.lang.en": "engelska",
     "respond.lang.tr": "turkiska",

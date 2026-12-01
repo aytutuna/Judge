@@ -604,7 +604,6 @@ const bn: Locale = {
     "case.list.untitled": "{date} তারিখের মামলা",
     "case.list.untitledSoon": "মামলা",
     "respond.title": "আপনার কথা বলুন",
-    "respond.privacy": "বিচারকেরা কিছু পড়ার আগেই নামগুলো বদলে পক্ষ A আর পক্ষ B করা হয়। অ্যাকাউন্ট লাগবে না।",
     "respond.lang": "রায়ের ভাষা: {lang}।",
     "respond.lang.en": "ইংরেজি",
     "respond.lang.tr": "তুর্কি",

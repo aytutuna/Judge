@@ -622,8 +622,6 @@ const fi: Locale = {
     "case.list.untitled": "Juttu ({date})",
     "case.list.untitledSoon": "Juttu",
     "respond.title": "Kerro oma puolesi",
-    "respond.privacy":
-      "Nimet vaihdetaan muotoon Osapuoli A ja Osapuoli B ennen kuin tuomarit lukevat mitään. Et tarvitse tiliä.",
     "respond.lang": "Tuomion kieli: {lang}.",
     "respond.lang.en": "englanti",
     "respond.lang.tr": "turkki",

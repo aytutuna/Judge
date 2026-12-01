@@ -600,7 +600,6 @@ const ko: Locale = {
     "case.list.untitled": "{date} 사건",
     "case.list.untitledSoon": "사건",
     "respond.title": "내 입장 들려주기",
-    "respond.privacy": "판사들이 읽기 전에 이름은 당사자 A와 당사자 B로 바뀌어요. 계정이 없어도 괜찮아요.",
     "respond.lang": "판결은 {lang}로 작성돼요.",
     "respond.lang.en": "영어",
     "respond.lang.tr": "튀르키예어",

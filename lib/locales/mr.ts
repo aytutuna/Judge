@@ -602,7 +602,6 @@ const mr: Locale = {
     "case.list.untitled": "{date} चे प्रकरण",
     "case.list.untitledSoon": "प्रकरण",
     "respond.title": "तुमची बाजू सांगा",
-    "respond.privacy": "परीक्षक काहीही वाचण्याआधी नावांच्या जागी पक्ष A आणि पक्ष B येतात. तुम्हाला खाते लागत नाही.",
     "respond.lang": "निकाल {lang} भाषेत लिहिला जाईल.",
     "respond.lang.en": "इंग्रजी",
     "respond.lang.tr": "तुर्की",

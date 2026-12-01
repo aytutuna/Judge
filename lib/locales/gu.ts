@@ -596,7 +596,6 @@ const gu: Locale = {
     "case.list.untitled": "{date} નો કેસ",
     "case.list.untitledSoon": "કેસ",
     "respond.title": "તમારી વાત કહો",
-    "respond.privacy": "જજ કંઈ પણ વાંચે એ પહેલાં નામની જગ્યાએ પક્ષ A અને પક્ષ B મુકાય છે. એકાઉન્ટની જરૂર નથી.",
     "respond.lang": "ચુકાદો આ ભાષામાં લખાશે: {lang}.",
     "respond.lang.en": "અંગ્રેજી",
     "respond.lang.tr": "તુર્કી",

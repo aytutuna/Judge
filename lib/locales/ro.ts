@@ -612,8 +612,6 @@ const ro: Locale = {
     "case.list.untitled": "Caz din {date}",
     "case.list.untitledSoon": "Caz",
     "respond.title": "Spune-ți varianta",
-    "respond.privacy":
-      "Numele sunt înlocuite cu Partea A și Partea B înainte ca judecătorii să citească ceva. Nu ai nevoie de cont.",
     "respond.lang": "Verdictul va fi scris în {lang}.",
     "respond.lang.en": "engleză",
     "respond.lang.tr": "turcă",

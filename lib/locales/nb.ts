@@ -607,7 +607,6 @@ const nb: Locale = {
     "case.list.untitled": "Sak fra {date}",
     "case.list.untitledSoon": "Sak",
     "respond.title": "Fortell din side",
-    "respond.privacy": "Navn byttes ut med Part A og Part B før dommerne leser noe. Du trenger ikke konto.",
     "respond.lang": "Dommen blir skrevet på {lang}.",
     "respond.lang.en": "engelsk",
     "respond.lang.tr": "tyrkisk",

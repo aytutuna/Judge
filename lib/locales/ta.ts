@@ -616,7 +616,6 @@ const ta: Locale = {
     "case.list.untitled": "{date} வழக்கு",
     "case.list.untitledSoon": "வழக்கு",
     "respond.title": "உங்கள் தரப்பைச் சொல்லுங்கள்",
-    "respond.privacy": "நடுவர்கள் எதையும் படிக்கும் முன் பெயர்கள் தரப்பு A, தரப்பு B என மாற்றப்படும். கணக்கு தேவையில்லை.",
     "respond.lang": "தீர்ப்பின் மொழி: {lang}.",
     "respond.lang.en": "ஆங்கிலம்",
     "respond.lang.tr": "துருக்கிஷ்",

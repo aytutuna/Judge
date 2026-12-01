@@ -608,8 +608,6 @@ const sk: Locale = {
     "case.list.untitled": "Prípad z {date}",
     "case.list.untitledSoon": "Prípad",
     "respond.title": "Napíš svoju verziu",
-    "respond.privacy":
-      "Mená sa nahradia označeniami Strana A a Strana B skôr, než sudcovia čokoľvek prečítajú. Účet nepotrebuješ.",
     "respond.lang": "Jazyk verdiktu: {lang}.",
     "respond.lang.en": "angličtina",
     "respond.lang.tr": "turečtina",

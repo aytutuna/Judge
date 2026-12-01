@@ -621,8 +621,6 @@ const vi: Locale = {
     "case.list.untitled": "Vụ ngày {date}",
     "case.list.untitledSoon": "Vụ",
     "respond.title": "Kể phần của bạn",
-    "respond.privacy":
-      "Tên được thay bằng Bên A và Bên B trước khi giám khảo đọc bất cứ điều gì. Bạn không cần tài khoản.",
     "respond.lang": "Ngôn ngữ của phán quyết: {lang}.",
     "respond.lang.en": "Tiếng Anh",
     "respond.lang.tr": "Tiếng Thổ Nhĩ Kỳ",

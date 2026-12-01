@@ -628,8 +628,6 @@ const ca: Locale = {
     "case.list.untitled": "Cas del dia {date}",
     "case.list.untitledSoon": "Cas",
     "respond.title": "Explica la teva versió",
-    "respond.privacy":
-      "Abans que els jutges llegeixin res, els noms es canvien per Part A i Part B. No et cal cap compte.",
     "respond.lang": "El veredicte s'escriurà en {lang}.",
     "respond.lang.en": "anglès",
     "respond.lang.tr": "turc",

@@ -610,8 +610,6 @@ const sl: Locale = {
     "case.list.untitled": "Spor, {date}",
     "case.list.untitledSoon": "Spor",
     "respond.title": "Povej svojo plat",
-    "respond.privacy":
-      "Preden sodniki karkoli preberejo, imena zamenjamo z oznakama Stranka A in Stranka B. Računa ne potrebuješ.",
     "respond.lang": "Jezik razsodbe: {lang}.",
     "respond.lang.en": "angleščina",
     "respond.lang.tr": "turščina",

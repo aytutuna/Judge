@@ -614,8 +614,6 @@ const ptPT: Locale = {
     "case.list.untitled": "Caso de {date}",
     "case.list.untitledSoon": "Caso",
     "respond.title": "Conta o teu lado",
-    "respond.privacy":
-      "Os nomes são trocados por Parte A e Parte B antes de os juízes lerem seja o que for. Não precisas de conta.",
     "respond.lang": "O veredicto vai ser escrito em {lang}.",
     "respond.lang.en": "inglês",
     "respond.lang.tr": "turco",

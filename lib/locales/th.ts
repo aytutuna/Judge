@@ -592,7 +592,6 @@ const th: Locale = {
     "case.list.untitled": "เคสวันที่ {date}",
     "case.list.untitledSoon": "เคส",
     "respond.title": "เล่าฝั่งของคุณ",
-    "respond.privacy": "ชื่อจะถูกเปลี่ยนเป็นฝ่าย A และฝ่าย B ก่อนที่กรรมการจะอ่าน ไม่ต้องมีบัญชีก็ได้",
     "respond.lang": "คำตัดสินจะเขียนเป็นภาษา{lang}",
     "respond.lang.en": "อังกฤษ",
     "respond.lang.tr": "ตุรกี",

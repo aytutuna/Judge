@@ -329,7 +329,7 @@ describe("respondent page", () => {
     expect(html).toContain("The verdict will be written in English.");
     expect(html).toContain(t("en", "respond.label"));
     expect(html).toContain(esc(t("en", "home.addContext")));
-    expect(html).toContain(esc(t("en", "respond.privacy")));
+    expect(html).not.toContain("need an account");
     expect(html).toContain(t("en", "respond.submit"));
     // Nothing of the owner's account before the verdict.
     expect(html).not.toContain(esc(t("en", "case.accountA")));
@@ -465,7 +465,7 @@ describe("appealArea", () => {
     };
     expect(appealArea(failed)).toEqual({ kind: "form", failed: "refused" });
     const html = renderToStaticMarkup(<AppealSection lang="en" view={failed} signInHref="/signin" draft={draft} />);
-    expect(html).toContain(esc(t("en", "appeal.refused")));
+    expect(html).toContain(esc(t("en", "cantJudge.refused.headline")));
   });
 
   it("the owner without credits sees why, with a pricing link", () => {

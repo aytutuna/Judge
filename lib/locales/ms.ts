@@ -619,8 +619,6 @@ const ms: Locale = {
     "case.list.untitled": "Kes pada {date}",
     "case.list.untitledSoon": "Kes",
     "respond.title": "Ceritakan versi anda",
-    "respond.privacy":
-      "Nama ditukar kepada Pihak A dan Pihak B sebelum hakim membaca apa-apa. Anda tidak perlukan akaun.",
     "respond.lang": "Keputusan akan ditulis dalam bahasa {lang}.",
     "respond.lang.en": "Inggeris",
     "respond.lang.tr": "Turki",

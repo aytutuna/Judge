@@ -598,7 +598,6 @@ const or: Locale = {
     "case.list.untitled": "ମାମଲା, {date}",
     "case.list.untitledSoon": "ମାମଲା",
     "respond.title": "ନିଜ କଥା କୁହନ୍ତୁ",
-    "respond.privacy": "ବିଚାରକମାନେ କିଛି ପଢ଼ିବା ଆଗରୁ ନାମ ବଦଳରେ ପକ୍ଷ A ଓ ପକ୍ଷ B ବସିଯାଏ। ଆକାଉଣ୍ଟ ଦରକାର ନାହିଁ।",
     "respond.lang": "ରାୟର ଭାଷା: {lang}।",
     "respond.lang.en": "ଇଂରାଜୀ",
     "respond.lang.tr": "ତୁର୍କୀ",

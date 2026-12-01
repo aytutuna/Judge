@@ -598,7 +598,6 @@ const ar: Locale = {
     "case.list.untitled": "قضية بتاريخ {date}",
     "case.list.untitledSoon": "قضية",
     "respond.title": "احكِ روايتك",
-    "respond.privacy": "تُستبدل الأسماء بالطرف A والطرف B قبل أن يقرأ القضاة أي شيء. لا تحتاج إلى حساب.",
     "respond.lang": "سيُكتب الحكم باللغة {lang}.",
     "respond.lang.en": "الإنجليزية",
     "respond.lang.tr": "التركية",

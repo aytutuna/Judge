@@ -610,7 +610,6 @@ const cs: Locale = {
     "case.list.untitled": "Případ z {date}",
     "case.list.untitledSoon": "Případ",
     "respond.title": "Napiš, jak to vidíš ty",
-    "respond.privacy": "Než soudci cokoli přečtou, jména se nahradí označeními Strana A a Strana B. Účet nepotřebuješ.",
     "respond.lang": "Jazyk verdiktu: {lang}.",
     "respond.lang.en": "angličtina",
     "respond.lang.tr": "turečtina",

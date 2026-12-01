@@ -618,7 +618,6 @@ const tr: Locale = {
     "case.list.untitled": "{date} tarihli dava",
     "case.list.untitledSoon": "Dava",
     "respond.title": "Kendi tarafını anlat",
-    "respond.privacy": "Yargıçlar bir şey okumadan önce isimler Taraf A ve Taraf B olur. Hesap açman gerekmiyor.",
     "respond.lang": "Karar {lang} yazılacak.",
     "respond.lang.en": "İngilizce",
     "respond.lang.tr": "Türkçe",

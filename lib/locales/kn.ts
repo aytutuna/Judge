@@ -606,7 +606,6 @@ const kn: Locale = {
     "case.list.untitled": "{date}ರ ಕೇಸ್",
     "case.list.untitledSoon": "ಕೇಸ್",
     "respond.title": "ನಿಮ್ಮ ಕಡೆಯ ಮಾತು ಹೇಳಿ",
-    "respond.privacy": "ತೀರ್ಪುಗಾರರು ಏನನ್ನಾದರೂ ಓದುವ ಮೊದಲೇ ಹೆಸರುಗಳನ್ನು ಪಕ್ಷ A ಮತ್ತು ಪಕ್ಷ B ಎಂದು ಬದಲಿಸಲಾಗುತ್ತದೆ. ನಿಮಗೆ ಖಾತೆ ಬೇಕಿಲ್ಲ.",
     "respond.lang": "ತೀರ್ಪಿನ ಭಾಷೆ: {lang}.",
     "respond.lang.en": "ಇಂಗ್ಲಿಷ್",
     "respond.lang.tr": "ಟರ್ಕಿಶ್",

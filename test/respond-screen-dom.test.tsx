@@ -144,6 +144,7 @@ describe("RespondScreen, taking a seat", () => {
     });
     expect(await screen.findByPlaceholderText(t("en", "respond.placeholder"))).toBeTruthy();
     expect(posts(`${BASE}/open`)).toHaveLength(1);
+    expect(mainEl().textContent).not.toContain("need an account");
     expect(screen.queryByRole("button", { name: answerLabel })).toBeNull();
   });
 

@@ -601,7 +601,6 @@ const hi: Locale = {
     "case.list.untitled": "{date} का केस",
     "case.list.untitledSoon": "केस",
     "respond.title": "अपनी बात बताएँ",
-    "respond.privacy": "जजों के कुछ भी पढ़ने से पहले नामों की जगह पक्ष A और पक्ष B लिख दिया जाता है। आपको अकाउंट की ज़रूरत नहीं है।",
     "respond.lang": "फ़ैसला {lang} में लिखा जाएगा।",
     "respond.lang.en": "अंग्रेज़ी",
     "respond.lang.tr": "तुर्की",

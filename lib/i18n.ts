@@ -594,8 +594,6 @@ const en = {
   "case.list.untitled": "Case from {date}",
   "case.list.untitledSoon": "Case",
   "respond.title": "Tell your side",
-  "respond.privacy":
-    "Names are swapped for Party A and Party B before the judges read anything. You don't need an account.",
   "respond.lang": "The verdict will be written in {lang}.",
   "respond.lang.en": "English",
   "respond.lang.tr": "Turkish",

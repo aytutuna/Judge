@@ -622,8 +622,6 @@ const hu: Locale = {
     "case.list.untitled": "Ügy · {date}",
     "case.list.untitledSoon": "Ügy",
     "respond.title": "Mondd el a te verziódat",
-    "respond.privacy":
-      "Mielőtt a bírák bármit elolvasnak, a neveket Fél A-ra és Fél B-re cseréljük. Fiók sem kell hozzá.",
     "respond.lang": "Az ítélet nyelve: {lang}.",
     "respond.lang.en": "angol",
     "respond.lang.tr": "török",

@@ -628,8 +628,6 @@ const el: Locale = {
     "case.list.untitled": "Υπόθεση · {date}",
     "case.list.untitledSoon": "Υπόθεση",
     "respond.title": "Πες τη δική σου πλευρά",
-    "respond.privacy":
-      "Τα ονόματα γίνονται Πλευρά A και Πλευρά B πριν οι κριτές διαβάσουν οτιδήποτε. Δεν χρειάζεσαι λογαριασμό.",
     "respond.lang": "Γλώσσα απόφασης: {lang}.",
     "respond.lang.en": "Αγγλικά",
     "respond.lang.tr": "Τουρκικά",

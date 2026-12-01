@@ -612,8 +612,6 @@ const da: Locale = {
     "case.list.untitled": "Sag fra {date}",
     "case.list.untitledSoon": "Sag",
     "respond.title": "Fortæl din side",
-    "respond.privacy":
-      "Navne bliver byttet ud med Part A og Part B, før dommerne læser noget. Du behøver ikke en konto.",
     "respond.lang": "Dommen bliver skrevet på {lang}.",
     "respond.lang.en": "engelsk",
     "respond.lang.tr": "tyrkisk",

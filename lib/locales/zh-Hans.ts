@@ -586,7 +586,6 @@ const zhHans: Locale = {
     "case.list.untitled": "{date} 的案子",
     "case.list.untitledSoon": "案子",
     "respond.title": "说说你这边",
-    "respond.privacy": "评委读到任何内容之前，名字都会被换成当事人A和当事人B。你不需要账号。",
     "respond.lang": "裁决将用{lang}撰写。",
     "respond.lang.en": "英语",
     "respond.lang.tr": "土耳其语",

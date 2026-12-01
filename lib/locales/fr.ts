@@ -630,8 +630,6 @@ const fr: Locale = {
     "case.list.untitled": "Dossier du {date}",
     "case.list.untitledSoon": "Dossier",
     "respond.title": "Donne ta version",
-    "respond.privacy":
-      "Les noms sont remplacés par Partie A et Partie B avant que les juges lisent quoi que ce soit. Pas besoin de compte.",
     "respond.lang": "Le verdict sera rédigé en {lang}.",
     "respond.lang.en": "anglais",
     "respond.lang.tr": "turc",

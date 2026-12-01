@@ -627,8 +627,6 @@ const de: Locale = {
     "case.list.untitled": "Fall vom {date}",
     "case.list.untitledSoon": "Fall",
     "respond.title": "Erzähl deine Version",
-    "respond.privacy":
-      "Bevor die Richter etwas lesen, werden Namen durch Partei A und Partei B ersetzt. Du brauchst kein Konto.",
     "respond.lang": "Das Urteil wird auf {lang} geschrieben.",
     "respond.lang.en": "Englisch",
     "respond.lang.tr": "Türkisch",

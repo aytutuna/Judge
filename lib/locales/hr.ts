@@ -614,8 +614,6 @@ const hr: Locale = {
     "case.list.untitled": "Slučaj od {date}",
     "case.list.untitledSoon": "Slučaj",
     "respond.title": "Ispričaj svoju stranu",
-    "respond.privacy":
-      "Prije nego što suci išta pročitaju, imena se zamjenjuju oznakama Strana A i Strana B. Račun ti ne treba.",
     "respond.lang": "Jezik presude: {lang}.",
     "respond.lang.en": "engleski",
     "respond.lang.tr": "turski",

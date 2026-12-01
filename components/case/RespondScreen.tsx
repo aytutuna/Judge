@@ -204,15 +204,6 @@ function useRespondForm(
   };
 }
 
-function LockGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden>
-      <rect x="3" y="7" width="10" height="7" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
-  );
-}
-
 export type RespondPanelProps = {
   lang: Lang;
   view: CaseView;
@@ -413,10 +404,6 @@ export function RespondPanel({
               {form.sending ? t(lang, "case.creating") : t(lang, "respond.submit")}
             </button>
           </div>
-          <p className={styles.privacy}>
-            <LockGlyph />
-            <span>{t(lang, "respond.privacy")}</span>
-          </p>
         </form>
       </>
     );

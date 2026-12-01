@@ -613,8 +613,6 @@ const ur: Locale = {
     "case.list.untitled": "{date} کا کیس",
     "case.list.untitledSoon": "کیس",
     "respond.title": "اپنی بات بتائیں",
-    "respond.privacy":
-      "ججوں کے کچھ بھی پڑھنے سے پہلے ناموں کی جگہ فریق A اور فریق B لکھ دیا جاتا ہے۔ آپ کو اکاؤنٹ کی ضرورت نہیں۔",
     "respond.lang": "فیصلہ {lang} میں لکھا جائے گا۔",
     "respond.lang.en": "انگریزی",
     "respond.lang.tr": "ترکی",

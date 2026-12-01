@@ -616,8 +616,6 @@ const nl: Locale = {
     "case.list.untitled": "Zaak van {date}",
     "case.list.untitledSoon": "Zaak",
     "respond.title": "Vertel jouw kant",
-    "respond.privacy":
-      "Namen worden vervangen door Partij A en Partij B voordat de rechters iets lezen. Je hebt geen account nodig.",
     "respond.lang": "De uitspraak wordt geschreven in het {lang}.",
     "respond.lang.en": "Engels",
     "respond.lang.tr": "Turks",

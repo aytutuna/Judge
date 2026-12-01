@@ -622,8 +622,6 @@ const es: Locale = {
     "case.list.untitled": "Caso del {date}",
     "case.list.untitledSoon": "Caso",
     "respond.title": "Cuenta tu versión",
-    "respond.privacy":
-      "Los nombres se cambian por Parte A y Parte B antes de que los jueces lean nada. No necesitas una cuenta.",
     "respond.lang": "El veredicto se escribirá en {lang}.",
     "respond.lang.en": "inglés",
     "respond.lang.tr": "turco",

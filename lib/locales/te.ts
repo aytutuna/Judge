@@ -594,7 +594,6 @@ const te: Locale = {
     "case.list.untitled": "{date} నాటి కేసు",
     "case.list.untitledSoon": "కేసు",
     "respond.title": "మీ వైపు కథ చెప్పండి",
-    "respond.privacy": "జడ్జీలు ఏదైనా చదివే ముందే పేర్ల స్థానంలో పక్షం A, పక్షం B వస్తాయి. మీకు అకౌంట్ అవసరం లేదు.",
     "respond.lang": "తీర్పు భాష: {lang}.",
     "respond.lang.en": "ఇంగ్లీష్",
     "respond.lang.tr": "టర్కిష్",

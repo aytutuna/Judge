@@ -597,7 +597,6 @@ const he: Locale = {
     "case.list.untitled": "תיק מ-{date}",
     "case.list.untitledSoon": "תיק",
     "respond.title": "לספר את הצד שלך",
-    "respond.privacy": "השמות מוחלפים בצד A ובצד B לפני שהשופטים קוראים משהו. לא צריך חשבון.",
     "respond.lang": "שפת פסק הדין: {lang}.",
     "respond.lang.en": "אנגלית",
     "respond.lang.tr": "טורקית",

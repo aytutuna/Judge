@@ -609,7 +609,6 @@ const ml: Locale = {
     "case.list.untitled": "കേസ് · {date}",
     "case.list.untitledSoon": "കേസ്",
     "respond.title": "നിങ്ങളുടെ ഭാഗം പറയൂ",
-    "respond.privacy": "ജഡ്ജിമാർ എന്തെങ്കിലും വായിക്കും മുമ്പ് പേരുകൾ കക്ഷി A, കക്ഷി B എന്നാക്കി മാറ്റും. നിങ്ങൾക്ക് അക്കൗണ്ട് വേണ്ട.",
     "respond.lang": "വിധി എഴുതുന്ന ഭാഷ: {lang}.",
     "respond.lang.en": "ഇംഗ്ലീഷ്",
     "respond.lang.tr": "ടർക്കിഷ്",

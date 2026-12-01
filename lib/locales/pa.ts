@@ -596,7 +596,6 @@ const pa: Locale = {
     "case.list.untitled": "{date} ਦਾ ਕੇਸ",
     "case.list.untitledSoon": "ਕੇਸ",
     "respond.title": "ਆਪਣਾ ਪੱਖ ਦੱਸੋ",
-    "respond.privacy": "ਜੱਜਾਂ ਦੇ ਕੁਝ ਵੀ ਪੜ੍ਹਨ ਤੋਂ ਪਹਿਲਾਂ ਨਾਂਵਾਂ ਦੀ ਥਾਂ ਧਿਰ A ਅਤੇ ਧਿਰ B ਲਿਖ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ। ਤੁਹਾਨੂੰ ਖਾਤੇ ਦੀ ਲੋੜ ਨਹੀਂ।",
     "respond.lang": "ਫ਼ੈਸਲਾ {lang} ਵਿੱਚ ਲਿਖਿਆ ਜਾਵੇਗਾ।",
     "respond.lang.en": "ਅੰਗਰੇਜ਼ੀ",
     "respond.lang.tr": "ਤੁਰਕੀ",
