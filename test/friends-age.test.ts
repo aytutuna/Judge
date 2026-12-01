@@ -150,7 +150,7 @@ describe("turning 18", () => {
     const after = await homeOf(teen.id);
     expect(after.friends).toMatchObject([{ id: friendship, username: adult.name }]);
     expect(await incoming(teen.id)).toEqual([other.name]);
-    expect(await liveCode(teen.id)).not.toBeNull();
+    expect(await liveCode(teen.id)).toBe(true);
     expect((await accept(teen.id, pending)).status).toBe(200);
     m.track.mockClear();
     const third = await member();

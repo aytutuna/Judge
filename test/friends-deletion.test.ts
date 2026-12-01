@@ -153,7 +153,6 @@ async function seed(x: Member) {
 
 const TABLES: Record<string, string | null> = {
   case_deliveries: "deliveriesSent",
-  friend_code_uses: null,
   friend_codes: "code",
   friend_leaves: "leftAt",
   friend_profiles: "username",

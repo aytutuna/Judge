@@ -47,12 +47,6 @@ const SCHEMA = [
   )`,
   "CREATE UNIQUE INDEX IF NOT EXISTS friend_codes_hash ON friend_codes (hash)",
   "CREATE UNIQUE INDEX IF NOT EXISTS friend_codes_live ON friend_codes (owner_id) WHERE revoked_at IS NULL",
-  `CREATE TABLE IF NOT EXISTS friend_code_uses (
-    code_id    TEXT NOT NULL,
-    user_id    TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    PRIMARY KEY (code_id, user_id)
-  )`,
   `CREATE TABLE IF NOT EXISTS friend_requests (
     id         TEXT PRIMARY KEY,
     from_id    TEXT NOT NULL,
@@ -192,8 +186,8 @@ export async function canJoinAt(userId: string, now: Date): Promise<string | nul
 
 /**
  * Daily cleanup (6.3 of the design): requests past their expiry, leave marks
- * past the rename wait, username holds that ran out, and friend codes that
- * expired or were revoked with their uses. Deliveries are pruned in
+ * past the rename wait, username holds that ran out, and revoked friend
+ * codes. Deliveries are pruned in
  * deliveries.ts, since they depend on the case. Returns the rows dropped.
  */
 export async function pruneFriends(now: Date): Promise<number> {
@@ -205,15 +199,8 @@ export async function pruneFriends(now: Date): Promise<number> {
     db.execute({ sql: "DELETE FROM friend_leaves WHERE left_at <= ?", args: [new Date(now.getTime() - NAME_WAIT_DAYS * DAY_MS).toISOString()] }),
     db.execute({ sql: "DELETE FROM friend_username_holds WHERE until IS NOT NULL AND until <= ?", args: [nowIso] }),
   ]);
-  // Uses go with their code, so the codes are dropped second.
-  const [uses, codes] = await db.batch(
-    [
-      { sql: "DELETE FROM friend_code_uses WHERE code_id IN (SELECT id FROM friend_codes WHERE expires_at <= ? OR revoked_at IS NOT NULL)", args: [nowIso] },
-      { sql: "DELETE FROM friend_codes WHERE expires_at <= ? OR revoked_at IS NOT NULL", args: [nowIso] },
-    ],
-    "write",
-  );
-  return requests.rowsAffected + leaves.rowsAffected + holds.rowsAffected + uses.rowsAffected + codes.rowsAffected;
+  const codes = await db.execute("DELETE FROM friend_codes WHERE revoked_at IS NOT NULL");
+  return requests.rowsAffected + leaves.rowsAffected + holds.rowsAffected + codes.rowsAffected;
 }
 
 /** When the account last left Friends, kept so leaving and rejoining does not skip the wait. */
@@ -281,9 +268,8 @@ export async function saveUsername(userId: string, name: string, key: string, no
 
 /**
  * What leaving Friends and every account deletion remove: the profile (its
- * key held for HOLD_DAYS with no account behind it), the friend code and its
- * uses, the account's own uses of other people's codes, and its requests and
- * friendships and case deliveries.
+ * key held for HOLD_DAYS with no account behind it), the friend code, and its
+ * requests and friendships and case deliveries.
  */
 function leaveStatements(userId: string, nowIso: string): InStatement[] {
   const until = new Date(new Date(nowIso).getTime() + HOLD_DAYS * DAY_MS).toISOString();
@@ -296,7 +282,6 @@ function leaveStatements(userId: string, nowIso: string): InStatement[] {
     },
     { sql: "UPDATE friend_username_holds SET user_id = NULL WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_profiles WHERE user_id = ?", args: [userId] },
-    { sql: "DELETE FROM friend_code_uses WHERE user_id = ? OR code_id IN (SELECT id FROM friend_codes WHERE owner_id = ?)", args: [userId, userId] },
     { sql: "DELETE FROM friend_codes WHERE owner_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?", args: [userId, userId] },
     { sql: "DELETE FROM friendships WHERE user_lo = ? OR user_hi = ?", args: [userId, userId] },

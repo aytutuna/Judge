@@ -89,17 +89,15 @@ describe("retention", () => {
     expect((await rows("SELECT user_id FROM friend_leaves")).map((r) => r.user_id)).toEqual(["lv-new"]);
   });
 
-  it("drops a friend code when it expires or is revoked, with its uses, and keeps a live one", async () => {
+  it("drops a revoked friend code and keeps the others, which never expire", async () => {
     await ready();
     const code = (id: string, expires: string, revoked: string | null) =>
-      run("INSERT INTO friend_codes (id, owner_id, hash, expires_at, max_uses, uses, revoked_at, created_at) VALUES (?, ?, ?, ?, 10, 1, ?, ?)", [id, `own-${id}`, `hash-${id}`, expires, revoked, at(-1)]);
-    await code("c-over", at(-1), null);
+      run("INSERT INTO friend_codes (id, owner_id, hash, expires_at, max_uses, uses, revoked_at, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)", [id, `own-${id}`, `hash-${id}`, expires, revoked, at(-1)]);
     await code("c-revoked", at(5), at(-1));
-    await code("c-live", at(5), null);
-    for (const id of ["c-over", "c-revoked", "c-live"]) await run("INSERT INTO friend_code_uses (code_id, user_id, created_at) VALUES (?, 'user', ?)", [id, at(-1)]);
+    await code("c-live", "9999-12-31T00:00:00.000Z", null);
+    await code("c-old", at(-1), null);
     await runCleanup(new Date());
-    expect(await ids("friend_codes")).toEqual(["c-live"]);
-    expect((await rows("SELECT code_id FROM friend_code_uses")).map((r) => r.code_id)).toEqual(["c-live"]);
+    expect((await ids("friend_codes")).sort()).toEqual(["c-live", "c-old"]);
   });
 
   it("drops a delivery 30 days after its case ended, and the case's removal counts too", async () => {

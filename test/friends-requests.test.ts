@@ -492,18 +492,16 @@ describe("hidden targets", () => {
 });
 
 describe("friend codes", () => {
-  it("sends a request through a code, counts one use and labels it code", async () => {
+  it("sends a request through a code and labels it code", async () => {
     const [owner, a] = [await member("own"), await member("snd")];
     const code = await makeCode(owner.id);
     const res = await send(a.id, { code });
     expect(res.status).toBe(200);
     const { id } = (await res.json()) as { id: string };
     expect((await lists(owner.id)).incoming).toMatchObject([{ id, username: a.name, via: "code" }]);
-    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 1 }]);
     // The same account redeeming again changes nothing.
-    expect((await send(a.id, { code })).status).toBe(200);
-    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 1 }]);
-    expect(await rows("SELECT 1 FROM friend_code_uses WHERE user_id = ?", [a.id])).toHaveLength(1);
+    expect(await (await send(a.id, { code })).json()).toEqual({ state: "sent", id });
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ?", [a.id])).toHaveLength(1);
   });
 
   it("answers dead codes with not_found and the owner's own code with own_code", async () => {
@@ -512,40 +510,25 @@ describe("friend codes", () => {
     expect((await send(a.id, { code: "ZZZZ-ZZZZ" })).status).toBe(404);
     const own = await send(owner.id, { code });
     expect([own.status, await errorCode(own)]).toEqual([409, "own_code"]);
-    await run("UPDATE friend_codes SET uses = max_uses WHERE owner_id = ?", [owner.id]);
+    await run("UPDATE friend_codes SET revoked_at = ? WHERE owner_id = ?", [NOW, owner.id]);
     expect((await send(a.id, { code })).status).toBe(404);
   });
 
-  it("stops at 10 uses", async () => {
+  it("has no use cap and no expiry", async () => {
     const owner = await member("own");
     const code = await makeCode(owner.id);
-    for (let i = 0; i < 10; i++) expect((await send((await member("snd")).id, { code })).status).toBe(200);
-    expect((await send((await member("snd")).id, { code })).status).toBe(404);
+    await run("UPDATE friend_codes SET created_at = ? WHERE owner_id = ?", [new Date(Date.now() - 400 * DAY).toISOString(), owner.id]);
+    for (let i = 0; i < 12; i++) expect((await send((await member("snd")).id, { code })).status).toBe(200);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE to_id = ?", [owner.id])).toHaveLength(12);
   });
 
-  it("uses up a code the same way when the owner cannot be reached", async () => {
+  it("answers a code the same way when the owner cannot be reached", async () => {
     const [owner, a] = [await member("own"), await member("snd")];
     const code = await makeCode(owner.id);
     await setUser(owner.id, hold.blocked);
     const res = await send(a.id, { code });
     expect(res.status).toBe(200);
-    expect(await rows("SELECT uses FROM friend_codes WHERE owner_id = ?", [owner.id])).toEqual([{ uses: 1 }]);
     expect((await lists(a.id)).outgoing).toHaveLength(1);
-  });
-
-  it("keeps a full code working for the account that took its last use, blocked or not", async () => {
-    for (const blocked of [false, true]) {
-      const owner = await member("own");
-      const code = await makeCode(owner.id);
-      for (let i = 0; i < 9; i++) await send((await member("snd")).id, { code });
-      const last = await member("snd");
-      if (blocked) await addBlock(owner.id, last.id, "side:case-20:b");
-      const first = await send(last.id, { code });
-      const { id } = (await first.json()) as { id: string };
-      const again = await send(last.id, { code });
-      expect([again.status, ((await again.json()) as { id: string }).id], String(blocked)).toEqual([200, id]);
-      expect((await send((await member("snd")).id, { code })).status, String(blocked)).toBe(404);
-    }
   });
 
   it("counts a redeem against the redeem limits", async () => {
@@ -750,7 +733,6 @@ describe("review fixes", () => {
     const target = (await getProfile(owner.id))!;
     expect(await sendRequest(a.id, target, "code", codeId)).toEqual({ ok: false, code: "not_found" });
     expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ?", [a.id])).toEqual([]);
-    expect(await rows("SELECT 1 FROM friend_code_uses WHERE user_id = ?", [a.id])).toEqual([]);
   });
 
   it("does not count blocked or age-held senders against an inbox", async () => {

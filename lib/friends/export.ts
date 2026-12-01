@@ -22,7 +22,7 @@ async function deliveries(userId: string) {
   return { deliveriesSent: sent.rows.map(view), deliveriesReceived: got.rows.filter((_, i) => !held[i]).map((r) => ({ username: String(r.username), status: String(r.status), createdAt: String(r.created_at) })) };
 }
 
-/** The code itself is not stored, so only its expiry and uses left are exported. */
+/** The code itself is not stored, so only whether there is a live one is exported. */
 export async function friendsExport(userId: string) {
   await ensureFriendTables();
   const profile = await getProfile(userId);
@@ -36,7 +36,7 @@ export async function friendsExport(userId: string) {
     friends: (await listFriends(userId)).map((f) => ({ username: f.username, since: f.since })),
     requestsReceived: (await listIncoming(userId)).map((r) => ({ username: r.username, createdAt: r.createdAt })),
     requestsSent: (await listOutgoing(userId)).map((r) => ({ username: r.username, createdAt: r.createdAt })),
-    code: await liveCode(userId),
+    hasCode: await liveCode(userId),
     ...(await deliveries(userId)),
     leftAt: await leftAt(userId),
     heldUntil: holds.rows.map((r) => (r.until == null ? null : String(r.until))),

@@ -69,7 +69,7 @@ const search = (user: string, q: string, ip?: string) =>
 const lookup = (user: string, code: unknown, ip?: string) =>
   http.codeLookupHandler(request("POST", "/api/v1/friends/code/lookup", user, { code }, ip));
 const makeCode = async (user: string) =>
-  (await (await http.codePostHandler(request("POST", "/api/v1/friends/code", user))).json()) as { code: string; url: string; expiresAt: string; usesLeft: number };
+  (await (await http.codePostHandler(request("POST", "/api/v1/friends/code", user))).json()) as { code: string; url: string };
 const rows = async (sql: string, args: string[] = []) => (await (await getDb()).execute({ sql, args })).rows.map((r) => ({ ...r }));
 const errorCode = async (res: Response) => ((await res.json()) as { code: string }).code;
 
@@ -95,7 +95,7 @@ describe("search", () => {
   it("returns nothing for a prefix, a lookalike, yourself or a malformed name", async () => {
     const me = await member("searcher_two");
     await member("exactly_this");
-    for (const q of ["exactly_thi", "exact", "exactly_th1s", "searcher_two", "no-such name", "ünal", "ab"]) {
+    for (const q of ["exactly_thi", "exact", "exactly_th1s", "searcher_two", "no-such name", "Ã¼nal", "ab"]) {
       expect(await (await search(me, q)).json(), q).toEqual({ results: [] });
     }
   });
@@ -159,14 +159,11 @@ describe("friend code", () => {
     const made = await makeCode(owner);
     expect(made.code).toMatch(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/);
     expect(made.url).toBe(`http://localhost:3700/f/${made.code.replace("-", "")}`);
-    expect(made.usesLeft).toBe(10);
-    const days = (new Date(made.expiresAt).getTime() - Date.now()) / DAY;
-    expect(days).toBeGreaterThan(6.99);
-    expect(days).toBeLessThan(7.01);
+    expect(Object.keys(made).sort()).toEqual(["code", "url"]);
     const stored = JSON.stringify(await rows("SELECT * FROM friend_codes WHERE owner_id = ?", [owner]));
     expect(stored).not.toContain(made.code.replace("-", ""));
     const state = await (await http.codeGetHandler(request("GET", "/api/v1/friends/code", owner))).json();
-    expect(state).toEqual({ expiresAt: made.expiresAt, usesLeft: 10 });
+    expect(state).toEqual({ active: true });
   });
 
   it("needs a profile, and shows an empty state before one is made", async () => {
@@ -175,7 +172,15 @@ describe("friend code", () => {
     expect([res.status, await errorCode(res)]).toEqual([403, "username_required"]);
     const owner = await member("code_owner_two");
     const none = await http.codeGetHandler(request("GET", "/api/v1/friends/code", owner));
-    expect(await none.json()).toEqual({ expiresAt: null, usesLeft: 0 });
+    expect(await none.json()).toEqual({ active: false });
+  });
+
+  it("never expires and has no use cap, like a profile link", async () => {
+    const owner = await member("code_owner_open");
+    const { code } = await makeCode(owner);
+    await (await getDb()).execute({ sql: "UPDATE friend_codes SET created_at = ? WHERE owner_id = ?", args: [new Date(Date.now() - 400 * DAY).toISOString(), owner] });
+    for (let i = 0; i < 12; i++) expect((await lookup(await member(`code_taker_o${"abcdefghjkmn"[i]}`), code, `10.9.0.${i + 1}`)).status).toBe(200);
+    expect(await (await http.codeGetHandler(request("GET", "/api/v1/friends/code", owner))).json()).toEqual({ active: true });
   });
 
   it("keeps one live code: making a new one revokes the old", async () => {
@@ -207,23 +212,18 @@ describe("friend code", () => {
   });
 
   it("answers every dead code the same way", async () => {
-    const [revoked, expired, usedUp, left, unknownOwner] = [
+    const [revoked, left, unknownOwner] = [
       await member("dead_revoked"),
-      await member("dead_expired"),
-      await member("dead_used_up"),
       await member("dead_left"),
       await member("dead_nobody"),
     ];
     const other = await member("code_taker_six");
-    const codes = { revoked: await makeCode(revoked), expired: await makeCode(expired), usedUp: await makeCode(usedUp), left: await makeCode(left) };
+    const codes = { revoked: await makeCode(revoked), left: await makeCode(left) };
     await http.codeDeleteHandler(request("DELETE", "/api/v1/friends/code", revoked));
-    const db = await getDb();
-    await db.execute({ sql: "UPDATE friend_codes SET expires_at = ? WHERE owner_id = ?", args: [new Date(Date.now() - 1000).toISOString(), expired] });
-    await db.execute({ sql: "UPDATE friend_codes SET uses = max_uses WHERE owner_id = ?", args: [usedUp] });
     await http.profileDeleteHandler(request("DELETE", "/api/v1/friends/profile", left));
     expect(unknownOwner).toBeTruthy();
     const answers = [];
-    for (const code of [codes.revoked.code, codes.expired.code, codes.usedUp.code, codes.left.code, "ZZZZ-ZZZZ", "not a code", ""]) {
+    for (const code of [codes.revoked.code, codes.left.code, "ZZZZ-ZZZZ", "not a code", ""]) {
       const res = await lookup(other, code);
       answers.push([res.status, await res.json()]);
     }

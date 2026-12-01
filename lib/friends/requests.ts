@@ -127,14 +127,8 @@ async function makeFriends(requestId: string, receiverId: string, senderId: stri
 
 export type SendResult = { ok: true; state: "sent" | "friends"; id: string } | { ok: false; code: "friend_limit" | "not_found" };
 
-async function codeLive(codeId: string, userId: string, nowIso: string): Promise<boolean> {
-  return (
-    (await count(
-      `SELECT COUNT(*) AS n FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
-         AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?))`,
-      [codeId, nowIso, codeId, userId],
-    )) > 0
-  );
+async function codeLive(codeId: string): Promise<boolean> {
+  return (await count("SELECT COUNT(*) AS n FROM friend_codes WHERE id = ? AND revoked_at IS NULL", [codeId])) > 0;
 }
 
 /**
@@ -201,13 +195,8 @@ export async function sendRequest(
                  AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
           args: [toId, fromId, fromId, toId, toId, nowIso, inbox.held.length, MAX_INCOMING, toId, fromId, nowIso],
         };
-    // A hidden send uses up a code use too, so the code moves the same way whether or not the row is shown.
     const viaCode = codeId
-      ? {
-          sql: ` AND EXISTS (SELECT 1 FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
-                   AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?)))`,
-          args: [codeId, nowIso, codeId, fromId],
-        }
+      ? { sql: " AND EXISTS (SELECT 1 FROM friend_codes WHERE id = ? AND revoked_at IS NULL)", args: [codeId] }
       : { sql: "", args: [] as string[] };
     const stmts: InStatement[] = [
       {
@@ -222,15 +211,6 @@ export async function sendRequest(
         args: [id, fromId, toId, via, hide ? 1 : 0, nowIso, expires, fromId, nowIso, MAX_OUTGOING, lo, hi, ...visible.args, ...viaCode.args],
       },
     ];
-    if (codeId) {
-      stmts.push(
-        {
-          sql: "INSERT OR IGNORE INTO friend_code_uses (code_id, user_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friend_requests WHERE id = ?)",
-          args: [codeId, fromId, nowIso, id],
-        },
-        { sql: "UPDATE friend_codes SET uses = (SELECT COUNT(*) FROM friend_code_uses WHERE code_id = ?) WHERE id = ?", args: [codeId, codeId] },
-      );
-    }
     try {
       await entitlementWriteBatch(stmts);
     } catch (e) {
@@ -256,7 +236,7 @@ export async function sendRequest(
     return { ok: false, code: "friend_limit" };
   }
   // The code died between lookup and insert: the same answer as a dead code, and nothing stored.
-  if (codeId && !(await codeLive(codeId, fromId, nowIso))) return { ok: false, code: "not_found" };
+  if (codeId && !(await codeLive(codeId))) return { ok: false, code: "not_found" };
   // A block, a full inbox or an age hold landed in between: keep the row for the sender only, as for any hidden target.
   const quiet = await insert(true);
   if (quiet) return { ok: true, state: "sent", id: quiet };
