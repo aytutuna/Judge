@@ -3,7 +3,9 @@
  * (blocked by them, a Friends block either way, held by their age, or with a
  * full inbox) is stored for
  * the sender only, hidden, and answers exactly like a normal one. A declined
- * request stays "sent" for the sender until it expires. Every multi-step
+ * request leaves the sender's reads at once, as on Instagram, and a new one
+ * within DECLINE_COOLDOWN_HOURS is stored hidden, so a decline cannot be
+ * turned into a loop that pings the receiver. Every multi-step
  * change is one guarded batch, so concurrent accept, cancel, block and mutual
  * requests have one winner. Server only.
  */
@@ -14,7 +16,7 @@ import { readAge } from "@/lib/age";
 import { ensureBlockTables, FRIENDS_SOURCE } from "@/lib/blocks/db";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
-import { DAY_MS, MAX_FRIENDS, MAX_INCOMING, MAX_OUTGOING, REQUEST_DAYS } from "./constants";
+import { DAY_MS, DECLINE_COOLDOWN_HOURS, MAX_FRIENDS, MAX_INCOMING, MAX_OUTGOING, REQUEST_DAYS } from "./constants";
 import { ensureFriendTables, getProfile, isUnique, type Profile } from "./db";
 import { emitFriendEvent } from "./events";
 
@@ -23,7 +25,7 @@ export type Relation = "none" | "friend" | "sent" | "received";
 const newId = () => randomBytes(9).toString("base64url");
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 
-/** A declined request the sender cancelled: gone from their reads, but still a decline until it expires. */
+/** The mark a decline leaves: gone from the sender's reads, and a new request is hidden until the mark expires. */
 const CANCELLED_DECLINE = "status = 'cancelled' AND decided_at IS NOT NULL AND expires_at > ?";
 
 /** Rows a sender still counts and cannot repeat: pending and declined, until they expire. */
@@ -181,7 +183,7 @@ export async function sendRequest(
   ]);
   if (out >= MAX_OUTGOING || mine >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
 
-  // Only a new row is hidden by an earlier decline the sender cancelled.
+  // Only a new row is hidden by an earlier decline.
   const hidden =
     (await stopped(fromId, toId)) ||
     (await ageHeld(toId)) ||
@@ -284,14 +286,15 @@ export async function acceptRequest(receiverId: string, requestId: string, now: 
   return { ok: true, friend: { id, username: sender.username, since: nowIso } };
 }
 
-/** Silent for the sender: the row stays and still reads as sent. */
+/** Silent for the sender: the row turns into a short-lived mark that no read of theirs shows. */
 export async function declineRequest(receiverId: string, requestId: string, now: Date = new Date()): Promise<boolean> {
   await ensureFriendTables();
   const nowIso = now.toISOString();
+  const until = new Date(now.getTime() + DECLINE_COOLDOWN_HOURS * 60 * 60_000).toISOString();
   const [done] = await entitlementWriteBatch([
     {
-      sql: `UPDATE friend_requests SET status = 'declined', decided_at = ? WHERE id = ? AND to_id = ? AND ${INBOX}`,
-      args: [nowIso, requestId, receiverId, nowIso],
+      sql: `UPDATE friend_requests SET status = 'cancelled', decided_at = ?, expires_at = ? WHERE id = ? AND to_id = ? AND ${INBOX}`,
+      args: [nowIso, until, requestId, receiverId, nowIso],
     },
   ]);
   return done.rowsAffected === 1;

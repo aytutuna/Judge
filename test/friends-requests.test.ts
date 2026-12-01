@@ -283,32 +283,47 @@ describe("sending and answering", () => {
 });
 
 describe("silent decline", () => {
-  it("keeps a declined request as sent in every sender read, count and cap", async () => {
+  it("takes a declined request out of every sender read, count and cap", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     const first = await sendTo(a, b);
     expect((await decline(b.id, first.id)).status).toBe(200);
     expect((await lists(b.id)).incoming).toEqual([]);
     expect((await home(b.id)).counts.incoming).toBe(0);
     expect(await search(b.id, a.name)).toBe("none");
-    expect((await lists(a.id)).outgoing).toMatchObject([{ id: first.id, username: b.name }]);
-    expect(await search(a.id, b.name)).toBe("sent");
-    // A repeat answers 200 with the same row and makes nothing new.
-    expect(await sendTo(a, b)).toEqual({ state: "sent", id: first.id });
-    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id = ?", [a.id])).toHaveLength(1);
-    expect((await lists(b.id)).incoming).toEqual([]);
-    // It counts against the 20 pending.
-    await run("DELETE FROM friend_requests WHERE from_id = ? AND id <> ?", [a.id, first.id]);
+    expect((await lists(a.id)).outgoing).toEqual([]);
+    expect(await search(a.id, b.name)).toBe("none");
+    // The sender has nothing to cancel and the 20 pending are free again.
+    expect((await cancel(a.id, first.id)).status).toBe(404);
     for (let i = 0; i < 19; i++) await seedRequest(a.id, `ghost-${i}-${a.id}`);
+    expect((await sendTo(a, await member("fresh"))).state).toBe("sent");
     const over = await send(a.id, { username: (await member("fresh")).name });
     expect([over.status, await errorCode(over)]).toEqual([409, "friend_limit"]);
   });
 
-  it("makes no event for a decline and a repeat", async () => {
+  it("lets the sender ask again, quietly for a day and normally after", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const first = await sendTo(a, b);
+    await decline(b.id, first.id);
+    m.track.mockClear();
+    const again = await sendTo(a, b);
+    expect(again.state).toBe("sent");
+    expect(again.id).not.toBe(first.id);
+    expect(await rows("SELECT hidden FROM friend_requests WHERE id = ?", [again.id])).toEqual([{ hidden: 1 }]);
+    expect(await search(a.id, b.name)).toBe("sent");
+    expect((await lists(b.id)).incoming).toEqual([]);
+    expect(m.track).not.toHaveBeenCalled();
+    // The day passes: the decline mark is gone and a new request reaches the receiver.
+    await cancel(a.id, again.id);
+    await run("UPDATE friend_requests SET expires_at = ? WHERE from_id = ?", [new Date(Date.now() - 1000).toISOString(), a.id]);
+    const later = await sendTo(a, b);
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: later.id, username: a.name }]);
+  });
+
+  it("makes no event for a decline", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     const { id } = await sendTo(a, b);
     m.track.mockClear();
     await decline(b.id, id);
-    await sendTo(a, b);
     expect(m.track).not.toHaveBeenCalled();
   });
 });
@@ -666,22 +681,20 @@ describe("the same answer for every target", () => {
 });
 
 describe("review fixes", () => {
-  it("cancelling a declined request looks like cancelling a pending one", async () => {
+  it("a declined request is gone for the sender, a cancelled pending one too", async () => {
     const [a, b, c] = [await member("snd"), await member("rcv"), await member("rcv")];
     const waiting = await sendTo(a, b);
     const declined = await sendTo(a, c);
     expect((await decline(c.id, declined.id)).status).toBe(200);
-    for (const id of [waiting.id, declined.id]) expect(await (await cancel(a.id, id)).json()).toEqual({ cancelled: true });
-    expect((await lists(a.id)).outgoing).toEqual([]);
+    expect(await (await cancel(a.id, waiting.id)).json()).toEqual({ cancelled: true });
     for (const id of [waiting.id, declined.id]) expect((await cancel(a.id, id)).status).toBe(404);
+    expect((await lists(a.id)).outgoing).toEqual([]);
     expect(await search(a.id, b.name)).toBe("none");
     expect(await search(a.id, c.name)).toBe("none");
-    const again = await sendTo(a, c);
-    expect(again.id).not.toBe(declined.id);
-    // The receiver who declined is not asked again.
+    // The receiver who declined is not asked again, whatever the sender does.
+    await sendTo(a, c);
     expect((await lists(c.id)).incoming).toEqual([]);
     expect((await home(c.id)).counts.incoming).toBe(0);
-    expect((await lists(a.id)).outgoing).toMatchObject([{ id: again.id, username: c.name }]);
     expect((await sendTo(a, b)).id).not.toBe(waiting.id);
     expect((await lists(b.id)).incoming).toHaveLength(1);
   });
@@ -717,17 +730,14 @@ describe("review fixes", () => {
     expect(await (await cancel(a.id, sent.id)).json()).toEqual({ cancelled: true });
   });
 
-  it("makes friends when the other side asked after your request was declined, cancelled or not", async () => {
-    for (const cancelIt of [false, true]) {
-      const [a, b] = [await member("snd"), await member("rcv")];
-      const first = await sendTo(a, b);
-      await decline(b.id, first.id);
-      if (cancelIt) await cancel(a.id, first.id);
-      expect((await sendTo(b, a)).state).toBe("sent");
-      expect((await sendTo(a, b)).state).toBe("friends");
-      expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(1);
-      expect(await rows("SELECT 1 FROM friend_requests WHERE from_id IN (?, ?)", [a.id, b.id])).toEqual([]);
-    }
+  it("makes friends when the other side asked after your request was declined", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const first = await sendTo(a, b);
+    await decline(b.id, first.id);
+    expect((await sendTo(b, a)).state).toBe("sent");
+    expect((await sendTo(a, b)).state).toBe("friends");
+    expect(await rows("SELECT 1 FROM friendships WHERE user_lo IN (?, ?)", [a.id, b.id])).toHaveLength(1);
+    expect(await rows("SELECT 1 FROM friend_requests WHERE from_id IN (?, ?)", [a.id, b.id])).toEqual([]);
   });
 
   it("answers a code that died before the insert like a dead code and stores nothing", async () => {
@@ -803,11 +813,6 @@ describe("the same answer whatever the history", () => {
   const histories: [string, History][] = [
     ["normal", async () => {}],
     ["declined", async (s, t) => void (await decline(t.id, (await sendTo(s, t)).id))],
-    ["declined and cancelled", async (s, t) => {
-      const { id } = await sendTo(s, t);
-      await decline(t.id, id);
-      await cancel(s.id, id);
-    }],
   ];
   const holds: [string, History][] = [
     ["blocked", async (s, t) => void (await addBlock(s.id, t.id, "verdict:hh1"))],

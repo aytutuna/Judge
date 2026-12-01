@@ -17,6 +17,8 @@ export const MAX_FRIENDS = 100;
 export const MAX_OUTGOING = 20;
 export const MAX_INCOMING = 100;
 export const REQUEST_DAYS = 30;
+/** After a decline, a new request from the same person is stored but never reaches the receiver for this long. */
+export const DECLINE_COOLDOWN_HOURS = 24;
 
 /** Cases sent to friends. A case's own cap is its sides - 1. */
 export const MAX_DELIVERIES_PAIR = 3;
