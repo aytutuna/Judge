@@ -10,28 +10,10 @@ struct UpgradeView: View {
     var body: some View {
         let lang = app.lang
         let pricing = app.account.pricing
-        let purchases = app.purchases
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 plan(pricing, lang: lang)
-                Text(L10n.upgradePacksTitle(lang))
-                    .brandText(.slotTitle)
-                    .foregroundStyle(Brand.ink)
-                    .padding(.top, 6)
-                Text(L10n.upgradePacksLead(lang))
-                    .brandText(.slotText)
-                    .foregroundStyle(Brand.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(pricing.packs) { pack in
-                    let labels = offerLabels(planId: pack.id, usd: pack.priceUsd, credits: pack.credits, cta: L10n.upgradePackBuy(lang), pricing: pricing, lang: lang)
-                    OfferCard(
-                        planId: pack.id,
-                        name: L10n.pricingPack(lang, n: pack.credits),
-                        meta: pack.credits == 1 ? nil : labels.perVerdict.map { L10n.pricingPerVerdict(lang, price: $0) },
-                        labels: labels
-                    )
-                }
-                status(pricing, lang: lang)
+                PacksBlock()
                 terms(lang)
             }
             .padding(.horizontal, 20)
@@ -49,25 +31,73 @@ struct UpgradeView: View {
             Task { await app.account.refresh() }
             app.analytics.track("screen_view", ["screen": "upgrade"])
         }
-        .task(id: pricing.purchasesEnabled) { await purchases.loadOffers(pricing: app.account.pricing) }
         // Once the plan shows on the account, the page for it takes over.
         .onChange(of: app.hasPlan) { _, has in
-            if has { app.settingsPath = [.billing] }
+            if has, app.settingsPath.contains(.upgrade) { app.settingsPath = [.billing] }
         }
-        .onDisappear { purchases.clearMessage() }
-    }
-
-    /// The store's own button already is the price; here the button says what it does.
-    private func offerLabels(planId: String, usd: Double, credits: Int?, cta: String, pricing: PricingInfo, lang: AppLang) -> PurchaseModel.OfferLabels {
-        var labels = app.purchases.labels(planId: planId, usd: usd, credits: credits, pricing: pricing, lang: lang)
-        if labels.purchasable, app.purchases.buying != planId { labels.button = cta }
-        return labels
     }
 
     private func plan(_ pricing: PricingInfo, lang: AppLang) -> some View {
-        let labels = offerLabels(planId: pricing.monthly.id, usd: pricing.monthly.priceUsd, credits: nil, cta: L10n.upgradePlanCta(lang), pricing: pricing, lang: lang)
+        let labels = packLabels(app, planId: pricing.monthly.id, usd: pricing.monthly.priceUsd, credits: nil, cta: L10n.upgradePlanCta(lang), pricing: pricing, lang: lang)
         let meta = L10n.upgradePlanPrice(lang, price: labels.price) + "\n" + L10n.upgradePlanCap(lang, n: String(pricing.monthly.fairUseCap))
         return OfferCard(planId: pricing.monthly.id, name: L10n.upgradePlanTitle(lang), meta: meta, labels: labels, showsPrice: false)
+    }
+
+    /// How the plan renews, and the Terms of Use and Privacy Policy the store wants next to it.
+    private func terms(_ lang: AppLang) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(L10n.appPricingAutoRenew(lang))
+                .brandText(.footnote)
+                .foregroundStyle(Brand.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 20) {
+                Button(L10n.appLegalTerms(lang)) { webLink = WebLink(url: app.config.termsURL) }
+                Button(L10n.appLegalPrivacy(lang)) { webLink = WebLink(url: app.config.privacyURL) }
+            }
+            .buttonStyle(LinkButtonStyle())
+        }
+    }
+}
+
+/// The store's own button already is the price; here the button says what it does.
+@MainActor
+private func packLabels(_ app: AppModel, planId: String, usd: Double, credits: Int?, cta: String, pricing: PricingInfo, lang: AppLang) -> PurchaseModel.OfferLabels {
+    var labels = app.purchases.labels(planId: planId, usd: usd, credits: credits, pricing: pricing, lang: lang)
+    if labels.purchasable, app.purchases.buying != planId { labels.button = cta }
+    return labels
+}
+
+/// "Or buy verdicts": the packs, their purchase messages and the store's state. On Upgrade
+/// under the plan; on Usage for a subscriber who wants more.
+struct PacksBlock: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let lang = app.lang
+        let pricing = app.account.pricing
+        let purchases = app.purchases
+        VStack(alignment: .leading, spacing: 14) {
+            Text(L10n.upgradePacksTitle(lang))
+                .brandText(.slotTitle)
+                .foregroundStyle(Brand.ink)
+                .padding(.top, 6)
+            Text(L10n.upgradePacksLead(lang))
+                .brandText(.slotText)
+                .foregroundStyle(Brand.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(pricing.packs) { pack in
+                let labels = packLabels(app, planId: pack.id, usd: pack.priceUsd, credits: pack.credits, cta: L10n.upgradePackBuy(lang), pricing: pricing, lang: lang)
+                OfferCard(
+                    planId: pack.id,
+                    name: L10n.pricingPack(lang, n: pack.credits),
+                    meta: pack.credits == 1 ? nil : labels.perVerdict.map { L10n.pricingPerVerdict(lang, price: $0) },
+                    labels: labels
+                )
+            }
+            status(pricing, lang: lang)
+        }
+        .task(id: pricing.purchasesEnabled) { await purchases.loadOffers(pricing: app.account.pricing) }
+        .onDisappear { purchases.clearMessage() }
     }
 
     @ViewBuilder
@@ -88,21 +118,6 @@ struct UpgradeView: View {
                 .brandText(.footnote)
                 .foregroundStyle(Brand.muted)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// How the plan renews, and the Terms of Use and Privacy Policy the store wants next to it.
-    private func terms(_ lang: AppLang) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(L10n.appPricingAutoRenew(lang))
-                .brandText(.footnote)
-                .foregroundStyle(Brand.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 20) {
-                Button(L10n.appLegalTerms(lang)) { webLink = WebLink(url: app.config.termsURL) }
-                Button(L10n.appLegalPrivacy(lang)) { webLink = WebLink(url: app.config.privacyURL) }
-            }
-            .buttonStyle(LinkButtonStyle())
         }
     }
 }
@@ -250,6 +265,7 @@ private struct UsageContent: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let plan = model.plan {
                     card(plan, credits: model.info?.credits ?? 0, lang)
+                    PacksBlock()
                 } else if model.load == .failed {
                     ErrorBanner(message: L10n.usageLoadFailed(lang), retryTitle: L10n.caseRetry(lang)) {
                         Task { await model.refresh() }
@@ -323,5 +339,21 @@ private struct UsageContent: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperSurface(radius: 18, fill: Brand.paper, border: Brand.line2)
+    }
+}
+
+/// Where a prompt for more verdicts lands: the price page signed out, Upgrade without a plan,
+/// Usage for a subscriber at the cap.
+struct PlanRouteView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if !app.account.isSignedIn {
+            PricingView()
+        } else if app.hasPlan {
+            UsagePage()
+        } else {
+            UpgradeView()
+        }
     }
 }

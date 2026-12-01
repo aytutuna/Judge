@@ -262,7 +262,7 @@ private struct HomeTab: View {
                     case .saved(let id):
                         HistoryDetailView(id: id)
                     case .pricing:
-                        PricingView()
+                        PlanRouteView()
                     case .caseDetail(let id):
                         CaseScreen(id: id)
                     case .invite(let token):
