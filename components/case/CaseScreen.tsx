@@ -26,6 +26,7 @@ import { shareLink } from "@/lib/share-link";
 import { useCase } from "@/lib/use-case";
 import { refreshViewer, useViewer } from "@/lib/use-viewer";
 import { AgeGate } from "../AgeGate";
+import { SendToFriend } from "../social/SendToFriend";
 import { AgreementGate } from "../AgreementGate";
 import { JudgingOverlay } from "../JudgingOverlay";
 import { SiteFooter, SiteHeader, SkipLink } from "../SiteChrome";
@@ -356,6 +357,7 @@ export function CasePanel({
             <button type="button" className={`${account.btn} ${account.primary}`} onClick={onShare}>
               {t(lang, "case.invite.share")}
             </button>
+            <SendToFriend lang={lang} caseId={view.id} />
             {view.canRotate === false ? null : (
               <button
                 type="button"
@@ -510,6 +512,7 @@ export function CasePanel({
         sides={bothRead ? view.sides : ownSide}
         appeals={bothRead || view.mode === "one_sided" ? view.appeals : []}
         yourParty={view.yourParty}
+        caseId={view.id}
       />
       {canRemove ? (
         <button
