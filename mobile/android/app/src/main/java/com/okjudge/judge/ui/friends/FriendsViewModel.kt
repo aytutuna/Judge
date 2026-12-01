@@ -240,6 +240,11 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
     private val _state = MutableStateFlow(AddFriendUiState())
     val state: StateFlow<AddFriendUiState> = _state.asStateFlow()
 
+    /** The sheet was closed: the next one starts empty. */
+    fun reset() {
+        _state.value = AddFriendUiState()
+    }
+
     fun search(query: String) {
         val name = FriendRules.normalize(query)
         if (name.isEmpty() || _state.value.searching) return

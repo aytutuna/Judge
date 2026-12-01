@@ -35,11 +35,25 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
     private val _state = MutableStateFlow(SendToFriendUiState())
     val state: StateFlow<SendToFriendUiState> = _state.asStateFlow()
 
+    private var loaded = false
+
     init {
         load()
     }
 
+    /** The dialog was closed: nothing of this case or this friend list stays in memory. */
+    fun clear() {
+        _state.value = SendToFriendUiState()
+        loaded = false
+    }
+
+    /** The dialog opened again: read the friends and deliveries afresh if they were cleared. */
+    fun ensureLoaded() {
+        if (!loaded) load()
+    }
+
     fun load() {
+        loaded = true
         _state.update { it.copy(loading = true, failed = false) }
         viewModelScope.launch {
             val home = api.friends()

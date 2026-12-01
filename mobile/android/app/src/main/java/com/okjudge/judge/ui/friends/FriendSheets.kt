@@ -46,6 +46,8 @@ object FriendSheetTags {
     const val ACCEPT = "addFriend.accept"
     const val BADGE = "addFriend.badge"
     const val SELF = "addFriend.self"
+    const val BLOCK = "addFriend.block"
+    const val REPORT = "addFriend.report"
     const val DONE = "addFriend.done"
     const val SEND_LOADING = "sendFriend.loading"
     const val SEND_EMPTY = "sendFriend.empty"
@@ -66,8 +68,10 @@ fun AddFriendDialog(
     onAccept: () -> Unit,
     onDismiss: () -> Unit,
     atFriendCap: Boolean = false,
+    onBlock: (FriendFound) -> Unit = {},
+    onReport: (FriendFound) -> Unit = {},
 ) {
-    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss, atFriendCap) }
+    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss, atFriendCap, onBlock, onReport) }
 }
 
 /** An exact username, or a friend code behind "Have a code?". */
@@ -81,6 +85,8 @@ fun AddFriendSheet(
     onAccept: () -> Unit,
     onDismiss: () -> Unit,
     atFriendCap: Boolean = false,
+    onBlock: (FriendFound) -> Unit = {},
+    onReport: (FriendFound) -> Unit = {},
 ) {
     val s = LocalStrings.current
     val lang = LocalLang.current
@@ -132,7 +138,7 @@ fun AddFriendSheet(
                     modifier = Modifier.testTag(FriendSheetTags.ERROR),
                 )
             }
-            state.found?.let { Found(it, state, isSelf(it.username), onSend, onAccept) }
+            state.found?.let { Found(it, state, isSelf(it.username), onSend, onAccept, onBlock, onReport) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag(FriendSheetTags.DONE)) { Text(s.appClose, color = Palette.ink) }
@@ -141,7 +147,7 @@ fun AddFriendSheet(
 }
 
 @Composable
-private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, onSend: () -> Unit, onAccept: () -> Unit) {
+private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, onSend: () -> Unit, onAccept: () -> Unit, onBlock: (FriendFound) -> Unit, onReport: (FriendFound) -> Unit) {
     val s = LocalStrings.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(FriendText.label(s, found), style = JudgeType.bodyStrong)
@@ -154,6 +160,12 @@ private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, on
                 GhostButton(s.friendsRequestsAccept, null, onAccept, Modifier.testTag(FriendSheetTags.ACCEPT), enabled = !state.sending)
             }
             else -> GhostButton(s.friendsAddButton, null, onSend, Modifier.testTag(FriendSheetTags.SEND), enabled = !state.sending)
+        }
+        if (!self) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TextButton(onClick = { onBlock(found) }, modifier = Modifier.testTag(FriendSheetTags.BLOCK)) { Text(s.blockAction, color = Palette.ink2) }
+                TextButton(onClick = { onReport(found) }, modifier = Modifier.testTag(FriendSheetTags.REPORT)) { Text(s.reportAction, color = Palette.ink2) }
+            }
         }
     }
 }

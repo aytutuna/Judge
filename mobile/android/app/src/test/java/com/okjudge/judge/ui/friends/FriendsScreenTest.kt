@@ -102,6 +102,56 @@ class FriendsScreenTest {
     }
 
     @Test
+    fun theDateOfBirthGateHasAButtonToTheAgeStep() {
+        var opened = 0
+        show(FriendsUiState(load = FriendsLoad.NEED_DOB), FriendsActions(onAgeStep = { opened++ }))
+        compose.onNodeWithTag(FriendsTags.AGE_STEP).assertExists().performClick()
+        assertEquals(1, opened)
+        compose.onNodeWithText(en.appAgeContinue).assertExists()
+    }
+
+    @Test
+    fun anIncomingRequestCanBeBlockedOrReported() {
+        val calls = mutableListOf<String>()
+        val state = joined(requests = FriendRequests(incoming = listOf(IncomingRequest("r1", "lee", null, "", "", ""))))
+        show(state, FriendsActions(onBlockRequest = { calls += "block:${it.id}" }, onReportRequest = { calls += "report:${it.id}" }))
+        compose.onNodeWithTag(FriendsTags.manageRequest("r1")).performScrollTo().performClick()
+        compose.onNodeWithTag(FriendsTags.blockRequest("r1")).performClick()
+        compose.onNodeWithTag(FriendsTags.manageRequest("r1")).performClick()
+        compose.onNodeWithTag(FriendsTags.reportRequest("r1")).performClick()
+        assertEquals(listOf("block:r1", "report:r1"), calls)
+    }
+
+    @Test
+    fun aFoundPersonCanBeBlockedOrReportedButYouCannotBlockYourself() {
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            Themed(AppLang.EN) {
+                AddFriendSheet(
+                    AddFriendUiState(found = FriendFound("sam", null, "none")), { false }, {}, {}, {}, {}, {},
+                    onBlock = { calls += "block:${it.username}" }, onReport = { calls += "report:${it.username}" },
+                )
+            }
+        }
+        compose.onNodeWithTag(FriendSheetTags.BLOCK).performClick()
+        compose.onNodeWithTag(FriendSheetTags.REPORT).performClick()
+        assertEquals(listOf("block:sam", "report:sam"), calls)
+    }
+
+    @Test
+    fun noBlockOrReportOnYourself() {
+        compose.setContent { Themed(AppLang.EN) { AddFriendSheet(AddFriendUiState(found = FriendFound("ada", null, "none")), { true }, {}, {}, {}, {}, {}) } }
+        compose.onNodeWithTag(FriendSheetTags.BLOCK).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFriendWithoutANameReadsAsTheUsernameOnly() {
+        assertEquals("@sam", FriendText.label(en, "sam", null))
+        assertEquals("@sam", FriendText.label(en, "sam", "  "))
+        assertEquals("Sam K (@sam)", FriendText.label(en, "sam", "Sam K"))
+    }
+
+    @Test
     fun aHeldAccountSeesThatFriendsIsNotAvailable() {
         show(FriendsUiState(load = FriendsLoad.HELD))
         compose.onNodeWithText(en.friendsGateHeld).assertExists()

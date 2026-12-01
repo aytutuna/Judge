@@ -354,6 +354,9 @@ fun JudgeRoot(
                 val openFriends: () -> Unit = { ifSignedIn { if (backStack.lastOrNull() !is FriendsKey) backStack.add(FriendsKey) } }
                 val openUpgrade: () -> Unit = { if (backStack.lastOrNull() !is UpgradeKey) backStack.add(UpgradeKey) }
                 val subscriber = (accountNow as? Account.State.SignedIn)?.me?.entitlement?.subscription != null
+                LaunchedEffect(accountNow is Account.State.SignedOut) {
+                    if (accountNow is Account.State.SignedOut) sendCaseTo = null
+                }
                 // The sign-in page after "Not you?" opens once the account is really signed out (the screen may have been recreated meanwhile).
                 LaunchedEffect(switching?.phase, accountNow) {
                     val now = switching ?: return@LaunchedEffect
@@ -1110,6 +1113,9 @@ fun JudgeRoot(
                                             onUnfriend = vm::unfriend,
                                             onBlock = { f -> blockAsk = BlockAsk(BlockTarget.Friend(f.id), f.username) },
                                             onReport = { f -> reportAsk = ReportAsk(ReportTarget.Friend(f.id), f.username) },
+                                            onBlockRequest = { r -> blockAsk = BlockAsk(BlockTarget.Username(r.username), r.username) },
+                                            onReportRequest = { r -> reportAsk = ReportAsk(ReportTarget.Request(r.id), r.username) },
+                                            onAgeStep = { scope.launch { account.refresh() } },
                                             onSendCase = { f, caseId -> vm.sendCase(f.id, f.username, caseId) },
                                             onLeave = vm::leave,
                                             onClearNotice = vm::clearNotice,
@@ -1118,15 +1124,20 @@ fun JudgeRoot(
                                     if (adding) {
                                         val addVm = viewModel(key = "add-friend") { AddFriendViewModel(container.api, st.home?.profile?.username) }
                                         val addState by addVm.state.collectAsStateWithLifecycle()
+                                        // The sheet starts empty every time it opens.
+                                        DisposableEffect(addVm) { onDispose { addVm.reset() } }
+                                        val self = st.home?.profile?.username
                                         AddFriendDialog(
                                             state = addState,
-                                            isSelf = addVm::isSelf,
+                                            isSelf = { u -> self != null && FriendRules.normalize(u) == self },
                                             onSearch = addVm::search,
                                             onLookup = addVm::lookup,
                                             onSend = addVm::send,
                                             onAccept = addVm::accept,
                                             onDismiss = { adding = false; vm.refreshed() },
                                             atFriendCap = st.home?.friends.orEmpty().size >= FriendRules.FRIEND_MAX,
+                                            onBlock = { f -> adding = false; blockAsk = BlockAsk(BlockTarget.Username(f.username), f.username) },
+                                            onReport = { f -> adding = false; reportAsk = ReportAsk(ReportTarget.Username(f.username), f.username) },
                                         )
                                     }
                                 }
@@ -1323,6 +1334,9 @@ fun JudgeRoot(
                         sendCaseTo?.let { caseId ->
                             val vm = viewModel(key = "send-friend-$caseId") { SendToFriendViewModel(container.api, caseId) }
                             val st by vm.state.collectAsStateWithLifecycle()
+                            // What the dialog read goes when it closes, so a reopened one reads again.
+                            LaunchedEffect(vm) { vm.ensureLoaded() }
+                            DisposableEffect(vm) { onDispose { vm.clear() } }
                             SendToFriendDialog(st, onSend = vm::send, onWithdraw = vm::withdraw, onRetry = vm::load, onDismiss = { sendCaseTo = null })
                         }
                     }

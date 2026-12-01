@@ -58,6 +58,10 @@ import com.okjudge.judge.ui.theme.Palette
 object FriendsTags {
     const val NOTICE = "friends.notice"
     const val GATE = "friends.gate"
+    const val AGE_STEP = "friends.ageStep"
+    fun manageRequest(id: String) = "friends.manageRequest.$id"
+    fun blockRequest(id: String) = "friends.blockRequest.$id"
+    fun reportRequest(id: String) = "friends.reportRequest.$id"
     const val RETRY = "friends.retry"
     const val USERNAME = "friends.username"
     const val NAME = "friends.name"
@@ -115,6 +119,10 @@ data class FriendsActions(
     val onUnfriend: (String) -> Unit = {},
     val onBlock: (FriendRow) -> Unit = {},
     val onReport: (FriendRow) -> Unit = {},
+    val onBlockRequest: (IncomingRequest) -> Unit = {},
+    val onReportRequest: (IncomingRequest) -> Unit = {},
+    /** Friends needs a date of birth: read the account again so the date step shows. */
+    val onAgeStep: () -> Unit = {},
     val onSendCase: (friend: FriendRow, caseId: String) -> Unit = { _, _ -> },
     val onLeave: () -> Unit = {},
     val onClearNotice: () -> Unit = {},
@@ -159,7 +167,10 @@ fun FriendsScreen(
                 }
                 when (state.load) {
                     FriendsLoad.LOADING -> CircularProgressIndicator(Modifier.padding(8.dp), color = Palette.ink, strokeWidth = 2.dp)
-                    FriendsLoad.NEED_DOB -> Text(s.friendsNeedDob, style = JudgeType.body, modifier = Modifier.testTag(FriendsTags.GATE))
+                    FriendsLoad.NEED_DOB -> {
+                        Text(s.friendsNeedDob, style = JudgeType.body, modifier = Modifier.testTag(FriendsTags.GATE))
+                        PrimaryButton(s.appAgeContinue, true, actions.onAgeStep, Modifier.fillMaxWidth().testTag(FriendsTags.AGE_STEP))
+                    }
                     FriendsLoad.HELD -> Text(s.friendsGateHeld, style = JudgeType.body, modifier = Modifier.testTag(FriendsTags.GATE))
                     FriendsLoad.FAILED -> {
                         Text(s.friendsLoadFailed, style = JudgeType.body.copy(color = Palette.danger))
@@ -390,12 +401,30 @@ private fun PersonRow(title: String, subtitle: String?, tag: String?, trailing: 
 @Composable
 private fun IncomingRow(r: IncomingRequest, busy: Boolean, actions: FriendsActions) {
     val s = LocalStrings.current
+    var menu by remember { mutableStateOf(false) }
     PersonRow(FriendText.label(s, r.username, r.displayName), if (r.via == "code") s.friendsRequestsViaCode else null, null) {
         TextButton(onClick = { actions.onAccept(r.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.accept(r.id))) {
             Text(s.friendsRequestsAccept, color = Palette.ink)
         }
         TextButton(onClick = { actions.onDecline(r.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.decline(r.id))) {
             Text(s.friendsRequestsDecline, color = Palette.ink2)
+        }
+        Box {
+            TextButton(onClick = { menu = true }, modifier = Modifier.testTag(FriendsTags.manageRequest(r.id))) {
+                Text(s.friendsListManage, color = Palette.ink2)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.paper) {
+                DropdownMenuItem(
+                    text = { Text(s.blockAction, style = JudgeType.body) },
+                    onClick = { menu = false; actions.onBlockRequest(r) },
+                    modifier = Modifier.testTag(FriendsTags.blockRequest(r.id)),
+                )
+                DropdownMenuItem(
+                    text = { Text(s.reportAction, style = JudgeType.body) },
+                    onClick = { menu = false; actions.onReportRequest(r) },
+                    modifier = Modifier.testTag(FriendsTags.reportRequest(r.id)),
+                )
+            }
         }
     }
 }

@@ -373,6 +373,43 @@ class FriendsViewModelTest {
     }
 
     @Test
+    fun addFriend_resetStartsTheNextSheetEmpty() = runBlocking {
+        routes.on("GET /api/v1/friends/search", Routes.json(200, """{"results":[{"username":"sam","displayName":"Sam","relation":"none"}]}"""))
+        routes.on("POST /api/v1/friends/requests", Routes.json(200, """{"state":"sent","id":"r5"}"""))
+        val vm = AddFriendViewModel(api(), "ada")
+        vm.search("sam")
+        vm.state.until { it.found != null }
+        vm.send()
+        vm.state.until { it.result != null }
+        vm.reset()
+        assertEquals(AddFriendUiState(), vm.state.value)
+    }
+
+    @Test
+    fun addFriend_aDeadCodeSentByCodeReadsAsAnInvalidCode() = runBlocking {
+        routes.on("POST /api/v1/friends/code/lookup", Routes.json(200, """{"username":"sam","displayName":null,"relation":"none"}"""))
+        routes.on("POST /api/v1/friends/requests", Routes.json(404, """{"code":"not_found","error":"x"}"""))
+        val vm = AddFriendViewModel(api(), "ada")
+        vm.lookup("WXYZ-1")
+        vm.state.until { it.found != null }
+        vm.send()
+        assertEquals(FriendCall.REQUEST_CODE, vm.state.until { it.error != null }.errorCall)
+    }
+
+    @Test
+    fun sendToFriend_clearDropsWhatWasReadAndTheNextOpenReadsAgain() = runBlocking {
+        routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
+        routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
+        val vm = SendToFriendViewModel(api(), "c1")
+        vm.state.until { !it.loading }
+        vm.clear()
+        assertTrue(vm.state.value.friends.isEmpty())
+        routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"},{"id":"f2","username":"kim","displayName":null,"since":"x"}],"counts":{}}"""))
+        vm.ensureLoaded()
+        assertEquals(2, vm.state.until { !it.loading }.friends.size)
+    }
+
+    @Test
     fun sendToFriend_aHiddenRecipientStillReadsAsSent() = runBlocking {
         routes.on("GET /api/v1/friends", Routes.json(200, """{"profile":{"username":"ada"},"friends":[{"id":"f1","username":"sam","displayName":null,"since":"x"}],"counts":{}}"""))
         routes.on("GET /api/v1/friends/cases/c1/send", Routes.json(200, """{"sent":[]}"""))
