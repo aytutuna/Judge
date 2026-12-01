@@ -23,9 +23,9 @@ class CantJudgeTest {
     }
 
     @Test
-    fun anOlderRefusal_orAnUnknownReason_isTheRefusedCard() {
-        assertEquals(CantJudge.REFUSED, CantJudge.of(result("""{"verdict":"too_close","model_refused":true}""")))
-        assertEquals(CantJudge.REFUSED, CantJudge.of(result("""{"verdict":"too_close","model_refused":true,"cant_judge":"later"}""")))
+    fun anOlderRefusal_orAnUnknownReason_keepsTheOldCard() {
+        assertNull(CantJudge.of(result("""{"verdict":"too_close","model_refused":true}""")))
+        assertNull(CantJudge.of(result("""{"verdict":"too_close","model_refused":true,"cant_judge":"later"}""")))
     }
 
     @Test

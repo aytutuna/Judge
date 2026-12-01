@@ -11,13 +11,13 @@ enum class CantJudge {
     SUPPORT;
 
     companion object {
-        /** A result without a ruling: its reason, or the refused card for an older server that sends only model_refused. */
+        /** A result without a ruling and its reason. Older refused results carry no reason and keep the old card, as on the web and iOS. */
         fun of(result: VerdictResult): CantJudge? {
-            if (!result.refused) return null
             return when (result.cantJudge) {
                 "not_argument" -> NOT_ARGUMENT
                 "support" -> SUPPORT
-                else -> REFUSED
+                "refused" -> REFUSED
+                else -> null
             }
         }
 
