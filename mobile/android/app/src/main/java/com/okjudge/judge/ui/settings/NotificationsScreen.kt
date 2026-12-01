@@ -5,10 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -80,61 +82,71 @@ fun NotificationsScreen(
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = onBack, backLabel = s.appTabSettings)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(s.settingsNotifications, style = JudgeType.sectionTitle)
-            when {
-                state.loading -> Text(s.respondLoading, style = JudgeType.body.copy(color = Palette.ink2))
-                state.failed -> {
-                    Text(s.friendsLoadFailed, style = JudgeType.body.copy(color = Palette.danger))
-                    GhostButton(s.appRetry, null, onRetry, Modifier.testTag(NotifyTags.RETRY))
-                }
-                else -> {
-                    if (pushColumn && denied) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(s.notifyDenied, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(NotifyTags.DENIED))
-                            GhostButton(s.notifyOpenSettings, null, onOpenSettings, Modifier.testTag(NotifyTags.OPEN_SETTINGS))
-                        }
+            Column(
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(s.settingsNotifications, style = JudgeType.sectionTitle)
+                when {
+                    state.loading -> Text(s.respondLoading, style = JudgeType.body.copy(color = Palette.ink2))
+                    state.failed -> {
+                        Text(s.errorFallback, style = JudgeType.body.copy(color = Palette.danger))
+                        GhostButton(s.appRetry, null, onRetry, Modifier.testTag(NotifyTags.RETRY))
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(JudgeShapes.block)
-                            .background(Palette.paper)
-                            .border(1.dp, Palette.line, JudgeShapes.block),
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("", Modifier.weight(1f))
-                            if (pushColumn) Text(s.notifyColumnPush, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.width(COLUMN).testTag(NotifyTags.HEAD_PUSH))
-                            Text(s.notifyColumnEmail, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.width(COLUMN).testTag(NotifyTags.HEAD_EMAIL))
-                        }
-                        NotifyRow.entries.forEach { row ->
-                            HorizontalDivider(color = Palette.line)
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(row.label(s), style = JudgeType.body, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                                if (pushColumn) Cell(state.on(row, Channel.PUSH), NotifyTags.push(row), "${row.label(s)}, ${s.notifyColumnPush}") { onSet(row, Channel.PUSH, it) }
-                                Cell(state.on(row, Channel.EMAIL), NotifyTags.email(row), "${row.label(s)}, ${s.notifyColumnEmail}") { onSet(row, Channel.EMAIL, it) }
+                    else -> {
+                        if (pushColumn && denied) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(s.notifyDenied, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(NotifyTags.DENIED))
+                                GhostButton(s.notifyOpenSettings, null, onOpenSettings, Modifier.testTag(NotifyTags.OPEN_SETTINGS))
                             }
                         }
-                        HorizontalDivider(color = Palette.line)
-                        Row(
+                        Column(
                             Modifier
                                 .fillMaxWidth()
-                                .testTag(NotifyTags.BADGE)
-                                .toggleable(value = state.settings.badge, role = Role.Switch, onValueChange = onBadge)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clip(JudgeShapes.block)
+                                .background(Palette.paper)
+                                .border(1.dp, Palette.line, JudgeShapes.block),
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(s.notifyBadge, style = JudgeType.body)
-                                Text(s.notifyBadgeNote, style = JudgeType.footnote)
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("", Modifier.weight(1f))
+                                if (pushColumn) Text(s.notifyColumnPush, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.width(COLUMN).testTag(NotifyTags.HEAD_PUSH))
+                                Text(s.notifyColumnEmail, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.width(COLUMN).testTag(NotifyTags.HEAD_EMAIL))
                             }
-                            Switch(checked = state.settings.badge, onCheckedChange = null, colors = switchColors())
+                            NotifyRow.entries.forEach { row ->
+                                HorizontalDivider(color = Palette.line)
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(row.label(s), style = JudgeType.body, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                    if (pushColumn) Cell(state.on(row, Channel.PUSH), NotifyTags.push(row), "${row.label(s)}, ${s.notifyColumnPush}") { onSet(row, Channel.PUSH, it) }
+                                    // Verdicts that couldn't finish have no email.
+                                if (row == NotifyRow.FAILED) {
+                                    Spacer(Modifier.width(COLUMN))
+                                } else {
+                                    Cell(state.on(row, Channel.EMAIL), NotifyTags.email(row), "${row.label(s)}, ${s.notifyColumnEmail}") { onSet(row, Channel.EMAIL, it) }
+                                }
+                                }
+                            }
+                            HorizontalDivider(color = Palette.line)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .testTag(NotifyTags.BADGE)
+                                    .toggleable(value = state.settings.badge, role = Role.Switch, onValueChange = onBadge)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.notifyBadge, style = JudgeType.body)
+                                    Text(s.notifyBadgeNote, style = JudgeType.footnote)
+                                }
+                                Switch(checked = state.settings.badge, onCheckedChange = null, colors = switchColors())
+                            }
                         }
+                        if (state.saveFailed) Text(s.notifyFailedSave, style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(NotifyTags.SAVE_FAILED))
+                        Text(s.notifyFooter, style = JudgeType.footnote, modifier = Modifier.testTag(NotifyTags.FOOTER))
                     }
-                    if (state.saveFailed) Text(s.notifyFailedSave, style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(NotifyTags.SAVE_FAILED))
-                    Text(s.notifyFooter, style = JudgeType.footnote, modifier = Modifier.testTag(NotifyTags.FOOTER))
                 }
             }
         }

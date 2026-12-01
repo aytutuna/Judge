@@ -218,7 +218,11 @@ class SocialScreensTest {
         compose.onNodeWithTag(NotifyTags.HEAD_EMAIL).assertTextContains(en.notifyColumnEmail)
         for (row in NotifyRow.entries) {
             compose.onNodeWithTag(NotifyTags.push(row)).performScrollTo().assertIsOn()
-            compose.onNodeWithTag(NotifyTags.email(row)).assertIsOn()
+            if (row == NotifyRow.FAILED) {
+                assertEquals(0, compose.onAllNodesWithTag(NotifyTags.email(row)).fetchSemanticsNodes().size)
+            } else {
+                compose.onNodeWithTag(NotifyTags.email(row)).assertIsOn()
+            }
         }
         compose.onNodeWithText(en.notifyFailed).assertExists()
         compose.onNodeWithTag(NotifyTags.push(NotifyRow.FRIEND_REQUEST)).performClick()
@@ -288,6 +292,7 @@ class SocialScreensTest {
         compose.setContent {
             Themed(AppLang.EN) { NotificationsScreen(NotificationsUiState(loading = false, failed = true), true, false, { _, _, _ -> }, {}, {}, { retried++ }, {}) }
         }
+        compose.onNodeWithText(en.errorFallback).assertExists()
         compose.onNodeWithTag(NotifyTags.RETRY).performClick()
         assertEquals(1, retried)
     }

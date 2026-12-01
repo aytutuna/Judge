@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -100,43 +101,48 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = onBack, backLabel = s.appTabSettings)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(s.blockListTitle, style = JudgeType.sectionTitle)
-            if (state.unblocked) Text(s.blockUnblocked, style = JudgeType.footnote.copy(color = Palette.sageInk), modifier = Modifier.testTag(BlockedTags.NOTICE))
-            state.error?.let {
-                val text = if (it is UiError.Api) s.blockUnblockFailed else Errors.message(it, s, lang)
-                Text(text, style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(BlockedTags.NOTICE))
-            }
-            when {
-                state.loading -> Text(s.respondLoading, style = JudgeType.body.copy(color = Palette.ink2))
-                state.failed -> {
-                    Text(s.friendsLoadFailed, style = JudgeType.body.copy(color = Palette.danger))
-                    GhostButton(s.appRetry, null, onRetry)
+            Column(
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(s.blockListTitle, style = JudgeType.sectionTitle)
+                if (state.unblocked) Text(s.blockUnblocked, style = JudgeType.footnote.copy(color = Palette.sageInk), modifier = Modifier.testTag(BlockedTags.NOTICE))
+                state.error?.let {
+                    val text = if (it is UiError.Api) s.blockUnblockFailed else Errors.message(it, s, lang)
+                    Text(text, style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(BlockedTags.NOTICE))
                 }
-                state.rows.isEmpty() -> Text(s.blockListEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(BlockedTags.EMPTY))
-                else -> Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(JudgeShapes.block)
-                        .background(Palette.paper)
-                        .border(1.dp, Palette.line, JudgeShapes.block),
-                ) {
-                    state.rows.forEachIndexed { i, row ->
-                        if (i > 0) HorizontalDivider(color = Palette.line)
-                        Row(
-                            Modifier.fillMaxWidth().testTag(BlockedTags.row(row.id)).padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(row.label ?: s.blockListFrom, style = JudgeType.body)
-                                com.okjudge.judge.core.display.Errors.formatDate(lang, row.createdAt)?.let {
-                                    Text(s.blockSince(it), style = JudgeType.footnote)
+                when {
+                    state.loading -> Text(s.respondLoading, style = JudgeType.body.copy(color = Palette.ink2))
+                    state.failed -> {
+                        Text(s.errorFallback, style = JudgeType.body.copy(color = Palette.danger))
+                        GhostButton(s.appRetry, null, onRetry)
+                    }
+                    state.rows.isEmpty() -> Text(s.blockListEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(BlockedTags.EMPTY))
+                    else -> Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(JudgeShapes.block)
+                            .background(Palette.paper)
+                            .border(1.dp, Palette.line, JudgeShapes.block),
+                    ) {
+                        state.rows.forEachIndexed { i, row ->
+                            if (i > 0) HorizontalDivider(color = Palette.line)
+                            Row(
+                                Modifier.fillMaxWidth().testTag(BlockedTags.row(row.id)).padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(row.label ?: s.blockListFrom, style = JudgeType.body)
+                                    com.okjudge.judge.core.display.Errors.formatDate(lang, row.createdAt)?.let {
+                                        Text(s.blockSince(it), style = JudgeType.footnote)
+                                    }
                                 }
-                            }
-                            TextButton(onClick = { asking = row }, enabled = !state.busy, modifier = Modifier.testTag(BlockedTags.UNBLOCK)) {
-                                Text(s.blockUnblock, color = Palette.ink)
+                                TextButton(onClick = { asking = row }, enabled = !state.busy, modifier = Modifier.testTag(BlockedTags.UNBLOCK)) {
+                                    Text(s.blockUnblock, color = Palette.ink)
+                                }
                             }
                         }
                     }
