@@ -85,7 +85,8 @@ export type SecretPurpose =
   | "welcome-claim"
   | "parent-email"
   | "apple-handoff"
-  | "friend-code";
+  | "friend-code"
+  | "friend-unsubscribe";
 
 /** A 32-byte key for one purpose, derived from the auth secret, or null when
  * accounts are not configured. Rotating BETTER_AUTH_SECRET rotates every key. */

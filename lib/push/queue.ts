@@ -52,9 +52,16 @@ async function accountExists(userId: string): Promise<boolean> {
   return rs.rows.length > 0;
 }
 
-async function switchOn(userId: string, kind: PushKind): Promise<boolean> {
+async function switchOn(userId: string, kind: PushKind, channel: "push" | "email"): Promise<boolean> {
   if (!EVENTS.includes(kind)) return false;
-  const rs = await (await getDb()).execute({ sql: `SELECT ${kind} AS on_ FROM push_settings WHERE user_id = ?`, args: [userId] });
+  const column = channel === "email" ? `email_${kind}` : kind;
+  const rs = await (await getDb()).execute({ sql: `SELECT ${column} AS on_ FROM push_settings WHERE user_id = ?`, args: [userId] }).catch((e: unknown) => {
+    // Like the owner's emails: a settings table that can't be read must not silence a notice.
+    if (channel === "push") throw e;
+    console.error("[friends] email switch unreadable:", e instanceof Error ? e.message : String(e));
+    return null;
+  });
+  if (!rs) return true;
   return rs.rows[0] ? Number(rs.rows[0].on_) === 1 : true;
 }
 
@@ -143,13 +150,13 @@ async function acceptedRule(userId: string, ref: string, actorId: string | null 
  * Why this push should not go to this account, or null. The same answer at
  * queue time and at send time.
  */
-export async function dropReason(t: Trigger, now: Date): Promise<DropReason | null> {
+export async function dropReason(t: Trigger, now: Date, channel: "push" | "email" = "push"): Promise<DropReason | null> {
   if (!(await accountExists(t.userId))) return "deleted";
   const age = await readAge(t.userId, now);
   if (age.blocked || age.restricted || age.parent !== undefined) return "held";
   // Friends needs a date of birth on the account, as its routes do.
   if (FRIEND_KINDS.includes(t.kind) && age.needsDob) return "held";
-  if (!(await switchOn(t.userId, t.kind))) return "switch_off";
+  if (!(await switchOn(t.userId, t.kind, channel))) return "switch_off";
   switch (t.kind) {
     case "friend_request":
       return (await listIncoming(t.userId, now, t.ref)).length === 1 ? null : "stale";

@@ -9,12 +9,13 @@ import { emailCopy, loadLocales, t, type EmailCopy, type Lang } from "./i18n";
 import { contactEmail } from "../app/site";
 import { acceptLanguageTags, isLang, langDir, langTag, matchLang } from "./langs";
 import { PALETTE as P } from "./palette";
+import { friendText } from "./friends/label";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const SEND_TIMEOUT_MS = 10_000;
 const SUPPORT_EMAIL = "support@okjudge.com";
 
-type EmailContent = { subject: string; text: string; html: string };
+type EmailContent = { subject: string; text: string; html: string; headers?: Record<string, string> };
 
 export function emailConfigured(env: Record<string, string | undefined> = process.env): boolean {
   return Boolean(env.RESEND_API_KEY?.trim() && env.EMAIL_FROM?.trim());
@@ -305,6 +306,54 @@ export async function sendCaseReadyEmail({ to, url, lang }: { to: string; url: s
 export async function sendWriteYoursEmail({ to, url, lang }: { to: string; url: string; lang: Lang }): Promise<void> {
   await loadLocales();
   await deliver(to, writeYoursEmailContent(url, lang), "case email", "email is not configured");
+}
+
+export type FriendEmailKind = "friendRequest" | "friendCase" | "friendAccepted";
+
+const FRIEND_COPY = {
+  friendRequest: ["email.friendRequest.subject", "email.friendRequest.intro", "email.friendRequest.button", "email.friendRequest.note"],
+  friendCase: ["email.friendCase.subject", "email.friendCase.intro", "email.friendCase.button", "email.friendCase.note"],
+  friendAccepted: ["email.friendAccepted.subject", "email.friendAccepted.intro", "email.friendAccepted.button", "email.friendAccepted.note"],
+} as const;
+
+/** A friend notice: the sender is shown as "Name (@username)", the subject names no one, and the footer
+ * link and the List-Unsubscribe headers turn the friend emails off in one click. */
+export function friendEmailContent(
+  kind: FriendEmailKind,
+  { displayName, username, url, unsubscribeUrl }: { displayName: string | null; username: string; url: string; unsubscribeUrl: string },
+  lang: Lang,
+): EmailContent {
+  const [subject, intro, button, note] = FRIEND_COPY[kind];
+  const c = {
+    subject: t(lang, subject),
+    intro: friendText(lang, intro, { displayName, username }),
+    button: t(lang, button),
+    note: t(lang, note),
+  };
+  const unsubscribe = t(lang, "email.friend.unsubscribe");
+  const text = `${c.intro}\n\n${url}\n\n${c.note}\n${unsubscribe}: ${unsubscribeUrl}\n`;
+  const html = `<!doctype html>${htmlTag(lang)}<body style="margin:0;padding:32px 16px;background:${P.ivory};font-family:Georgia,'Times New Roman',serif;color:${P.ink}">
+<div style="max-width:480px;margin:0 auto;background:${P.paper};border:1px solid ${P.strata};border-radius:12px;padding:32px">
+<p style="font-size:22px;margin:0 0 16px">Judge</p>
+<p style="font-size:16px;line-height:1.5;margin:0 0 24px">${escapeHtml(c.intro)}</p>
+<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:${P.terraInk};color:${P.paper};text-decoration:none;padding:12px 20px;border-radius:8px;font-family:Arial,sans-serif;font-size:15px">${escapeHtml(c.button)}</a></p>
+<p style="font-size:13px;line-height:1.5;color:${P.muted};margin:0 0 8px">${escapeHtml(c.note)}</p>
+<p style="font-size:13px;line-height:1.5;margin:0"><a href="${escapeHtml(unsubscribeUrl)}" style="color:${P.muted}">${escapeHtml(unsubscribe)}</a></p>
+</div></body></html>`;
+  return {
+    subject: c.subject,
+    text,
+    html,
+    headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
+}
+
+/** Sends a friend notice. Throws on failure; the message never contains the address or links. */
+export async function sendFriendEmail(
+  { to, kind, lang, ...rest }: { to: string; kind: FriendEmailKind; lang: Lang; displayName: string | null; username: string; url: string; unsubscribeUrl: string },
+): Promise<void> {
+  await loadLocales();
+  await deliver(to, friendEmailContent(kind, rest, lang), "friend email", "email is not configured");
 }
 
 export type ReportMail = {
