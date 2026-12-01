@@ -94,7 +94,7 @@ function Lookup({ code }: { code: string }) {
       return setDone(r.data.state === "friends" ? "friends.requests.accepted" : "friends.sentToast");
     }
     if (r.code === "friend_limit") {
-      const home = await call<FriendsHome>("GET", "/api/v1/friends");
+      const home = await call<FriendsHome>("GET", `/api/v1/friends?lang=${lang}`);
       setBusy(false);
       return setError(t(lang, requestLimitKey(home.ok ? home.data.friends.length : 0)));
     }

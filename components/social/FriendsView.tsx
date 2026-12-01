@@ -65,7 +65,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
   const [leaveFailed, setLeaveFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const home = await call<FriendsHome>("GET", "/api/v1/friends");
+    const home = await call<FriendsHome>("GET", `/api/v1/friends?lang=${lang}`);
     if (!home.ok) {
       setProblem(home.code === "age_unconfirmed" ? "friends.needDob" : home.code?.startsWith("age_") ? "friends.gateHeld" : "friends.loadFailed");
       return;
@@ -83,7 +83,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
       cases: cases.ok ? cases.data.cases : [],
     });
     if (!req.ok || !cases.ok) setProblem("friends.loadFailed");
-  }, []);
+  }, [lang]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once on mount
     void load();
@@ -320,7 +320,7 @@ function ProfileForm({
       setBusy(false);
       return onSaved();
     }
-    const r = await call("PUT", "/api/v1/friends/profile", body);
+    const r = await call("PUT", `/api/v1/friends/profile?lang=${lang}`, body);
     setBusy(false);
     if (r.ok) return onSaved();
     setError(profileError(lang, r));

@@ -24,7 +24,7 @@ export function SendToFriend({ lang, caseId }: { lang: Lang; caseId: string }) {
     ref.current?.showModal();
     setError(null);
     setFriends(null);
-    const [home, list] = await Promise.all([call<FriendsHome>("GET", "/api/v1/friends"), call<{ sent: Sent[] }>("GET", base)]);
+    const [home, list] = await Promise.all([call<FriendsHome>("GET", `/api/v1/friends?lang=${lang}`), call<{ sent: Sent[] }>("GET", base)]);
     if (!home.ok) return setError(t(lang, "friends.loadFailed"));
     setFriends(home.data.friends);
     setSent(list.ok ? list.data.sent : []);
