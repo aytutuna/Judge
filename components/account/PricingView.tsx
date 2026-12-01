@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Entitlement, PricingInfo } from "@/lib/account-types";
 import { apiFetch } from "@/lib/api-fetch";
@@ -201,6 +202,11 @@ export function PricingView() {
   const { config, me, status } = useViewer();
   const known = status === "ready" || status === "error";
   const signedIn = Boolean(me?.user);
+  const router = useRouter();
+  // Signed-in people have Upgrade, Billing and Usage instead of this page.
+  useEffect(() => {
+    if (status === "ready" && signedIn) router.replace("/upgrade");
+  }, [status, signedIn, router]);
   // Only promise the free first verdict once we know nobody is signed in.
   const member = signedIn || !known;
   const [buying, setBuying] = useState<string | null>(null);

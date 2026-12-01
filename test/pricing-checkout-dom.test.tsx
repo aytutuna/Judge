@@ -20,6 +20,8 @@ vi.mock("../lib/use-viewer", async (orig) => ({
   }),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => "/pricing" }));
+
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock("../lib/api-fetch", async (orig) => ({ ...(await orig<typeof import("../lib/api-fetch")>()), apiFetch }));
 
