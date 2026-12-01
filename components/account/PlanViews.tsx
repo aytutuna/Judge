@@ -14,11 +14,43 @@ import social from "../social/social.module.css";
 import styles from "./AccountPages.module.css";
 import { PageShell } from "./PageShell";
 
+const RETURN_CHECKS_MS = [0, 2000, 5000, 10000];
+
+/** Back from Stripe's checkout (?checkout=done) the webhook may not have landed yet:
+ * read the viewer again a few times and count each read in the result. */
+function useCheckoutReturn(): number {
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("checkout")) return;
+    let live = true;
+    const timers = RETURN_CHECKS_MS.map((ms, i) =>
+      setTimeout(() => {
+        void refreshViewer().then(() => {
+          if (!live) return;
+          setReads((n) => n + 1);
+          if (i === RETURN_CHECKS_MS.length - 1) window.history.replaceState(null, "", window.location.pathname);
+        });
+      }, ms),
+    );
+    return () => {
+      live = false;
+      timers.forEach(clearTimeout);
+    };
+  }, []);
+  return reads;
+}
+
+/** The query string to carry across a redirect so the next page sees the checkout return too. */
+function returnQuery(): string {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("checkout") === "done" ? "?checkout=done" : "";
+}
+
 /** GET /api/v1/me/billing once signed in. `view` is null until it answers. */
 function useBilling(): { view: BillingView | null; failed: boolean } {
   const signedIn = Boolean(useViewer().me?.user);
   const [view, setView] = useState<BillingView | null>(null);
   const [failed, setFailed] = useState(false);
+  const reads = useCheckoutReturn();
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
@@ -38,7 +70,7 @@ function useBilling(): { view: BillingView | null; failed: boolean } {
       live = false;
       window.removeEventListener("pageshow", back);
     };
-  }, [signedIn]);
+  }, [signedIn, reads]);
   return { view, failed };
 }
 
@@ -50,7 +82,7 @@ function useLeaveWithoutPlan(view: BillingView | null) {
     if (!none) return;
     let live = true;
     void refreshViewer().then(() => {
-      if (live) router.replace("/upgrade");
+      if (live) router.replace(`/upgrade${returnQuery()}`);
     });
     return () => {
       live = false;
@@ -61,7 +93,7 @@ function useLeaveWithoutPlan(view: BillingView | null) {
 function useRedirect(to: string | null) {
   const router = useRouter();
   useEffect(() => {
-    if (to) router.replace(to);
+    if (to) router.replace(`${to}${returnQuery()}`);
   }, [to, router]);
 }
 
@@ -149,6 +181,7 @@ export function UpgradeScreen() {
   const known = viewer.status === "ready";
   const signedIn = Boolean(viewer.me?.user);
   const subscribed = Boolean(viewer.me?.entitlement?.subscription);
+  useCheckoutReturn();
   useRedirect(known && !signedIn ? "/pricing" : known && subscribed ? "/usage" : null);
 
   const checkout = useCheckout();

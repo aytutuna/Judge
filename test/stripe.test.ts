@@ -718,6 +718,7 @@ describe("checkout and portal routes", () => {
 
     const session = stripe.calls.find((c) => c.path === "/v1/checkout/sessions")!;
     expect(session.form.get("mode")).toBe("payment");
+    expect(session.form.get("success_url")).toMatch(/\/upgrade\?checkout=done$/);
     expect(session.form.get("line_items[0][price]")).toBe("price_de");
     expect(session.form.get("client_reference_id")).toBe(user.id);
     expect(session.form.get("metadata[product_id]")).toBe("pack_10");
@@ -875,6 +876,7 @@ describe("checkout and portal routes", () => {
     const res = await portal(new Request("http://localhost:3600/api/v1/billing/portal", { method: "POST", headers: { authorization: `Bearer ${token}` } }));
     expect(await res.json()).toEqual({ url: "https://billing.stripe.test/p/1" });
     expect(stripe.calls.at(-1)!.form.get("customer")).toBe(session.customer);
+    expect(stripe.calls.at(-1)!.form.get("return_url")).toMatch(/\/billing$/);
   });
 });
 

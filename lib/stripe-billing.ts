@@ -185,7 +185,7 @@ export async function createCheckoutUrl(g: {
       ...(tax
         ? { customer_update: { address: "auto", name: "auto" }, automatic_tax: { enabled: true }, billing_address_collection: "required" }
         : {}),
-      success_url: `${origin}/pricing?checkout=done`,
+      success_url: `${origin}/upgrade?checkout=done`,
       cancel_url: `${origin}/pricing`,
     });
   const done = (r: { url?: string }) => (r.url ? { url: r.url } : null);
@@ -198,7 +198,7 @@ export async function createCheckoutUrl(g: {
     });
     if (status === "live" || (status === null && g.webPlanInLedger)) return { refused: "plan_exists" };
     // A card that failed is fixed in the portal; a new plan would double up.
-    if (status === "past_due") return done(await stripeRequest("POST", "/v1/billing_portal/sessions", { customer, return_url: `${origin}/pricing` }));
+    if (status === "past_due") return done(await stripeRequest("POST", "/v1/billing_portal/sessions", { customer, return_url: `${origin}/billing` }));
   }
   try {
     return done(await open(customer));
@@ -217,7 +217,7 @@ export async function createPortalUrl(userId: string): Promise<string | null> {
   if (!customer) return null;
   const session = await stripeRequest<{ url?: string }>("POST", "/v1/billing_portal/sessions", {
     customer,
-    return_url: `${returnOrigin()}/pricing`,
+    return_url: `${returnOrigin()}/billing`,
   });
   return session.url ?? null;
 }
