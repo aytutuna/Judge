@@ -287,6 +287,9 @@ private struct UsageContent: View {
         .clearBar()
         .refreshable { await model.refresh() }
         .task { if app.usesNetwork { await model.refresh() } }
+        .onChange(of: app.purchases.message) { _, message in
+            if message == .success { Task { await model.refresh() } }
+        }
         .onAppear { app.analytics.track("screen_view", ["screen": "usage"]) }
     }
 
