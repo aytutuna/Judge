@@ -63,7 +63,13 @@ enum FriendsMessage: Equatable {
         case "case_closed", "case_expired", "removed":
             return action == .cases ? L10n.friendsCasesClosed(lang) : L10n.friendsSendClosed(lang)
         case "invalid":
-            return action == .profile ? L10n.friendsNameUnavailable(lang) : L10n.friendsSendNoRoom(lang)
+            switch action {
+            case .profile: return L10n.friendsNameUnavailable(lang)
+            case .send: return L10n.friendsSendNoRoom(lang)
+            case .codeLookup: return L10n.friendsCodeInvalid(lang)
+            case .search: return L10n.friendsNotFound(lang)
+            default: return fallback(action, lang)
+            }
         case "rate_limited":
             switch action {
             case .profile: return L10n.friendsLimitProfile(lang)
@@ -214,7 +220,7 @@ final class FriendsModel {
     func saveProfile(username: String?, displayName: String?) async -> Bool {
         guard start("profile") else { return false }
         defer { finish("profile") }
-        if let displayName, displayName.count > FriendLimits.displayNameMax {
+        if let displayName, FriendLimits.nameLength(displayName) > FriendLimits.displayNameMax {
             message = .failed(.server(status: 400, body: ApiErrorBody(code: "invalid")), .profile, atCap: false)
             return false
         }

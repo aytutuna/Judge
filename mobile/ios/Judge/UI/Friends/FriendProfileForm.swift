@@ -130,7 +130,7 @@ struct FriendProfileForm: View {
 
     private func save(_ lang: AppLang) async {
         let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.count > FriendLimits.displayNameMax {
+        if FriendLimits.nameLength(name) > FriendLimits.displayNameMax {
             problem = L10n.friendsNameTooLong(lang, n: String(FriendLimits.displayNameMax))
             return
         }

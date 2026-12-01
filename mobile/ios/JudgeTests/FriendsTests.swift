@@ -76,6 +76,14 @@ final class FriendsTests: XCTestCase {
         XCTAssertEqual(FriendLabel.text(.en, displayName: "Ann", username: "ann"), "Ann (@ann)")
     }
 
+    func testTheNameLengthIsCountedInCodePointsAfterNFC() {
+        let family = "{1F468}{200D}{1F469}{200D}{1F467}{200D}{1F466}"
+        XCTAssertEqual(family.count, 1)
+        XCTAssertEqual(FriendLimits.nameLength(family), 7)
+        XCTAssertEqual(FriendLimits.nameLength("e{301}"), 1)
+        XCTAssertGreaterThan(FriendLimits.nameLength(String(repeating: family, count: 5)), FriendLimits.displayNameMax)
+    }
+
     func testTheUsernameShapeRules() {
         for good in ["sam", "a_b", "ab1", "sam_the_judge_2026", "a1b"] {
             XCTAssertTrue(FriendUsername.looksValid(good), good)
@@ -373,6 +381,10 @@ final class FriendsTests: XCTestCase {
         XCTAssertEqual(text("username_taken", .profile), L10n.friendsUsernameTaken(.en))
         XCTAssertEqual(text("username_unavailable", .profile), L10n.friendsUsernameUnavailable(.en))
         XCTAssertEqual(text("invalid", .profile), L10n.friendsNameUnavailable(.en))
+        XCTAssertEqual(text("invalid", .send), L10n.friendsSendNoRoom(.en))
+        XCTAssertEqual(text("invalid", .codeLookup), L10n.friendsCodeInvalid(.en))
+        XCTAssertEqual(text("invalid", .search), L10n.friendsNotFound(.en))
+        XCTAssertEqual(text("invalid", .request), L10n.friendsRequestFailed(.en))
         XCTAssertEqual(text("username_wait", .profile, retry: 3600), L10n.friendsWait(.en, time: ErrorText.formatWait(3600, lang: .en)))
         XCTAssertEqual(text("rate_limited", .search), L10n.friendsLimitSearch(.en))
         XCTAssertEqual(text("rate_limited", .codeLookup), L10n.friendsLimitCode(.en))

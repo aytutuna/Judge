@@ -151,7 +151,7 @@ struct AvailableReply: Decodable, Sendable, Equatable {
 enum FriendLabel {
     static func text(_ lang: AppLang, displayName: String?, username: String) -> String {
         let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if name.isEmpty { return "@" + username }
+        if name.isEmpty { return L10n.friendsCodePreviewNoName(lang, username: username) }
         return L10n.friendsCodePreview(lang, name: name, username: username)
     }
 }
@@ -177,4 +177,9 @@ enum FriendLimits {
     /// The count shows from here on.
     static let countFrom = 250
     static let displayNameMax = 30
+
+    /// Counted the way the server counts: code points after NFC.
+    static func nameLength(_ name: String) -> Int {
+        name.precomposedStringWithCanonicalMapping.unicodeScalars.count
+    }
 }
