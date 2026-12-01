@@ -113,9 +113,18 @@ struct AddFriendSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
         case .hit(let hit, let code):
             VStack(alignment: .leading, spacing: 10) {
-                Text(FriendLabel.text(lang, displayName: hit.displayName, username: hit.username))
-                    .brandText(.bodyMedium)
-                    .foregroundStyle(Brand.ink)
+                HStack(spacing: 8) {
+                    Text(FriendLabel.text(lang, displayName: hit.displayName, username: hit.username))
+                        .brandText(.bodyMedium)
+                        .foregroundStyle(Brand.ink)
+                    Spacer(minLength: 0)
+                    SafetyMenu(
+                        report: .username(hit.username),
+                        block: .username(hit.username),
+                        plate: false,
+                        onBlocked: { self.found = nil }
+                    )
+                }
                 action(hit, code: code, lang)
             }
             .padding(14)

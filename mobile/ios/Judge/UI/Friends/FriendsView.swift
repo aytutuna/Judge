@@ -230,6 +230,13 @@ struct FriendsView: View {
                                 .buttonStyle(GhostButtonStyle())
                             Button(L10n.friendsRequestsDecline(lang)) { Task { await model.decline(request) } }
                                 .buttonStyle(GhostButtonStyle())
+                            Spacer(minLength: 0)
+                            SafetyMenu(
+                                report: .request(id: request.id, username: request.username),
+                                block: .username(request.username),
+                                plate: false,
+                                onBlocked: { await model.refresh() }
+                            )
                         }
                         .disabled(model.working.contains(request.id))
                     }

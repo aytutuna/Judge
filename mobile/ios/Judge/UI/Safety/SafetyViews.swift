@@ -8,6 +8,8 @@ struct SafetyMenu: View {
     let block: BlockTarget?
     /// On a round plate in a bar; plain in a row.
     var plate = true
+    /// Told after a block went through, so the page can drop what it showed.
+    var onBlocked: (@MainActor () async -> Void)?
 
     @State private var reporting: ReportRequest?
     @State private var askBlock = false
@@ -37,7 +39,7 @@ struct SafetyMenu: View {
                     .contentShape(Rectangle())
             }
         }
-        .accessibilityLabel(L10n.friendsListManage(lang))
+        .accessibilityLabel(block == nil ? L10n.reportAction(lang) : L10n.friendsListManage(lang))
         .sheet(item: $reporting) { request in
             ReportSheet(target: request.target, api: app.api)
                 .environment(app)
@@ -60,6 +62,7 @@ struct SafetyMenu: View {
         do {
             _ = try await app.api.block(block)
             app.showToast(L10n.blockDone(lang))
+            await onBlocked?()
         } catch is CancellationError {
         } catch {
             app.showToast(L10n.blockFailed(lang), problem: true)
