@@ -77,10 +77,10 @@ final class FriendsTests: XCTestCase {
     }
 
     func testTheNameLengthIsCountedInCodePointsAfterNFC() {
-        let family = "{1F468}{200D}{1F469}{200D}{1F467}{200D}{1F466}"
+        let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}"
         XCTAssertEqual(family.count, 1)
         XCTAssertEqual(FriendLimits.nameLength(family), 7)
-        XCTAssertEqual(FriendLimits.nameLength("e{301}"), 1)
+        XCTAssertEqual(FriendLimits.nameLength("e\u{301}"), 1)
         XCTAssertGreaterThan(FriendLimits.nameLength(String(repeating: family, count: 5)), FriendLimits.displayNameMax)
     }
 

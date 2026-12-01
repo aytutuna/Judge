@@ -49,9 +49,9 @@ final class SafetyTests: XCTestCase {
         let long = String(repeating: "\u{1F600}", count: 600)
         XCTAssertEqual(ReportLimits.clamp(long).utf16.count, 1000)
         // A pair that straddles the cut goes whole.
-        let straddle = String(repeating: "a", count: 999) + "{1F600}"
+        let straddle = String(repeating: "a", count: 999) + "\u{1F600}"
         XCTAssertEqual(ReportLimits.clamp(straddle).utf16.count, 999)
-        let big = String(repeating: "a{301}", count: 200_000)
+        let big = String(repeating: "a\u{301}", count: 200_000)
         XCTAssertLessThanOrEqual(ReportLimits.clamp(big).utf16.count, 1000)
     }
 

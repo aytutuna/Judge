@@ -381,7 +381,7 @@ final class PushTests: XCTestCase {
         let system = FakeSystem()
         system.authorized = false
         let (model, _, _, _) = try setUp(push: true, signedIn: true, system: system)
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.(UUID().uuidString)"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
 
         let first = PushPromptModel(push: model, system: system, defaults: defaults)
         await first.offer()
