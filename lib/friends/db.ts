@@ -10,7 +10,7 @@ import type { Client, InStatement } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import { rebuildTable } from "@/lib/db-rebuild";
 import { entitlementWriteBatch } from "@/lib/entitlements";
-import { DAY_MS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
+import { CODE_NO_EXPIRY, DAY_MS, DECLINE_COOLDOWN_HOURS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
 import { KEY_VERSION, lookalikeKey } from "./username";
 
 const SCHEMA = [
@@ -102,6 +102,18 @@ export async function ensureFriendTables(): Promise<void> {
           if (!/duplicate column/i.test(String(e))) throw e;
         });
       }
+      // A declined request from before declines vanished is a day-long mark now, and a longer old mark is cut to a day.
+      await client.execute({
+        sql: `UPDATE friend_requests SET status = 'cancelled',
+                expires_at = min(expires_at, strftime('%Y-%m-%dT%H:%M:%fZ', decided_at, '+' || ? || ' hours'))
+              WHERE status IN ('declined','cancelled') AND decided_at IS NOT NULL
+                AND (status = 'declined' OR expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', decided_at, '+' || ? || ' hours'))`,
+        args: [DECLINE_COOLDOWN_HOURS, DECLINE_COOLDOWN_HOURS],
+      });
+      // Friend codes stopped counting redemptions; the old table held account ids, so it goes.
+      await client.execute("DROP TABLE IF EXISTS friend_code_uses");
+      // A code made under the old 7-day, 10-use promise is revoked instead of turning permanent; its owner makes a new one.
+      await client.execute({ sql: "UPDATE friend_codes SET revoked_at = ? WHERE revoked_at IS NULL AND expires_at <> ?", args: [new Date().toISOString(), CODE_NO_EXPIRY] });
       await rebuildTable(client, "case_deliveries", /status\s+IN\s*\(\s*'pending'\s*,\s*'declined'\s*\)/i, "status IN ('pending','declined','withdrawn')");
     })
     .catch((e: unknown) => {

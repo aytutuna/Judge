@@ -177,14 +177,16 @@ export async function sendRequest(
   ]);
   if (out >= MAX_OUTGOING || mine >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
 
-  // Only a new row is hidden by an earlier decline.
-  const hidden =
-    (await stopped(fromId, toId)) ||
-    (await ageHeld(toId)) ||
-    inbox.rows.length >= MAX_INCOMING ||
-    (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
+  // Only a new row is hidden by an earlier decline, and it lives no longer than the mark, so the next send after the day reaches the receiver.
+  const mark = await (await getDb()).execute({
+    sql: `SELECT MAX(expires_at) AS until FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`,
+    args: [fromId, toId, nowIso],
+  });
+  const markUntil = mark.rows[0]?.until == null ? null : String(mark.rows[0].until);
+  const hidden = (await stopped(fromId, toId)) || (await ageHeld(toId)) || inbox.rows.length >= MAX_INCOMING || markUntil !== null;
 
-  const expires = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
+  const full = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
+  const expires = markUntil !== null && markUntil < full ? markUntil : full;
   // Writes the row unless a guard refuses it; gives the stored id or null.
   const insert = async (hide: boolean): Promise<string | null> => {
     const id = newId();

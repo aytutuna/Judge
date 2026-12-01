@@ -319,6 +319,36 @@ describe("silent decline", () => {
     expect((await lists(b.id)).incoming).toMatchObject([{ id: later.id, username: a.name }]);
   });
 
+  it("hides a re-send only for as long as the decline mark lasts", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const first = await sendTo(a, b);
+    await decline(b.id, first.id);
+    const [mark] = await rows("SELECT expires_at FROM friend_requests WHERE id = ?", [first.id]);
+    const again = await sendTo(a, b);
+    const [quiet] = await rows("SELECT expires_at FROM friend_requests WHERE id = ?", [again.id]);
+    expect(String(quiet.expires_at) <= String(mark.expires_at)).toBe(true);
+    // The day passes without the sender cancelling anything: the next send reaches the receiver.
+    const gone = new Date(Date.now() - 1000).toISOString();
+    await run("UPDATE friend_requests SET expires_at = ? WHERE from_id = ? AND expires_at < ?", [gone, a.id, new Date(Date.now() + 2 * DAY).toISOString()]);
+    const later = await sendTo(a, b);
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: later.id, username: a.name }]);
+  });
+
+  it("turns a request declined before the change into a day-long mark", async () => {
+    const [a, b] = [await member("snd"), await member("rcv")];
+    const at = new Date(Date.now() - 3 * DAY).toISOString();
+    const far = new Date(Date.now() + 27 * DAY).toISOString();
+    await run("INSERT INTO friend_requests (id, from_id, to_id, via, status, hidden, created_at, expires_at, decided_at) VALUES ('old-d', ?, ?, 'search', 'declined', 0, ?, ?, ?)", [a.id, b.id, at, far, at]);
+    await run("INSERT INTO friend_requests (id, from_id, to_id, via, status, hidden, created_at, expires_at, decided_at) VALUES ('old-c', ?, ?, 'search', 'cancelled', 0, ?, ?, ?)", [b.id, a.id, at, far, at]);
+    (globalThis as unknown as { __judgeFriendsReady?: unknown }).__judgeFriendsReady = undefined;
+    await (await import("../lib/friends/db")).ensureFriendTables();
+    expect(await search(a.id, b.name)).toBe("none");
+    const later = await sendTo(a, b);
+    expect((await lists(b.id)).incoming).toMatchObject([{ id: later.id, username: a.name }]);
+    const [old] = await rows("SELECT expires_at FROM friend_requests WHERE id = 'old-c'");
+    expect(String(old.expires_at) < new Date().toISOString()).toBe(true);
+  });
+
   it("makes no event for a decline", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     const { id } = await sendTo(a, b);
