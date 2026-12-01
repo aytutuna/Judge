@@ -4,7 +4,7 @@ import { AppealSection, appealArea, type AppealDraft, type AppealSubject } from 
 import type { EvidenceController } from "../components/case/EvidencePicker";
 import { VerdictHistory } from "../components/case/VerdictHistory";
 import { SharedVerdict, startLang } from "../components/SharedVerdict";
-import { useVerdictAppeal, withRoundNames } from "../components/VerdictAppeal";
+import { useVerdictAppeal, verdictAppealSubject, withRoundNames } from "../components/VerdictAppeal";
 import { VerdictView } from "../components/VerdictView";
 import { t } from "../lib/i18n";
 import type { VerdictResult } from "../lib/types";
@@ -125,6 +125,12 @@ describe("Add context on a one-sided verdict", () => {
 
     const failed = subject({ allowed: true, blockedBy: null }, [{ party: "a", status: "failed", error: "unavailable" }]);
     expect(appealArea(failed)).toEqual({ kind: "form", failed: "failed" });
+  });
+
+  it("keeps the support reason of a refused round for the writer", () => {
+    const round = { status: "failed", error: "refused", reason: "support" } as never;
+    const view = verdictAppealSubject({ appeals: [round], appeal: { allowed: true, blockedBy: null } }, false);
+    expect(appealArea(view)).toEqual({ kind: "form", failed: "support" });
   });
 
   it("the share page shows the latest round with its outcome, under the first verdict's link", () => {

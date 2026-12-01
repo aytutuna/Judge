@@ -22,6 +22,18 @@ type Rounds = { appeals: VerdictAppealView[]; appeal: NonNullable<VerdictOwnerSt
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** The case-shaped view the appeal area reads, for a one-sided verdict. */
+export function verdictAppealSubject(rounds: Rounds, needsClaim: boolean): AppealSubject {
+  const latest = rounds.appeals.at(-1);
+  return {
+    status: "judged",
+    role: "owner",
+    yourParty: "a",
+    appeals: latest ? [{ party: "a", status: latest.status, error: latest.error, reason: latest.reason }] : [],
+    appeal: needsClaim ? { allowed: true, blockedBy: null } : rounds.appeal,
+  };
+}
+
 /** The rounds and the writer's appeal state from GET /api/v1/verdicts/{id};
  * null for anyone but the writer, undefined when it could not be read. */
 async function fetchRounds(id: string, token: string | null, signal: AbortSignal): Promise<Rounds | null | undefined> {
@@ -158,15 +170,7 @@ export function useVerdictAppeal({
   });
 
   const latest = rounds?.appeals.at(-1);
-  const subject: AppealSubject | null = rounds
-    ? {
-        status: "judged",
-        role: "owner",
-        yourParty: "a",
-        appeals: latest ? [{ party: "a", status: latest.status, error: latest.error }] : [],
-        appeal: needsClaim ? { allowed: true, blockedBy: null } : rounds.appeal,
-      }
-    : null;
+  const subject = rounds ? verdictAppealSubject(rounds, needsClaim) : null;
   const finished = useAppealFinished(subject) && latest?.status === "judged";
   const area = subject ? appealArea(subject) : null;
   const offer = area?.kind === "form" || area?.kind === "upsell" || area?.kind === "blocked";
