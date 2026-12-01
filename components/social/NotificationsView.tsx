@@ -101,7 +101,7 @@ export function NotificationsView() {
               <span />
               {pushOn ? <span className={styles.colHead}>{t(lang, "notify.column.push")}</span> : <span />}
               <span className={styles.colHead}>{t(lang, "notify.column.email")}</span>
-              {ROWS.map((row) => (
+              {ROWS.filter((row) => pushOn || !noEmail(row)).map((row) => (
                 <Row key={row.label} lang={lang} row={row} pushOn={pushOn} isOn={isOn} change={change} />
               ))}
             </div>
