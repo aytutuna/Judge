@@ -29,7 +29,7 @@ private struct BlockedContent: View {
                 ProgressView().tint(Brand.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
                 ScrollView {
-                    ErrorBanner(message: L10n.blockFailed(lang), retryTitle: L10n.caseRetry(lang)) {
+                    ErrorBanner(message: L10n.errorFallback(lang), retryTitle: L10n.caseRetry(lang)) {
                         Task { await model.refresh() }
                     }
                     .padding(16)

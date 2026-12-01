@@ -84,7 +84,7 @@ struct FriendsView: View {
     @ViewBuilder
     private func content(_ lang: AppLang, _ model: FriendsModel) -> some View {
         if case .gated(let code) = model.load {
-            note(code == AgeCheck.unconfirmedCode ? L10n.friendsNeedDob(lang) : L10n.friendsGateHeld(lang))
+            gated(code, lang, model)
         } else if model.profile != nil {
             hub(lang, model)
         } else if model.overview != nil {
@@ -103,15 +103,31 @@ struct FriendsView: View {
         }
     }
 
-    private func note(_ text: String) -> some View {
-        ScrollView {
-            Text(text)
-                .brandText(.body)
-                .foregroundStyle(Brand.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
+    /// Refused by the age check: an account that still owes its date goes to that step; a held
+    /// account can still leave Friends.
+    private func gated(_ code: String, _ lang: AppLang, _ model: FriendsModel) -> some View {
+        let needsDate = code == AgeCheck.unconfirmedCode
+        return List {
+            Section {
+                Text(needsDate ? L10n.friendsNeedDob(lang) : L10n.friendsGateHeld(lang))
+                    .brandText(.body)
+                    .foregroundStyle(Brand.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if needsDate {
+                    // The date step opens over the app once the account says it is owed.
+                    rowButton(L10n.ageContinue(lang), color: Brand.terraInk) {
+                        Task {
+                            await app.account.refresh()
+                            await model.refresh()
+                        }
+                    }
+                } else {
+                    rowButton(L10n.friendsLeave(lang), color: Brand.danger) { confirmLeave = true }
+                }
+            }
+            .listRowBackground(Brand.paper)
         }
+        .scrollContentBackground(.hidden)
     }
 
     private func join(_ lang: AppLang) -> some View {
