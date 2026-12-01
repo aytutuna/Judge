@@ -51,15 +51,8 @@ function Failed({ lang, text }: { lang: Lang; text: "billing.loadFailed" | "usag
   );
 }
 
-/** /upgrade: the monthly plan, then the packs. Signed out goes to /pricing, a subscriber to /billing. */
-export function UpgradeScreen() {
-  const lang = useLang();
+function useCheckout() {
   const viewer = useViewer();
-  const known = viewer.status === "ready";
-  const signedIn = Boolean(viewer.me?.user);
-  const subscribed = Boolean(viewer.me?.entitlement?.subscription);
-  useRedirect(known && !signedIn ? "/pricing" : known && subscribed ? "/billing" : null);
-
   const pricing = viewer.config?.pricing ?? PRICING;
   const web = pricing.webCheckout === true;
   const [buying, setBuying] = useState<string | null>(null);
@@ -92,6 +85,50 @@ export function UpgradeScreen() {
       {label}
     </button>
   );
+  return { pricing, web, failed, button };
+}
+
+type Checkout = ReturnType<typeof useCheckout>;
+
+function Packs({ lang, checkout }: { lang: Lang; checkout: Checkout }) {
+  const { pricing, web, failed, button } = checkout;
+  return (
+    <>
+      <div className={styles.group}>
+        <h2 className={styles.groupTitle}>{t(lang, "upgrade.packs.title")}</h2>
+        <p className={styles.small}>{t(lang, "upgrade.packs.lead")}</p>
+        <ul className={styles.offers}>
+          {pricing.packs.map((p) => (
+            <li key={p.id} className={styles.offer}>
+              <p className={styles.offerName}>
+                {p.credits === 1 ? t(lang, "pricing.pack.one") : t(lang, "pricing.pack", { n: p.credits })}
+              </p>
+              <p className={styles.offerMeta}>{formatPrice(p.priceUsd, lang)}</p>
+              {button(t(lang, "upgrade.pack.buy"), p.id, false)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {failed || !web ? (
+        <p className={styles.error} role="alert">
+          {t(lang, failed ? "upgrade.failed" : "upgrade.unavailable")}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** /upgrade: the monthly plan, then the packs. Signed out goes to /pricing, a subscriber to /usage. */
+export function UpgradeScreen() {
+  const lang = useLang();
+  const viewer = useViewer();
+  const known = viewer.status === "ready";
+  const signedIn = Boolean(viewer.me?.user);
+  const subscribed = Boolean(viewer.me?.entitlement?.subscription);
+  useRedirect(known && !signedIn ? "/pricing" : known && subscribed ? "/usage" : null);
+
+  const checkout = useCheckout();
+  const { pricing } = checkout;
 
   return (
     <PageShell lang={lang} wide>
@@ -100,28 +137,9 @@ export function UpgradeScreen() {
           <h2 className={styles.sectionTitle}>{t(lang, "upgrade.plan.title")}</h2>
           <p className={styles.offerName}>{t(lang, "upgrade.plan.price", { price: formatPrice(pricing.monthly.priceUsd, lang) })}</p>
           <p className={styles.offerMeta}>{t(lang, "upgrade.plan.cap", { n: pricing.monthly.fairUseCap })}</p>
-          {button(t(lang, "upgrade.plan.cta"), pricing.monthly.id, true)}
+          {checkout.button(t(lang, "upgrade.plan.cta"), pricing.monthly.id, true)}
         </section>
-        <div className={styles.group}>
-          <h2 className={styles.groupTitle}>{t(lang, "upgrade.packs.title")}</h2>
-          <p className={styles.small}>{t(lang, "upgrade.packs.lead")}</p>
-          <ul className={styles.offers}>
-            {pricing.packs.map((p) => (
-              <li key={p.id} className={styles.offer}>
-                <p className={styles.offerName}>
-                  {p.credits === 1 ? t(lang, "pricing.pack.one") : t(lang, "pricing.pack", { n: p.credits })}
-                </p>
-                <p className={styles.offerMeta}>{formatPrice(p.priceUsd, lang)}</p>
-                {button(t(lang, "upgrade.pack.buy"), p.id, false)}
-              </li>
-            ))}
-          </ul>
-        </div>
-        {failed || !web ? (
-          <p className={styles.error} role="alert">
-            {t(lang, failed ? "upgrade.failed" : "upgrade.unavailable")}
-          </p>
-        ) : null}
+        <Packs lang={lang} checkout={checkout} />
       </Gate>
     </PageShell>
   );
@@ -197,7 +215,9 @@ export function UsageScreen() {
   const plan = view?.plan ?? null;
   const date = plan ? (formatDate(lang, plan.periodEnd) ?? "") : "";
   const used = plan ? Math.min(plan.used, plan.cap) : 0;
-  const full = plan !== null && plan.used >= plan.cap;
+  const cancelling = plan?.status === "cancelling";
+  const full = plan !== null && plan.used >= plan.cap && !cancelling;
+  const checkout = useCheckout();
   return (
     <PageShell lang={lang} title={t(lang, "usage.title")}>
       <Gate lang={lang} next="/usage">
@@ -223,7 +243,9 @@ export function UsageScreen() {
               <p className={styles.small}>
                 {t(lang, "usage.full", { date })} {view.credits > 0 ? t(lang, "usage.fullExtra") : ""}
               </p>
-            ) : plan.status === "cancelling" ? null : (
+            ) : cancelling ? (
+              <p className={styles.small}>{t(lang, "billing.status.cancelling", { date })}</p>
+            ) : (
               <p className={styles.small}>{t(lang, "usage.resets", { date })}</p>
             )}
             <dl className={styles.facts}>
@@ -231,12 +253,11 @@ export function UsageScreen() {
                 <dt>{t(lang, "usage.extra")}</dt>
                 <dd>{t(lang, "usage.extra.value", { n: view.credits.toLocaleString(langTag(lang)) })}</dd>
               </div>
-              <div className={styles.fact}>
-                <dt>{t(lang, plan.status === "cancelling" ? "billing.status.cancelling" : "usage.renews", { date })}</dt>
-              </div>
             </dl>
+            {cancelling ? null : <p className={styles.small}>{t(lang, "usage.renews", { date })}</p>}
           </section>
         ) : null}
+        {plan ? <Packs lang={lang} checkout={checkout} /> : null}
       </Gate>
     </PageShell>
   );

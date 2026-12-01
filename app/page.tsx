@@ -271,10 +271,10 @@ export default function Home() {
     signInFirst();
   }
 
-  /** Nothing left to spend: pricing, with the text kept for afterwards. */
+  /** Nothing left to spend: upgrade, with the text kept for afterwards. */
   function pricingFirst() {
     saveDraftForSignIn();
-    router.push("/pricing");
+    router.push("/upgrade");
   }
 
   /** Back to the form, with why if the request failed. */
