@@ -4,13 +4,17 @@
  * periodic sweep) tries it again, intimate images first. Server only.
  */
 
+import { alertSentry } from "@/lib/alert";
 import { getDb } from "@/lib/db";
+import { workerEnv } from "@/lib/worker-env";
 import { sendReportEmail } from "@/lib/email";
 import { ensureReportTables, getReport, markEmailed, type ReportRow } from "./db";
 import { reportContent } from "./text";
 
 async function noteFailure(e: unknown): Promise<void> {
-  console.error("[reports] email failed:", e instanceof Error ? e.message : String(e));
+  const message = e instanceof Error ? e.message : String(e);
+  console.error("[reports] email failed:", message);
+  if (workerEnv()) return alertSentry("alert", "report_email", message);
   if (!process.env.SENTRY_DSN) return;
   try {
     const Sentry = await import("@sentry/nextjs");

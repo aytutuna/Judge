@@ -18,6 +18,8 @@ import { readRemovalBucket } from "@/lib/originals/removal-log";
 import { replayEntries } from "@/lib/originals/removal-replay";
 import { getDb } from "@/lib/db";
 import { runBackfills } from "@/lib/originals/db";
+import { kickPush } from "@/lib/push/drain";
+import { resendUnsentReports } from "@/lib/reports/mail";
 import { sweepVerdictJobs } from "@/lib/verdict-jobs";
 import { workerEnv } from "@/lib/worker-env";
 
@@ -40,8 +42,16 @@ export type CronResult = { next?: string | null } | void;
 type Task = (params: URLSearchParams) => Promise<CronResult>;
 
 export const CRON_TASKS = {
-  /** Every 5 minutes: jobs, cases and credit reservations left behind by a lost run. */
-  sweep: () => each({ jobs: sweepVerdictJobs, cases: sweepCases, reservations: sweepStaleReservations }),
+  /** Every 5 minutes: jobs, cases and credit reservations left behind by a lost run, report mails
+   * that failed, and the push drain (the server's timer does the last two the same way). */
+  sweep: () =>
+    each({
+      jobs: sweepVerdictJobs,
+      cases: sweepCases,
+      reservations: sweepStaleReservations,
+      reports: resendUnsentReports,
+      push: kickPush,
+    }),
   /** Daily: usage events and device links past their retention. */
   events: () => each({ events: pruneEvents }),
   /** Daily: the text of verdicts and cases removed over 30 days ago. */

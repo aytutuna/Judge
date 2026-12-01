@@ -24,8 +24,14 @@ export type JobName = keyof typeof RUN;
 
 export const isJobName = (name: unknown): name is JobName => typeof name === "string" && Object.hasOwn(RUN, name);
 
-export function runJob(spec: JobSpec): Promise<void> {
-  return RUN[spec.name](spec.args);
+/** Runs the job to the end, then drains the pushes it queued (on Node the
+ * scheduling code does that after its own work). */
+export async function runJob(spec: JobSpec): Promise<void> {
+  try {
+    await RUN[spec.name](spec.args);
+  } finally {
+    await (await import("./push/drain")).kickPush();
+  }
 }
 
 /** What to run after the response: the closure on Node, the hand-off to the
