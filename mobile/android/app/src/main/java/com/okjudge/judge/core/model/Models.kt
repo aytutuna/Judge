@@ -162,6 +162,8 @@ data class VerdictResult(
     val runs: List<String> = emptyList(),
     val demo: Boolean = false,
     @SerialName("model_refused") val modelRefused: Boolean? = null,
+    /** not_argument | refused | support: no ruling, the unit went back. Also sets [modelRefused]. */
+    @SerialName("cant_judge") val cantJudge: String? = null,
     @SerialName("crux_trial") val cruxTrial: CruxTrial? = null,
     val lean: Lean? = null,
     val escalated: Boolean? = null,

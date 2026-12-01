@@ -100,6 +100,7 @@ import com.okjudge.judge.ui.judging.SideCardTags
 import com.okjudge.judge.ui.settings.AccountScreen
 import com.okjudge.judge.ui.settings.SettingsScreen
 import com.okjudge.judge.ui.settings.SettingsTags
+import com.okjudge.judge.ui.verdict.CantJudgeTags
 import com.okjudge.judge.ui.verdict.CardActions
 import com.okjudge.judge.ui.verdict.RulingSummary
 import com.okjudge.judge.ui.verdict.TranslationStatus
@@ -321,6 +322,12 @@ class ScreensTest {
                 compose.setContentOnce { Themed(lang) { SampleVerdict(outcome, lang, modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) } }
                 val s = UiTestSupport.s(lang)
                 val r = outcome.result.result
+                if (r.refused) {
+                    // No ruling: the card takes the place of the verdict.
+                    compose.onNodeWithTag(CantJudgeTags.CARD).assertExists()
+                    resetContent()
+                    continue
+                }
                 val parties = PartyNames.partyNames(outcome.nameMap, ContentLang.verdictLang(r), s)
                 compose.onNodeWithText(VerdictDisplay.verdictLabel(r, parties, s).uppercase(lang.locale)).assertExists()
                 // The fixture translation stands in for the original in the other language,

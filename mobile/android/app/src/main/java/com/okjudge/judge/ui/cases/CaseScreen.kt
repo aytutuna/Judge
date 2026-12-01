@@ -111,6 +111,8 @@ import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.LocalSides
 import com.okjudge.judge.ui.theme.Palette
 import com.okjudge.judge.ui.theme.Sides
+import com.okjudge.judge.core.display.CantJudge
+import com.okjudge.judge.ui.verdict.CantJudgeCard
 import com.okjudge.judge.ui.verdict.CardActions
 import com.okjudge.judge.ui.verdict.RatingRow
 import com.okjudge.judge.ui.verdict.RulingSummary
@@ -909,7 +911,10 @@ fun AppealPanel(
                 }
             }
             is AppealArea.Form -> {
-                area.failed?.let { Banner(if (it == "refused") s.appealRefused else s.appealFailed) }
+                area.failed?.let { failed ->
+                    val card = CantJudge.ofAppeal(failed)
+                    if (card != null) CantJudgeCard(card) else Banner(s.appealFailed)
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()

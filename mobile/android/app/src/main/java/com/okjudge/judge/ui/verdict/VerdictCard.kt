@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.okjudge.judge.core.display.CantJudge
 import com.okjudge.judge.core.display.ConditionalClause
 import com.okjudge.judge.core.display.FactSources
 import com.okjudge.judge.core.cases.CaseLogic
@@ -165,6 +166,10 @@ fun RulingSummary(
 ) {
     val s = LocalStrings.current
     val result = view.result
+    CantJudge.of(result)?.let {
+        CantJudgeCard(it, modifier)
+        return
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showShare) ShareActions(actions, Modifier.fillMaxWidth())
         result.appeal?.let { OutcomeBanner(it, parties) }
@@ -240,6 +245,10 @@ fun VerdictDetails(
 ) {
     val s = LocalStrings.current
     val result = view.result
+    CantJudge.of(result)?.let {
+        CantJudgeCard(it, modifier)
+        return
+    }
     Column(
         modifier.alpha(if (view.status == TranslationStatus.LOADING) 0.55f else 1f),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -31,6 +31,8 @@ data class CaseAppealView(
     val status: String = "",
     /** quota | unavailable | refused */
     val error: String? = null,
+    /** With error refused: "support" when the context was a matter for a support card. */
+    val reason: String? = null,
     val text: String = "",
     val evidence: List<CaseEvidenceView> = emptyList(),
     val outcome: String? = null,
@@ -269,6 +271,8 @@ data class VerdictAppealView(
     val status: String = "",
     /** quota | unavailable | refused */
     val error: String? = null,
+    /** With error refused: "support" when the context was a matter for a support card. */
+    val reason: String? = null,
     val outcome: String? = null,
     val baseId: String = "",
     val createdAt: String = "",

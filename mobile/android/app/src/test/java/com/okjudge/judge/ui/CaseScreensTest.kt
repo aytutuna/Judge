@@ -31,6 +31,7 @@ import com.okjudge.judge.ui.cases.CaseTags
 import com.okjudge.judge.ui.cases.CaseUiState
 import com.okjudge.judge.ui.cases.CaseViewModel
 import com.okjudge.judge.ui.premium.EvidenceTags
+import com.okjudge.judge.ui.verdict.CantJudgeTags
 import com.okjudge.judge.ui.verdict.VerdictRoute
 import com.okjudge.judge.ui.verdict.VerdictTags
 import com.okjudge.judge.ui.verdict.VerdictViewModel
@@ -275,7 +276,23 @@ class CaseScreensTest {
         state = judging.copy(
             view = v.copy(appeals = v.appeals.map { it.copy(status = "failed", error = "refused") }, appeal = AppealGate(allowed = true)),
         )
-        compose.onNodeWithText(en.appealRefused).assertExists()
+        compose.onNodeWithText(en.cantJudgeRefusedHeadline).assertExists()
+        compose.onNodeWithTag(CantJudgeTags.HELP).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSupportRound_showsTheHelplineCard() {
+        val judging = stateOf("appeal_judging").let { st ->
+            st.copy(view = st.view!!.copy(appeals = st.view!!.appeals.map { it.copy(party = "a") }))
+        }
+        var state by mutableStateOf(judging)
+        compose.setContent { Themed(AppLang.EN) { CaseScreen(state, false, CaseActions(), true) } }
+        val v = judging.view!!
+        state = judging.copy(
+            view = v.copy(appeals = v.appeals.map { it.copy(status = "failed", error = "refused", reason = "support") }, appeal = AppealGate(allowed = true)),
+        )
+        compose.onNodeWithText(en.cantJudgeSupportHeadline).assertExists()
+        compose.onNodeWithText(en.cantJudgeSupportAction).assertExists()
     }
 
     @Test
