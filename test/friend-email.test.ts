@@ -199,10 +199,23 @@ describe("unsubscribe", () => {
   const call = (method: "GET" | "POST", token: string, lang = "en") =>
     unsubscribeRoute[method](new Request(`https://judge.test/unsubscribe/friends?t=${encodeURIComponent(token)}&lang=${lang}`, { method }));
 
-  it("a good token turns off the email of the three friend events only", async () => {
+  it("opening the link changes nothing and shows one button that posts", async () => {
     const u = await member();
     const token = unsubscribeToken(u.id)!;
     const res = await call("GET", token);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Turn off friend emails");
+    expect(html).toContain('method="post"');
+    expect((await getEventSwitches(u.id)).friend_request.email).toBe(true);
+  });
+
+  it("the page's button turns off the email of the three friend events only", async () => {
+    const u = await member();
+    const token = unsubscribeToken(u.id)!;
+    const res = await unsubscribeRoute.POST(
+      new Request(`https://judge.test/unsubscribe/friends?t=${encodeURIComponent(token)}&lang=en`, { method: "POST", headers: { accept: "text/html" } }),
+    );
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Friend emails are off.");
     const events = await getEventSwitches(u.id);
@@ -211,6 +224,13 @@ describe("unsubscribe", () => {
     expect(events.friend_case.email).toBe(false);
     expect(events.friend_request.push).toBe(true);
     expect(events.verdict.email).toBe(true);
+  });
+
+  it("a token of a deleted account writes nothing and still answers ok", async () => {
+    const token = unsubscribeToken("acct-gone")!;
+    expect((await call("POST", token)).status).toBe(200);
+    const rs = await (await getDb()).execute({ sql: "SELECT 1 FROM push_settings WHERE user_id = ?", args: ["acct-gone"] });
+    expect(rs.rows).toHaveLength(0);
   });
 
   it("the mail client's one-click POST works the same", async () => {
@@ -226,8 +246,8 @@ describe("unsubscribe", () => {
       const res = await call("GET", bad);
       expect(res.status).toBe(400);
       expect(await res.text()).toContain("We couldn't turn that off.");
+      expect((await call("POST", bad)).status).toBe(400);
     }
-    expect((await call("POST", "nope")).status).toBe(400);
     expect((await getEventSwitches(u.id)).friend_request.email).toBe(true);
   });
 });
