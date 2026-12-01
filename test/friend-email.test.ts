@@ -9,7 +9,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
  * who gets one, in what language, and the one-click unsubscribe.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), send: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), send: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn()),
+}));
 
 vi.mock("@/lib/auth", async () => {
   const { getDb } = await import("../lib/db");
@@ -103,6 +107,7 @@ async function member(displayName: string | null = null): Promise<Member> {
 
 const send = (from: string, body: unknown) => rq.requestPostHandler(request("POST", "/api/v1/friends/requests", from, body));
 const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
+const flush = async () => void (await Promise.all(m.pending.splice(0)));
 const sent = () => m.send.mock.calls.map((c) => c[0] as Record<string, unknown>);
 
 beforeEach(() => {
@@ -119,6 +124,7 @@ describe("friend emails", () => {
     const [a, b] = [await member("Alex"), await member()];
     const id = await idOf(await send(a.id, { username: b.name }));
     expect(id).toBeTruthy();
+    await flush();
     expect(sent()).toEqual([
       expect.objectContaining({
         to: `${b.id}@judge.local`,
@@ -136,8 +142,10 @@ describe("friend emails", () => {
     const [a, b] = [await member(), await member("Bo")];
     await registerDevice(a.id, `sess-${a.id}`, "dev-a-0000000001", { platform: "ios", token: "tok-a-".padEnd(48, "e"), appVersion: "1", locale: "tr" });
     const id = await idOf(await send(a.id, { username: b.name }));
+    await flush();
     m.send.mockClear();
     expect((await rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, b.id), id)).status).toBe(200);
+    await flush();
     expect(sent()).toEqual([expect.objectContaining({ to: `${a.id}@judge.local`, kind: "friendAccepted", lang: "tr", displayName: "Bo", username: b.name, url: "https://judge.test/friends" })]);
   });
 
@@ -145,13 +153,16 @@ describe("friend emails", () => {
     const [a, b] = [await member(), await member()];
     await setPreferences(b.id, { events: { friend_request: { email: false } } });
     await send(a.id, { username: b.name });
+    await flush();
     expect(sent()).toEqual([]);
     // Turning the request email off does not touch the accepted one.
     const c = await member();
     await setPreferences(c.id, { events: { friend_request: { email: false } } });
     const id = await idOf(await send(c.id, { username: a.name }));
+    await flush();
     m.send.mockClear();
     await rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, a.id), id);
+    await flush();
     expect(sent()).toEqual([expect.objectContaining({ kind: "friendAccepted", to: `${c.id}@judge.local` })]);
   });
 
@@ -159,7 +170,19 @@ describe("friend emails", () => {
     const [a, b] = [await member(), await member()];
     expect((await blockHttp.blockPostHandler(request("POST", "/api/v1/blocks", b.id, { username: a.name }))).status).toBe(200);
     await send(a.id, { username: b.name });
+    await flush();
     expect(sent()).toEqual([]);
+  });
+
+  it("the request does not wait for the email", async () => {
+    const [a, b] = [await member(), await member()];
+    let release = () => {};
+    m.send.mockImplementation(() => new Promise<void>((r) => (release = r)));
+    expect((await send(a.id, { username: b.name })).status).toBe(200);
+    expect(m.pending.length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(m.send).toHaveBeenCalled());
+    release();
+    await flush();
   });
 });
 

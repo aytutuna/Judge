@@ -28,7 +28,7 @@ export async function emitFriendEvent(e: FriendEvent): Promise<void> {
   } catch (err) {
     console.error(`[friends] ${e.event} push not queued:`, err instanceof Error ? err.message : String(err));
   }
-  await emailFriendEvent(e);
+  runInBackground("friend email", () => emailFriendEvent(e));
   try {
     // Counts stay anonymous, and nothing is kept for an account that has events off.
     if (await eventsOff(e.toUserId)) return;
