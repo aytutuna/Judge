@@ -11,7 +11,7 @@ import com.okjudge.judge.core.model.BlockList
 import com.okjudge.judge.core.model.BlockTarget
 import com.okjudge.judge.core.model.CaseListResponse
 import com.okjudge.judge.core.model.CodeActive
-import com.okjudge.judge.core.model.EventSwitch
+import com.okjudge.judge.core.model.EventChange
 import com.okjudge.judge.core.model.FriendCasesAnswer
 import com.okjudge.judge.core.model.FriendCode
 import com.okjudge.judge.core.model.FriendFound
@@ -847,14 +847,14 @@ class JudgeApi(
     suspend fun pushSettings(): ApiResult<PushSettings> = read(url("api", "v1", "me", "push"), kind(PushSettings.serializer()))
 
     /** PATCH /api/v1/me/push: [events] maps an event name to the channels to send. */
-    suspend fun changePushSettings(events: Map<String, EventSwitch>? = null, badge: Boolean? = null): ApiResult<PushSettings> {
+    suspend fun changePushSettings(events: Map<String, EventChange>? = null, badge: Boolean? = null): ApiResult<PushSettings> {
         val body = buildJsonObject {
             if (events != null) {
                 put("events", buildJsonObject {
                     events.forEach { (name, channels) ->
                         put(name, buildJsonObject {
-                            put("push", channels.push)
-                            put("email", channels.email)
+                            channels.push?.let { put("push", it) }
+                            channels.email?.let { put("email", it) }
                         })
                     }
                 })

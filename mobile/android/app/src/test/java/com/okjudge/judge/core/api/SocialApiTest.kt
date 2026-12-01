@@ -3,6 +3,7 @@ package com.okjudge.judge.core.api
 import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.model.BlockTarget
+import com.okjudge.judge.core.model.EventChange
 import com.okjudge.judge.core.model.EventSwitch
 import com.okjudge.judge.core.model.ReportTarget
 import kotlinx.coroutines.runBlocking
@@ -213,13 +214,13 @@ class SocialApiTest {
     }
 
     @Test
-    fun changePushSettings_sendsTheNamedEventsWithBothChannels() = runBlocking {
+    fun changePushSettings_sendsOnlyTheChangedChannels() = runBlocking {
         routes.on("PATCH /api/v1/me/push", Routes.json(200, """{"events":{},"badge":true,"devices":0}"""))
-        api().changePushSettings(events = mapOf("friend_request" to EventSwitch(push = false, email = true), "accepted" to EventSwitch(push = false, email = true)))
+        api().changePushSettings(events = mapOf("friend_request" to EventChange(push = false), "accepted" to EventChange(push = false)))
         val events = body("PATCH /api/v1/me/push")["events"]!!.jsonObject
         assertEquals(setOf("friend_request", "accepted"), events.keys)
         assertEquals("false", events["accepted"]!!.jsonObject["push"]!!.jsonPrimitive.content)
-        assertEquals("true", events["accepted"]!!.jsonObject["email"]!!.jsonPrimitive.content)
+        assertFalse("email" in events["accepted"]!!.jsonObject)
         assertFalse("badge" in body("PATCH /api/v1/me/push"))
     }
 

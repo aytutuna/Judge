@@ -109,6 +109,9 @@ data class BlockedAnswer(val blocked: Boolean = true, val id: String = "")
 @Serializable
 data class EventSwitch(val push: Boolean = true, val email: Boolean = true)
 
+/** One event's changed channels for PATCH /api/v1/me/push; a null channel is left as it is. */
+data class EventChange(val push: Boolean? = null, val email: Boolean? = null)
+
 /** GET and PATCH /api/v1/me/push: every event's channels, the badge, and how many phones are registered. */
 @Serializable
 data class PushSettings(

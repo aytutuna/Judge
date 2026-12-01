@@ -85,7 +85,35 @@ class NotificationsViewModelTest {
         val events = Json.parseToJsonElement(routes.requestsTo("PATCH /api/v1/me/push").single().body!!.utf8()).jsonObject["events"]!!.jsonObject
         assertEquals(setOf("friend_request", "accepted"), events.keys)
         assertEquals("false", events["accepted"]!!.jsonObject["email"]!!.jsonPrimitive.content)
-        assertEquals("true", events["accepted"]!!.jsonObject["push"]!!.jsonPrimitive.content)
+        assertFalse("push" in events["accepted"]!!.jsonObject)
+    }
+
+    @Test
+    fun aTapMadeWhileASaveIsInFlightWaitsAndThenSendsTheLatestState() = runBlocking {
+        routes.on("GET /api/v1/me/push", Routes.json(200, allOn))
+        val first = allOn.replace(""""verdict":{"push":true,"email":true}""", """"verdict":{"push":false,"email":true}""")
+        routes.on("PATCH /api/v1/me/push", Routes.json(200, first))
+        val vm = NotificationsViewModel(api())
+        vm.state.until { !it.loading }
+        vm.set(NotifyRow.VERDICT, Channel.PUSH, false)
+        vm.set(NotifyRow.VERDICT, Channel.EMAIL, false)
+        withTimeout(5_000) { while (routes.requestsTo("PATCH /api/v1/me/push").size < 2) delay(10) }
+        val sent = routes.requestsTo("PATCH /api/v1/me/push").map { Json.parseToJsonElement(it.body!!.utf8()).jsonObject["events"]!!.jsonObject["verdict"]!!.jsonObject }
+        assertEquals(setOf("push"), sent[0].keys)
+        assertEquals(setOf("email"), sent[1].keys)
+    }
+
+    @Test
+    fun aFailedSaveGoesBackToWhatTheServerLastConfirmedNotToASnapshot() = runBlocking {
+        routes.on("GET /api/v1/me/push", Routes.json(200, allOn))
+        routes.on("PATCH /api/v1/me/push", Routes.json(503, """{"code":"unavailable","error":"x"}"""))
+        val vm = NotificationsViewModel(api())
+        vm.state.until { !it.loading }
+        vm.set(NotifyRow.ANSWERED, Channel.PUSH, false)
+        vm.set(NotifyRow.VERDICT, Channel.PUSH, false)
+        val s = vm.state.until { it.saveFailed }
+        assertTrue(s.on(NotifyRow.ANSWERED, Channel.PUSH))
+        assertTrue(s.on(NotifyRow.VERDICT, Channel.PUSH))
     }
 
     @Test

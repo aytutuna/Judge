@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.okjudge.judge.core.api.ApiResult
 import com.okjudge.judge.core.api.JudgeApi
+import com.okjudge.judge.core.model.EventChange
 import com.okjudge.judge.core.model.EventSwitch
 import com.okjudge.judge.core.model.PushSettings
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +42,10 @@ class NotificationsViewModel(private val api: JudgeApi) : ViewModel() {
     private val _state = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = _state.asStateFlow()
 
+    /** What the server last said; a failed save goes back to it. */
+    private var confirmed = PushSettings()
+    private var saving: Job? = null
+
     init {
         load()
     }
@@ -49,34 +55,59 @@ class NotificationsViewModel(private val api: JudgeApi) : ViewModel() {
         viewModelScope.launch {
             when (val r = api.pushSettings()) {
                 is ApiResult.Err -> _state.update { it.copy(loading = false, failed = true) }
-                is ApiResult.Ok -> _state.update { it.copy(loading = false, settings = r.value) }
+                is ApiResult.Ok -> {
+                    confirmed = r.value
+                    _state.update { it.copy(loading = false, settings = r.value) }
+                }
             }
         }
     }
 
-    /** Flips one switch at once and tells the server; a failed save puts it back. */
+    /** Flips one switch at once; saves go one at a time and each sends the latest state. */
     fun set(row: NotifyRow, channel: Channel, on: Boolean) {
-        val before = _state.value.settings
+        val now = _state.value.settings
         val changed = row.events.associateWith { e ->
-            val sw = before.events[e] ?: EventSwitch()
+            val sw = now.events[e] ?: EventSwitch()
             if (channel == Channel.PUSH) sw.copy(push = on) else sw.copy(email = on)
         }
-        _state.update { it.copy(settings = before.copy(events = before.events + changed), saveFailed = false) }
-        save(before) { api.changePushSettings(events = changed) }
+        _state.update { it.copy(settings = now.copy(events = now.events + changed), saveFailed = false) }
+        flush()
     }
 
     fun setBadge(on: Boolean) {
-        val before = _state.value.settings
-        _state.update { it.copy(settings = before.copy(badge = on), saveFailed = false) }
-        save(before) { api.changePushSettings(badge = on) }
+        _state.update { it.copy(settings = it.settings.copy(badge = on), saveFailed = false) }
+        flush()
     }
 
-    private fun save(before: PushSettings, call: suspend () -> ApiResult<PushSettings>) {
-        viewModelScope.launch {
-            when (val r = call()) {
-                is ApiResult.Err -> _state.update { it.copy(settings = before, saveFailed = true) }
-                is ApiResult.Ok -> _state.update { it.copy(settings = r.value) }
+    private fun flush() {
+        if (saving?.isActive == true) return
+        saving = viewModelScope.launch {
+            while (true) {
+                val want = _state.value.settings
+                val events = changes(confirmed, want)
+                val badge = want.badge.takeIf { it != confirmed.badge }
+                if (events.isEmpty() && badge == null) break
+                when (val r = api.changePushSettings(events = events.takeIf { it.isNotEmpty() }, badge = badge)) {
+                    is ApiResult.Err -> {
+                        _state.update { it.copy(settings = confirmed, saveFailed = true) }
+                        break
+                    }
+                    is ApiResult.Ok -> {
+                        confirmed = r.value
+                        // A tap made while this one was in flight stays on screen and goes out next.
+                        if (_state.value.settings == want) _state.update { it.copy(settings = r.value) }
+                    }
+                }
             }
         }
+    }
+
+    private fun changes(from: PushSettings, to: PushSettings): Map<String, EventChange> {
+        val out = linkedMapOf<String, EventChange>()
+        for ((name, sw) in to.events) {
+            val old = from.events[name] ?: EventSwitch()
+            if (sw != old) out[name] = EventChange(push = sw.push.takeIf { it != old.push }, email = sw.email.takeIf { it != old.email })
+        }
+        return out
     }
 }
