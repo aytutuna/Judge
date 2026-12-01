@@ -19,6 +19,7 @@ import com.okjudge.judge.core.model.EmailMethod
 import com.okjudge.judge.core.model.Rating
 import com.okjudge.judge.core.model.RatingInfo
 import com.okjudge.judge.core.model.ClarifyRequest
+import com.okjudge.judge.core.model.PushJob
 import com.okjudge.judge.core.model.InviteResponse
 import com.okjudge.judge.core.model.LiveCasesResponse
 import com.okjudge.judge.core.model.ClarifyResponse
@@ -693,6 +694,42 @@ class JudgeApi(
         val url = url("api", "v1", "me", "password").newBuilder().addQueryParameter("lang", lang.tag).build()
         val req = request(url).post(body.toRequestBody(JSON)).build()
         return execute(accountClient, req) { _, _ -> }
+    }
+
+    /** DELETE /api/v1/me/push/device: this phone stops getting pushes for the account. */
+    suspend fun removePushDevice(): ApiResult<Unit> {
+        val req = pushDeviceRequest("DELETE") ?: return ApiResult.Ok(Unit)
+        return execute(getClient, req) { _, _ -> }
+    }
+
+    /** POST /api/v1/me/push/seen: the app was opened, the badge count starts again. */
+    suspend fun markPushSeen(): ApiResult<Unit> {
+        val req = request(url("api", "v1", "me", "push", "seen")).post(JsonObject(emptyMap()).toString().toRequestBody(JSON)).build()
+        return execute(getClient, req) { _, _ -> }
+    }
+
+    /** GET /api/v1/me/jobs/{privateId}: the verdict a one-sided push opens. */
+    suspend fun pushJob(privateId: String): ApiResult<PushJob> {
+        val req = request(url("api", "v1", "me", "jobs", privateId)).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(PushJob.serializer(), text) }
+    }
+
+    // TODO: call this with the FCM token once Firebase is added to the app.
+    /** PUT /api/v1/me/push/device with the push token, naming this phone by its Device-Id. */
+    suspend fun registerPushDevice(token: String, appVersion: String, locale: String): ApiResult<Unit> {
+        val body = buildJsonObject {
+            put("platform", "android")
+            put("token", token)
+            put("appVersion", appVersion)
+            put("locale", locale)
+        }.toString()
+        val req = pushDeviceRequest("PUT", body) ?: return ApiResult.Ok(Unit)
+        return execute(getClient, req) { _, _ -> }
+    }
+
+    private fun pushDeviceRequest(method: String, body: String = "{}"): Request? {
+        val id = deviceId ?: return null
+        return request(url("api", "v1", "me", "push", "device")).header("Device-Id", id).method(method, body.toRequestBody(JSON)).build()
     }
 
     /** POST /api/auth/sign-out: ends the session on the server. */

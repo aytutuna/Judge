@@ -42,6 +42,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="okjudge.com" android:pathPrefix="/c/" />
                 <data android:scheme="https" android:host="okjudge.com" android:pathPrefix="/r/" />
+                <data android:scheme="https" android:host="okjudge.com" android:pathPrefix="/j/" />
             </intent-filter>
         </activity>
 

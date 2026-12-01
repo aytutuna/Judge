@@ -66,6 +66,8 @@ import com.okjudge.judge.core.auth.Account
 import com.okjudge.judge.core.feedback.Consent
 import com.okjudge.judge.core.feedback.DataExport
 import com.okjudge.judge.core.model.ConsentState
+import com.okjudge.judge.core.api.ApiResult
+import com.okjudge.judge.core.model.HistoryItem
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.auth.AgeGate
 import com.okjudge.judge.core.cases.CaseLogic
@@ -239,11 +241,15 @@ fun JudgeRoot(
                     }
                 }
                 val link by links.collectAsStateWithLifecycle()
+                var jobVerdict by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(link) {
                     when (val target = link?.let { DeepLinks.parse(it.toString()) }) {
                         is DeepLinks.Target.Case -> if ((backStack.lastOrNull() as? CaseKey)?.id != target.id) backStack.add(CaseKey(target.id))
                         is DeepLinks.Target.Invite -> if ((backStack.lastOrNull() as? InviteKey)?.token != target.token) backStack.add(InviteKey(target.token))
-                        null -> Unit
+                        is DeepLinks.Target.Job -> if (account.state.first { it !is Account.State.Loading } is Account.State.SignedIn) {
+                            (container.api.pushJob(target.privateId) as? ApiResult.Ok)?.let { jobVerdict = it.value.verdictId }
+                        }
+                        DeepLinks.Target.Friends, null -> Unit
                     }
                     if (link != null) onLinkHandled()
                 }
@@ -339,6 +345,11 @@ fun JudgeRoot(
                         container.history, container.api, container.historyUser,
                         syncOn = { (account.providers.value as? Account.Providers.Ready)?.config?.features?.history == true },
                     )
+                }
+                LaunchedEffect(jobVerdict) {
+                    val id = jobVerdict ?: return@LaunchedEffect
+                    jobVerdict = null
+                    historyVm.openVerdict(HistoryItem(id = id)) { backStack.add(VerdictKey(it)) }
                 }
                 val history by historyVm.entries.collectAsStateWithLifecycle()
                 val paging by historyVm.paging.collectAsStateWithLifecycle()
@@ -1304,14 +1315,22 @@ fun shareInvite(context: Context, chooserTitle: String, shareText: String, url: 
     runCatching { context.startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** okjudge.com links the app is opened with: /c/{id} opens the case, /r/{token} the invite. */
+/**
+ * okjudge.com links the app is opened with: /c/{id} opens the case, /r/{token} the invite,
+ * /j/{privateId} the one-sided verdict a push names.
+ */
 object DeepLinks {
     sealed interface Target {
         data class Case(val id: String) : Target
         data class Invite(val token: String) : Target
+        data class Job(val privateId: String) : Target
+
+        /** The friends area; the app has none yet, so it lands on home. */
+        data object Friends : Target
     }
 
-    private val ID = Regex("^[A-Za-z0-9_-]{1,64}$")
+    internal val ID = Regex("^[A-Za-z0-9_-]{1,64}$")
+    internal val JOB_ID = Regex("^[0-9a-f]{32}$")
 
     const val HOST = "okjudge.com"
 
@@ -1324,6 +1343,7 @@ object DeepLinks {
         return when (segments[0]) {
             "c" -> segments[1].takeIf { ID.matches(it) }?.let { Target.Case(it) }
             "r" -> segments[1].takeIf { ID.matches(it) }?.let { Target.Invite(it) }
+            "j" -> segments[1].takeIf { JOB_ID.matches(it) }?.let { Target.Job(it) }
             else -> null
         }
     }
