@@ -34,6 +34,7 @@ import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.LabeledField
+import com.okjudge.judge.ui.components.SheetDialog
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
@@ -73,78 +74,75 @@ internal fun reportError(s: Strings, lang: com.okjudge.judge.i18n.AppLang, error
     }
 }
 
-/**
- * The report sheet for a verdict, another side's text or a person. [name] is the username for a
- * person. Opening support for "Self-harm" and the "we'll look at this first" line follow the reason.
- */
+/** The report sheet in a dialog; [ReportSheet] is the content. */
 @Composable
 fun ReportDialog(form: ReportForm, name: String?, onOpenHelp: () -> Unit, onDismiss: () -> Unit) {
+    SheetDialog(onDismiss) { ReportSheet(form, name, onOpenHelp, onDismiss) }
+}
+
+/**
+ * The report sheet for a verdict, another side's text or a person. [name] is the username for a
+ * person. The help for "Self-harm" and the "we'll look at this first" line follow the reason.
+ */
+@Composable
+fun ReportSheet(form: ReportForm, name: String?, onOpenHelp: () -> Unit, onDismiss: () -> Unit) {
     val s = LocalStrings.current
     val lang = LocalLang.current
     val state = form.state.collectAsState().value
     val person = form.target.isPerson
     val reasons = REPORT_REASONS.filter { it != "username" || person }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag(ReportTags.SHEET),
-        title = {
-            Text(if (person && name != null) s.reportTitlePerson(name) else s.reportTitle, style = JudgeType.sectionTitle)
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (state.sent) {
-                    Text(s.reportSent, style = JudgeType.body, modifier = Modifier.testTag(ReportTags.SENT))
-                    Text(s.reportSentHelp, style = JudgeType.footnote)
-                    when (state.reason) {
-                        "self_harm" -> SelfHarmHelp(onOpenHelp)
-                        "intimate_image" -> Text(s.reportIntimateHelp, style = JudgeType.body)
-                    }
-                } else {
-                    Text(s.reportLead, style = JudgeType.body)
-                    reasons.forEach { key ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .testTag(ReportTags.reason(key))
-                                .selectable(selected = state.reason == key, role = Role.RadioButton, enabled = !state.sending) { form.pick(key) }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(reasonLabel(s, key), style = JudgeType.body, modifier = Modifier.weight(1f))
-                            Radio(state.reason == key)
-                        }
-                    }
-                    if (state.reason == "self_harm") SelfHarmHelp(onOpenHelp)
-                    if (state.reason == "intimate_image") Text(s.reportIntimateHelp, style = JudgeType.footnote)
-                    LabeledField(
-                        label = s.reportNoteLabel,
-                        value = state.note,
-                        onChange = form::note,
-                        placeholder = s.reportNotePlaceholder,
-                        hint = s.reportNoteCount(state.note.length.toString()),
-                        singleLine = false,
-                        minHeight = 80,
-                        enabled = !state.sending,
-                        tag = ReportTags.NOTE,
-                    )
-                    state.error?.let {
-                        Text(reportError(s, lang, it), style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(ReportTags.ERROR))
-                    }
+    Column(Modifier.testTag(ReportTags.SHEET).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(if (person && name != null) s.reportTitlePerson(name) else s.reportTitle, style = JudgeType.sectionTitle)
+        if (state.sent) {
+            Text(s.reportSent, style = JudgeType.body, modifier = Modifier.testTag(ReportTags.SENT))
+            Text(s.reportSentHelp, style = JudgeType.footnote)
+            when (state.reason) {
+                "self_harm" -> SelfHarmHelp(onOpenHelp)
+                "intimate_image" -> Text(s.reportIntimateHelp, style = JudgeType.body)
+            }
+        } else {
+            Text(s.reportLead, style = JudgeType.body)
+            reasons.forEach { key ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag(ReportTags.reason(key))
+                        .selectable(selected = state.reason == key, role = Role.RadioButton, enabled = !state.sending) { form.pick(key) }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(reasonLabel(s, key), style = JudgeType.body, modifier = Modifier.weight(1f))
+                    Radio(state.reason == key)
                 }
             }
-        },
-        confirmButton = {
+            if (state.reason == "self_harm") SelfHarmHelp(onOpenHelp)
+            if (state.reason == "intimate_image") Text(s.reportIntimateHelp, style = JudgeType.footnote)
+            LabeledField(
+                label = s.reportNoteLabel,
+                value = state.note,
+                onChange = form::note,
+                placeholder = s.reportNotePlaceholder,
+                hint = s.reportNoteCount(state.note.length.toString()),
+                singleLine = false,
+                minHeight = 80,
+                enabled = !state.sending,
+                tag = ReportTags.NOTE,
+            )
+            state.error?.let {
+                Text(reportError(s, lang, it), style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(ReportTags.ERROR))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (state.sent) {
                 TextButton(onClick = onDismiss) { Text(s.appClose, color = Palette.ink) }
             } else {
+                TextButton(onClick = onDismiss) { Text(s.appCancel, color = Palette.ink) }
                 TextButton(onClick = form::send, enabled = state.canSend, modifier = Modifier.testTag(ReportTags.SEND)) {
                     Text(if (state.sending) s.reportSending else s.reportSubmit, color = if (state.canSend) Palette.ink else Palette.muted)
                 }
             }
-        },
-        dismissButton = if (state.sent) null else ({ TextButton(onClick = onDismiss) { Text(s.appCancel, color = Palette.ink) } }),
-        containerColor = Palette.paper,
-    )
+        }
+    }
 }
 
 @Composable

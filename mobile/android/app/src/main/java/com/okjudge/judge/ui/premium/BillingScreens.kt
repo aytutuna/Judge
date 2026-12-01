@@ -222,7 +222,10 @@ private fun Card(content: @Composable () -> Unit) {
 
 @Composable
 private fun Fact(label: String, value: String?, tag: String) {
-    Row(Modifier.fillMaxWidth().testTag(tag).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
+    Row(
+        Modifier.fillMaxWidth().testTag(tag).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
         Text(label, style = JudgeType.body.copy(color = if (value == null) Palette.ink else Palette.ink2), modifier = Modifier.weight(1f))
         if (value != null) Text(value, style = JudgeType.bodyMedium.copy(color = Palette.ink), textAlign = TextAlign.End)
     }

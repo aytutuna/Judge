@@ -24,8 +24,13 @@ data class ReportUiState(
 }
 
 /** One report in progress: the reason, an optional note, and the send. */
-class ReportForm(private val api: JudgeApi, val target: ReportTarget, private val scope: CoroutineScope) {
-    private val _state = MutableStateFlow(ReportUiState())
+class ReportForm(
+    private val api: JudgeApi,
+    val target: ReportTarget,
+    private val scope: CoroutineScope,
+    initial: ReportUiState = ReportUiState(),
+) {
+    private val _state = MutableStateFlow(initial)
     val state: StateFlow<ReportUiState> = _state.asStateFlow()
 
     fun pick(reason: String) = _state.update { it.copy(reason = reason, error = null) }

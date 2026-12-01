@@ -29,6 +29,7 @@ import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.LabeledField
+import com.okjudge.judge.ui.components.SheetDialog
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
@@ -54,9 +55,23 @@ object FriendSheetTags {
     fun withdraw(username: String) = "sendFriend.withdraw.$username"
 }
 
-/** The Add a friend sheet: an exact username, or a friend code behind "Have a code?". */
+/** The Add a friend sheet in a dialog; [AddFriendSheet] is the content. */
 @Composable
 fun AddFriendDialog(
+    state: AddFriendUiState,
+    isSelf: (String) -> Boolean,
+    onSearch: (String) -> Unit,
+    onLookup: (String) -> Unit,
+    onSend: () -> Unit,
+    onAccept: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss) }
+}
+
+/** An exact username, or a friend code behind "Have a code?". */
+@Composable
+fun AddFriendSheet(
     state: AddFriendUiState,
     isSelf: (String) -> Boolean,
     onSearch: (String) -> Unit,
@@ -70,61 +85,57 @@ fun AddFriendDialog(
     var query by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var byCode by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(s.friendsAdd, style = JudgeType.sectionTitle) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val result = state.result
-                if (result != null) {
-                    val text = when (result) {
-                        AddFriendUiState.Result.Sent -> s.friendsSentToast
-                        is AddFriendUiState.Result.NowFriends -> s.friendsNowFriends(result.username)
-                    }
-                    Text(text, style = JudgeType.body, modifier = Modifier.testTag(FriendSheetTags.RESULT))
-                    return@Column
-                }
-                if (!byCode) {
-                    LabeledField(
-                        label = s.friendsSearchLabel,
-                        value = query,
-                        onChange = { query = it },
-                        placeholder = s.friendsSearchPlaceholder,
-                        tag = FriendSheetTags.SEARCH_FIELD,
-                    )
-                    GhostButton(s.friendsSearch, null, { onSearch(query) }, Modifier.testTag(FriendSheetTags.SEARCH), enabled = query.isNotBlank() && !state.searching)
-                    Text(
-                        s.friendsCodeEnter,
-                        style = JudgeType.body.copy(color = Palette.terraInk),
-                        modifier = Modifier
-                            .testTag(FriendSheetTags.ENTER_CODE)
-                            .clickable(role = Role.Button) { byCode = true }
-                            .padding(vertical = 8.dp),
-                    )
-                } else {
-                    LabeledField(
-                        label = s.friendsCodeEntryLabel,
-                        value = code,
-                        onChange = { code = it },
-                        tag = FriendSheetTags.CODE_FIELD,
-                    )
-                    GhostButton(s.friendsCodeEntrySubmit, null, { onLookup(code) }, Modifier.testTag(FriendSheetTags.CODE_SUBMIT), enabled = code.isNotBlank() && !state.searching)
-                }
-                if (state.searching) CircularProgressIndicator(Modifier.padding(4.dp), color = Palette.ink, strokeWidth = 2.dp)
-                if (state.none) Text(s.friendsNotFound, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendSheetTags.NONE))
-                state.error?.let { e ->
-                    Text(
-                        FriendText.error(s, lang, state.errorCall ?: FriendCall.REQUEST, e),
-                        style = JudgeType.footnote.copy(color = Palette.danger),
-                        modifier = Modifier.testTag(FriendSheetTags.ERROR),
-                    )
-                }
-                state.found?.let { Found(it, state, isSelf(it.username), onSend, onAccept) }
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(s.friendsAdd, style = JudgeType.sectionTitle)
+        val result = state.result
+        if (result != null) {
+            val text = when (result) {
+                AddFriendUiState.Result.Sent -> s.friendsSentToast
+                is AddFriendUiState.Result.NowFriends -> s.friendsNowFriends(result.username)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag(FriendSheetTags.DONE)) { Text(s.appClose, color = Palette.ink) } },
-        containerColor = Palette.paper,
-    )
+            Text(text, style = JudgeType.body, modifier = Modifier.testTag(FriendSheetTags.RESULT))
+        } else {
+            if (!byCode) {
+                LabeledField(
+                    label = s.friendsSearchLabel,
+                    value = query,
+                    onChange = { query = it },
+                    placeholder = s.friendsSearchPlaceholder,
+                    tag = FriendSheetTags.SEARCH_FIELD,
+                )
+                GhostButton(s.friendsSearch, null, { onSearch(query) }, Modifier.testTag(FriendSheetTags.SEARCH), enabled = query.isNotBlank() && !state.searching)
+                Text(
+                    s.friendsCodeEnter,
+                    style = JudgeType.body.copy(color = Palette.terraInk),
+                    modifier = Modifier
+                        .testTag(FriendSheetTags.ENTER_CODE)
+                        .clickable(role = Role.Button) { byCode = true }
+                        .padding(vertical = 8.dp),
+                )
+            } else {
+                LabeledField(
+                    label = s.friendsCodeEntryLabel,
+                    value = code,
+                    onChange = { code = it },
+                    tag = FriendSheetTags.CODE_FIELD,
+                )
+                GhostButton(s.friendsCodeEntrySubmit, null, { onLookup(code) }, Modifier.testTag(FriendSheetTags.CODE_SUBMIT), enabled = code.isNotBlank() && !state.searching)
+            }
+            if (state.searching) CircularProgressIndicator(Modifier.padding(4.dp), color = Palette.ink, strokeWidth = 2.dp)
+            if (state.none) Text(s.friendsNotFound, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendSheetTags.NONE))
+            state.error?.let { e ->
+                Text(
+                    FriendText.error(s, lang, state.errorCall ?: FriendCall.REQUEST, e),
+                    style = JudgeType.footnote.copy(color = Palette.danger),
+                    modifier = Modifier.testTag(FriendSheetTags.ERROR),
+                )
+            }
+            state.found?.let { Found(it, state, isSelf(it.username), onSend, onAccept) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag(FriendSheetTags.DONE)) { Text(s.appClose, color = Palette.ink) }
+        }
+    }
 }
 
 @Composable
