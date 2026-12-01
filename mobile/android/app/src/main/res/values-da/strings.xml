@@ -269,6 +269,13 @@
     <string name="error_not_found">Vi kunne ikke finde det.</string>
     <string name="error_case_closed">Sagen tager ikke imod mere.</string>
     <string name="error_seat_moved">Din plads blev frigivet. Åbn linket igen.</string>
+    <string name="cant_judge_not_argument_headline">Her er der ikke noget at dømme i</string>
+    <string name="cant_judge_not_argument_body">Fortæl os, hvad uenigheden handler om, og hvad hver side siger. Du får din dom tilbage.</string>
+    <string name="cant_judge_refused_headline">Dommerne kan ikke tage stilling til den her</string>
+    <string name="cant_judge_refused_body">Prøv at sige det på en anden måde. Du får din dom tilbage.</string>
+    <string name="cant_judge_support_headline">Det her lyder større end en dom</string>
+    <string name="cant_judge_support_body">Hvis du eller en anden er i fare, eller du overvejer at gøre dig selv fortræd, så tal med en, du stoler på, eller med en lokal hjælpelinje. Du får din dom tilbage.</string>
+    <string name="cant_judge_support_action">Find hjælp tæt på dig</string>
     <string name="error_case_expired">Invitationen er udløbet.</string>
     <string name="error_appeal_used">Du har allerede tilføjet kontekst til denne sag.</string>
     <string name="error_appeal_limit">Du har tilføjet kontekst til denne dom to gange. Det er grænsen for én dom.</string>

@@ -269,6 +269,13 @@
     <string name="error_not_found">वह हमें नहीं मिला।</string>
     <string name="error_case_closed">इस केस में अब यह नहीं हो सकता।</string>
     <string name="error_seat_moved">आपकी जगह खाली हो गई। लिंक दोबारा खोलें।</string>
+    <string name="cant_judge_not_argument_headline">यहाँ फ़ैसला करने लायक कुछ नहीं है</string>
+    <string name="cant_judge_not_argument_body">हमें बताइए कि असहमति क्या है और हर पक्ष क्या कहता है। आपका फ़ैसला वापस मिल गया है।</string>
+    <string name="cant_judge_refused_headline">इस मामले पर जज राय नहीं दे सकते</string>
+    <string name="cant_judge_refused_body">इसे किसी और तरह से लिखकर देखिए। आपका फ़ैसला वापस मिल गया है।</string>
+    <string name="cant_judge_support_headline">यह किसी फ़ैसले से कहीं बड़ी बात लगती है</string>
+    <string name="cant_judge_support_body">अगर आप या कोई और ख़तरे में है, या आप ख़ुद को नुक़सान पहुँचाने के बारे में सोच रहे हैं, तो कृपया किसी भरोसेमंद व्यक्ति या अपने इलाक़े की हेल्पलाइन से बात करें। आपका फ़ैसला वापस मिल गया है।</string>
+    <string name="cant_judge_support_action">अपने पास मदद खोजें</string>
     <string name="error_case_expired">इस न्योते की मियाद ख़त्म हो गई है।</string>
     <string name="error_appeal_used">इस केस में आपकी ओर से जानकारी पहले ही जोड़ी जा चुकी है।</string>
     <string name="error_appeal_limit">आपने इस फ़ैसले में दो बार जानकारी जोड़ ली है। एक फ़ैसले में इससे ज़्यादा नहीं जोड़ी जा सकती।</string>

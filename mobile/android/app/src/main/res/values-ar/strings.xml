@@ -289,6 +289,13 @@
     <string name="error_not_found">لم نجد ما تبحث عنه.</string>
     <string name="error_case_closed">هذه القضية لم تعد تقبل ذلك.</string>
     <string name="error_seat_moved">تم تحرير مكانك. افتح الرابط مرة أخرى.</string>
+    <string name="cant_judge_not_argument_headline">لا يوجد هنا ما يمكن الحكم فيه</string>
+    <string name="cant_judge_not_argument_body">أخبرنا ما هو الخلاف، وماذا يقول كل طرف. وقد استعدتَ حكمك.</string>
+    <string name="cant_judge_refused_headline">لا يستطيع القضاة إبداء رأيهم في هذه المسألة</string>
+    <string name="cant_judge_refused_body">جرّب أن تصوغها بطريقة أخرى. وقد استعدتَ حكمك.</string>
+    <string name="cant_judge_support_headline">يبدو هذا أكبر من مجرد حكم</string>
+    <string name="cant_judge_support_body">إذا كنت أنت أو شخص آخر في خطر، أو كنت تفكر في إيذاء نفسك، فتحدّث مع شخص تثق به أو مع خط مساعدة محلي. وقد استعدتَ حكمك.</string>
+    <string name="cant_judge_support_action">اعثر على مساعدة بالقرب منك</string>
     <string name="error_case_expired">انتهت صلاحية هذه الدعوة.</string>
     <string name="error_appeal_used">سبق أن أضفت توضيحًا إلى هذه القضية.</string>
     <string name="error_appeal_limit">أضفت توضيحًا إلى هذا الحكم مرتين، وهذا أقصى ما يقبله الحكم الواحد.</string>

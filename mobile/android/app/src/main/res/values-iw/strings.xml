@@ -274,6 +274,13 @@
     <string name="error_not_found">לא מצאנו את זה.</string>
     <string name="error_case_closed">בתיק הזה כבר אי אפשר לעשות את זה.</string>
     <string name="error_seat_moved">המקום שלך שוחרר. אפשר לפתוח את הקישור שוב.</string>
+    <string name="cant_judge_not_argument_headline">אין כאן מה לשפוט</string>
+    <string name="cant_judge_not_argument_body">ספרו לנו מה המחלוקת ומה אומר כל צד. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_refused_headline">השופטים לא יכולים להביע דעה בעניין הזה</string>
+    <string name="cant_judge_refused_body">נסו לנסח את זה אחרת. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_support_headline">זה נשמע גדול יותר מפסק דין</string>
+    <string name="cant_judge_support_body">אם אתם או מישהו אחר בסכנה, או שעולה לכם מחשבה לפגוע בעצמכם, כדאי לדבר עם מישהו שאתם סומכים עליו או עם קו עזרה מקומי. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_support_action">מצאו עזרה בקרבתכם</string>
     <string name="error_case_expired">תוקף ההזמנה הזו פג.</string>
     <string name="error_appeal_used">כבר הוספת הקשר לתיק הזה.</string>
     <string name="error_appeal_limit">כבר הוספת הקשר לפסק הדין הזה פעמיים. זה המקסימום לפסק דין אחד.</string>

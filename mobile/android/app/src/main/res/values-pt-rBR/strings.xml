@@ -274,6 +274,13 @@
     <string name="error_not_found">Não encontramos isso.</string>
     <string name="error_case_closed">Este caso não aceita mais isso.</string>
     <string name="error_seat_moved">Seu lugar foi liberado. Abra o link de novo.</string>
+    <string name="cant_judge_not_argument_headline">Não há nada aqui para julgar</string>
+    <string name="cant_judge_not_argument_body">Conte qual é a discordância e o que cada lado diz. Seu veredito foi devolvido.</string>
+    <string name="cant_judge_refused_headline">Os juízes não podem opinar sobre este caso</string>
+    <string name="cant_judge_refused_body">Tente explicar de outro jeito. Seu veredito foi devolvido.</string>
+    <string name="cant_judge_support_headline">Isso parece maior do que um veredito</string>
+    <string name="cant_judge_support_body">Se você ou outra pessoa está em perigo, ou se está pensando em se machucar, converse com alguém de confiança ou ligue para um serviço de apoio da sua região. Seu veredito foi devolvido.</string>
+    <string name="cant_judge_support_action">Encontrar ajuda perto de você</string>
     <string name="error_case_expired">Este convite expirou.</string>
     <string name="error_appeal_used">Você já adicionou contexto a este caso.</string>
     <string name="error_appeal_limit">Você já adicionou contexto a este veredito duas vezes. É o máximo para um veredito.</string>

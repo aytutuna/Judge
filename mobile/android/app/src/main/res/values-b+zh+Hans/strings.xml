@@ -264,6 +264,13 @@
     <string name="error_not_found">找不到这个内容。</string>
     <string name="error_case_closed">这个案子已经不接受这项操作了。</string>
     <string name="error_seat_moved">你的位置已空出。请重新打开链接。</string>
+    <string name="cant_judge_not_argument_headline">这里没有可评判的内容</string>
+    <string name="cant_judge_not_argument_body">告诉我们分歧是什么，以及双方各自怎么说。你的裁决次数已退还。</string>
+    <string name="cant_judge_refused_headline">评审们无法对这件事发表意见</string>
+    <string name="cant_judge_refused_body">换个说法再试试。你的裁决次数已退还。</string>
+    <string name="cant_judge_support_headline">这听起来比一次裁决更严重</string>
+    <string name="cant_judge_support_body">如果你或其他人正处于危险中，或者你在考虑伤害自己，请和信任的人聊聊，或联系当地的求助热线。你的裁决次数已退还。</string>
+    <string name="cant_judge_support_action">查找附近的帮助</string>
     <string name="error_case_expired">这个邀请已过期。</string>
     <string name="error_appeal_used">你已经给这个案子补充过说明了。</string>
     <string name="error_appeal_limit">你已经给这份裁决补充过两次说明了，一份裁决最多只能补充两次。</string>

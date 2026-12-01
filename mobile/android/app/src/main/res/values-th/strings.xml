@@ -264,6 +264,13 @@
     <string name="error_not_found">ไม่พบสิ่งที่คุณหา</string>
     <string name="error_case_closed">เคสนี้ปิดรับแล้ว</string>
     <string name="error_seat_moved">ที่นั่งของคุณถูกปล่อยแล้ว เปิดลิงก์อีกครั้ง</string>
+    <string name="cant_judge_not_argument_headline">ไม่มีอะไรให้ตัดสินตรงนี้</string>
+    <string name="cant_judge_not_argument_body">บอกเราว่าความขัดแย้งคืออะไร และแต่ละฝ่ายพูดว่าอย่างไร คำตัดสินของคุณถูกคืนให้แล้ว</string>
+    <string name="cant_judge_refused_headline">ผู้ตัดสินให้ความเห็นเรื่องนี้ไม่ได้</string>
+    <string name="cant_judge_refused_body">ลองเล่าด้วยวิธีอื่นดู คำตัดสินของคุณถูกคืนให้แล้ว</string>
+    <string name="cant_judge_support_headline">เรื่องนี้ฟังดูใหญ่กว่าคำตัดสิน</string>
+    <string name="cant_judge_support_body">ถ้าคุณหรือคนอื่นกำลังตกอยู่ในอันตราย หรือคุณกำลังคิดจะทำร้ายตัวเอง โปรดคุยกับคนที่คุณไว้ใจหรือสายด่วนช่วยเหลือในพื้นที่ของคุณ คำตัดสินของคุณถูกคืนให้แล้ว</string>
+    <string name="cant_judge_support_action">หาความช่วยเหลือใกล้คุณ</string>
     <string name="error_case_expired">คำเชิญนี้หมดอายุแล้ว</string>
     <string name="error_appeal_used">คุณเพิ่มบริบทในเคสนี้ไปแล้ว</string>
     <string name="error_appeal_limit">คุณเพิ่มบริบทในคำตัดสินนี้ไปแล้ว 2 ครั้ง ซึ่งเป็นจำนวนสูงสุดต่อหนึ่งคำตัดสิน</string>

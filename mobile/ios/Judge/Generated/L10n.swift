@@ -398,6 +398,13 @@ enum L10n {
     static func errorNotFound(_ lang: AppLang) -> String { string("error.not_found", lang) }
     static func errorCaseClosed(_ lang: AppLang) -> String { string("error.case_closed", lang) }
     static func errorSeatMoved(_ lang: AppLang) -> String { string("error.seat_moved", lang) }
+    static func cantJudgeNotArgumentHeadline(_ lang: AppLang) -> String { string("cantJudge.notArgument.headline", lang) }
+    static func cantJudgeNotArgumentBody(_ lang: AppLang) -> String { string("cantJudge.notArgument.body", lang) }
+    static func cantJudgeRefusedHeadline(_ lang: AppLang) -> String { string("cantJudge.refused.headline", lang) }
+    static func cantJudgeRefusedBody(_ lang: AppLang) -> String { string("cantJudge.refused.body", lang) }
+    static func cantJudgeSupportHeadline(_ lang: AppLang) -> String { string("cantJudge.support.headline", lang) }
+    static func cantJudgeSupportBody(_ lang: AppLang) -> String { string("cantJudge.support.body", lang) }
+    static func cantJudgeSupportAction(_ lang: AppLang) -> String { string("cantJudge.support.action", lang) }
     static func errorCaseExpired(_ lang: AppLang) -> String { string("error.case_expired", lang) }
     static func errorAppealUsed(_ lang: AppLang) -> String { string("error.appeal_used", lang) }
     static func errorAppealLimit(_ lang: AppLang) -> String { string("error.appeal_limit", lang) }
@@ -1081,6 +1088,13 @@ enum L10n {
         "error.not_found",
         "error.case_closed",
         "error.seat_moved",
+        "cantJudge.notArgument.headline",
+        "cantJudge.notArgument.body",
+        "cantJudge.refused.headline",
+        "cantJudge.refused.body",
+        "cantJudge.support.headline",
+        "cantJudge.support.body",
+        "cantJudge.support.action",
         "error.case_expired",
         "error.appeal_used",
         "error.appeal_limit",

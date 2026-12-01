@@ -264,6 +264,13 @@
     <string name="error_not_found">見つかりませんでした。</string>
     <string name="error_case_closed">このケースでは、もうその操作はできません。</string>
     <string name="error_seat_moved">あなたの枠は解放されました。もう一度リンクを開いてください。</string>
+    <string name="cant_judge_not_argument_headline">判定できる内容がありません</string>
+    <string name="cant_judge_not_argument_body">何について揉めているのか、それぞれの言い分を教えてください。判定の回数は戻っています。</string>
+    <string name="cant_judge_refused_headline">この件には、ジャッジは意見を述べられません</string>
+    <string name="cant_judge_refused_body">言い方を変えて試してみてください。判定の回数は戻っています。</string>
+    <string name="cant_judge_support_headline">判定よりも大きな話のようです</string>
+    <string name="cant_judge_support_body">あなたや誰かが危険な状況にあったり、自分を傷つけることを考えていたりするなら、信頼できる人や、お住まいの地域の相談窓口に話してみてください。判定の回数は戻っています。</string>
+    <string name="cant_judge_support_action">近くの相談先を探す</string>
     <string name="error_case_expired">この招待は期限切れです。</string>
     <string name="error_appeal_used">このケースにはすでに補足を追加しています。</string>
     <string name="error_appeal_limit">この判定にはすでに2回補足しています。1つの判定で補足できるのは2回までです。</string>

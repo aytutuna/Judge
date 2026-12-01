@@ -274,6 +274,13 @@
     <string name="error_not_found">N-am găsit asta.</string>
     <string name="error_case_closed">Cazul ăsta nu mai permite asta.</string>
     <string name="error_seat_moved">Locul tău a fost eliberat. Deschide din nou linkul.</string>
+    <string name="cant_judge_not_argument_headline">Aici nu e nimic de judecat</string>
+    <string name="cant_judge_not_argument_body">Spune-ne care e dezacordul și ce zice fiecare parte. Verdictul ți se returnează.</string>
+    <string name="cant_judge_refused_headline">Judecătorii nu pot avea o părere despre asta</string>
+    <string name="cant_judge_refused_body">Încearcă să spui altfel. Verdictul ți se returnează.</string>
+    <string name="cant_judge_support_headline">Pare ceva mai mare decât un verdict</string>
+    <string name="cant_judge_support_body">Dacă tu sau altcineva sunteți în pericol sau te gândești să-ți faci rău, vorbește cu cineva în care ai încredere sau sună la o linie de ajutor din zona ta. Verdictul ți se returnează.</string>
+    <string name="cant_judge_support_action">Găsește ajutor în apropiere</string>
     <string name="error_case_expired">Invitația a expirat.</string>
     <string name="error_appeal_used">Ai adăugat deja context la acest caz.</string>
     <string name="error_appeal_limit">Ai adăugat deja de două ori context la acest verdict. Mai mult nu se poate pentru un verdict.</string>

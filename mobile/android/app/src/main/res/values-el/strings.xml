@@ -269,6 +269,13 @@
     <string name="error_not_found">Δεν το βρήκαμε.</string>
     <string name="error_case_closed">Αυτή η υπόθεση δεν δέχεται πια κάτι τέτοιο.</string>
     <string name="error_seat_moved">Η θέση σου ελευθερώθηκε. Άνοιξε ξανά τον σύνδεσμο.</string>
+    <string name="cant_judge_not_argument_headline">Δεν υπάρχει εδώ κάτι να κριθεί</string>
+    <string name="cant_judge_not_argument_body">Πες μας ποια είναι η διαφωνία και τι λέει η κάθε πλευρά. Η απόφασή σου επιστράφηκε.</string>
+    <string name="cant_judge_refused_headline">Οι κριτές δεν μπορούν να πάρουν θέση σε αυτό</string>
+    <string name="cant_judge_refused_body">Δοκίμασε να το πεις αλλιώς. Η απόφασή σου επιστράφηκε.</string>
+    <string name="cant_judge_support_headline">Αυτό ακούγεται μεγαλύτερο από μια απόφαση</string>
+    <string name="cant_judge_support_body">Αν εσύ ή κάποιος άλλος κινδυνεύετε, ή σκέφτεσαι να κάνεις κακό στον εαυτό σου, μίλα σε κάποιον που εμπιστεύεσαι ή σε μια τοπική γραμμή βοήθειας. Η απόφασή σου επιστράφηκε.</string>
+    <string name="cant_judge_support_action">Βρες βοήθεια κοντά σου</string>
     <string name="error_case_expired">Αυτή η πρόσκληση έληξε.</string>
     <string name="error_appeal_used">Έχεις ήδη προσθέσει πληροφορίες σε αυτή την υπόθεση.</string>
     <string name="error_appeal_limit">Έχεις προσθέσει πληροφορίες σε αυτή την απόφαση δύο φορές. Αυτό είναι το όριο για μία απόφαση.</string>

@@ -279,6 +279,13 @@
     <string name="error_not_found">Tohle jsme nenašli.</string>
     <string name="error_case_closed">Tenhle případ už nic dalšího nepřijímá.</string>
     <string name="error_seat_moved">Tvoje místo se uvolnilo. Otevři odkaz znovu.</string>
+    <string name="cant_judge_not_argument_headline">Tady není co posuzovat</string>
+    <string name="cant_judge_not_argument_body">Napiš nám, v čem spočívá neshoda a co říká každá strana. Verdikt se ti vrací.</string>
+    <string name="cant_judge_refused_headline">K tomuhle se soudci nemohou vyjádřit</string>
+    <string name="cant_judge_refused_body">Zkus to napsat jinak. Verdikt se ti vrací.</string>
+    <string name="cant_judge_support_headline">Tohle zní jako něco většího než verdikt</string>
+    <string name="cant_judge_support_body">Pokud jsi v nebezpečí ty nebo někdo jiný, nebo uvažuješ o tom, že si ublížíš, promluv si prosím s někým, komu věříš, nebo zavolej na místní linku pomoci. Verdikt se ti vrací.</string>
+    <string name="cant_judge_support_action">Najít pomoc v okolí</string>
     <string name="error_case_expired">Platnost této pozvánky vypršela.</string>
     <string name="error_appeal_used">K tomuto případu už máš kontext doplněný.</string>
     <string name="error_appeal_limit">K tomuto verdiktu už máš kontext doplněný dvakrát. Víc to u jednoho verdiktu nejde.</string>

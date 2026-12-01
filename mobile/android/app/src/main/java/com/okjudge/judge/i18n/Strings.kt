@@ -331,6 +331,13 @@ class Strings(private val res: Resources) {
     val errorNotFound: String get() = res.getString(R.string.error_not_found)
     val errorCaseClosed: String get() = res.getString(R.string.error_case_closed)
     val errorSeatMoved: String get() = res.getString(R.string.error_seat_moved)
+    val cantJudgeNotArgumentHeadline: String get() = res.getString(R.string.cant_judge_not_argument_headline)
+    val cantJudgeNotArgumentBody: String get() = res.getString(R.string.cant_judge_not_argument_body)
+    val cantJudgeRefusedHeadline: String get() = res.getString(R.string.cant_judge_refused_headline)
+    val cantJudgeRefusedBody: String get() = res.getString(R.string.cant_judge_refused_body)
+    val cantJudgeSupportHeadline: String get() = res.getString(R.string.cant_judge_support_headline)
+    val cantJudgeSupportBody: String get() = res.getString(R.string.cant_judge_support_body)
+    val cantJudgeSupportAction: String get() = res.getString(R.string.cant_judge_support_action)
     val errorCaseExpired: String get() = res.getString(R.string.error_case_expired)
     val errorAppealUsed: String get() = res.getString(R.string.error_appeal_used)
     val errorAppealLimit: String get() = res.getString(R.string.error_appeal_limit)
@@ -1013,6 +1020,13 @@ class Strings(private val res: Resources) {
             "error.not_found" -> R.string.error_not_found
             "error.case_closed" -> R.string.error_case_closed
             "error.seat_moved" -> R.string.error_seat_moved
+            "cantJudge.notArgument.headline" -> R.string.cant_judge_not_argument_headline
+            "cantJudge.notArgument.body" -> R.string.cant_judge_not_argument_body
+            "cantJudge.refused.headline" -> R.string.cant_judge_refused_headline
+            "cantJudge.refused.body" -> R.string.cant_judge_refused_body
+            "cantJudge.support.headline" -> R.string.cant_judge_support_headline
+            "cantJudge.support.body" -> R.string.cant_judge_support_body
+            "cantJudge.support.action" -> R.string.cant_judge_support_action
             "error.case_expired" -> R.string.error_case_expired
             "error.appeal_used" -> R.string.error_appeal_used
             "error.appeal_limit" -> R.string.error_appeal_limit

@@ -58,6 +58,7 @@ export const WEB_KEYS: readonly string[] = [
   "translate.*",
   "vote.*",
   "refusedNote",
+  "cantJudge.*",
   "demoNote",
   "trial.*",
   "confidence",

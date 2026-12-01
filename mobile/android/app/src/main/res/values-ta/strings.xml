@@ -269,6 +269,13 @@
     <string name="error_not_found">அதைக் கண்டுபிடிக்க முடியவில்லை.</string>
     <string name="error_case_closed">இந்த வழக்கு இனி இதை ஏற்காது.</string>
     <string name="error_seat_moved">உங்கள் இடம் விடுவிக்கப்பட்டது. லிங்கை மீண்டும் திறவுங்கள்.</string>
+    <string name="cant_judge_not_argument_headline">இங்கே தீர்ப்பளிக்க எதுவும் இல்லை</string>
+    <string name="cant_judge_not_argument_body">கருத்து வேறுபாடு என்ன, ஒவ்வொரு தரப்பும் என்ன சொல்கிறது என்று எங்களிடம் சொல்லுங்கள். உங்கள் தீர்ப்பு திரும்பக் கிடைத்துவிட்டது.</string>
+    <string name="cant_judge_refused_headline">இந்த விஷயத்தில் நீதிபதிகளால் கருத்து சொல்ல இயலாது</string>
+    <string name="cant_judge_refused_body">வேறு விதமாக எழுதிப் பாருங்கள். உங்கள் தீர்ப்பு திரும்பக் கிடைத்துவிட்டது.</string>
+    <string name="cant_judge_support_headline">இது ஒரு தீர்ப்பைவிடப் பெரிய விஷயம்போல் தோன்றுகிறது</string>
+    <string name="cant_judge_support_body">நீங்களோ வேறு யாரோ ஆபத்தில் இருந்தால், அல்லது உங்களையே காயப்படுத்திக்கொள்ள நினைத்தால், தயவுசெய்து நீங்கள் நம்பும் ஒருவரிடமோ உள்ளூர் உதவி எண்ணிலோ பேசுங்கள். உங்கள் தீர்ப்பு திரும்பக் கிடைத்துவிட்டது.</string>
+    <string name="cant_judge_support_action">உங்கள் அருகில் உதவியைத் தேடுங்கள்</string>
     <string name="error_case_expired">இந்த அழைப்பு காலாவதியாகிவிட்டது.</string>
     <string name="error_appeal_used">இந்த வழக்கில் ஏற்கெனவே தகவல் சேர்த்துவிட்டீர்கள்.</string>
     <string name="error_appeal_limit">இந்தத் தீர்ப்பில் இரண்டு முறை தகவல் சேர்த்துவிட்டீர்கள். ஒரு தீர்ப்புக்கு அதுதான் அதிகபட்சம்.</string>

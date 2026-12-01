@@ -279,6 +279,13 @@
     <string name="error_not_found">Tega nismo našli.</string>
     <string name="error_case_closed">Ta spor tega ne sprejema več.</string>
     <string name="error_seat_moved">Tvoje mesto se je sprostilo. Ponovno odpri povezavo.</string>
+    <string name="cant_judge_not_argument_headline">Tu ni ničesar za presojo</string>
+    <string name="cant_judge_not_argument_body">Povej nam, za kaj gre v sporu in kaj pravi vsaka stran. Tvoja razsodba se ti vrne.</string>
+    <string name="cant_judge_refused_headline">O tem se sodniki ne morejo izreči</string>
+    <string name="cant_judge_refused_body">Poskusi povedati drugače. Tvoja razsodba se ti vrne.</string>
+    <string name="cant_judge_support_headline">To zveni večje od razsodbe</string>
+    <string name="cant_judge_support_body">Če si v nevarnosti ti ali kdo drug ali razmišljaš, da bi si storil kaj žalega, se pogovori z nekom, ki mu zaupaš, ali pokliči lokalno linijo za pomoč. Tvoja razsodba se ti vrne.</string>
+    <string name="cant_judge_support_action">Poišči pomoč v bližini</string>
     <string name="error_case_expired">To povabilo je poteklo.</string>
     <string name="error_appeal_used">Pri tem sporu je tvoj kontekst že dodan.</string>
     <string name="error_appeal_limit">K tej razsodbi je tvoj kontekst dodan že dvakrat. Več kot dvakrat pri eni razsodbi ne gre.</string>

@@ -264,6 +264,13 @@
     <string name="error_not_found">找不到這個內容。</string>
     <string name="error_case_closed">這個案子已經不再接受這項操作。</string>
     <string name="error_seat_moved">你的位置已空出。請重新開啟連結。</string>
+    <string name="cant_judge_not_argument_headline">這裡沒有可評判的內容</string>
+    <string name="cant_judge_not_argument_body">告訴我們爭執的是什麼，以及雙方各自怎麼說。你的判決次數已退還。</string>
+    <string name="cant_judge_refused_headline">評審們無法對這件事發表意見</string>
+    <string name="cant_judge_refused_body">換個說法再試試。你的判決次數已退還。</string>
+    <string name="cant_judge_support_headline">這聽起來比一次判決更嚴重</string>
+    <string name="cant_judge_support_body">如果你或其他人正處於危險中，或者你正考慮傷害自己，請和信任的人聊聊，或聯絡當地的求助專線。你的判決次數已退還。</string>
+    <string name="cant_judge_support_action">尋找附近的協助</string>
     <string name="error_case_expired">這個邀請已經過期。</string>
     <string name="error_appeal_used">你已經為這個案子補充過說明了。</string>
     <string name="error_appeal_limit">你已經為這個判決補充過兩次說明，一個判決最多就是兩次。</string>

@@ -269,6 +269,13 @@
     <string name="error_not_found">അത് കണ്ടെത്താനായില്ല.</string>
     <string name="error_case_closed">ഈ കേസിൽ ഇനി അത് ചെയ്യാനാകില്ല.</string>
     <string name="error_seat_moved">നിങ്ങളുടെ സ്ഥലം ഒഴിവായി. ലിങ്ക് വീണ്ടും തുറക്കൂ.</string>
+    <string name="cant_judge_not_argument_headline">ഇവിടെ വിധിക്കാൻ ഒന്നുമില്ല</string>
+    <string name="cant_judge_not_argument_body">തർക്കം എന്താണെന്നും ഓരോ ഭാഗവും എന്താണ് പറയുന്നതെന്നും ഞങ്ങളോട് പറയൂ. നിങ്ങളുടെ വിധി തിരികെ കിട്ടി.</string>
+    <string name="cant_judge_refused_headline">ഇക്കാര്യത്തിൽ ജഡ്ജിമാർക്ക് അഭിപ്രായം പറയാൻ കഴിയില്ല</string>
+    <string name="cant_judge_refused_body">മറ്റൊരു രീതിയിൽ എഴുതി നോക്കൂ. നിങ്ങളുടെ വിധി തിരികെ കിട്ടി.</string>
+    <string name="cant_judge_support_headline">ഇത് ഒരു വിധിയെക്കാൾ വലിയ കാര്യമായി തോന്നുന്നു</string>
+    <string name="cant_judge_support_body">നിങ്ങളോ മറ്റാരെങ്കിലുമോ അപകടത്തിലാണെങ്കിൽ, അല്ലെങ്കിൽ സ്വയം ഉപദ്രവിക്കാൻ ആലോചിക്കുന്നുണ്ടെങ്കിൽ, വിശ്വസിക്കുന്ന ഒരാളോടോ പ്രാദേശിക ഹെൽപ്പ്‌ലൈനിലോ സംസാരിക്കൂ. നിങ്ങളുടെ വിധി തിരികെ കിട്ടി.</string>
+    <string name="cant_judge_support_action">അടുത്തുള്ള സഹായം കണ്ടെത്തൂ</string>
     <string name="error_case_expired">ഈ ക്ഷണത്തിന്റെ കാലാവധി കഴിഞ്ഞു.</string>
     <string name="error_appeal_used">ഈ കേസിൽ നിങ്ങൾ ഇതിനകം കൂടുതൽ വിവരം ചേർത്തിട്ടുണ്ട്.</string>
     <string name="error_appeal_limit">ഈ വിധിയിൽ നിങ്ങൾ ഇതിനകം രണ്ടുതവണ വിവരം ചേർത്തുകഴിഞ്ഞു. ഒരു വിധിയിൽ അത്രയേ പറ്റൂ.</string>

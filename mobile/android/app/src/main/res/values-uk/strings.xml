@@ -279,6 +279,13 @@
     <string name="error_not_found">Не вдалося це знайти.</string>
     <string name="error_case_closed">Ця справа вже цього не приймає.</string>
     <string name="error_seat_moved">Твоє місце звільнилося. Відкрий посилання ще раз.</string>
+    <string name="cant_judge_not_argument_headline">Тут немає що судити</string>
+    <string name="cant_judge_not_argument_body">Розкажи, у чому розбіжність і що каже кожна сторона. Твій вердикт повернуто.</string>
+    <string name="cant_judge_refused_headline">Судді не можуть висловитися щодо цього</string>
+    <string name="cant_judge_refused_body">Спробуй сформулювати інакше. Твій вердикт повернуто.</string>
+    <string name="cant_judge_support_headline">Це звучить серйозніше за вердикт</string>
+    <string name="cant_judge_support_body">Якщо ти або хтось інший у небезпеці чи ти думаєш про те, щоб заподіяти собі шкоду, поговори з кимось, кому довіряєш, або зателефонуй на місцеву лінію допомоги. Твій вердикт повернуто.</string>
+    <string name="cant_judge_support_action">Знайти допомогу поруч</string>
     <string name="error_case_expired">Термін дії цього запрошення минув.</string>
     <string name="error_appeal_used">До цієї справи контекст уже додано.</string>
     <string name="error_appeal_limit">До цього вердикту контекст уже додавали двічі. Більше для одного вердикту не можна.</string>
