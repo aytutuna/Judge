@@ -1084,7 +1084,8 @@ fun JudgeRoot(
                                     val vm = viewModel { FriendsViewModel(container.api) }
                                     val st by vm.state.collectAsStateWithLifecycle()
                                     var adding by rememberSaveable { mutableStateOf(false) }
-                                    LaunchedEffect(signedInUser, peopleChanged) { vm.load(quiet = peopleChanged > 0) }
+                                    val addVm = viewModel(key = "add-friend") { AddFriendViewModel(container.api, st.home?.profile?.username) }
+                                    LaunchedEffect(signedInUser, peopleChanged, accountNow.let { (it as? Account.State.SignedIn)?.me?.age?.needsDob }) { vm.load(quiet = peopleChanged > 0) }
                                     LaunchedEffect(accountNow is Account.State.SignedOut) {
                                         if (accountNow is Account.State.SignedOut) backStack.removeAll { it is FriendsKey }
                                     }
@@ -1108,7 +1109,7 @@ fun JudgeRoot(
                                             onSave = vm::saveProfile,
                                             onCheckUsername = vm::checkUsername,
                                             onProfileShown = vm::profileShown,
-                                            onAdd = { adding = true },
+                                            onAdd = { addVm.reset(); adding = true },
                                             onCheckCode = vm::checkCode,
                                             onMakeCode = vm::makeCode,
                                             onCopyCode = { code -> copyText(context, code); scope.launch { snackbar.showSnackbar(currentStrings.friendsCodeCopied) } },
@@ -1123,17 +1124,14 @@ fun JudgeRoot(
                                             onReport = { f -> reportAsk = ReportAsk(ReportTarget.Friend(f.id), f.username) },
                                             onBlockRequest = { r -> blockAsk = BlockAsk(BlockTarget.Username(r.username), r.username) },
                                             onReportRequest = { r -> reportAsk = ReportAsk(ReportTarget.Request(r.id), r.username) },
-                                            onAgeStep = { scope.launch { account.refresh() } },
+                                            onAgeStep = { scope.launch { account.refresh(); vm.load() } },
                                             onSendCase = { f, caseId -> vm.sendCase(f.id, f.username, caseId) },
                                             onLeave = vm::leave,
                                             onClearNotice = vm::clearNotice,
                                         ),
                                     )
                                     if (adding) {
-                                        val addVm = viewModel(key = "add-friend") { AddFriendViewModel(container.api, st.home?.profile?.username) }
                                         val addState by addVm.state.collectAsStateWithLifecycle()
-                                        // The sheet starts empty every time it opens.
-                                        DisposableEffect(addVm) { onDispose { addVm.reset() } }
                                         val self = st.home?.profile?.username
                                         AddFriendDialog(
                                             state = addState,
@@ -1142,10 +1140,10 @@ fun JudgeRoot(
                                             onLookup = addVm::lookup,
                                             onSend = addVm::send,
                                             onAccept = addVm::accept,
-                                            onDismiss = { adding = false; vm.refreshed() },
+                                            onDismiss = { addVm.reset(); adding = false; vm.refreshed() },
                                             atFriendCap = st.home?.friends.orEmpty().size >= FriendRules.FRIEND_MAX,
-                                            onBlock = { f -> adding = false; blockAsk = BlockAsk(BlockTarget.Username(f.username), f.username) },
-                                            onReport = { f -> adding = false; reportAsk = ReportAsk(ReportTarget.Username(f.username), f.username) },
+                                            onBlock = { f -> addVm.reset(); adding = false; blockAsk = BlockAsk(BlockTarget.Username(f.username), f.username) },
+                                            onReport = { f -> addVm.reset(); adding = false; reportAsk = ReportAsk(ReportTarget.Username(f.username), f.username) },
                                         )
                                     }
                                 }
@@ -1259,6 +1257,8 @@ fun JudgeRoot(
                                     val purchases = container.purchases
                                     val store by purchases.state.collectAsStateWithLifecycle()
                                     LaunchedEffect(Unit) { purchases.refresh() }
+                                    // Extra credits bought here show up without leaving the page.
+                                    LaunchedEffect(store.notice) { if (store.notice == PurchaseController.Notice.ARRIVED) vm.load() }
                                     UsageScreen(
                                         st,
                                         onRetry = vm::load,
