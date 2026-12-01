@@ -7,6 +7,8 @@ import { UsageScreen } from "../components/account/PlanViews";
 import { t } from "../lib/i18n";
 
 const viewer = vi.hoisted(() => ({
+  refresh: vi.fn(() => Promise.resolve()),
+  router: { replace: vi.fn(), push: vi.fn() },
   state: {
     status: "ready",
     me: { user: { id: "u1", email: "a@example.org", name: "A", image: null }, entitlement: null, age: null },
@@ -16,10 +18,10 @@ const viewer = vi.hoisted(() => ({
 
 vi.mock("../lib/use-viewer", () => ({
   useViewer: () => viewer.state,
-  refreshViewer: vi.fn(),
+  refreshViewer: viewer.refresh,
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => viewer.router,
   usePathname: () => "/",
 }));
 vi.mock("../components/shell/AppShell", () => ({
@@ -64,6 +66,17 @@ describe("notifications page", () => {
     await screen.findByLabelText(label("notify.verdict", "email"));
     expect(screen.queryByLabelText(label("notify.failed", "email"))).toBeNull();
     expect(screen.getByLabelText(label("notify.failed", "push"))).toBeTruthy();
+  });
+
+  it("hides the failed row when push is off, since it has no other switch", async () => {
+    viewer.state.config = { features: { push: false } };
+    try {
+      render(<NotificationsView />);
+      await screen.findByLabelText(label("notify.verdict", "email"));
+      expect(screen.queryByText(t("en", "notify.failed"))).toBeNull();
+    } finally {
+      viewer.state.config = { features: { push: true } };
+    }
   });
 
   it("sends one save at a time and the later taps go out together", async () => {
@@ -128,6 +141,14 @@ describe("friend link page", () => {
     render(<FriendLink code="DEAD-CODE" />);
     await screen.findByText(t("en", "friends.code.invalid"));
   });
+
+  it("still offers Sign in when the preview fails for another reason", async () => {
+    viewer.state.me = signedOut;
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(json({ code: "rate_limited" }, 429))));
+    render(<FriendLink code="ABCD-EFGH" />);
+    await screen.findByText(t("en", "friends.loadFailed"));
+    expect(screen.getByText(t("en", "nav.signIn"))).toBeTruthy();
+  });
 });
 
 describe("usage page", () => {
@@ -141,6 +162,14 @@ describe("usage page", () => {
     render(<UsageScreen />);
     await screen.findByText(t("en", "upgrade.packs.title"));
     expect(screen.getAllByText(t("en", "upgrade.pack.buy")).length).toBeGreaterThan(0);
+  });
+
+  it("refreshes the viewer before sending a planless account to Upgrade", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(json({ plan: null, credits: 2 }))));
+    render(<UsageScreen />);
+    await waitFor(() => expect(viewer.router.replace).toHaveBeenCalledWith("/upgrade"));
+    expect(viewer.refresh).toHaveBeenCalled();
+    expect(viewer.refresh.mock.invocationCallOrder[0]).toBeLessThan(viewer.router.replace.mock.invocationCallOrder[0]);
   });
 
   it("does not promise more verdicts on a plan that is ending", async () => {
