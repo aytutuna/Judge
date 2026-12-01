@@ -126,14 +126,23 @@ describe("per-event switches", () => {
     expect(await (await patch(u, { events: { accepted: { email: false } } })).json()).toMatchObject({ events: { accepted: { push: true, email: false } } });
   });
 
-  it("refuses an unknown event or channel, a non-boolean, signed out and cookies", async () => {
+  it("the website's cookie session reads and changes the switches", async () => {
+    const u = await account();
+    const read = await http.settingsGetHandler(request("GET", "/api/v1/me/push", { user: u, via: "cookie" }));
+    expect(read.status).toBe(200);
+    const res = await http.settingsPatchHandler(request("PATCH", "/api/v1/me/push", { user: u, via: "cookie", body: { events: { friend_case: { email: false } } } }));
+    expect(await res.json()).toMatchObject({ events: { friend_case: { push: true, email: false } } });
+    // Registering a device and clearing the badge stay with the apps.
+    expect((await seen({ user: u, via: "cookie" })).status).toBe(403);
+  });
+
+  it("refuses an unknown event or channel, a non-boolean and signed out", async () => {
     const u = await account();
     expect((await patch(u, { events: { loud: { push: true } } })).status).toBe(400);
     expect((await patch(u, { events: { verdict: { sms: true } } })).status).toBe(400);
     expect((await patch(u, { events: { verdict: { push: "no" } } })).status).toBe(400);
     expect((await patch(u, { badge: "off" })).status).toBe(400);
     expect((await http.settingsGetHandler(request("GET", "/api/v1/me/push"))).status).toBe(401);
-    expect((await http.settingsPatchHandler(request("PATCH", "/api/v1/me/push", { user: u, via: "cookie", body: {} }))).status).toBe(403);
   });
 
   it("emailOn reads the email channel, on by default", async () => {

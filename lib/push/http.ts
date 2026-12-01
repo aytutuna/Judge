@@ -4,6 +4,7 @@
  *   PUT    /api/v1/me/push/device { platform, token, appVersion, locale } -> { ok: true }
  *   DELETE /api/v1/me/push/device {} or { token }                         -> { ok: true }
  *   GET    /api/v1/me/push                                                -> { switches, events, badge, devices }
+ *                          (GET and PATCH also take the website's cookie session; same origin for PATCH)
  *   PATCH  /api/v1/me/push { answered?, verdict?, friend_request?, friend_case?,
  *                            events?: { <event>: { push?, email? } }, badge? } -> the same as GET
  *   POST   /api/v1/me/push/seen                                            -> { ok: true }
@@ -20,6 +21,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isDeviceId } from "@/lib/analytics/validate";
 import { API_ERROR_STATUS, apiErrorBody, type ApiErrorCode } from "@/lib/api-errors";
+import { isSameOrigin } from "@/lib/auth";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
 import { langFromRequest } from "@/lib/email";
 import { isLang } from "@/lib/langs";
@@ -70,13 +72,14 @@ function pushRoute(
   bucket: UserBucket,
   fn: (ctx: { req: Request; userId: string; sessionId: string }) => Promise<NextResponse>,
   req: Request,
+  { cookie = false }: { cookie?: boolean } = {},
 ): Promise<NextResponse> {
   return (async () => {
     const { viewer, deadBearer, refused } = await lookupViewer(req);
     if (deadBearer) return deadBearerResponse();
     if (refused) return refused;
     if (!viewer) return fail("signin_required", "Sign in first.");
-    if (viewer.via !== "bearer") return fail("bad_origin", "Apps only.");
+    if (viewer.via !== "bearer" && !(cookie && (req.method === "GET" || isSameOrigin(req)))) return fail("bad_origin", "Apps only.");
     const userId = viewer.user.id;
     const limit: LimitDecision = await checkUserLimits(userId, bucket).catch((): LimitDecision => ({ ok: false, code: "unavailable", error: "limit" }));
     if (!limit.ok) {
@@ -128,7 +131,7 @@ async function view(userId: string) {
 
 /** GET /api/v1/me/push */
 export function settingsGetHandler(req: Request): Promise<NextResponse> {
-  return pushRoute("settings get", "push_settings", async ({ userId }) => json(await view(userId)), req);
+  return pushRoute("settings get", "push_settings", async ({ userId }) => json(await view(userId)), req, { cookie: true });
 }
 
 /** PATCH /api/v1/me/push */
@@ -140,7 +143,7 @@ export function settingsPatchHandler(req: Request): Promise<NextResponse> {
     await setSwitches(userId, legacy);
     await setPreferences(userId, { events, badge });
     return json(await view(userId));
-  }, req);
+  }, req, { cookie: true });
 }
 
 /** POST /api/v1/me/push/seen: the app was opened, so the badge count starts again. */
