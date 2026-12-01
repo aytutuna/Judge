@@ -21,6 +21,11 @@ const LINKS: { href: string; label: Key }[] = [
   { href: "/terms", label: "footer.terms" },
 ];
 
+const ACCOUNT_LINKS: { href: string; label: Key }[] = [
+  { href: "/settings/notifications", label: "settings.notifications" },
+  { href: "/settings/blocked", label: "block.listTitle" },
+];
+
 const OUT = "M7 17 17 7M8 7h9v9";
 
 /** /settings: the account, language, appearance, the legal links and sign
@@ -72,6 +77,30 @@ export function SettingsView() {
           {viewer.me?.hasPassword ? <PasswordForm lang={lang} /> : null}
         </div>
       )}
+
+      {signedIn ? (
+        <nav aria-label={t(lang, "account.title")} className={styles.card}>
+          <ul className={styles.options}>
+            {ACCOUNT_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className={styles.option}>
+                  <span>{t(lang, l.label)}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
+                    <path
+                      d="M9 6l6 6-6 6"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
 
       <div className={styles.group}>
         <p className={styles.groupTitle}>{t(lang, "footer.language")}</p>
