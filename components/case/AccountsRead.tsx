@@ -1,6 +1,8 @@
 import type { CaseAppealView, CaseEvidenceView, CaseSideView, PartyLetter } from "@/lib/case-types";
 import { t, type Key, type Lang } from "@/lib/i18n";
 import { localizeLabelsAuto, partyLabel } from "@/lib/names";
+import { BlockButton } from "../social/BlockButton";
+import { ReportButton } from "../social/ReportDialog";
 import styles from "./case.module.css";
 
 function Evidence({ items, lang }: { items: readonly CaseEvidenceView[]; lang: Lang }) {
@@ -54,6 +56,7 @@ export function AccountsRead({
   sides,
   appeals = [],
   yourParty,
+  caseId,
 }: {
   lang: Lang;
   title: string;
@@ -61,6 +64,8 @@ export function AccountsRead({
   appeals?: readonly CaseAppealView[];
   /** The viewer's party (from the case view). */
   yourParty?: PartyLetter;
+  /** The case, so another side can be reported or blocked. */
+  caseId?: string;
 }) {
   const label = (p: PartyLetter) => partyLabel(lang, p);
   if (sides.length === 0) return null;
@@ -90,6 +95,12 @@ export function AccountsRead({
                 <Evidence items={side.evidence} lang={lang} />
               </>
             )}
+            {caseId && yourParty && side.party !== yourParty && !side.removed ? (
+              <div className={styles.sideActions}>
+                <ReportButton lang={lang} target={{ type: "side", case: caseId, party: side.party }} />
+                <BlockButton lang={lang} target={{ case: caseId, party: side.party }} label={label(side.party)} />
+              </div>
+            ) : null}
           </article>
         ))}
       </div>

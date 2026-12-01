@@ -922,3 +922,10 @@
     animation: none;
   }
 }
+
+.sideActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+}

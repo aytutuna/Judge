@@ -23,6 +23,7 @@ import { CantJudgeCard } from "./verdict/CantJudgeCard";
 import { VerdictCard } from "./verdict/VerdictCard";
 import { VerdictDetails, type WrittenSides } from "./verdict/VerdictDetails";
 import { AppealOutcomeBanner } from "./case/AppealOutcome";
+import { ReportButton } from "./social/ReportDialog";
 import styles from "./verdict/verdict.module.css";
 
 /** Verdicts already counted as viewed, so a remount does not count again. */
@@ -227,6 +228,11 @@ export function VerdictView({
         lang={lang}
         showConsent={Boolean(fresh && !publicNames)}
       />
+      {shareId && !loading ? (
+        <div className="flex justify-center">
+          <ReportButton lang={lang} target={{ type: "verdict", id: verdictId ?? shareId }} />
+        </div>
+      ) : null}
     </div>
   );
 }

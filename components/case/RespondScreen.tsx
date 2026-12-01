@@ -553,6 +553,7 @@ export function RespondPanel({
         sides={view.sides}
         appeals={view.appeals}
         yourParty={isParty ? view.yourParty : undefined}
+        caseId={view.id}
       />
       {isParty ? removal : null}
     </>
