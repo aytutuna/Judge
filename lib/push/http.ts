@@ -145,7 +145,7 @@ export function settingsPatchHandler(req: Request): Promise<NextResponse> {
 
 /** POST /api/v1/me/push/seen: the app was opened, so the badge count starts again. */
 export function seenPostHandler(req: Request): Promise<NextResponse> {
-  return pushRoute("seen", "push_settings", async ({ userId }) => {
+  return pushRoute("seen", "push_seen", async ({ userId }) => {
     await markSeen(userId);
     return json({ ok: true });
   }, req);

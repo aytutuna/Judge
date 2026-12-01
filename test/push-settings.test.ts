@@ -160,6 +160,13 @@ describe("the unseen counter", () => {
     expect(await unseen(b)).toBe(5);
   });
 
+  it("has its own rate budget, apart from the settings screen's", async () => {
+    const u = await account();
+    for (let i = 0; i < 30; i++) await patch(u, { badge: i % 2 === 0 });
+    expect((await patch(u, { badge: true })).status).toBe(429);
+    expect((await seen({ user: u })).status).toBe(200);
+  });
+
   it("is bearer only, and answers ok when there is nothing to reset", async () => {
     const u = await account();
     expect((await seen({})).status).toBe(401);

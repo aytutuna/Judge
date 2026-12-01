@@ -201,7 +201,8 @@ export type UserBucket =
   | "friend_request"
   | "friend_send"
   | "push_device"
-  | "push_settings";
+  | "push_settings"
+  | "push_seen";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -353,6 +354,8 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
   ],
   /** Reading and changing the notification switches. */
   push_settings: [{ limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:ps10m" }],
+  /** The app opened or came to the front: resets the badge count. */
+  push_seen: [{ limit: 60, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:pn10m" }],
 };
 
 /** Per-IP buckets for the no-account endpoints (keyed by visitorKey):
