@@ -56,6 +56,7 @@ private struct VerdictScreenContent: View {
         let signedIn = app.account.isSignedIn
         // Signed out, the button stays and asks for sign-in.
         let area: CaseLogic.AppealArea = signedIn ? appeal.area : .upsell(signIn: true)
+        let cant = model.view().result.cantJudge != nil
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
@@ -78,7 +79,7 @@ private struct VerdictScreenContent: View {
                         )
                         .environment(app)
                     }
-                    if app.usesNetwork {
+                    if app.usesNetwork, !cant {
                         ConsentCard(lang: lang)
                         RatingRow(id: model.session.currentID, lang: lang)
                     }
@@ -143,12 +144,12 @@ private struct VerdictScreenContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .clearBar()
         .toolbar {
-            VerdictBarTrailing(
+            if !cant { VerdictBarTrailing(
                 shareURL: app.config.shareURL(id: model.session.id),
                 shareSubject: model.session.original.result.headline,
                 lang: lang,
                 writer: area.inSheet
-            )
+            ) }
         }
     }
 }
@@ -193,7 +194,7 @@ struct VerdictSections<Appeal: View>: View {
         let result = Names.personalizeResult(view.result, nameMap: session.nameMap, selfLang: selfLang)
         let offered = appealArea.inSheet
         VStack(spacing: 12) {
-            if shareURL != nil, !shareInBar {
+            if shareURL != nil, !shareInBar, result.cantJudge == nil {
                 VerdictShare(
                     shareURL: shareURL,
                     shareSubject: session.original.result.headline,
@@ -224,7 +225,7 @@ struct VerdictSections<Appeal: View>: View {
                     VerdictReasons(result: result, parties: parties, lang: lang, written: written) { showDetails = true }
                 }
             }
-            if offered {
+            if offered, result.cantJudge == nil {
                 VerdictAppealButton(lang: lang) { openAppeal() }
                     .padding(.top, 4)
             }
