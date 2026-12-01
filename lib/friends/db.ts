@@ -6,8 +6,9 @@
  */
 
 import { randomBytes } from "node:crypto";
-import type { Client, InStatement } from "@libsql/client";
-import { getDb } from "@/lib/db";
+import type { InStatement } from "@libsql/client";
+import type { Db } from "@/lib/d1";
+import { getDb, schemaManaged } from "@/lib/db";
 import { rebuildTable } from "@/lib/db-rebuild";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { DAY_MS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
@@ -90,9 +91,10 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS case_deliveries_from ON case_deliveries (from_id, case_id)",
 ];
 
-const globalForFriends = globalThis as unknown as { __judgeFriendsReady?: { client: Client; ready: Promise<void> } };
+const globalForFriends = globalThis as unknown as { __judgeFriendsReady?: { client: Db; ready: Promise<void> } };
 
 export async function ensureFriendTables(): Promise<void> {
+  if (schemaManaged()) return;
   const client = await getDb();
   const cached = globalForFriends.__judgeFriendsReady;
   if (cached?.client === client) return cached.ready;

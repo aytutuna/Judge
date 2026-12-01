@@ -144,11 +144,13 @@ async function run() {
 
   // The cutover copy: an old SQLite file, one row over D1's 100 KB statement limit, posted through the import route.
   const { createClient } = await import("@libsql/client");
-  const { readFileSync } = await import("node:fs");
+  const { readFileSync, readdirSync } = await import("node:fs");
   const copyDir = mkdtempSync(path.join(tmpdir(), "judge-copy-"));
   const source = path.join(copyDir, "old.db");
   const old = createClient({ url: `file:${source.replaceAll(String.fromCharCode(92), "/")}` });
-  await old.executeMultiple(readFileSync(new URL("../migrations/0001_schema.sql", import.meta.url), "utf8"));
+  for (const f of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    await old.executeMultiple(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  }
   await old.execute({ sql: "INSERT INTO verdicts (id, input, framework, result) VALUES (?, ?, '{}', '{}')", args: ["copy-big", "x".repeat(300_000)] });
   await old.execute({ sql: "INSERT INTO verdicts (id, input, framework, result) VALUES (?, ?, '{}', '{}')", args: ["copy-small", "short"] });
   old.close();

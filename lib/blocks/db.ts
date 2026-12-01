@@ -9,8 +9,8 @@
  */
 
 import { randomBytes } from "node:crypto";
-import type { Client } from "@libsql/client";
-import { getDb } from "@/lib/db";
+import type { Db } from "@/lib/d1";
+import { getDb, schemaManaged } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { deliveriesBetween, ensureFriendTables } from "@/lib/friends/db";
 
@@ -29,9 +29,10 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS user_blocks_blocked ON user_blocks (blocked_id)",
 ];
 
-const globalForBlocks = globalThis as unknown as { __judgeBlocksReady?: { client: Client; ready: Promise<void> } };
+const globalForBlocks = globalThis as unknown as { __judgeBlocksReady?: { client: Db; ready: Promise<void> } };
 
 export async function ensureBlockTables(): Promise<void> {
+  if (schemaManaged()) return;
   const client = await getDb();
   const cached = globalForBlocks.__judgeBlocksReady;
   if (cached?.client === client) return cached.ready;

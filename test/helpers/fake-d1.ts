@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createClient } from "@libsql/client";
@@ -13,7 +13,11 @@ export const D1_MAX_VARIABLES = 100;
 export async function fakeD1(opts: { schema?: boolean } = {}): Promise<D1Database> {
   const dir = mkdtempSync(path.join(tmpdir(), "judge-d1-"));
   const db = createClient({ url: `file:${path.join(dir, "d1.db").replaceAll("\\", "/")}` });
-  if (opts.schema) await db.executeMultiple(readFileSync(new URL("../../migrations/0001_schema.sql", import.meta.url), "utf8"));
+  if (opts.schema) {
+    for (const f of readdirSync(new URL("../../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+      await db.executeMultiple(readFileSync(new URL(`../../migrations/${f}`, import.meta.url), "utf8"));
+    }
+  }
   const make = (sql: string, args: unknown[]) => ({
     sql,
     args,

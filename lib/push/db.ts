@@ -5,8 +5,9 @@
  */
 
 import { randomBytes } from "node:crypto";
-import type { Client, InStatement } from "@libsql/client";
-import { getDb } from "@/lib/db";
+import type { InStatement } from "@libsql/client";
+import type { Db } from "@/lib/d1";
+import { getDb, schemaManaged } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -72,9 +73,10 @@ const SCHEMA = [
   )`,
 ];
 
-const globalForPush = globalThis as unknown as { __judgePushReady?: { client: Client; ready: Promise<void> } };
+const globalForPush = globalThis as unknown as { __judgePushReady?: { client: Db; ready: Promise<void> } };
 
 export async function ensurePushTables(): Promise<void> {
+  if (schemaManaged()) return;
   const client = await getDb();
   const cached = globalForPush.__judgePushReady;
   if (cached?.client === client) return cached.ready;

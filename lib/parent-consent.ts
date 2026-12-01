@@ -25,7 +25,7 @@ import type { InStatement } from "@libsql/client";
 import type { ParentLink, ParentView } from "@/lib/account-types";
 import { ageStateOf } from "@/lib/age";
 import { canonicalEmail, parentEmailHash } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, schemaManaged } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 import { sendParentApprovedEmail, sendParentRequestEmail } from "@/lib/email";
 import type { Lang } from "@/lib/langs";
@@ -74,6 +74,7 @@ const globalForParent = globalThis as unknown as { __judgeParentReady?: { client
 
 /** Creates the table once per process. Idempotent. */
 export async function ensureParentTables(): Promise<void> {
+  if (schemaManaged()) return;
   const client = await getDb();
   const cached = globalForParent.__judgeParentReady;
   if (cached?.client === client) return cached.ready;

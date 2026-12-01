@@ -6,9 +6,9 @@
  */
 
 import { randomBytes } from "node:crypto";
-import type { Client } from "@libsql/client";
+import type { Db } from "@/lib/d1";
 import type { PartyLetter } from "@/lib/case-types";
-import { getDb } from "@/lib/db";
+import { getDb, schemaManaged } from "@/lib/db";
 import { rebuildTable } from "@/lib/db-rebuild";
 import { entitlementWriteBatch } from "@/lib/entitlements";
 
@@ -57,9 +57,10 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS reports_status ON reports (status, created_at)",
 ];
 
-const globalForReports = globalThis as unknown as { __judgeReportsReady?: { client: Client; ready: Promise<void> } };
+const globalForReports = globalThis as unknown as { __judgeReportsReady?: { client: Db; ready: Promise<void> } };
 
 export async function ensureReportTables(): Promise<void> {
+  if (schemaManaged()) return;
   const client = await getDb();
   const cached = globalForReports.__judgeReportsReady;
   if (cached?.client === client) return cached.ready;

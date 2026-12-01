@@ -9,7 +9,7 @@
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { configuredOrigin, derivedSecret } from "./auth";
-import { getDb } from "./db";
+import { getDb, schemaManaged } from "./db";
 
 const CODE_TTL_MS = 2 * 60 * 1000;
 
@@ -71,6 +71,7 @@ const g = globalThis as unknown as { __verdictAppleHandoffReady?: Promise<unknow
 
 async function table() {
   const db = await getDb();
+  if (schemaManaged()) return db;
   g.__verdictAppleHandoffReady ??= db.execute(SCHEMA).catch((e: unknown) => {
     g.__verdictAppleHandoffReady = undefined;
     throw e;

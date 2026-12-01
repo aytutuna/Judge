@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,7 +41,9 @@ function scratch() {
 /** A database with the real schema and rows that are awkward to write as SQL. */
 async function filled() {
   const db = scratch();
-  await db.executeMultiple(readFileSync(new URL("../migrations/0001_schema.sql", import.meta.url), "utf8"));
+  for (const f of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    await db.executeMultiple(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  }
   const odd = ["plain", "it's \"quoted\"", "line\nbreak\r\nand tab\t", "emoji \u{1F600} and é", "nul\u0000inside", "", "-- not a comment; DROP TABLE x;"];
   await db.batch(
     odd.map((text, i) => ({ sql: "INSERT INTO verdicts (id, input, framework, result) VALUES (?, ?, '{}', ?)", args: [`v${i}`, text, JSON.stringify({ text })] })),

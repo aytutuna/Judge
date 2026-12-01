@@ -203,7 +203,7 @@ async function addClaimColumn(db: Db): Promise<void> {
 }
 
 /** Adds case_appeals.error_reason to tables created before it existed. */
-async function addAppealReasonColumn(db: Client): Promise<void> {
+async function addAppealReasonColumn(db: Db): Promise<void> {
   const info = await db.execute("PRAGMA table_info(case_appeals)");
   if (info.rows.some((r) => String(r.name) === "error_reason")) return;
   try {
