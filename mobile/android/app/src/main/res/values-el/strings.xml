@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Υπόθεση · %1$s</string>
     <string name="case_list_untitled_soon">Υπόθεση</string>
     <string name="respond_title">Πες τη δική σου πλευρά</string>
-    <string name="respond_privacy">Τα ονόματα γίνονται Πλευρά A και Πλευρά B πριν οι κριτές διαβάσουν οτιδήποτε. Δεν χρειάζεσαι λογαριασμό.</string>
     <string name="respond_lang">Γλώσσα απόφασης: %1$s.</string>
     <string name="respond_lang_en">Αγγλικά</string>
     <string name="respond_lang_tr">Τουρκικά</string>

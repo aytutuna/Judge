@@ -353,7 +353,6 @@
     <string name="case_list_untitled">Slučaj od %1$s</string>
     <string name="case_list_untitled_soon">Slučaj</string>
     <string name="respond_title">Ispričaj svoju stranu</string>
-    <string name="respond_privacy">Prije nego što suci išta pročitaju, imena se zamjenjuju oznakama Strana A i Strana B. Račun ti ne treba.</string>
     <string name="respond_lang">Jezik presude: %1$s.</string>
     <string name="respond_lang_en">engleski</string>
     <string name="respond_lang_tr">turski</string>

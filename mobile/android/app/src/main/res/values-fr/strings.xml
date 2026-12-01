@@ -353,7 +353,6 @@
     <string name="case_list_untitled">Dossier du %1$s</string>
     <string name="case_list_untitled_soon">Dossier</string>
     <string name="respond_title">Donne ta version</string>
-    <string name="respond_privacy">Les noms sont remplacés par Partie A et Partie B avant que les juges lisent quoi que ce soit. Pas besoin de compte.</string>
     <string name="respond_lang">Le verdict sera rédigé en %1$s.</string>
     <string name="respond_lang_en">anglais</string>
     <string name="respond_lang_tr">turc</string>

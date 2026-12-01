@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Zaak van %1$s</string>
     <string name="case_list_untitled_soon">Zaak</string>
     <string name="respond_title">Vertel jouw kant</string>
-    <string name="respond_privacy">Namen worden vervangen door Partij A en Partij B voordat de rechters iets lezen. Je hebt geen account nodig.</string>
     <string name="respond_lang">De uitspraak wordt geschreven in het %1$s.</string>
     <string name="respond_lang_en">Engels</string>
     <string name="respond_lang_tr">Turks</string>

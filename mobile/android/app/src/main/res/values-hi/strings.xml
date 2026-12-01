@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s का केस</string>
     <string name="case_list_untitled_soon">केस</string>
     <string name="respond_title">अपनी बात बताएँ</string>
-    <string name="respond_privacy">जजों के कुछ भी पढ़ने से पहले नामों की जगह पक्ष A और पक्ष B लिख दिया जाता है। आपको अकाउंट की ज़रूरत नहीं है।</string>
     <string name="respond_lang">फ़ैसला %1$s में लिखा जाएगा।</string>
     <string name="respond_lang_en">अंग्रेज़ी</string>
     <string name="respond_lang_tr">तुर्की</string>

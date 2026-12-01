@@ -343,7 +343,6 @@
     <string name="case_list_untitled">%1$s 的案子</string>
     <string name="case_list_untitled_soon">案子</string>
     <string name="respond_title">说说你这边</string>
-    <string name="respond_privacy">评委读到任何内容之前，名字都会被换成当事人A和当事人B。你不需要账号。</string>
     <string name="respond_lang">裁决将用%1$s撰写。</string>
     <string name="respond_lang_en">英语</string>
     <string name="respond_lang_tr">土耳其语</string>

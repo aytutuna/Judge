@@ -368,7 +368,6 @@
     <string name="case_list_untitled">قضية بتاريخ %1$s</string>
     <string name="case_list_untitled_soon">قضية</string>
     <string name="respond_title">احكِ روايتك</string>
-    <string name="respond_privacy">تُستبدل الأسماء بالطرف A والطرف B قبل أن يقرأ القضاة أي شيء. لا تحتاج إلى حساب.</string>
     <string name="respond_lang">سيُكتب الحكم باللغة %1$s.</string>
     <string name="respond_lang_en">الإنجليزية</string>
     <string name="respond_lang_tr">التركية</string>

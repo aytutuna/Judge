@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s তারিখের মামলা</string>
     <string name="case_list_untitled_soon">মামলা</string>
     <string name="respond_title">আপনার কথা বলুন</string>
-    <string name="respond_privacy">বিচারকেরা কিছু পড়ার আগেই নামগুলো বদলে পক্ষ A আর পক্ষ B করা হয়। অ্যাকাউন্ট লাগবে না।</string>
     <string name="respond_lang">রায়ের ভাষা: %1$s।</string>
     <string name="respond_lang_en">ইংরেজি</string>
     <string name="respond_lang_tr">তুর্কি</string>

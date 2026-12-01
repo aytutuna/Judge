@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Fall från %1$s</string>
     <string name="case_list_untitled_soon">Fall</string>
     <string name="respond_title">Berätta din sida</string>
-    <string name="respond_privacy">Namnen byts ut mot Part A och Part B innan domarna läser något. Du behöver inget konto.</string>
     <string name="respond_lang">Domen skrivs på %1$s.</string>
     <string name="respond_lang_en">engelska</string>
     <string name="respond_lang_tr">turkiska</string>

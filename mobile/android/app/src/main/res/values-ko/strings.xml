@@ -343,7 +343,6 @@
     <string name="case_list_untitled">%1$s 사건</string>
     <string name="case_list_untitled_soon">사건</string>
     <string name="respond_title">내 입장 들려주기</string>
-    <string name="respond_privacy">판사들이 읽기 전에 이름은 당사자 A와 당사자 B로 바뀌어요. 계정이 없어도 괜찮아요.</string>
     <string name="respond_lang">판결은 %1$s로 작성돼요.</string>
     <string name="respond_lang_en">영어</string>
     <string name="respond_lang_tr">튀르키예어</string>

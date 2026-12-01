@@ -353,7 +353,6 @@
     <string name="case_list_untitled">Cas del dia %1$s</string>
     <string name="case_list_untitled_soon">Cas</string>
     <string name="respond_title">Explica la teva versió</string>
-    <string name="respond_privacy">Abans que els jutges llegeixin res, els noms es canvien per Part A i Part B. No et cal cap compte.</string>
     <string name="respond_lang">El veredicte s\'escriurà en %1$s.</string>
     <string name="respond_lang_en">anglès</string>
     <string name="respond_lang_tr">turc</string>

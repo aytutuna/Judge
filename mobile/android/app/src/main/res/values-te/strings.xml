@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s నాటి కేసు</string>
     <string name="case_list_untitled_soon">కేసు</string>
     <string name="respond_title">మీ వైపు కథ చెప్పండి</string>
-    <string name="respond_privacy">జడ్జీలు ఏదైనా చదివే ముందే పేర్ల స్థానంలో పక్షం A, పక్షం B వస్తాయి. మీకు అకౌంట్ అవసరం లేదు.</string>
     <string name="respond_lang">తీర్పు భాష: %1$s.</string>
     <string name="respond_lang_en">ఇంగ్లీష్</string>
     <string name="respond_lang_tr">టర్కిష్</string>

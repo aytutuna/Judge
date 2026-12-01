@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Case from %1$s</string>
     <string name="case_list_untitled_soon">Case</string>
     <string name="respond_title">Tell your side</string>
-    <string name="respond_privacy">Names are swapped for Party A and Party B before the judges read anything. You don\'t need an account.</string>
     <string name="respond_lang">The verdict will be written in %1$s.</string>
     <string name="respond_lang_en">English</string>
     <string name="respond_lang_tr">Turkish</string>

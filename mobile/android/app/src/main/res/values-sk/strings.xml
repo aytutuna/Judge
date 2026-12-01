@@ -358,7 +358,6 @@
     <string name="case_list_untitled">Prípad z %1$s</string>
     <string name="case_list_untitled_soon">Prípad</string>
     <string name="respond_title">Napíš svoju verziu</string>
-    <string name="respond_privacy">Mená sa nahradia označeniami Strana A a Strana B skôr, než sudcovia čokoľvek prečítajú. Účet nepotrebuješ.</string>
     <string name="respond_lang">Jazyk verdiktu: %1$s.</string>
     <string name="respond_lang_en">angličtina</string>
     <string name="respond_lang_tr">turečtina</string>

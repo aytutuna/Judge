@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s चे प्रकरण</string>
     <string name="case_list_untitled_soon">प्रकरण</string>
     <string name="respond_title">तुमची बाजू सांगा</string>
-    <string name="respond_privacy">परीक्षक काहीही वाचण्याआधी नावांच्या जागी पक्ष A आणि पक्ष B येतात. तुम्हाला खाते लागत नाही.</string>
     <string name="respond_lang">निकाल %1$s भाषेत लिहिला जाईल.</string>
     <string name="respond_lang_en">इंग्रजी</string>
     <string name="respond_lang_tr">तुर्की</string>

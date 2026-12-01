@@ -358,7 +358,6 @@
     <string name="case_list_untitled">Sprawa z %1$s</string>
     <string name="case_list_untitled_soon">Sprawa</string>
     <string name="respond_title">Opowiedz swoją wersję</string>
-    <string name="respond_privacy">Zanim sędziowie cokolwiek przeczytają, imiona zamieniamy na Stronę A i Stronę B. Nie potrzebujesz konta.</string>
     <string name="respond_lang">Język werdyktu: %1$s.</string>
     <string name="respond_lang_en">angielski</string>
     <string name="respond_lang_tr">turecki</string>

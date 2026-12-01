@@ -358,7 +358,6 @@
     <string name="case_list_untitled">Справа від %1$s</string>
     <string name="case_list_untitled_soon">Справа</string>
     <string name="respond_title">Розкажи свою версію</string>
-    <string name="respond_privacy">Перш ніж судді щось прочитають, імена замінюються на Сторону A і Сторону B. Акаунт не потрібен.</string>
     <string name="respond_lang">Мова вердикту: %1$s.</string>
     <string name="respond_lang_en">англійська</string>
     <string name="respond_lang_tr">турецька</string>

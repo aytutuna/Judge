@@ -266,7 +266,7 @@
     <string name="error_seat_moved">Tempatmu sudah dikosongkan. Buka tautannya lagi.</string>
     <string name="cant_judge_not_argument_headline">Tidak ada yang bisa diputuskan di sini</string>
     <string name="cant_judge_not_argument_body">Ceritakan apa yang diperdebatkan dan apa kata masing-masing pihak. Putusanmu dikembalikan.</string>
-    <string name="cant_judge_refused_headline">Para juri tidak bisa menilai yang satu ini</string>
+    <string name="cant_judge_refused_headline">Para hakim tidak bisa menilai yang satu ini</string>
     <string name="cant_judge_refused_body">Coba sampaikan dengan cara lain. Putusanmu dikembalikan.</string>
     <string name="cant_judge_support_headline">Ini terdengar lebih serius daripada sekadar putusan</string>
     <string name="cant_judge_support_body">Kalau kamu atau orang lain dalam bahaya, atau kamu berpikir untuk menyakiti diri sendiri, bicaralah dengan orang yang kamu percaya atau hubungi layanan bantuan setempat. Putusanmu dikembalikan.</string>
@@ -343,7 +343,6 @@
     <string name="case_list_untitled">Kasus %1$s</string>
     <string name="case_list_untitled_soon">Kasus</string>
     <string name="respond_title">Ceritakan versimu</string>
-    <string name="respond_privacy">Nama diganti dengan Pihak A dan Pihak B sebelum hakim membaca apa pun. Kamu tidak perlu akun.</string>
     <string name="respond_lang">Putusan akan ditulis dalam bahasa %1$s.</string>
     <string name="respond_lang_en">Inggris</string>
     <string name="respond_lang_tr">Turki</string>

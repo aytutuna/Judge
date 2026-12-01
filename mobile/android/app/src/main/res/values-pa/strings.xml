@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s ਦਾ ਕੇਸ</string>
     <string name="case_list_untitled_soon">ਕੇਸ</string>
     <string name="respond_title">ਆਪਣਾ ਪੱਖ ਦੱਸੋ</string>
-    <string name="respond_privacy">ਜੱਜਾਂ ਦੇ ਕੁਝ ਵੀ ਪੜ੍ਹਨ ਤੋਂ ਪਹਿਲਾਂ ਨਾਂਵਾਂ ਦੀ ਥਾਂ ਧਿਰ A ਅਤੇ ਧਿਰ B ਲਿਖ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ। ਤੁਹਾਨੂੰ ਖਾਤੇ ਦੀ ਲੋੜ ਨਹੀਂ।</string>
     <string name="respond_lang">ਫ਼ੈਸਲਾ %1$s ਵਿੱਚ ਲਿਖਿਆ ਜਾਵੇਗਾ।</string>
     <string name="respond_lang_en">ਅੰਗਰੇਜ਼ੀ</string>
     <string name="respond_lang_tr">ਤੁਰਕੀ</string>

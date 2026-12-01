@@ -343,7 +343,6 @@
     <string name="case_list_untitled">%1$sのケース</string>
     <string name="case_list_untitled_soon">ケース</string>
     <string name="respond_title">あなたの言い分を書く</string>
-    <string name="respond_privacy">審査員が読む前に、名前は当事者Aと当事者Bに置き換えられます。アカウントは必要ありません。</string>
     <string name="respond_lang">判定は%1$sで書かれます。</string>
     <string name="respond_lang_en">英語</string>
     <string name="respond_lang_tr">トルコ語</string>

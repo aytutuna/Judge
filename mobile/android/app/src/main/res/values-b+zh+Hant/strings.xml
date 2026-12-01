@@ -343,7 +343,6 @@
     <string name="case_list_untitled">%1$s 的案子</string>
     <string name="case_list_untitled_soon">案子</string>
     <string name="respond_title">說說你的版本</string>
-    <string name="respond_privacy">評審讀取任何內容前，名字都會先換成當事人A和當事人B。你不需要帳號。</string>
     <string name="respond_lang">判決會以%1$s撰寫。</string>
     <string name="respond_lang_en">英文</string>
     <string name="respond_lang_tr">土耳其文</string>

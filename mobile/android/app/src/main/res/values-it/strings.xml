@@ -353,7 +353,6 @@
     <string name="case_list_untitled">Caso · %1$s</string>
     <string name="case_list_untitled_soon">Caso</string>
     <string name="respond_title">Racconta la tua versione</string>
-    <string name="respond_privacy">Prima che i giudici leggano qualsiasi cosa, i nomi vengono sostituiti con Parte A e Parte B. Non ti serve un account.</string>
     <string name="respond_lang">Il verdetto sarà scritto in %1$s.</string>
     <string name="respond_lang_en">inglese</string>
     <string name="respond_lang_tr">turco</string>

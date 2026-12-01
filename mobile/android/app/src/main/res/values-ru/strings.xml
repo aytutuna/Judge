@@ -358,7 +358,6 @@
     <string name="case_list_untitled">Дело от %1$s</string>
     <string name="case_list_untitled_soon">Дело</string>
     <string name="respond_title">Расскажите свою версию</string>
-    <string name="respond_privacy">Ещё до того, как судьи что-то прочтут, вместо имён появятся «Сторона A» и «Сторона B». Аккаунт не нужен.</string>
     <string name="respond_lang">Язык вердикта: %1$s.</string>
     <string name="respond_lang_en">английский</string>
     <string name="respond_lang_tr">турецкий</string>

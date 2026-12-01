@@ -275,12 +275,12 @@
     <string name="error_case_closed">בתיק הזה כבר אי אפשר לעשות את זה.</string>
     <string name="error_seat_moved">המקום שלך שוחרר. אפשר לפתוח את הקישור שוב.</string>
     <string name="cant_judge_not_argument_headline">אין כאן מה לשפוט</string>
-    <string name="cant_judge_not_argument_body">ספרו לנו מה המחלוקת ומה אומר כל צד. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_not_argument_body">אפשר לספר לנו מה המחלוקת ומה אומר כל צד. פסק הדין שלך חוזר אליך.</string>
     <string name="cant_judge_refused_headline">השופטים לא יכולים להביע דעה בעניין הזה</string>
-    <string name="cant_judge_refused_body">נסו לנסח את זה אחרת. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_refused_body">אפשר לנסות לנסח את זה אחרת. פסק הדין שלך חוזר אליך.</string>
     <string name="cant_judge_support_headline">זה נשמע גדול יותר מפסק דין</string>
-    <string name="cant_judge_support_body">אם אתם או מישהו אחר בסכנה, או שעולה לכם מחשבה לפגוע בעצמכם, כדאי לדבר עם מישהו שאתם סומכים עליו או עם קו עזרה מקומי. פסק הדין שלך חוזר אליך.</string>
-    <string name="cant_judge_support_action">מצאו עזרה בקרבתכם</string>
+    <string name="cant_judge_support_body">אם יש סכנה לך או למישהו אחר, או שעולה בך מחשבה לפגוע בעצמך, כדאי לדבר עם אדם קרוב שאפשר לסמוך עליו או עם קו עזרה מקומי. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_support_action">עזרה בקרבתך</string>
     <string name="error_case_expired">תוקף ההזמנה הזו פג.</string>
     <string name="error_appeal_used">כבר הוספת הקשר לתיק הזה.</string>
     <string name="error_appeal_limit">כבר הוספת הקשר לפסק הדין הזה פעמיים. זה המקסימום לפסק דין אחד.</string>
@@ -353,7 +353,6 @@
     <string name="case_list_untitled">תיק מ-%1$s</string>
     <string name="case_list_untitled_soon">תיק</string>
     <string name="respond_title">לספר את הצד שלך</string>
-    <string name="respond_privacy">השמות מוחלפים בצד A ובצד B לפני שהשופטים קוראים משהו. לא צריך חשבון.</string>
     <string name="respond_lang">שפת פסק הדין: %1$s.</string>
     <string name="respond_lang_en">אנגלית</string>
     <string name="respond_lang_tr">טורקית</string>

@@ -343,7 +343,6 @@
     <string name="case_list_untitled">Kes pada %1$s</string>
     <string name="case_list_untitled_soon">Kes</string>
     <string name="respond_title">Ceritakan versi anda</string>
-    <string name="respond_privacy">Nama ditukar kepada Pihak A dan Pihak B sebelum hakim membaca apa-apa. Anda tidak perlukan akaun.</string>
     <string name="respond_lang">Keputusan akan ditulis dalam bahasa %1$s.</string>
     <string name="respond_lang_en">Inggeris</string>
     <string name="respond_lang_tr">Turki</string>

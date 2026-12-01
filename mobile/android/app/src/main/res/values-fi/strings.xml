@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Juttu (%1$s)</string>
     <string name="case_list_untitled_soon">Juttu</string>
     <string name="respond_title">Kerro oma puolesi</string>
-    <string name="respond_privacy">Nimet vaihdetaan muotoon Osapuoli A ja Osapuoli B ennen kuin tuomarit lukevat mitään. Et tarvitse tiliä.</string>
     <string name="respond_lang">Tuomion kieli: %1$s.</string>
     <string name="respond_lang_en">englanti</string>
     <string name="respond_lang_tr">turkki</string>

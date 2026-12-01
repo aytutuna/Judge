@@ -410,7 +410,6 @@ class Strings(private val res: Resources) {
     fun caseListUntitled(date: String): String = res.getString(R.string.case_list_untitled, date)
     val caseListUntitledSoon: String get() = res.getString(R.string.case_list_untitled_soon)
     val respondTitle: String get() = res.getString(R.string.respond_title)
-    val respondPrivacy: String get() = res.getString(R.string.respond_privacy)
     fun respondLang(language: String): String = res.getString(R.string.respond_lang, language)
     val respondLangEn: String get() = res.getString(R.string.respond_lang_en)
     val respondLangTr: String get() = res.getString(R.string.respond_lang_tr)
@@ -1095,7 +1094,6 @@ class Strings(private val res: Resources) {
             "case.startOver" -> R.string.case_start_over
             "case.list.untitledSoon" -> R.string.case_list_untitled_soon
             "respond.title" -> R.string.respond_title
-            "respond.privacy" -> R.string.respond_privacy
             "respond.lang.en" -> R.string.respond_lang_en
             "respond.lang.tr" -> R.string.respond_lang_tr
             "respond.label" -> R.string.respond_label

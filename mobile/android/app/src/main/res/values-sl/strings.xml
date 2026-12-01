@@ -358,7 +358,6 @@
     <string name="case_list_untitled">Spor, %1$s</string>
     <string name="case_list_untitled_soon">Spor</string>
     <string name="respond_title">Povej svojo plat</string>
-    <string name="respond_privacy">Preden sodniki karkoli preberejo, imena zamenjamo z oznakama Stranka A in Stranka B. Računa ne potrebuješ.</string>
     <string name="respond_lang">Jezik razsodbe: %1$s.</string>
     <string name="respond_lang_en">angleščina</string>
     <string name="respond_lang_tr">turščina</string>

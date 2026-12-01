@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Sag fra %1$s</string>
     <string name="case_list_untitled_soon">Sag</string>
     <string name="respond_title">Fortæl din side</string>
-    <string name="respond_privacy">Navne bliver byttet ud med Part A og Part B, før dommerne læser noget. Du behøver ikke en konto.</string>
     <string name="respond_lang">Dommen bliver skrevet på %1$s.</string>
     <string name="respond_lang_en">engelsk</string>
     <string name="respond_lang_tr">tyrkisk</string>

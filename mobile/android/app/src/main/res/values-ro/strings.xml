@@ -353,7 +353,6 @@
     <string name="case_list_untitled">Caz din %1$s</string>
     <string name="case_list_untitled_soon">Caz</string>
     <string name="respond_title">Spune-ți varianta</string>
-    <string name="respond_privacy">Numele sunt înlocuite cu Partea A și Partea B înainte ca judecătorii să citească ceva. Nu ai nevoie de cont.</string>
     <string name="respond_lang">Verdictul va fi scris în %1$s.</string>
     <string name="respond_lang_en">engleză</string>
     <string name="respond_lang_tr">turcă</string>

@@ -348,7 +348,6 @@
     <string name="case_list_untitled">കേസ് · %1$s</string>
     <string name="case_list_untitled_soon">കേസ്</string>
     <string name="respond_title">നിങ്ങളുടെ ഭാഗം പറയൂ</string>
-    <string name="respond_privacy">ജഡ്ജിമാർ എന്തെങ്കിലും വായിക്കും മുമ്പ് പേരുകൾ കക്ഷി A, കക്ഷി B എന്നാക്കി മാറ്റും. നിങ്ങൾക്ക് അക്കൗണ്ട് വേണ്ട.</string>
     <string name="respond_lang">വിധി എഴുതുന്ന ഭാഷ: %1$s.</string>
     <string name="respond_lang_en">ഇംഗ്ലീഷ്</string>
     <string name="respond_lang_tr">ടർക്കിഷ്</string>

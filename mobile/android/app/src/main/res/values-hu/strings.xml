@@ -348,7 +348,6 @@
     <string name="case_list_untitled">Ügy · %1$s</string>
     <string name="case_list_untitled_soon">Ügy</string>
     <string name="respond_title">Mondd el a te verziódat</string>
-    <string name="respond_privacy">Mielőtt a bírák bármit elolvasnak, a neveket Fél A-ra és Fél B-re cseréljük. Fiók sem kell hozzá.</string>
     <string name="respond_lang">Az ítélet nyelve: %1$s.</string>
     <string name="respond_lang_en">angol</string>
     <string name="respond_lang_tr">török</string>

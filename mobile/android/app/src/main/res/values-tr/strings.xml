@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s tarihli dava</string>
     <string name="case_list_untitled_soon">Dava</string>
     <string name="respond_title">Kendi tarafını anlat</string>
-    <string name="respond_privacy">Yargıçlar bir şey okumadan önce isimler Taraf A ve Taraf B olur. Hesap açman gerekmiyor.</string>
     <string name="respond_lang">Karar %1$s yazılacak.</string>
     <string name="respond_lang_en">İngilizce</string>
     <string name="respond_lang_tr">Türkçe</string>

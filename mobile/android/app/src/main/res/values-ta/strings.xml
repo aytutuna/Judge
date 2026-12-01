@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s வழக்கு</string>
     <string name="case_list_untitled_soon">வழக்கு</string>
     <string name="respond_title">உங்கள் தரப்பைச் சொல்லுங்கள்</string>
-    <string name="respond_privacy">நடுவர்கள் எதையும் படிக்கும் முன் பெயர்கள் தரப்பு A, தரப்பு B என மாற்றப்படும். கணக்கு தேவையில்லை.</string>
     <string name="respond_lang">தீர்ப்பின் மொழி: %1$s.</string>
     <string name="respond_lang_en">ஆங்கிலம்</string>
     <string name="respond_lang_tr">துருக்கிஷ்</string>

@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$s નો કેસ</string>
     <string name="case_list_untitled_soon">કેસ</string>
     <string name="respond_title">તમારી વાત કહો</string>
-    <string name="respond_privacy">જજ કંઈ પણ વાંચે એ પહેલાં નામની જગ્યાએ પક્ષ A અને પક્ષ B મુકાય છે. એકાઉન્ટની જરૂર નથી.</string>
     <string name="respond_lang">ચુકાદો આ ભાષામાં લખાશે: %1$s.</string>
     <string name="respond_lang_en">અંગ્રેજી</string>
     <string name="respond_lang_tr">તુર્કી</string>

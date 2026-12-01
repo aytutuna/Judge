@@ -348,7 +348,6 @@
     <string name="case_list_untitled">%1$sರ ಕೇಸ್</string>
     <string name="case_list_untitled_soon">ಕೇಸ್</string>
     <string name="respond_title">ನಿಮ್ಮ ಕಡೆಯ ಮಾತು ಹೇಳಿ</string>
-    <string name="respond_privacy">ತೀರ್ಪುಗಾರರು ಏನನ್ನಾದರೂ ಓದುವ ಮೊದಲೇ ಹೆಸರುಗಳನ್ನು ಪಕ್ಷ A ಮತ್ತು ಪಕ್ಷ B ಎಂದು ಬದಲಿಸಲಾಗುತ್ತದೆ. ನಿಮಗೆ ಖಾತೆ ಬೇಕಿಲ್ಲ.</string>
     <string name="respond_lang">ತೀರ್ಪಿನ ಭಾಷೆ: %1$s.</string>
     <string name="respond_lang_en">ಇಂಗ್ಲಿಷ್</string>
     <string name="respond_lang_tr">ಟರ್ಕಿಶ್</string>

@@ -477,7 +477,6 @@ enum L10n {
     static func caseListUntitled(_ lang: AppLang, date: String) -> String { format("case.list.untitled", lang, date) }
     static func caseListUntitledSoon(_ lang: AppLang) -> String { string("case.list.untitledSoon", lang) }
     static func respondTitle(_ lang: AppLang) -> String { string("respond.title", lang) }
-    static func respondPrivacy(_ lang: AppLang) -> String { string("respond.privacy", lang) }
     static func respondLang(_ lang: AppLang, language: String) -> String { format("respond.lang", lang, language) }
     static func respondLangEn(_ lang: AppLang) -> String { string("respond.lang.en", lang) }
     static func respondLangTr(_ lang: AppLang) -> String { string("respond.lang.tr", lang) }
@@ -1163,7 +1162,6 @@ enum L10n {
         "case.startOver",
         "case.list.untitledSoon",
         "respond.title",
-        "respond.privacy",
         "respond.lang.en",
         "respond.lang.tr",
         "respond.label",
