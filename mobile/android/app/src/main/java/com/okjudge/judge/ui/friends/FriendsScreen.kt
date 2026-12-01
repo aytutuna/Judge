@@ -103,7 +103,7 @@ data class FriendsActions(
     val onCheckUsername: (String) -> Unit = {},
     val onProfileShown: () -> Unit = {},
     val onAdd: () -> Unit = {},
-    val onShowCode: () -> Unit = {},
+    val onCheckCode: () -> Unit = {},
     val onMakeCode: () -> Unit = {},
     val onCopyCode: (String) -> Unit = {},
     val onShareCode: (url: String) -> Unit = {},
@@ -179,7 +179,7 @@ fun FriendsScreen(
                             }
                         }
                         PrimaryButton(s.friendsAdd, !state.busy, actions.onAdd, Modifier.fillMaxWidth().testTag(FriendsTags.ADD))
-                        CodeSection(state, actions) { ask = Ask.RESET }
+                        CodeSection(state, actions) { if (state.code != null || state.codeActive == true) ask = Ask.RESET else actions.onMakeCode() }
                         RequestsSection(state, actions)
                         CasesSection(state.cases, state.busy, actions)
                         FriendList(state, actions, canSend = waitingCases.isNotEmpty(), onUnfriend = { unfriending = it }, onSend = { picking = it })
@@ -332,9 +332,9 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
 }
 
 @Composable
-private fun CodeSection(state: FriendsUiState, actions: FriendsActions, askReset: () -> Unit) {
+private fun CodeSection(state: FriendsUiState, actions: FriendsActions, onReset: () -> Unit) {
     val s = LocalStrings.current
-    LaunchedEffect(Unit) { actions.onShowCode() }
+    LaunchedEffect(Unit) { actions.onCheckCode() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Kicker(s.friendsCodeTitle)
         Text(s.friendsCodeLead, style = JudgeType.footnote)
@@ -346,7 +346,7 @@ private fun CodeSection(state: FriendsUiState, actions: FriendsActions, askReset
                 GhostButton(s.friendsCodeShare, null, { actions.onShareCode(code.url) }, Modifier.testTag(FriendsTags.SHARE))
             }
         }
-        TextAction(s.friendsCodeReset, askReset, Modifier.testTag(FriendsTags.RESET), color = Palette.ink2, enabled = !state.busy)
+        TextAction(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), color = Palette.ink2, enabled = !state.busy)
     }
 }
 

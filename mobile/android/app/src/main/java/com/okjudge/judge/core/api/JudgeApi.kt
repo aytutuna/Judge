@@ -10,6 +10,7 @@ import com.okjudge.judge.core.model.BillingView
 import com.okjudge.judge.core.model.BlockList
 import com.okjudge.judge.core.model.BlockTarget
 import com.okjudge.judge.core.model.CaseListResponse
+import com.okjudge.judge.core.model.CodeActive
 import com.okjudge.judge.core.model.EventSwitch
 import com.okjudge.judge.core.model.FriendCasesAnswer
 import com.okjudge.judge.core.model.FriendCode
@@ -764,6 +765,9 @@ class JudgeApi(
     /** GET /api/v1/friends/search?q=: an exact username, at most one result. */
     suspend fun findFriend(q: String): ApiResult<FriendSearchAnswer> =
         read(url("api", "v1", "friends", "search").newBuilder().addQueryParameter("q", q).build(), kind(FriendSearchAnswer.serializer()))
+
+    /** GET /api/v1/friends/code: whether a code is on. */
+    suspend fun friendCodeActive(): ApiResult<CodeActive> = read(url("api", "v1", "friends", "code"), kind(CodeActive.serializer()))
 
     /** POST /api/v1/friends/code: a new friend code, and with it the old one stops working. */
     suspend fun makeFriendCode(): ApiResult<FriendCode> =

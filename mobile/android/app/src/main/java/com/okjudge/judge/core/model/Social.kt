@@ -37,6 +37,10 @@ data class FriendFound(val username: String = "", val displayName: String? = nul
 @Serializable
 data class FriendSearchAnswer(val results: List<FriendFound> = emptyList())
 
+/** GET /api/v1/friends/code: whether a code is on; the code itself is only shown when it is made. */
+@Serializable
+data class CodeActive(val active: Boolean = false)
+
 @Serializable
 data class FriendCode(val code: String = "", val url: String = "")
 

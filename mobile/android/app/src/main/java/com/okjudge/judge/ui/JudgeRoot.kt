@@ -1097,7 +1097,7 @@ fun JudgeRoot(
                                             onCheckUsername = vm::checkUsername,
                                             onProfileShown = vm::profileShown,
                                             onAdd = { adding = true },
-                                            onShowCode = vm::showCode,
+                                            onCheckCode = vm::checkCode,
                                             onMakeCode = vm::makeCode,
                                             onCopyCode = { code -> copyText(context, code); scope.launch { snackbar.showSnackbar(currentStrings.friendsCodeCopied) } },
                                             onShareCode = { url -> shareInvite(context, currentStrings.appShareTitle, currentStrings.friendsCodeShareText, url) },

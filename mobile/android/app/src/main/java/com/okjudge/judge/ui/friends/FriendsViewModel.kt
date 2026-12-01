@@ -30,6 +30,8 @@ data class FriendsUiState(
     val requests: FriendRequests = FriendRequests(),
     val cases: List<FriendCaseRow> = emptyList(),
     val code: FriendCode? = null,
+    /** Whether a code is on already (its value is only shown when it is made); null until known. */
+    val codeActive: Boolean? = null,
     /** A write is in flight. */
     val busy: Boolean = false,
     val notice: FriendNotice? = null,
@@ -138,22 +140,25 @@ class FriendsViewModel(private val api: JudgeApi) : ViewModel() {
         }
     }
 
+    /** A new code kills the old one, so the page says so only when there was one. */
     fun makeCode() {
         if (_state.value.busy) return
+        val had = _state.value.codeActive == true || _state.value.code != null
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             when (val r = api.makeFriendCode()) {
                 is ApiResult.Err -> fail(FriendCall.CODE, r.error)
-                is ApiResult.Ok -> _state.update { it.copy(busy = false, code = r.value, notice = FriendNotice(FriendNotice.Kind.CODE_RESET)) }
+                is ApiResult.Ok -> _state.update {
+                    it.copy(busy = false, code = r.value, codeActive = true, notice = if (had) FriendNotice(FriendNotice.Kind.CODE_RESET) else null)
+                }
             }
         }
     }
 
-    /** Shows the code without announcing a new one (the first time the section opens). */
-    fun showCode() {
-        if (_state.value.code != null) return
+    /** Reads whether a code is on, without making one. */
+    fun checkCode() {
         viewModelScope.launch {
-            (api.makeFriendCode() as? ApiResult.Ok)?.let { r -> _state.update { it.copy(code = r.value) } }
+            (api.friendCodeActive() as? ApiResult.Ok)?.let { r -> _state.update { it.copy(codeActive = r.value.active) } }
         }
     }
 
