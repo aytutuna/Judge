@@ -174,6 +174,8 @@ data class CaseView(
     val canJudgeAnswered: Boolean = false,
     /** Where the court is drawn, set when the case was made; null is the court. */
     val venue: String? = null,
+    /** An invite's view: this side is linked to the signed-in account. Only that account is spoken to as the side. */
+    val inAccount: Boolean? = null,
 ) {
     /** The sides of a case with more than two; a list with two known sides or fewer reads as a two-sided case. */
     val manySides: List<Side>? get() = parties?.mapNotNull { Side.of(it) }?.takeIf { it.size > 2 }

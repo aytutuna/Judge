@@ -12,6 +12,7 @@
  * verdict needs an account.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, createHmac } from "node:crypto";
 import { LibsqlDialect } from "@libsql/kysely-libsql";
 import type { Client } from "@libsql/client";
@@ -78,7 +79,15 @@ function authSecret(env: Env): string | null {
   return DEV_SECRET;
 }
 
-export type SecretPurpose = "evidence-token" | "case-invite" | "case-names" | "respondent-claim" | "welcome-claim";
+export type SecretPurpose =
+  | "evidence-token"
+  | "case-invite"
+  | "case-names"
+  | "respondent-claim"
+  | "welcome-claim"
+  | "parent-email"
+  | "apple-handoff"
+  | "friend-code";
 
 /** A 32-byte key for one purpose, derived from the auth secret, or null when
  * accounts are not configured. Rotating BETTER_AUTH_SECRET rotates every key. */
@@ -109,6 +118,12 @@ function emailHash(email: string): string | null {
  * alias of it, gets no second one. */
 export function welcomeClaim(email: string): string | null {
   return emailHash(canonicalEmail(email));
+}
+
+/** A keyed hash of a parent's canonical address (lib/parent-consent.ts). */
+export function parentEmailHash(email: string): string | null {
+  const key = derivedSecret("parent-email");
+  return key && createHmac("sha256", key).update(canonicalEmail(email)).digest("hex");
 }
 
 /** The claim as it was stored before aliases were folded together. */
@@ -157,7 +172,7 @@ function originOf(raw: string | undefined): string | null {
 }
 
 /** The public origin: BETTER_AUTH_URL, else NEXT_PUBLIC_SITE_URL. */
-function configuredOrigin(env: Env): string | null {
+export function configuredOrigin(env: Env): string | null {
   return originOf(env.BETTER_AUTH_URL) ?? originOf(env.NEXT_PUBLIC_SITE_URL);
 }
 
@@ -387,6 +402,11 @@ function buildOptions(env: Env, secret: string, client: Awaited<ReturnType<typeo
         ageDobAt: { type: "date", required: false, input: false, fieldName: "age_dob_at" },
         ageSignal: { type: "string", required: false, input: false, fieldName: "age_signal" },
         ageSignalAt: { type: "date", required: false, input: false, fieldName: "age_signal_at" },
+        // Where the person lives and the parent step (lib/age-region.ts, lib/parent-consent.ts).
+        ageCountry: { type: "string", required: false, input: false, fieldName: "age_country" },
+        ageQuebec: { type: "string", required: false, input: false, fieldName: "age_quebec" },
+        ageRegionLiftedAt: { type: "date", required: false, input: false, fieldName: "age_region_lifted_at" },
+        ageParent: { type: "string", required: false, input: false, fieldName: "age_parent" },
       },
     },
     account: {
@@ -553,13 +573,25 @@ function buildOptions(env: Env, secret: string, client: Awaited<ReturnType<typeo
         create: {
           // userAgent only says whether an app sign-in opened the session (the delete re-auth exemption).
           before: async (session, context) => {
-            const headers = context?.headers ?? context?.request?.headers;
+            const headers = context?.headers ?? context?.request?.headers ?? sessionOrigin.getStore();
             const fromApp = headers ? isAppRequest(headers) : false;
             return { data: { ...session, ipAddress: null, userAgent: fromApp ? "app" : null } };
           },
           after: async (session, context) => {
+            const headers = context?.headers ?? context?.request?.headers ?? sessionOrigin.getStore();
+            // The Custom Tab session of the Android Apple hand-off is thrown away at once; the app's
+            // own session (createSessionFor) is the sign-in that counts.
+            const { isHandoffCallback } = await import("./apple-handoff");
+            if (isHandoffCallback(headers, context?.path)) return;
             const { noteSignIn } = await import("./analytics/devices");
-            await noteSignIn(session.userId, context?.headers ?? context?.request?.headers);
+            await noteSignIn(session.userId, headers);
+          },
+        },
+        delete: {
+          after: async (session) => {
+            if (!session) return;
+            const { dropSessionDevices } = await import("./push/db");
+            await dropSessionDevices(session.id);
           },
         },
       },
@@ -737,6 +769,10 @@ export async function resolveViewer(req: Request): Promise<ViewerLookup> {
       ageDobAt?: unknown;
       ageSignal?: unknown;
       ageSignalAt?: unknown;
+      ageCountry?: unknown;
+      ageQuebec?: unknown;
+      ageRegionLiftedAt?: unknown;
+      ageParent?: unknown;
     };
     const age = ageStateOf({
       confirmedAt: user.ageConfirmedAt,
@@ -746,6 +782,10 @@ export async function resolveViewer(req: Request): Promise<ViewerLookup> {
       dobAt: user.ageDobAt,
       signal: user.ageSignal,
       signalAt: user.ageSignalAt,
+      country: user.ageCountry,
+      quebec: user.ageQuebec,
+      regionLiftedAt: user.ageRegionLiftedAt,
+      parent: user.ageParent,
     });
     const gate = ageRefusal(req.method, requestPath(req), age);
     return {
@@ -839,10 +879,11 @@ export function devLoginAllowed(req: Request, env: Env = process.env): boolean {
 /** Which sign-in methods this deployment offers right now. */
 export function authProviders(req: Request, env: Env = process.env): AuthProviders {
   if (!authConfigured(env)) {
-    return { apple: false, google: false, email: false, emailCode: false, password: false, dev: false };
+    return { apple: false, appleWeb: false, google: false, email: false, emailCode: false, password: false, dev: false };
   }
   return {
     apple: appleConfigured(env),
+    appleWeb: appleConfigured(env),
     google: googleClientIds(env) !== null,
     email: emailConfigured(env),
     emailCode: emailConfigured(env),
@@ -876,6 +917,22 @@ export async function sessionCookieHeader(token: string): Promise<string> {
   return serializeCookie(name, value, { ...attributes, maxAge: ctx.sessionConfig.expiresIn });
 }
 
+/** The request a session is made for when it is made outside a Better Auth
+ * endpoint (createSessionFor), so the session hooks can see its headers. */
+const sessionOrigin = new AsyncLocalStorage<Headers>();
+
+/** Opens a session for an existing account, with no cookie (the Android Apple
+ * hand-off); the caller has already proved who it is. [headers] are the app's
+ * request, so the session is marked as an app session and the sign-in counted
+ * once. Null when the account is gone. */
+export async function createSessionFor(userId: string, headers: Headers): Promise<{ token: string; user: Viewer } | null> {
+  const ctx = await (await getAuth()).$context;
+  const user = await ctx.internalAdapter.findUserById(userId);
+  if (!user) return null;
+  const session = await sessionOrigin.run(headers, () => ctx.internalAdapter.createSession(user.id));
+  return { token: session.token, user: toViewer(user) };
+}
+
 /** Set-Cookie values that clear every Better Auth session cookie. */
 export async function clearSessionCookieHeaders(): Promise<string[]> {
   const ctx = await (await getAuth()).$context;
@@ -890,6 +947,7 @@ export async function clearSessionCookieHeaders(): Promise<string[]> {
  * deletes the entitlements first). */
 export async function deleteAuthUser(userId: string): Promise<void> {
   const ctx = await (await getAuth()).$context;
+  await (await import("./parent-consent")).closeParentRecord(userId);
   await deleteSignInTokens(userId);
   await ctx.internalAdapter.deleteUserSessions(userId);
   await ctx.internalAdapter.deleteAccounts(userId);

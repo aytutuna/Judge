@@ -132,7 +132,7 @@ enum HistoryLabels {
     }
 
     /// Whether tapping it opens something: the verdict, the case, or the
-    /// answered case's page on the website.
+    /// answered case's invite page.
     static func openable(_ item: HistoryItem) -> Bool {
         if !item.isCase { return !item.removed && item.historyState != .judging && item.historyState != .failed }
         if item.isRespondent { return item.inviteToken != nil }

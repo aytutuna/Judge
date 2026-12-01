@@ -48,6 +48,7 @@ import { teenNow } from "@/lib/age";
 import { withChildSafety } from "@/lib/claude";
 import { clarifyQuestions } from "./clarify";
 import { idempotencyKey } from "./context";
+import { outcomeWord } from "./outcome-word";
 import { premiumLogLine, runPremiumPipeline, type PremiumRun } from "./run";
 
 const UNAVAILABLE_MESSAGE = "The judge is unavailable right now — try again in a minute.";
@@ -421,7 +422,7 @@ export async function premiumVerdict(req: Request, data: VerdictRequest, rawBody
     }
 
     const entitlement = await entitlementOrNull(userId);
-    console.info(premiumLogLine(id, outcome.refused ? "refused" : outcome.degraded ? "degraded" : "ok", run));
+    console.info(premiumLogLine(id, outcomeWord(outcome), run));
     void track("verdict_ready", { userId, props: { kind: "verdict", ...(data.sides ? { mode: MANY_SIDED } : {}) } });
     const body: VerdictApiResponse = {
       id,

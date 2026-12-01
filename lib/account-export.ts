@@ -21,7 +21,9 @@ import { partyOriginals } from "@/lib/originals/cases";
 import { ensureOriginalsTables, getOriginal, getVerdictMeta, subjects } from "@/lib/originals/db";
 import { openCaseDisplayName, openVerdictDisplay } from "@/lib/originals/display";
 import type { OriginalPayload } from "@/lib/originals-types";
+import { friendsExport } from "@/lib/friends/export";
 import { hasPassword } from "@/lib/password";
+import { pushExport } from "@/lib/push/export";
 import { POLICY_VERSION } from "@/lib/policy";
 import { checkUserLimits } from "@/lib/ratelimit";
 
@@ -63,10 +65,32 @@ async function original(subject: string) {
   return payload ? { status: "stored" as const, original: payload } : { status: "unreadable" as const, original: null };
 }
 
+/** What was asked of a parent and decided, never the address. */
+async function parentRecord(userId: string) {
+  const { ensureParentTables } = await import("./parent-consent");
+  await ensureParentTables();
+  const [r] = await query(
+    `SELECT status, created_at, requested_at, expires_at, decided_at, policy_version, wording_key, country
+     FROM parent_consent WHERE user_id = ?`,
+    [userId],
+  );
+  if (!r) return null;
+  return {
+    status: text(r.status),
+    startedAt: text(r.created_at),
+    lastRequestAt: text(r.requested_at),
+    linkExpiresAt: text(r.expires_at),
+    decidedAt: text(r.decided_at),
+    policyVersion: text(r.policy_version),
+    wordingKey: text(r.wording_key),
+    country: text(r.country),
+  };
+}
+
 async function account(userId: string) {
   const [user] = await query(
     `SELECT id, email, name, image, emailVerified, createdAt, age_confirmed_at, age_source, age_blocked_at,
-            age_dob, age_dob_at, age_signal, age_signal_at
+            age_dob, age_dob_at, age_signal, age_signal_at, age_country, age_quebec
      FROM "user" WHERE id = ?`,
     [userId],
   );
@@ -85,6 +109,9 @@ async function account(userId: string) {
     dateOfBirthGivenAt: text(user?.age_dob_at),
     storeAgeSignal: text(user?.age_signal),
     storeAgeSignalAt: text(user?.age_signal_at),
+    ageCountries: text(user?.age_country),
+    ageInQuebec: user?.age_quebec != null,
+    parentConsent: await parentRecord(userId),
     signInMethods: methods.map((m) => ({ provider: String(m.providerId), addedAt: text(m.createdAt) })),
     hasPassword: await hasPassword(userId),
   };
@@ -232,6 +259,31 @@ async function consent(userId: string) {
   };
 }
 
+/** The people the account blocked (by the name it saw, never an account id)
+ * and the reports it made, without the reported content. */
+export async function safetyExport(userId: string) {
+  const { ensureBlockTables } = await import("./blocks/db");
+  const { listBlocks } = await import("./blocks/label");
+  const { ensureReportTables } = await import("./reports/db");
+  await ensureBlockTables();
+  await ensureReportTables();
+  const reports = await query(
+    "SELECT id, kind, reason, note, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at, id",
+    [userId],
+  );
+  return {
+    blocks: await listBlocks(userId),
+    reports: reports.map((r) => ({
+      id: String(r.id),
+      kind: String(r.kind),
+      reason: String(r.reason),
+      note: text(r.note),
+      status: String(r.status),
+      createdAt: String(r.created_at),
+    })),
+  };
+}
+
 async function usage(userId: string) {
   const devices = await query(
     "SELECT device_id, platform, country, first_seen, last_seen FROM account_devices WHERE user_id = ? ORDER BY first_seen",
@@ -327,6 +379,9 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     cases: await cases(userId),
     ratings: await ratings(userId),
     consent: await consent(userId),
+    ...(await safetyExport(userId)),
+    friends: await friendsExport(userId),
+    push: await pushExport(userId),
     usage: await usage(userId),
     purchases: await purchases(userId),
   };

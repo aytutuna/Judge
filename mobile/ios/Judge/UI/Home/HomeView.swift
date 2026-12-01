@@ -54,6 +54,21 @@ struct HomeView: View {
     private static let clarifyID = "home.clarify"
     private static let linkType = TypeStyle(face: .inter, weight: 600, size: 13, lineHeight: 1.2, textStyle: .footnote, maxScale: 1.8)
 
+    private func restoreDraft() {
+        guard app.persistsDraft else { return }
+        if app.home.blanksDrafts {
+            draft = ""
+            draftOther = ""
+            app.home.draftsBlanked()
+            return
+        }
+        if app.home.argument.isEmpty, !draft.isEmpty { app.home.argument = draft }
+        if app.home.otherSide.isEmpty, !draftOther.isEmpty {
+            app.home.otherSide = draftOther
+            app.home.theirsOpen = true
+        }
+    }
+
     var body: some View {
         @Bindable var home = app.home
         let lang = app.lang
@@ -137,14 +152,8 @@ struct HomeView: View {
             if !open, let side = active { focused = field(for: side) }
         }
         .onTabAppear { app.analytics.track("screen_view", ["screen": "home"]) }
-        .onAppear {
-            guard app.persistsDraft else { return }
-            if home.argument.isEmpty, !draft.isEmpty { home.argument = draft }
-            if home.otherSide.isEmpty, !draftOther.isEmpty {
-                home.otherSide = draftOther
-                home.theirsOpen = true
-            }
-        }
+        .onAppear(perform: restoreDraft)
+        .onChange(of: home.draftsStale, restoreDraft)
         .onChange(of: home.argument) { old, value in
             if old.isEmpty, !value.isEmpty { app.analytics.track("case_started") }
             let capped = HomeModel.capped(value)

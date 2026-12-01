@@ -45,7 +45,7 @@ final class CaseTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: MemoryTokenStore(token: token),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 
@@ -770,10 +770,47 @@ final class CaseTests: XCTestCase {
     @MainActor
     func testLinks() throws {
         let base = AppConfig.production
-        XCTAssertEqual(AppLink.parse(URL(string: "https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A")!, site: base), .invite(URL(string: "https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A")!))
+        XCTAssertEqual(AppLink.parse(URL(string: "https://okjudge.com/r/Xk3pQ9vLm2Rt7YbN4cWd0A")!, site: base), .invite(token: "Xk3pQ9vLm2Rt7YbN4cWd0A"))
         XCTAssertEqual(AppLink.parse(URL(string: "https://okjudge.com/c/case0000001")!, site: base), .caseDetail(id: "case0000001"))
         XCTAssertNil(AppLink.parse(URL(string: "https://example.com/c/case0000001")!, site: base), "other sites are not ours")
         XCTAssertNil(AppLink.parse(URL(string: "https://okjudge.com/v/abc")!, site: base))
         XCTAssertNil(AppLink.parse(URL(string: "https://okjudge.com/c/")!, site: base))
+    }
+
+    // MARK: - Fair verdict?
+
+    @MainActor
+    func testTheRatedVerdictIsTheCasesCurrentOneAppealRoundsIncluded() async throws {
+        let appealed = try view("appeal_upheld")
+        XCTAssertGreaterThan(appealed.verdicts.count, 1)
+        let current = try XCTUnwrap(appealed.current).id
+        StubURLProtocol.handler = { _ in
+            StubURLProtocol.Reply(body: Data(#"{"rating":"down","canRate":true}"#.utf8))
+        }
+        let rating = RatingModel(api: api())
+        await rating.load(id: current)
+        XCTAssertEqual(StubURLProtocol.requests.last?.url?.path, "/api/v1/verdicts/\(current)")
+        XCTAssertTrue(rating.shows(signedIn: true))
+        XCTAssertEqual(rating.rating, .down)
+    }
+
+    @MainActor
+    func testARespondentBoundToASideRatesAndAStrangerDoesNot() async throws {
+        let respondentView = try view("respondent_waiting_for_owner")
+        XCTAssertEqual(respondentView.role, .respondent)
+        StubURLProtocol.handler = { request in
+            request.httpMethod == "PUT"
+                ? StubURLProtocol.Reply(body: Data(#"{"rating":"up"}"#.utf8))
+                : StubURLProtocol.Reply(body: Data(#"{"canRate":true}"#.utf8))
+        }
+        let bound = RatingModel(api: api())
+        await bound.load(id: "v1")
+        XCTAssertTrue(bound.shows(signedIn: true))
+        await bound.tap(.up, id: "v1")
+        XCTAssertEqual(bound.rating, .up)
+        StubURLProtocol.handler = { _ in StubURLProtocol.Reply(body: Data(#"{"canRate":false}"#.utf8)) }
+        let stranger = RatingModel(api: api())
+        await stranger.load(id: "v1")
+        XCTAssertFalse(stranger.shows(signedIn: true))
     }
 }

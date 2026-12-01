@@ -1,3 +1,4 @@
+import { plainUser } from "./plain-user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/claude", () => ({ claudeJson: vi.fn() }));
@@ -101,9 +102,9 @@ describe("judgeOnce options", () => {
     const premium = call(0);
     const plain = call(1);
     expect(premium.system).toBe(`${plain.system}\n\n${PREMIUM_JUDGE_NOTE}`);
-    expect(premium.user).toBe("THE ARGUMENT:\n\nParty A says x.\n\nFACT-CHECK x");
+    expect(plainUser(premium.user)).toBe("THE ARGUMENT:\n\nParty A says x.\n\nFACT-CHECK x");
     expect(premium.schema).toBe(JUDGE_SCHEMA);
-    expect(plain.user).toBe("THE ARGUMENT:\n\nParty A says x.");
+    expect(plainUser(plain.user)).toBe("THE ARGUMENT:\n\nParty A says x.");
     for (const note of [TWO_SIDED_JUDGE_NOTE, EVIDENCE_JUDGE_NOTE, APPEAL_JUDGE_NOTE]) {
       expect(premium.system).not.toContain(note);
     }
@@ -120,7 +121,7 @@ describe("judgeOnce options", () => {
     });
     const c = call();
     expect(c.system.endsWith(`${PREMIUM_JUDGE_NOTE}\n\n${EVIDENCE_JUDGE_NOTE}\n\n${TWO_SIDED_JUDGE_NOTE}\n\n${APPEAL_JUDGE_NOTE}`)).toBe(true);
-    expect(c.user).toBe("THE CASE:\n\nPARTY A'S ACCOUNT ...\n\nEVIDENCE ...");
+    expect(plainUser(c.user)).toBe("THE CASE:\n\nPARTY A'S ACCOUNT ...\n\nEVIDENCE ...");
     expect(c.schema).toBe(TWO_SIDED_JUDGE_SCHEMA);
     expect(run.ok && (run.data as typeof TWO).agreed_facts).toEqual(["There was a bill"]);
   });

@@ -57,12 +57,17 @@ struct RatingRow: View {
     @Environment(AppModel.self) private var app
     let id: String
     let lang: AppLang
-    @State private var rating: Rating?
+    /// False where no consent card is shown, so the row need not wait for one.
+    var afterConsent = true
+    @State private var model: RatingModel?
+
+    private var rating: Rating? { model?.rating }
 
     var body: some View {
         // The consent card goes first; the row takes its place once it is answered.
         Group {
-            if !app.consent.shows(underEighteen: app.account.underEighteen) {
+            if !afterConsent || !app.consent.shows(underEighteen: app.account.underEighteen),
+               model?.shows(signedIn: app.account.isSignedIn) ?? !app.account.isSignedIn {
                 HStack(spacing: 14) {
                     Spacer()
                     Text(L10n.ratingPrompt(lang))
@@ -77,9 +82,10 @@ struct RatingRow: View {
             }
         }
         .task(id: "\(id) \(app.account.isSignedIn)") {
-            rating = nil
+            let model = RatingModel(api: app.api)
+            self.model = model
             guard app.account.isSignedIn else { return }
-            rating = try? await app.api.rating(id: id)
+            await model.load(id: id)
         }
     }
 
@@ -102,16 +108,8 @@ struct RatingRow: View {
             app.account.presentSignIn()
             return
         }
-        let before = rating
-        let next = before == value ? nil : value
-        rating = next
+        guard let model else { return }
         let id = id
-        Task {
-            do {
-                try await app.api.setRating(id: id, next)
-            } catch {
-                if rating == next { rating = before }
-            }
-        }
+        Task { await model.tap(value, id: id) }
     }
 }

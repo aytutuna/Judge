@@ -21,7 +21,7 @@ final class ConsentTests: XCTestCase {
         JudgeAPI(
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 
@@ -110,7 +110,7 @@ final class ConsentTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: HeldToken(),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             askAgreement: { asked.next() > 0 }
         )
         let state = try await agreeing.setConsent(on: true, source: .card, wordingKey: "consent.cardBody", lang: .en)
@@ -125,7 +125,7 @@ final class ConsentTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: HeldToken(),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             askAgreement: { false }
         )
         do {
@@ -167,8 +167,9 @@ final class ConsentTests: XCTestCase {
                 ? stubReply(#"{"rating":null}"#)
                 : stubReply(#"{"id":"v1","rating":"down"}"#)
         }
-        let rating = try await api().rating(id: "v1")
-        XCTAssertEqual(rating, .down)
+        let info = try await api().ratingInfo(id: "v1")
+        XCTAssertEqual(info.rating, .down)
+        XCTAssertFalse(info.canRate)
         try await api().setRating(id: "v1", nil)
         let put = try XCTUnwrap(StubURLProtocol.requests.last)
         XCTAssertEqual(put.url?.path, "/api/v1/verdicts/v1/rating")
@@ -176,6 +177,122 @@ final class ConsentTests: XCTestCase {
         try await api().setRating(id: "v1", .up)
         XCTAssertEqual(try sentBody(StubURLProtocol.requests.last!)["rating"] as? String, "up")
     }
+}
+
+extension ConsentTests {
+    private func ratingModel() -> RatingModel {
+        RatingModel(api: api())
+    }
+
+    func testRowShowsSignedOutAndSignedInOnlyWithCanRate() async throws {
+        let model = ratingModel()
+        XCTAssertFalse(model.shows(signedIn: true))
+        XCTAssertTrue(model.shows(signedIn: false))
+        StubURLProtocol.handler = { _ in stubReply(#"{"id":"v1","rating":"up","canRate":true}"#) }
+        await model.load(id: "v1")
+        XCTAssertTrue(model.shows(signedIn: true))
+        XCTAssertEqual(model.rating, .up)
+        StubURLProtocol.handler = { _ in stubReply(#"{"id":"v1","canRate":false}"#) }
+        await model.load(id: "v1")
+        XCTAssertFalse(model.shows(signedIn: true))
+        StubURLProtocol.handler = { _ in stubReply("{}", status: 503) }
+        await model.load(id: "v1")
+        XCTAssertFalse(model.shows(signedIn: true))
+    }
+
+    func testTapSetsChangesAndClearsTheRating() async throws {
+        StubURLProtocol.handler = { request in
+            request.httpMethod == "PUT" ? stubReply(#"{"rating":"up"}"#) : stubReply(#"{"id":"v1","canRate":true}"#)
+        }
+        let model = ratingModel()
+        await model.load(id: "v1")
+        await model.tap(.up, id: "v1")
+        XCTAssertEqual(model.rating, .up)
+        XCTAssertEqual(try sentBody(StubURLProtocol.requests.last!)["rating"] as? String, "up")
+        await model.tap(.down, id: "v1")
+        XCTAssertEqual(model.rating, .down)
+        await model.tap(.down, id: "v1")
+        XCTAssertNil(model.rating)
+        XCTAssertTrue(try sentBody(StubURLProtocol.requests.last!)["rating"] is NSNull)
+    }
+
+    func testAReadThatStartedBeforeATapNeverOverwritesIt() async throws {
+        let gate = StubURLProtocol.Gate()
+        StubURLProtocol.handler = { request in
+            if request.httpMethod == "PUT" { return stubReply(#"{"rating":"up"}"#) }
+            var slow = stubReply(#"{"id":"v1","rating":"down","canRate":true}"#)
+            slow.gate = gate
+            return slow
+        }
+        let model = ratingModel()
+        let reading = Task { await model.load(id: "v1") }
+        while StubURLProtocol.requests.isEmpty { await Task.yield() }
+        await model.tap(.up, id: "v1")
+        gate.open()
+        await reading.value
+        XCTAssertEqual(model.rating, .up)
+        XCTAssertTrue(model.canRate)
+    }
+
+    func testAReloadOfTheSameVerdictKeepsTheRow() async throws {
+        StubURLProtocol.handler = { _ in stubReply(#"{"id":"v1","rating":"up","canRate":true}"#) }
+        let model = ratingModel()
+        await model.load(id: "v1")
+        let gate = StubURLProtocol.Gate()
+        StubURLProtocol.handler = { _ in
+            var slow = stubReply(#"{"id":"v1","rating":"up","canRate":true}"#)
+            slow.gate = gate
+            return slow
+        }
+        let reading = Task { await model.load(id: "v1") }
+        await Task.yield()
+        XCTAssertTrue(model.canRate)
+        XCTAssertEqual(model.rating, .up)
+        gate.open()
+        await reading.value
+    }
+
+    func testNotPartyHidesTheRowAndAnotherRefusalPutsTheThumbBack() async throws {
+        StubURLProtocol.handler = { request in
+            request.httpMethod == "PUT" ? stubReply("{}", status: 503) : stubReply(#"{"id":"v1","rating":"down","canRate":true}"#)
+        }
+        let model = ratingModel()
+        await model.load(id: "v1")
+        await model.tap(.up, id: "v1")
+        XCTAssertEqual(model.rating, .down)
+        XCTAssertTrue(model.canRate)
+        StubURLProtocol.handler = { _ in stubReply(#"{"error":"No.","code":"not_party"}"#, status: 403) }
+        await model.tap(.up, id: "v1")
+        XCTAssertFalse(model.canRate)
+        XCTAssertNil(model.rating)
+    }
+
+    func testA401OnTheRatingEndsTheSessionAndPutsTheThumbBack() async throws {
+        let store = ClearableToken()
+        let held = JudgeAPI(
+            baseURL: AppConfig.production,
+            userAgent: "Judge-iOS/1.0.0 (1)",
+            tokenStore: store,
+            session: StubURLProtocol.session()
+        )
+        StubURLProtocol.handler = { request in
+            request.httpMethod == "PUT"
+                ? stubReply(#"{"error":"Sign in","code":"signin_required"}"#, status: 401)
+                : stubReply(#"{"id":"v1","rating":"down","canRate":true}"#)
+        }
+        let model = RatingModel(api: held)
+        await model.load(id: "v1")
+        await model.tap(.up, id: "v1")
+        XCTAssertEqual(model.rating, .down)
+        XCTAssertTrue(store.cleared)
+    }
+}
+
+private final class ClearableToken: TokenStore, @unchecked Sendable {
+    private(set) var cleared = false
+    func token() -> String? { cleared ? nil : "t0ken" }
+    func setToken(_ token: String) {}
+    func clear() { cleared = true }
 }
 
 private struct HeldToken: TokenStore {

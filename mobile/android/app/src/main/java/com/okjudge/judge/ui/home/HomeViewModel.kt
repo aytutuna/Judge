@@ -212,8 +212,14 @@ class HomeViewModel(
     private val example: (AppLang, Double) -> Examples.Example? = { _, _ -> null },
     /** Where the draft lives past the form: a Back-exit ends the SavedStateHandle with the screen. */
     private val drafts: DraftStore? = null,
-    /** Fires when the user signs out or deletes the account: nothing typed stays for the next person. */
+    /** Fires when the form is emptied: the user signs out, deletes the account, or the session expires (the draft is kept aside). */
     accountEnded: Flow<Unit> = emptyFlow(),
+    /** Where this form's generation stands: a form saved before the last time it was emptied is not brought back. */
+    generation: () -> Int = { 0 },
+    /** Tells what the form holds now (null when empty), text or screenshots, for a draft that has to be put aside. */
+    private val onForm: (Draft?) -> Unit = {},
+    /** A draft the same person left behind when the session expired, brought back once they are known again. */
+    restored: Flow<Draft> = emptyFlow(),
 ) : ViewModel() {
 
     val evidence = EvidenceController(viewModelScope, MAX_EVIDENCE_PER_SIDE, uploadEvidence)
@@ -229,6 +235,12 @@ class HomeViewModel(
     val shareLink: Flow<String> = _shareLink.receiveAsFlow()
 
     init {
+        if (saved.contains(KEY_GEN) && saved.get<Int>(KEY_GEN) != generation()) {
+            // The form came back from a process that died before it was emptied.
+            listOf(KEY_ARGUMENT, KEY_OTHER, KEY_OTHER_NAME, KEY_THEIRS_OPEN, KEY_EXAMPLE_TEXT, KEY_NAME, KEY_EXAMPLE_NAME, KEY_MORE_TEXT, KEY_MORE_NAME)
+                .forEach { saved.remove<Any?>(it) }
+        }
+        saved[KEY_GEN] = generation()
         if (!saved.contains(KEY_ARGUMENT)) drafts?.load()?.let(::restore)
         viewModelScope.launch {
             flow.shareLink.collect {
@@ -240,8 +252,10 @@ class HomeViewModel(
             accountEnded.collect {
                 clear()
                 saved[KEY_NAME] = null
+                saved[KEY_GEN] = generation()
             }
         }
+        viewModelScope.launch { restored.collect(::restore) }
         // Refused tokens would fail the same way on every retry.
         viewModelScope.launch {
             flow.lastError.collect { if ((it as? UiError.Api)?.code == "evidence_invalid") boxes.forEach { box -> box.invalidateTokens() } }
@@ -340,15 +354,18 @@ class HomeViewModel(
     )
 
     init {
-        if (drafts != null) {
-            viewModelScope.launch {
-                state.map {
-                    Draft(it.argument, it.otherSide, it.otherName, it.typedName, it.theirsOpen, it.more.map { m -> m.text }, it.more.map { m -> m.name })
-                        .takeIf { d -> d != Draft() }
-                }.distinctUntilChanged().collect { drafts.save(it) }
+        viewModelScope.launch {
+            state.map {
+                Draft(it.argument, it.otherSide, it.otherName, it.typedName, it.theirsOpen, it.more.map { m -> m.text }, it.more.map { m -> m.name })
+                    .takeIf { d -> d != Draft() }
+            }.distinctUntilChanged().collect {
+                drafts?.save(it)
+                onForm(it)
             }
         }
     }
+
+    override fun onCleared() = onForm(null)
 
     private fun restore(d: Draft) {
         saved[KEY_ARGUMENT] = d.argument
@@ -501,6 +518,7 @@ class HomeViewModel(
     }
 
     private companion object {
+        const val KEY_GEN = "generation"
         const val KEY_ARGUMENT = "argument"
         const val KEY_OTHER = "other_side"
         const val KEY_OTHER_NAME = "other_name"

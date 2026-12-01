@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -83,6 +85,7 @@ import com.okjudge.judge.ui.theme.Palette
 import com.okjudge.judge.ui.theme.cappedScale
 
 object SignInTags {
+    const val APPLE = "signin.apple"
     const val GOOGLE = "signin.google"
     const val DEV = "signin.dev"
     const val EMAIL = "signin.email"
@@ -105,6 +108,7 @@ object SignInTags {
 
 /** Everything the sign-in screen can ask for; no-ops by default (previews, screenshots). */
 data class SignInActions(
+    val onApple: () -> Unit = {},
     val onGoogle: () -> Unit = {},
     val onEmailChange: (String) -> Unit = {},
     val onContinue: () -> Unit = {},
@@ -172,10 +176,14 @@ fun SignInScreen(
                         is Account.Providers.Ready -> if (state.noneAvailable) {
                             Unavailable(s, onRetry = actions.onRetryProviders)
                         } else {
+                            if (state.showApple && state.step == SignInStep.EMAIL) {
+                                AppleButton(s.signinApple, enabled = state.canApple, lastUsed = state.lastUsed == SignInMethod.APPLE, onClick = actions.onApple)
+                            }
+                            if (state.showApple && state.showGoogle && state.step == SignInStep.EMAIL) Spacer(Modifier.height(12.dp))
                             if (state.showGoogle && state.step == SignInStep.EMAIL) {
                                 GoogleButton(s.signinGoogle, enabled = state.canGoogle, lastUsed = state.lastUsed == SignInMethod.GOOGLE, onClick = actions.onGoogle)
                             }
-                            if (state.showGoogle && state.showEmail && state.step == SignInStep.EMAIL) OrDivider(s.appSigninOr)
+                            if ((state.showApple || state.showGoogle) && state.showEmail && state.step == SignInStep.EMAIL) OrDivider(s.appSigninOr)
                             if (state.showEmail) {
                                 when (state.step) {
                                     SignInStep.EMAIL -> EmailStep(state, actions)
@@ -224,6 +232,35 @@ private fun Unavailable(s: Strings, onRetry: () -> Unit) {
     Column {
         Text(s.appSigninUnavailable, style = JudgeType.body.copy(color = Palette.ink2))
         TextAction(s.appRetry, onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Black pill with white text, white on black in dark, like Apple's own button. */
+@Composable
+private fun AppleButton(text: String, enabled: Boolean, lastUsed: Boolean, onClick: () -> Unit) {
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 54.dp)
+                .clip(JudgeShapes.chip)
+                .background(Palette.ink.copy(alpha = if (enabled) 1f else 0.55f))
+                .semantics { role = Role.Button }
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 15.dp)
+                .testTag(SignInTags.APPLE),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Image(
+                painterResource(R.drawable.ic_apple),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(Palette.paper),
+            )
+            Text(text, style = JudgeType.button.copy(color = Palette.paper), modifier = Modifier.padding(start = 12.dp))
+        }
+        if (lastUsed) LastUsedTag(Modifier.align(Alignment.TopEnd).padding(end = 16.dp).offset(y = (-9).dp))
     }
 }
 

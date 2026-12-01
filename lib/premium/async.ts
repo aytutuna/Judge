@@ -13,7 +13,10 @@ import { withChildSafety, type UsageTotals } from "@/lib/claude";
 import type { OriginalPayload } from "@/lib/originals-types";
 import type { Lang } from "@/lib/i18n";
 import type { Venue } from "@/lib/venues";
+import { kickPush } from "@/lib/push/drain";
+import { queueJobVerdict } from "@/lib/push/queue";
 import { completeVerdictJob, failVerdictJob, maybeSweepVerdictJobs } from "@/lib/verdict-jobs";
+import { outcomeWord } from "./outcome-word";
 import { premiumLogLine, runPreparedPipeline, type PreparedPremium, type PremiumRun } from "./run";
 import { logId } from "@/lib/log-id";
 
@@ -76,7 +79,8 @@ export async function runPremiumJob(job: PremiumJobInput): Promise<void> {
       console.info(premiumLogLine(null, "superseded", run));
       return;
     }
-    console.info(premiumLogLine(job.id, outcome.refused ? "refused" : outcome.degraded ? "degraded" : "ok", run));
+    console.info(premiumLogLine(job.id, outcomeWord(outcome), run));
+    if (!outcome.refused) await queueJobVerdict(job.id, job.userId);
     void track("verdict_ready", {
       userId: job.userId,
       props: { kind: "verdict", ...(job.prepared.parties ? { mode: "many_sided" } : {}) },
@@ -89,5 +93,6 @@ export async function runPremiumJob(job: PremiumJobInput): Promise<void> {
     });
   } finally {
     await maybeSweepVerdictJobs();
+    await kickPush();
   }
 }

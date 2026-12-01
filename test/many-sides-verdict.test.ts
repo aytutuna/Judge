@@ -112,7 +112,7 @@ beforeEach(() => {
   m.runFactCheck.mockResolvedValue({ status: "none", claims: [] });
   m.anonymizeSubmission.mockImplementation(fakeAnonymize);
   m.claudeJson.mockImplementation(async (c: { system: string }) =>
-    c.system.startsWith("You are Verdict")
+    c.system.includes("You are Verdict")
       ? { ok: true, data: runJson("c") }
       : { ok: true, data: { attack: "", has_substantive_attack: false } },
   );
@@ -174,7 +174,7 @@ describe("POST /api/v1/verdict with typed sides", () => {
     }
 
     // the judges read the composed, labelled sides, never the names
-    const judged = m.claudeJson.mock.calls.map(([c]) => c as { system: string; user: string }).filter((c) => c.system.startsWith("You are Verdict"));
+    const judged = m.claudeJson.mock.calls.map(([c]) => c as { system: string; user: string }).filter((c) => c.system.includes("You are Verdict"));
     expect(judged).toHaveLength(3);
     expect(judged[0].user).toContain("PARTY A'S SIDE:");
     expect(judged[0].user).toContain("PARTY C'S SIDE:");

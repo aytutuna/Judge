@@ -69,13 +69,17 @@ const http = await import("../lib/cases/http");
 const ent = await import("../lib/entitlements");
 const { getDb, saveTranslation } = await import("../lib/db");
 // The real table comes from Better Auth, which these tests do not load.
-await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT)');
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 const { sweepCases } = await import("../lib/cases");
 const { removeUserData } = await import("../lib/originals/removal");
 const publicVerdict = await import("../app/api/v1/verdicts/[id]/route");
 const { inviteHash } = await import("../lib/cases/invite");
+const { registerDevice } = await import("../lib/push/db");
+const { notifyOwnerSideWaiting } = await import("../lib/cases/notify");
+const { getCase } = await import("../lib/cases/db");
 const { agreementMissing, agreementRefusal } = await import("../lib/feedback/agreement");
 import { childSafetyOn } from "../lib/claude";
+import { disablePush, enablePush } from "./push-on";
 import type { CaseView } from "../lib/case-types";
 import type { CaseOriginalsResponse } from "../lib/originals-types";
 import type { VerdictResult } from "../lib/types";
@@ -129,7 +133,7 @@ function result(overrides: Partial<VerdictResult> = {}): VerdictResult {
   };
 }
 
-function okOutcome(r: VerdictResult = result(), extra: { refused?: boolean; degraded?: boolean } = {}) {
+function okOutcome(r: VerdictResult = result(), extra: { refused?: boolean; degraded?: boolean; cantJudge?: "support" } = {}) {
   return { status: "ok", result: r, input: "doc", refused: false, degraded: false, ...extra };
 }
 
@@ -1158,6 +1162,48 @@ describe("appeals", () => {
     expect(view.verdicts[1].result.appeal!.confidence_change).toBe(1);
   });
 
+  it("a re-judge that is a matter for support fails with its reason, refunds, and a retry clears it", async () => {
+    const { o, id, token, r } = await judgedCase();
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true, cantJudge: "support" }));
+    await ownerAppeal(o, id);
+    await drain();
+    let view = await getOwner(o, id);
+    expect(view.appeals[0]).toMatchObject({ status: "failed", error: "refused", reason: "support" });
+    expect(view.verdicts).toHaveLength(1);
+    expect(await usage(o)).toEqual(["consumed", "refunded"]);
+    // The other party reads the failure, not why.
+    const seen = await getRespondent(token, r);
+    expect(seen.view!.appeals[0]).toMatchObject({ party: "a", status: "failed", error: "refused" });
+    expect(seen.view!.appeals[0]).not.toHaveProperty("reason");
+
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ confidence: 5 })));
+    expect((await ownerAppeal(o, id)).status).toBe(202);
+    await drain();
+    view = await getOwner(o, id);
+    expect(view.appeals[0]).toMatchObject({ status: "judged" });
+    expect(view.appeals[0]).not.toHaveProperty("reason");
+  });
+
+  it("side B's support reason goes only to the account that holds the seat", async () => {
+    const r = await owner(2);
+    const { o, id, token } = await judgedCase(3, r);
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true, cantJudge: "support" }));
+    expect((await respondentAppeal(token, r)).status).toBe(202);
+    await drain();
+
+    const mine = await getRespondent(token, r);
+    expect(mine.view!.appeals[0]).toMatchObject({ party: "b", status: "failed", error: "refused", reason: "support" });
+    // A link alone proves nothing: signed out, a stranger, and the owner opening the link.
+    const stranger = await owner(1);
+    for (const user of [undefined, stranger, o]) {
+      const seen = await getRespondent(token, user);
+      expect(seen.view!.appeals[0]).toMatchObject({ party: "b", status: "failed", error: "refused" });
+      expect(seen.view!.appeals[0]).not.toHaveProperty("reason");
+    }
+    // The owner's own view of the case shows no reason on side B's appeal either.
+    expect((await getOwner(o, id)).appeals[0]).not.toHaveProperty("reason");
+  });
+
   it("an appeal answers the latest verdict even if another appeal was judged while it was being anonymized", async () => {
     const r = await owner(2);
     const { o, id, token } = await judgedCase(3, r);
@@ -1876,5 +1922,127 @@ describe("a case started before side A is written", () => {
       await http.listCasesHandler(req("GET", "/api/v1/cases", { user: o })),
     );
     expect(list.cases[0]).toMatchObject({ id: data.case.id, respondentAnswered: true, excerpt: null, status: "awaiting_respondent" });
+  });
+});
+
+describe("push hooks", () => {
+  beforeEach(enablePush);
+  afterEach(disablePush);
+
+  async function pushUser(id: string) {
+    const db = await getDb();
+    const now = new Date().toISOString();
+    await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_confirmed_at, age_dob_at) VALUES (?, ?, ?)', args: [id, now, now] });
+    await registerDevice(id, `sess-${id}`, `dev-${id}`.slice(0, 40), { platform: "ios", token: `tok-${id}-`.padEnd(48, "e"), appVersion: "1", locale: "en" });
+  }
+  const queued = async (id: string) =>
+    (await (await getDb()).execute({ sql: "SELECT kind, ref FROM push_outbox WHERE user_id = ? ORDER BY created_at, id", args: [id] })).rows.map((r) => ({
+      kind: String(r.kind),
+      ref: String(r.ref),
+    }));
+  const bare = async (ownerId: string) => {
+    const res = await http.createCaseHandler(req("POST", "/api/v1/cases", { user: ownerId, body: { lang: "en" } }));
+    return (await body<{ case: CaseView }>(res)).case;
+  };
+
+  it("an answer that arrives before the owner wrote queues one 'answered' for the owner, and only them", async () => {
+    const o = await owner(2);
+    const r = uid("resp");
+    await pushUser(o);
+    await pushUser(r);
+    const c = await bare(o);
+    await respond(tokenOf(c), { user: r });
+    await drain();
+    expect(await queued(o)).toEqual([{ kind: "answered", ref: c.id }]);
+    expect(await queued(r)).toEqual([]);
+    await notifyOwnerSideWaiting((await getCase(c.id))!, ORIGIN);
+    expect(await queued(o)).toHaveLength(1);
+  });
+
+  it("the person who answered is never told about it", async () => {
+    const o = await owner(2);
+    await pushUser(o);
+    const c = await bare(o);
+    await notifyOwnerSideWaiting((await getCase(c.id))!, ORIGIN, o);
+    expect(await queued(o)).toEqual([]);
+  });
+
+  it("queues nothing while push is off", async () => {
+    const o = await owner(2);
+    const r = uid("resp");
+    await pushUser(o);
+    disablePush();
+    const c = await bare(o);
+    await respond(tokenOf(c), { user: r });
+    await drain();
+    expect(await queued(o)).toEqual([]);
+  });
+
+  it("a verdict goes to the owner and the respondent once, with the verdict as the round", async () => {
+    const o = await owner(2);
+    const r = uid("resp");
+    await pushUser(o);
+    await pushUser(r);
+    const { data } = await create(o);
+    await respond(tokenOf(data.case), { user: r });
+    await drain();
+    const view = await getOwner(o, data.case.id);
+    const ref = `c:${data.case.id}:${view.verdicts[0].id}`;
+    expect(await queued(o)).toEqual([{ kind: "verdict", ref }]);
+    expect(await queued(r)).toEqual([{ kind: "verdict", ref }]);
+  });
+
+  it("a can't-judge result and a failed run queue nothing", async () => {
+    const o = await owner(3);
+    const r = uid("resp");
+    await pushUser(o);
+    await pushUser(r);
+    const first = await create(o);
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result(), { refused: true }));
+    await respond(tokenOf(first.data.case), { user: r });
+    await drain();
+    const second = await create(o);
+    m.judgeAnonymized.mockResolvedValueOnce({ status: "failed", code: "unavailable", error: "down" });
+    await respond(tokenOf(second.data.case), { user: r });
+    await drain();
+    expect(await queued(o)).toEqual([]);
+    expect(await queued(r)).toEqual([]);
+  });
+
+  it("an appeal round pings every party again under its own ref", async () => {
+    const o = await owner(3);
+    const r = uid("resp");
+    await pushUser(o);
+    await pushUser(r);
+    const { data } = await create(o);
+    await respond(tokenOf(data.case), { user: r });
+    await drain();
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ verdict: "side_b" })));
+    expect((await ownerAppeal(o, data.case.id)).status).toBe(202);
+    await drain();
+    const view = await getOwner(o, data.case.id);
+    expect(view.verdicts).toHaveLength(2);
+    for (const who of [o, r]) {
+      expect((await queued(who)).map((q) => q.ref)).toEqual(view.verdicts.map((v) => `c:${data.case.id}:${v.id}`));
+    }
+  });
+
+  it("a push queue that cannot write changes neither the verdict nor the credit", async () => {
+    const o = await owner(2);
+    const r = uid("resp");
+    await pushUser(o);
+    const { data } = await create(o);
+    const db = await getDb();
+    await db.execute("ALTER TABLE push_outbox RENAME TO push_outbox_held");
+    try {
+      await respond(tokenOf(data.case), { user: r });
+      await drain();
+    } finally {
+      await db.execute("ALTER TABLE push_outbox_held RENAME TO push_outbox");
+    }
+    const done = await getOwner(o, data.case.id);
+    expect(done.status).toBe("judged");
+    expect(await credits(o)).toBe(1);
+    expect(await queued(o)).toEqual([]);
   });
 });

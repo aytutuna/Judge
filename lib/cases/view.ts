@@ -115,6 +115,8 @@ export function buildCaseView(bundle: CaseBundle, ctx: ViewContext): CaseView {
         party: a.party,
         status: a.status,
         error: a.error,
+        // Only to the account that holds the side: a link alone proves nothing.
+        ...(a.errorReason && a.party === yourParty && (ctx.role === "owner" || ctx.inAccount === true) ? { reason: a.errorReason } : {}),
         text: isRemoved(a.party) ? "" : a.text,
         evidence: isRemoved(a.party) ? [] : evidenceView(bundle.evidence.filter((e) => e.appealId === a.id)),
         outcome: a.outcome,

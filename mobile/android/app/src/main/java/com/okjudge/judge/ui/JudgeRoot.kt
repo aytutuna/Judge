@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.okjudge.judge.AppContainer
@@ -66,9 +68,19 @@ import com.okjudge.judge.core.feedback.DataExport
 import com.okjudge.judge.core.model.ConsentState
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.auth.AgeGate
+import com.okjudge.judge.core.cases.CaseLogic
+import com.okjudge.judge.ui.answer.AnswerActions
+import com.okjudge.judge.ui.answer.AnswerScreen
+import com.okjudge.judge.ui.answer.AnswerViewModel
 import com.okjudge.judge.core.display.Errors
+import com.okjudge.judge.ui.age.AgeApprovalScreen
 import com.okjudge.judge.ui.age.AgeBlockedScreen
 import com.okjudge.judge.ui.age.AgeDateScreen
+import com.okjudge.judge.ui.age.AgeParentScreen
+import com.okjudge.judge.ui.age.AgeRegionScreen
+import com.okjudge.judge.core.auth.ParentConsent
+import com.okjudge.judge.core.auth.SignInMethod
+import com.okjudge.judge.core.model.AgeHint
 import com.okjudge.judge.core.data.Appearance
 import com.okjudge.judge.core.session.VerdictFlow
 import com.okjudge.judge.i18n.LangPref
@@ -79,6 +91,7 @@ import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.i18n.deviceLanguageTags
 import com.okjudge.judge.ui.components.LocalGamify
 import com.okjudge.judge.ui.history.HistoryEntry
+import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.ui.history.HistoryViewModel
 import com.okjudge.judge.ui.home.HomeScreen
 import com.okjudge.judge.ui.home.HomeViewModel
@@ -123,6 +136,7 @@ import com.okjudge.judge.core.analytics.Analytics
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.display.Venues
 import com.okjudge.judge.core.display.eventCode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -137,10 +151,32 @@ import java.time.LocalDate
 /** [otherName]: who a case just created here waits for, as typed on Home. */
 @Serializable data class CaseKey(val id: String, val otherName: String? = null) : NavKey
 
+/** An invite link (/r/{token}): the other side's answer, then the case. */
+@Serializable data class InviteKey(val token: String) : NavKey
+
 /** Sign-in; [thenVerdict] or [thenLink] when it was opened by "Get the verdict" or "Send them a link", which go on after signing in. */
 @Serializable data class SignInKey(val thenVerdict: Boolean, val thenLink: Boolean = false) : NavKey
 
+/** The account screen that was open when a session expired, and whose it was. */
+private class Reopen(val key: NavKey, val user: String?)
+
+/** Screens that hold one account's text; they leave with it, and their view models with them. */
+internal fun isAccountBound(key: NavKey) = key is CaseKey || key is VerdictKey || key is InviteKey
+
 internal enum class Tab { NEW, SETTINGS }
+
+internal enum class SwitchPhase { WAITING_SIGN_OUT, WAITING_SIGN_IN }
+
+/** "Not you? Switch account" on an invite: the invite, and who was leaving (their session, and their account if /me had named it). */
+internal data class SwitchState(val phase: SwitchPhase, val invite: String, val leavingSession: Int?, val leavingUser: String?)
+
+internal val SwitchSaver = androidx.compose.runtime.saveable.Saver<SwitchState?, Any>(
+    save = { it?.let { s -> listOf(s.phase.name, s.invite, s.leavingSession, s.leavingUser) } },
+    restore = { l ->
+        val v = l as List<*>
+        SwitchState(SwitchPhase.valueOf(v[0] as String), v[1] as String, v[2] as Int?, v[3] as String?)
+    },
+)
 
 /** App shell: language, theme, the back stack, the side menu and the sign-in gate. [onDark] hears the theme in use. */
 @Composable
@@ -149,6 +185,8 @@ fun JudgeRoot(
     links: StateFlow<Uri?> = MutableStateFlow(null),
     onLinkHandled: () -> Unit = {},
     onDark: (Boolean) -> Unit = {},
+    /** Hands the live back stack to a test. */
+    stackProbe: (List<NavKey>) -> Unit = {},
 ) {
     val langPref by container.settings.langPref.collectAsStateWithLifecycle(initialValue = LangPref.SYSTEM)
     val appearance by container.settings.appearance.collectAsStateWithLifecycle(initialValue = Appearance.SYSTEM)
@@ -167,9 +205,13 @@ fun JudgeRoot(
         ProvideLang(lang, strings) {
             JudgeTheme(dark = dark) {
                 val backStack = rememberNavBackStack(HomeKey)
+                var reopen by remember { mutableStateOf<Reopen?>(null) }
+                LaunchedEffect(backStack) { stackProbe(backStack) }
                 var clearDraft by rememberSaveable { mutableStateOf(false) }
                 var submitAfterSignIn by rememberSaveable { mutableStateOf(false) }
                 var linkAfterSignIn by rememberSaveable { mutableStateOf(false) }
+                // "Not you? Switch account": one pass from the tap to the first sign-in after it, then gone.
+                var switching by rememberSaveable(stateSaver = SwitchSaver) { mutableStateOf<SwitchState?>(null) }
                 val context = LocalContext.current
                 val account = container.account
                 val snackbar = remember { SnackbarHostState() }
@@ -200,8 +242,7 @@ fun JudgeRoot(
                 LaunchedEffect(link) {
                     when (val target = link?.let { DeepLinks.parse(it.toString()) }) {
                         is DeepLinks.Target.Case -> if ((backStack.lastOrNull() as? CaseKey)?.id != target.id) backStack.add(CaseKey(target.id))
-                        // Invites are answered on the website: the app only passes them on.
-                        is DeepLinks.Target.Invite -> openLink(context, target.url)
+                        is DeepLinks.Target.Invite -> if ((backStack.lastOrNull() as? InviteKey)?.token != target.token) backStack.add(InviteKey(target.token))
                         null -> Unit
                     }
                     if (link != null) onLinkHandled()
@@ -221,6 +262,27 @@ fun JudgeRoot(
                         launch { snackbar.showSnackbar(noticeText(currentStrings, notice)) }
                     }
                 }
+                LaunchedEffect(container) {
+                    container.accountLeft.collect { user ->
+                        reopen = backStack.lastOrNull()?.takeIf(::isAccountBound)?.let { Reopen(it, user) }
+                        backStack.removeAll(::isAccountBound)
+                    }
+                }
+                // Leaving for good (sign-out, deletion) forgets where the person was; an expired session brings them back.
+                LaunchedEffect(container) { container.accountEnded.collect { reopen = null } }
+                val signedInUser by container.historyUser.collectAsStateWithLifecycle()
+                LaunchedEffect(signedInUser) {
+                    val back = reopen ?: return@LaunchedEffect
+                    if (signedInUser == null) return@LaunchedEffect
+                    // The server decides who may open a case; a saved verdict is only on the phone of the account that had it, and an invite answers for one account.
+                    if ((back.key is VerdictKey || back.key is InviteKey) && back.user != signedInUser) {
+                        reopen = null
+                        return@LaunchedEffect
+                    }
+                    snapshotFlow { backStack.none { it is SignInKey } }.first { it }
+                    reopen = null
+                    backStack.add(back.key)
+                }
                 val clarifyOpen = backStack.any { it is ClarifyKey }
                 LaunchedEffect(clarifyOpen) {
                     // Questions left behind another way (the menu, a link) are dropped with their screen.
@@ -230,6 +292,36 @@ fun JudgeRoot(
                 val site = container.config.shareBaseUrl.trimEnd('/')
                 val ageGate by account.ageGate.collectAsStateWithLifecycle()
                 val accountNow by account.state.collectAsStateWithLifecycle()
+                // The sign-in page after "Not you?" opens once the account is really signed out (the screen may have been recreated meanwhile).
+                LaunchedEffect(switching?.phase, accountNow) {
+                    val now = switching ?: return@LaunchedEffect
+                    when (now.phase) {
+                        SwitchPhase.WAITING_SIGN_OUT -> if (accountNow is Account.State.SignedOut) {
+                            switching = now.copy(phase = SwitchPhase.WAITING_SIGN_IN)
+                            if (backStack.none { it is SignInKey }) backStack.add(SignInKey(thenVerdict = false))
+                        }
+                        SwitchPhase.WAITING_SIGN_IN -> {
+                            val state = accountNow as? Account.State.SignedIn ?: return@LaunchedEffect
+                            if (state.me == null && !state.loadFailed) return@LaunchedEffect
+                            // The one decision: another session and account gets the invite, the same one gets nothing.
+                            switching = null
+                            val sameAccount = now.leavingUser != null && now.leavingUser == state.me?.user?.id
+                            if (account.sessionMark() != now.leavingSession && !sameAccount) {
+                                backStack.removeAll { it is SignInKey }
+                                backStack.add(InviteKey(now.invite))
+                            }
+                        }
+                    }
+                }
+                val signInOpen = backStack.any { it is SignInKey }
+                LaunchedEffect(signInOpen) {
+                    // A sign-in screen that closes with nobody signed in drops what it was to bring back, so that
+                    // a later sign-in by someone else does not open it.
+                    if (!signInOpen && backStack.none { it is SignInKey } && account.state.value is Account.State.SignedOut) {
+                        reopen = null
+                        if (switching?.phase == SwitchPhase.WAITING_SIGN_IN) switching = null
+                    }
+                }
                 val phoneAge by account.platformAge.collectAsStateWithLifecycle()
                 val agePosting by account.agePosting.collectAsStateWithLifecycle()
                 val ageChecking by account.ageChecking.collectAsStateWithLifecycle()
@@ -261,8 +353,7 @@ fun JudgeRoot(
                             val item = e.item
                             when {
                                 !item.isCase -> historyVm.openVerdict(item) { id -> backStack.add(VerdictKey(id)) }
-                                // Answering is done on the website: the case opens there too.
-                                item.isRespondent -> item.inviteToken?.let { openLink(context, "$site/r/$it") }
+                                item.isRespondent -> item.inviteToken?.let { backStack.add(InviteKey(it)) }
                                 else -> backStack.add(CaseKey(item.id))
                             }
                         }
@@ -342,7 +433,7 @@ fun JudgeRoot(
                                 setMenu(false)
                             },
                             onOpen = { e ->
-                                if (!(e is HistoryEntry.Account && e.item.isCase && e.item.isRespondent)) backStack.resetTo(listOf(HomeKey))
+                                backStack.resetTo(listOf(HomeKey))
                                 openEntry(e)
                                 setMenu(false)
                             },
@@ -391,6 +482,75 @@ fun JudgeRoot(
                     },
                 ) { padding ->
                     Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
+                    // The case screen for the owner, and for the person who answered an invite.
+                    val CaseRoute: @Composable (CaseViewModel, String?) -> Unit = { vm, otherName ->
+                        val state by vm.state.collectAsStateWithLifecycle()
+                        LifecycleStartEffect(vm) {
+                            vm.setForeground(true)
+                            onStopOrDispose { vm.setForeground(false) }
+                        }
+                        val accountState by account.state.collectAsStateWithLifecycle()
+                        val providers by account.providers.collectAsStateWithLifecycle()
+                        val signedIn = accountState is Account.State.SignedIn
+                        val analytics = container.analytics
+                        ScreenView(analytics, "case_detail")
+                        ErrorShown(analytics, state.actionError)
+                        LaunchedEffect(signedIn) {
+                            // Signed in from the case screen: read it again.
+                            if (signedIn && state.status == CaseLoadStatus.SIGNIN) vm.reload()
+                        }
+                        val shareBase = container.config.shareBaseUrl
+                        CaseScreen(
+                            state = state,
+                            evidenceOn = (providers as? Account.Providers.Ready)?.config?.features?.evidence == true,
+                            reducedMotion = rememberReducedMotion(),
+                            otherName = otherName,
+                            actions = CaseActions(
+                                onBack = if (backStack.size > 1) ({ backStack.removeAt(backStack.lastIndex) }) else null,
+                                onReload = vm::reload,
+                                onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
+                                onPricing = { if (backStack.lastOrNull() !is PricingKey) backStack.add(PricingKey) },
+                                onStartOver = {
+                                    clearDraft = true
+                                    backStack.resetTo(listOf(HomeKey))
+                                },
+                                onJudgeNow = { vm.judge(onlyMine = true) },
+                                onRetry = { vm.judge(onlyMine = false) },
+                                onJudgeAnswered = vm::judgeAnswered,
+                                onResetInvite = vm::resetInvite,
+                                onRemove = vm::remove,
+                                onShareInvite = {
+                                    analytics.track("share_tapped")
+                                    shareInvite(context, currentStrings.appShareTitle, currentStrings.caseInviteShareText, it)
+                                },
+                                onOverlayFinished = vm::finishOverlay,
+                                onAppealText = vm::onAppealText,
+                                onAddAppealEvidence = {
+                                    analytics.track("evidence_added")
+                                    vm.onAddAppealEvidence(it)
+                                },
+                                onRemoveAppealEvidence = vm::onRemoveAppealEvidence,
+                                onSubmitAppeal = vm::submitAppeal,
+                                onSideText = vm::onSideText,
+                                onAddSideEvidence = {
+                                    analytics.track("evidence_added")
+                                    vm.onAddSideEvidence(it)
+                                },
+                                onRemoveSideEvidence = vm::onRemoveSideEvidence,
+                                onSubmitSide = vm::submitSide,
+                                onTypedName = vm::onTypedName,
+                                onSaveName = vm::saveDisplayName,
+                                onNamesVisible = vm::setNamesVisible,
+                                onShareVerdict = { id, headline ->
+                                    analytics.track("share_tapped")
+                                    shareVerdict(context, currentStrings.appShareTitle, headline, currentStrings.shareText, shareUrl(shareBase, id))
+                                },
+                                onCopyVerdict = { id -> copyLink(context, shareUrl(shareBase, id)) },
+                                onLoadRating = vm::loadRating,
+                                onRate = vm::rate,
+                            ),
+                        )
+                    }
                         NavDisplay(
                             backStack = backStack,
                             onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
@@ -409,7 +569,10 @@ fun JudgeRoot(
                                             uploadEvidence = container.api::uploadEvidence,
                                             example = container.examples::next,
                                             drafts = container.drafts,
-                                            accountEnded = container.accountEnded,
+                                            accountEnded = container.formCleared,
+                                            generation = { container.formGeneration },
+                                            onForm = { container.liveForm = it },
+                                            restored = container.formRestored,
                                         )
                                     }
                                     val state by vm.state.collectAsStateWithLifecycle()
@@ -640,70 +803,72 @@ fun JudgeRoot(
                                             saved = createSavedStateHandle(),
                                         )
                                     }
+                                    CaseRoute(vm, key.otherName ?: vm.otherName)
+                                }
+                                entry<InviteKey> { key ->
+                                    val vm = viewModel(key = "invite-${key.token}") {
+                                        AnswerViewModel(
+                                            key.token, container.api, container.caseNames,
+                                            refreshAccount = { account.refresh() },
+                                            saved = createSavedStateHandle(),
+                                        )
+                                    }
                                     val state by vm.state.collectAsStateWithLifecycle()
-                                    LifecycleStartEffect(vm) {
-                                        vm.setForeground(true)
-                                        onStopOrDispose { vm.setForeground(false) }
-                                    }
-                                    val accountState by account.state.collectAsStateWithLifecycle()
                                     val providers by account.providers.collectAsStateWithLifecycle()
-                                    val signedIn = accountState is Account.State.SignedIn
-                                    val analytics = container.analytics
-                                    ScreenView(analytics, "case_detail")
-                                    ErrorShown(analytics, state.actionError)
-                                    LaunchedEffect(signedIn) {
-                                        // Signed in from the case screen: read it again.
-                                        if (signedIn && state.status == CaseLoadStatus.SIGNIN) vm.reload()
+                                    val signedIn = when (accountNow) {
+                                        is Account.State.Loading -> null
+                                        is Account.State.SignedIn -> true
+                                        is Account.State.SignedOut -> false
                                     }
-                                    val shareBase = container.config.shareBaseUrl
-                                    CaseScreen(
-                                        state = state,
-                                        evidenceOn = (providers as? Account.Providers.Ready)?.config?.features?.evidence == true,
-                                        reducedMotion = rememberReducedMotion(),
-                                        otherName = key.otherName ?: vm.otherName,
-                                        actions = CaseActions(
-                                            onBack = if (backStack.size > 1) ({ backStack.removeAt(backStack.lastIndex) }) else null,
-                                            onReload = vm::reload,
-                                            onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
-                                            onPricing = { if (backStack.lastOrNull() !is PricingKey) backStack.add(PricingKey) },
-                                            onStartOver = {
-                                                clearDraft = true
-                                                backStack.resetTo(listOf(HomeKey))
-                                            },
-                                            onJudgeNow = { vm.judge(onlyMine = true) },
-                                            onRetry = { vm.judge(onlyMine = false) },
-                                            onJudgeAnswered = vm::judgeAnswered,
-                                            onResetInvite = vm::resetInvite,
-                                            onRemove = vm::remove,
-                                            onShareInvite = {
-                                                analytics.track("share_tapped")
-                                                shareInvite(context, currentStrings.appShareTitle, currentStrings.caseInviteShareText, it)
-                                            },
-                                            onOverlayFinished = vm::finishOverlay,
-                                            onAppealText = vm::onAppealText,
-                                            onAddAppealEvidence = {
-                                                analytics.track("evidence_added")
-                                                vm.onAddAppealEvidence(it)
-                                            },
-                                            onRemoveAppealEvidence = vm::onRemoveAppealEvidence,
-                                            onSubmitAppeal = vm::submitAppeal,
-                                            onSideText = vm::onSideText,
-                                            onAddSideEvidence = {
-                                                analytics.track("evidence_added")
-                                                vm.onAddSideEvidence(it)
-                                            },
-                                            onRemoveSideEvidence = vm::onRemoveSideEvidence,
-                                            onSubmitSide = vm::submitSide,
-                                            onTypedName = vm::onTypedName,
-                                            onSaveName = vm::saveDisplayName,
-                                            onNamesVisible = vm::setNamesVisible,
-                                            onShareVerdict = { id, headline ->
-                                                analytics.track("share_tapped")
-                                                shareVerdict(context, currentStrings.appShareTitle, headline, currentStrings.shareText, shareUrl(shareBase, id))
-                                            },
-                                            onCopyVerdict = { id -> copyLink(context, shareUrl(shareBase, id)) },
-                                        ),
-                                    )
+                                    ScreenView(container.analytics, "invite")
+                                    LaunchedEffect(signedIn, ageGate) { vm.onAccount(signedIn, ageGate != AgeGate.NONE) }
+                                    val view = state.view
+                                    if (view != null && view.inAccount == true && state.stage?.answered == true && !state.full) {
+                                        val caseVm = viewModel(key = "invite-case-${key.token}") {
+                                            CaseViewModel(
+                                                view.id, container.api, container.caseNames,
+                                                onEntitlement = { account.applyEntitlement(it) },
+                                                refreshAccount = { account.refresh() },
+                                                saved = createSavedStateHandle(),
+                                                invite = key.token,
+                                                first = view,
+                                            )
+                                        }
+                                        CaseRoute(caseVm, null)
+                                    } else {
+                                        val me = (accountNow as? Account.State.SignedIn)?.me?.user
+                                        AnswerScreen(
+                                            state = state,
+                                            signedIn = signedIn,
+                                            userName = me?.name?.trim()?.takeIf { it.isNotEmpty() } ?: me?.email.orEmpty(),
+                                            suggestedName = CaseLogic.firstNameOf(me?.name).orEmpty(),
+                                            // The age step comes first for an account that still needs it.
+                                            canAnswer = accountNow !is Account.State.SignedIn || account.ageRefusal() == null,
+                                            evidenceOn = (providers as? Account.Providers.Ready)?.config?.features?.evidence == true,
+                                            actions = AnswerActions(
+                                                onBack = if (backStack.size > 1) ({ backStack.removeAt(backStack.lastIndex) }) else null,
+                                                onReload = vm::reload,
+                                                onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
+                                                onAnswer = vm::answer,
+                                                onSwitch = {
+                                                    switching = SwitchState(
+                                                        SwitchPhase.WAITING_SIGN_OUT, key.token, account.sessionMark(),
+                                                        (accountNow as? Account.State.SignedIn)?.me?.user?.id,
+                                                    )
+                                                    container.appScope.launch { account.signOut() }
+                                                },
+                                                onText = vm::onText,
+                                                onName = vm::onName,
+                                                onAddEvidence = {
+                                                    container.analytics.track("evidence_added")
+                                                    vm.onAddEvidence(it)
+                                                },
+                                                onRemoveEvidence = vm::onRemoveEvidence,
+                                                onSubmit = { vm.submit(CaseLogic.firstNameOf(me?.name)) },
+                                                onStartOwn = { backStack.resetTo(listOf(HomeKey)) },
+                                            ),
+                                        )
+                                    }
                                 }
                                 entry<SettingsKey> {
                                     val accountState by account.state.collectAsStateWithLifecycle()
@@ -794,7 +959,8 @@ fun JudgeRoot(
                                             onExport = container.dataExport::start,
                                         ),
                                         // App scope: leaving the screen must not stop a deletion halfway.
-                                        onDelete = { container.appScope.launch { account.deleteAccount() } },
+                                        onDelete = { password -> container.appScope.launch { account.deleteAccount(password) } },
+                                        delete = deleteUi(account, accountState) { container.appScope.launch { account.signOut() } },
                                         onBack = { backStack.removeAll { it is AccountKey } },
                                         onManageSubscription = {
                                             openLink(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
@@ -805,6 +971,16 @@ fun JudgeRoot(
                                     val vm = viewModel { SignInViewModel(account, container.lastSignIn) }
                                     val state by vm.state.collectAsStateWithLifecycle()
                                     ScreenView(container.analytics, "sign_in")
+                                    val appleResumed by account.appleResumed.collectAsStateWithLifecycle()
+                                    LaunchedEffect(appleResumed) {
+                                        if (appleResumed && account.isSignedIn) {
+                                            account.appleResumeShown()
+                                            container.lastSignIn.save(SignInMethod.APPLE, account.grantEmail)
+                                            backStack.removeAll { it is SignInKey }
+                                            if (key.thenVerdict) submitAfterSignIn = true
+                                            if (key.thenLink) linkAfterSignIn = true
+                                        }
+                                    }
                                     LaunchedEffect(state.done) {
                                         if (state.done) {
                                             backStack.removeAll { it is SignInKey }
@@ -817,6 +993,10 @@ fun JudgeRoot(
                                         forLink = key.thenLink,
                                         onBack = { backStack.removeAll { it is SignInKey } },
                                         actions = SignInActions(
+                                            onApple = {
+                                                container.analytics.track("sign_in_started", mapOf("provider" to "apple"))
+                                                vm.apple(context)
+                                            },
                                             onGoogle = {
                                                 container.analytics.track("sign_in_started", mapOf("provider" to "google"))
                                                 vm.google(context)
@@ -870,8 +1050,11 @@ fun JudgeRoot(
                     account = account,
                     signedIn = accountNow is Account.State.SignedIn,
                     onSignOut = { container.appScope.launch { account.signOut() } },
-                    onDelete = { container.appScope.launch { account.deleteAccount() } },
-                    onSubmitDob = { container.appScope.launch { account.submitDob(it) } },
+                    onDelete = { password -> container.appScope.launch { account.deleteAccount(password) } },
+                    delete = deleteUi(account, accountNow) { container.appScope.launch { account.signOut() } },
+                    parent = container.parentConsent,
+                    scope = container.appScope,
+                    onSubmitDob = { dob, country, quebec -> container.appScope.launch { account.submitDob(dob, country, quebec) } },
                     onContact = { sendEmail(context, AgeCheck.SUPPORT_EMAIL) },
                 )
                 }
@@ -880,9 +1063,23 @@ fun JudgeRoot(
     }
 }
 
+private const val PARENT_POLL_MS = 30_000L
 private const val HELD_NONE = 0
 private const val HELD_SUBMIT = 1
 private const val HELD_LINK = 2
+
+@Composable
+private fun deleteUi(account: Account, state: Account.State, signInAgain: () -> Unit): DeleteUi {
+    val problem by account.deleteProblem.collectAsStateWithLifecycle()
+    val failed by account.deleteFailed.collectAsStateWithLifecycle()
+    return DeleteUi(
+        hasPassword = (state as? Account.State.SignedIn)?.me?.hasPassword == true,
+        problem = problem,
+        failed = failed,
+        onClearProblem = account::clearDeleteProblem,
+        onSignInAgain = signInAgain,
+    )
+}
 
 /** The age check over the whole app: the date step or the final refusal. Back leaves the app. */
 @Composable
@@ -891,27 +1088,68 @@ private fun AgeOverlay(
     account: Account,
     signedIn: Boolean,
     onSignOut: () -> Unit,
-    onDelete: () -> Unit,
-    onSubmitDob: (LocalDate) -> Unit,
+    onDelete: (String?) -> Unit,
+    delete: DeleteUi,
+    parent: ParentConsent,
+    scope: CoroutineScope,
+    onSubmitDob: (LocalDate, String?, Boolean?) -> Unit,
     onContact: () -> Unit,
 ) {
     if (gate == AgeGate.NONE) return
     val context = LocalContext.current
     BackHandler { (context as? Activity)?.moveTaskToBack(true) }
     val busy by account.working.collectAsStateWithLifecycle()
-    val deleteFailed by account.deleteFailed.collectAsStateWithLifecycle()
+    val checking by account.ageChecking.collectAsStateWithLifecycle()
     when (gate) {
         AgeGate.DATE -> {
             val posting by account.agePosting.collectAsStateWithLifecycle()
             val failed by account.ageFailed.collectAsStateWithLifecycle()
+            var hint by remember { mutableStateOf<AgeHint?>(null) }
+            LaunchedEffect(Unit) { hint = account.ageHint() }
             AgeDateScreen(
                 busy = busy || posting,
                 failed = failed,
                 onSubmit = onSubmitDob,
                 onEdit = account::clearAgeFailed,
+                hint = hint,
                 onSignOut = onSignOut,
                 onDelete = onDelete,
-                deleteFailed = deleteFailed,
+                delete = delete,
+            )
+        }
+        AgeGate.RESTRICTED -> {
+            // Nothing to retry: it lifts on the birthday, so /me is read again on foreground.
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { account.refresh() } }
+            AgeRegionScreen(busy = busy, onSignOut = onSignOut, onDelete = onDelete, onContact = onContact, delete = delete)
+        }
+        AgeGate.PARENT -> {
+            val accountState by account.state.collectAsStateWithLifecycle()
+            val status = (accountState as? Account.State.SignedIn)?.me?.age?.parent ?: "pending"
+            val view by parent.state.collectAsStateWithLifecycle()
+            val lang = LocalLang.current
+            // The parent's yes lifts the cover by itself: read /me again every 30 seconds and on coming back.
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(Unit) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        parent.load()
+                        account.refresh()
+                        delay(PARENT_POLL_MS)
+                    }
+                }
+            }
+            AgeParentScreen(
+                status = status,
+                view = view.view,
+                busy = busy || view.busy,
+                error = view.error,
+                onSend = { scope.launch { parent.send(it, lang) } },
+                onResend = { scope.launch { parent.resend(lang) } },
+                onReload = { scope.launch { parent.load() } },
+                onSignOut = onSignOut,
+                onDelete = onDelete,
+                delete = delete,
             )
         }
         AgeGate.BLOCKED -> AgeBlockedScreen(
@@ -919,8 +1157,15 @@ private fun AgeOverlay(
             busy = busy,
             onSignOut = onSignOut,
             onDelete = onDelete,
-            deleteFailed = deleteFailed,
+            delete = delete,
             onContact = onContact,
+        )
+        AgeGate.APPROVAL -> AgeApprovalScreen(
+            busy = busy || checking,
+            onCheckAgain = { account.recheckPlatformAge(context) },
+            onSignOut = onSignOut,
+            onDelete = onDelete,
+            delete = delete,
         )
         AgeGate.NONE -> Unit
     }
@@ -1053,11 +1298,11 @@ fun shareInvite(context: Context, chooserTitle: String, shareText: String, url: 
     runCatching { context.startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** okjudge.com links the app is opened with: /c/{id} opens the case, /r/{token} goes to the website. */
+/** okjudge.com links the app is opened with: /c/{id} opens the case, /r/{token} the invite. */
 object DeepLinks {
     sealed interface Target {
         data class Case(val id: String) : Target
-        data class Invite(val url: String) : Target
+        data class Invite(val token: String) : Target
     }
 
     private val ID = Regex("^[A-Za-z0-9_-]{1,64}$")
@@ -1072,7 +1317,7 @@ object DeepLinks {
         if (segments.size != 2) return null
         return when (segments[0]) {
             "c" -> segments[1].takeIf { ID.matches(it) }?.let { Target.Case(it) }
-            "r" -> if (ID.matches(segments[1])) Target.Invite(u.toString()) else null
+            "r" -> segments[1].takeIf { ID.matches(it) }?.let { Target.Invite(it) }
             else -> null
         }
     }

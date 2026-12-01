@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 
 /// The owner's one link for the case (components/case/InviteLink.tsx): Share
-/// and "Make a new link". The link opens the website's answer page; the app
-/// never handles it itself.
+/// and "Make a new link". The link opens the answer page, in the app when it is
+/// installed.
 struct InviteLinkView: View {
     @Environment(AppModel.self) private var app
     let url: String?
@@ -423,7 +423,7 @@ struct CaseNamesCard: View {
         self.model = model
         self.view = view
         self.lang = lang
-        _name = State(initialValue: model.displayNameDraft ?? view.display.a ?? "")
+        _name = State(initialValue: model.displayNameDraft ?? model.ownDisplayName ?? "")
     }
 
     var body: some View {
@@ -432,23 +432,25 @@ struct CaseNamesCard: View {
                 .brandText(.slotTitle)
                 .foregroundStyle(Brand.ink)
                 .accessibilityAddTraits(.isHeader)
-            Button {
-                Task { await model.setNamesVisible(!view.display.namesVisible) }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: view.display.namesVisible ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(view.display.namesVisible ? Brand.terraInk : Brand.muted)
-                        .accessibilityHidden(true)
-                    Text(L10n.namesShow(lang))
-                        .brandText(.body)
-                        .foregroundStyle(Brand.ink)
-                    Spacer(minLength: 0)
+            if model.invite == nil {
+                Button {
+                    Task { await model.setNamesVisible(!view.display.namesVisible) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: view.display.namesVisible ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(view.display.namesVisible ? Brand.terraInk : Brand.muted)
+                            .accessibilityHidden(true)
+                        Text(L10n.namesShow(lang))
+                            .brandText(.body)
+                            .foregroundStyle(Brand.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .disabled(model.displayBusy)
+                .accessibilityAddTraits(view.display.namesVisible ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .disabled(model.displayBusy)
-            .accessibilityAddTraits(view.display.namesVisible ? .isSelected : [])
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.caseDisplayName(lang))
                     .brandText(.slotText)

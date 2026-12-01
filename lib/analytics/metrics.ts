@@ -3,6 +3,7 @@
  * the server itself (GET /api/internal/metrics). Server only.
  */
 
+import { pushMetricLines } from "@/lib/push/metrics";
 import { sameSecret } from "../internal-auth";
 import { workerEnv } from "../worker-env";
 import { analyticsDb } from "./db";
@@ -78,6 +79,7 @@ export async function metricsText(now: number = Date.now()): Promise<string> {
     "# HELP judge_funnel People who reached each step in the last 7 days.",
     "# TYPE judge_funnel gauge",
     ...FUNNEL.map((step) => `judge_funnel{step="${step}"} ${steps.get(step) ?? 0}`),
+    ...(await pushMetricLines(now)),
     "",
   ].join("\n");
 }

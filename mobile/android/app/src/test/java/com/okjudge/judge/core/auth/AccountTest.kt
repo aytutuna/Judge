@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.api.TokenStore
 import com.okjudge.judge.core.display.UiError
+import com.okjudge.judge.core.auth.Routes.Companion.APPLE_EXCHANGE
 import com.okjudge.judge.core.auth.Routes.Companion.CONFIG
 import com.okjudge.judge.core.auth.Routes.Companion.DELETE_ME
 import com.okjudge.judge.core.auth.Routes.Companion.GOOGLE
@@ -24,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -54,6 +57,7 @@ class AccountTest {
     private val prefs by lazy { context.getSharedPreferences(KeystoreTokenStore.FILE, Context.MODE_PRIVATE) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val google = FakeGoogle(GoogleIdResult.Token("google-id-token"))
+    private val apple = FakeApple(AppleWebResult.Code("one-time-code"))
 
     @Before
     fun setUp() {
@@ -76,10 +80,13 @@ class AccountTest {
         tokens: TokenStore = store(),
         base: String = server.url("/").toString(),
         timeouts: JudgeApi.Timeouts = JudgeApi.Timeouts(),
+        source: AppleWebSource = apple,
+        pending: ApplePendingStore = ApplePendingStore.Memory(),
+        clock: () -> Long = System::currentTimeMillis,
     ): Account {
         lateinit var account: Account
         val api = JudgeApi(base, OkHttpClient(), "Judge-Android/test (1)", tokens, onSignedOut = { account.onSessionExpired() }, timeouts = timeouts)
-        account = Account(api, tokens, google, scope, io = Dispatchers.IO)
+        account = Account(api, tokens, google, scope, io = Dispatchers.IO, apple = source, applePending = pending, clock = clock)
         runBlocking { account.state.first { it !is Account.State.Loading } }
         return account
     }
@@ -95,29 +102,45 @@ class AccountTest {
     // --- config gating ---
 
     @Test
-    fun config_showsOnlyTheProvidersTheServerOffers_andNeverApple() = runBlocking {
+    fun config_showsOnlyTheProvidersTheServerOffers() = runBlocking {
         routes.on(CONFIG, Routes.config(google = true, emailCode = false, apple = true))
         val account = account()
         account.loadProviders()
         val ready = withTimeout(10_000) { account.providers.first { it is Account.Providers.Ready } } as Account.Providers.Ready
         assertTrue(ready.config.signIn.apple)
         val ui = SignInUiState(providers = ready)
+        assertTrue(ui.showApple)
         assertTrue(ui.showGoogle)
         assertFalse(ui.showEmail)
         assertFalse(ui.noneAvailable)
 
         val emailOnly = SignInUiState(providers = Account.Providers.Ready(WireJson.json.decodeFromString(
             com.okjudge.judge.core.model.ServerConfig.serializer(),
-            """{"signIn":{"apple":true,"google":false,"email":true,"emailCode":true,"dev":false},"premiumEnabled":false}""",
+            """{"signIn":{"apple":true,"appleWeb":true,"google":false,"email":true,"emailCode":true,"dev":false},"premiumEnabled":false}""",
         )))
         assertFalse(emailOnly.showGoogle)
         assertTrue(emailOnly.showEmail)
 
-        // Apple alone is nothing on Android.
+        // Apple alone is enough, and a server that does not offer it hides the button.
         val appleOnly = SignInUiState(providers = Account.Providers.Ready(
-            com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(apple = true)),
+            com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(appleWeb = true)),
         ))
-        assertTrue(appleOnly.noneAvailable)
+        assertTrue(appleOnly.showApple)
+        assertFalse(appleOnly.noneAvailable)
+        val noApple = SignInUiState(providers = Account.Providers.Ready(
+            com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(google = true)),
+        ))
+        assertFalse(noApple.showApple)
+        // A server that has the website's Apple but not the Android hand-off routes says apple without appleWeb.
+        val olderServer = WireJson.json.decodeFromString(
+            com.okjudge.judge.core.model.ServerConfig.serializer(),
+            """{"signIn":{"apple":true,"google":false,"email":true,"emailCode":true,"dev":false},"premiumEnabled":false}""",
+        )
+        assertFalse(SignInUiState(providers = Account.Providers.Ready(olderServer)).showApple)
+        val appleNoOthers = com.okjudge.judge.core.model.ServerConfig(com.okjudge.judge.core.model.SignInProviders(apple = true))
+        assertFalse(appleNoOthers.signInOffered)
+        val none = SignInUiState(providers = Account.Providers.Ready(com.okjudge.judge.core.model.ServerConfig()))
+        assertTrue(none.noneAvailable)
         assertFalse(SignInUiState(providers = Account.Providers.Loading).noneAvailable)
     }
 
@@ -158,6 +181,143 @@ class AccountTest {
         assertEquals("session-g", store().get())
         assertTrue(account(store()).isSignedIn)
         assertEquals("the account /me named, for the next launch", "u1", store().user())
+    }
+
+    // --- Apple (web sign-in in the browser) ---
+
+    @Test
+    fun apple_tradesTheCodeWithTheVerifierThatMadeTheChallenge_andPersistsTheSession() = runBlocking {
+        routes.on(APPLE_EXCHANGE, Routes.grant("session-a"))
+        routes.always(ME, Routes.me(credits = 1))
+        val account = account()
+
+        assertEquals(SignInResult.Success, account.signInWithApple(context))
+        assertEquals(1, apple.calls)
+        val start = android.net.Uri.parse(apple.startUrl)
+        assertEquals("/api/v1/auth/apple/android/start", start.path)
+        val body = bodyOf(APPLE_EXCHANGE)
+        assertEquals("one-time-code", body["code"]!!.jsonPrimitive.content)
+        val verifier = body["verifier"]!!.jsonPrimitive.content
+        assertEquals(Pkce.challenge(verifier), apple.challenge)
+        assertTrue(verifier.length >= 43)
+        assertNull(routes.requestsTo(APPLE_EXCHANGE)[0].headers["Authorization"])
+
+        assertTrue(account.isSignedIn)
+        assertEquals("session-a", store().get())
+        assertEquals("ada@example.com", account.grantEmail)
+    }
+
+    @Test
+    fun apple_makesAFreshVerifierEachTime() = runBlocking {
+        routes.on(APPLE_EXCHANGE, json(400, "{}"))
+        routes.on(APPLE_EXCHANGE, json(400, "{}"))
+        val account = account()
+        account.signInWithApple(context)
+        account.signInWithApple(context)
+        val verifiers = (0..1).map { bodyOf(APPLE_EXCHANGE, it)["verifier"]!!.jsonPrimitive.content }
+        assertTrue(verifiers[0] != verifiers[1])
+    }
+
+    @Test
+    fun apple_closedTab_sendsNothing() = runBlocking {
+        apple.result = AppleWebResult.Cancelled
+        val account = account()
+        assertEquals(SignInResult.Cancelled, account.signInWithApple(context))
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+        assertFalse(account.isSignedIn)
+    }
+
+    @Test
+    fun apple_failuresReuseTheSignInErrors() = runBlocking {
+        val account = account()
+        apple.result = AppleWebResult.Unavailable
+        assertEquals(SignInResult.Error(SignInError.PROVIDER_UNAVAILABLE), account.signInWithApple(context))
+        apple.result = AppleWebResult.RateLimited
+        assertEquals(SignInResult.Error(SignInError.RATE_LIMITED), account.signInWithApple(context))
+        apple.result = AppleWebResult.Failed
+        assertEquals(SignInResult.Error(SignInError.FAILED), account.signInWithApple(context))
+
+        apple.result = AppleWebResult.Code("used")
+        routes.on(APPLE_EXCHANGE, json(400, """{"error":"no","code":"invalid"}"""))
+        assertEquals(SignInResult.Error(SignInError.FAILED), account.signInWithApple(context))
+        assertNull(store().get())
+        assertFalse(account.isSignedIn)
+    }
+
+    /** A sign-in left waiting on the browser for good, as when the process is killed meanwhile. */
+    private class Stuck : AppleWebSource {
+        var startUrl: String? = null
+        override suspend fun run(host: Context, startUrl: String): AppleWebResult {
+            this.startUrl = startUrl
+            kotlinx.coroutines.awaitCancellation()
+        }
+    }
+
+    private val returnLink = android.net.Uri.parse("https://okjudge.com/api/v1/auth/apple/android/return?code=late-code")
+
+    @Test
+    fun apple_aRebuiltProcessTradesTheReturnCodeWithTheKeptVerifier_once() = runBlocking {
+        routes.on(APPLE_EXCHANGE, Routes.grant("session-late"))
+        routes.always(ME, Routes.me(credits = 1))
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending).also { old -> scope.launch { old.signInWithApple(context) } }
+        val challenge = android.net.Uri.parse(stuck.startUrl).getQueryParameter("challenge")
+
+        val reborn = account(pending = pending)
+        reborn.resumeApple(returnLink)
+        reborn.awaitMe()
+        assertEquals("session-late", store().get())
+        kotlinx.coroutines.withTimeout(5_000) { reborn.appleResumed.first { it } }
+        val body = bodyOf(APPLE_EXCHANGE)
+        assertEquals("late-code", body["code"]!!.jsonPrimitive.content)
+        assertEquals(challenge, Pkce.challenge(body["verifier"]!!.jsonPrimitive.content))
+
+        reborn.resumeApple(returnLink)
+        assertEquals(1, routes.requestsTo(APPLE_EXCHANGE).size)
+    }
+
+    @Test
+    fun apple_aLateReturnDoesNotReplaceAnAccountSignedInSince() = runBlocking {
+        routes.on(APPLE_EXCHANGE, Routes.grant("session-late"))
+        routes.always(ME, Routes.me(credits = 1))
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending).also { old -> scope.launch { old.signInWithApple(context) } }
+        store().set("session-email")
+
+        val reborn = account(pending = pending)
+        assertTrue(reborn.isSignedIn)
+        reborn.resumeApple(returnLink)
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+        assertEquals("session-email", store().get())
+        assertFalse(reborn.appleResumed.value)
+        reborn.resumeApple(returnLink)
+        assertTrue("the kept verifier is gone after one try", routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+    }
+
+    @Test
+    fun apple_signOutAndDeletionForgetAKeptVerifier() = runBlocking {
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending).also { old -> scope.launch { old.signInWithApple(context) } }
+        account(pending = pending).signOut()
+        account(pending = pending).resumeApple(returnLink)
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+    }
+
+    @Test
+    fun apple_aKeptVerifierExpiresAndIsNotKeptAfterAnEndedSignIn() = runBlocking {
+        var now = 1_000_000L
+        val pending = ApplePendingStore.Memory()
+        val stuck = Stuck()
+        account(source = stuck, pending = pending, clock = { now }).also { old -> scope.launch { old.signInWithApple(context) } }
+        now += ApplePendingStore.TTL_MS + 1
+        account(pending = pending, clock = { now }).resumeApple(returnLink)
+
+        apple.result = AppleWebResult.Cancelled
+        account(pending = pending, clock = { now }).also { it.signInWithApple(context); it.resumeApple(returnLink) }
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
     }
 
     @Test
@@ -322,12 +482,13 @@ class AccountTest {
         routes.on(Routes.SET_PASSWORD, json(200, """{"ok":true}"""))
         val account = account(store().apply { set("session-p") })
         account.refresh()
-        assertNull(account.setPassword("made-up-pass", "old-made-up"))
+        assertNull(account.setPassword("made-up-pass", "old-made-up", AppLang.TR))
         val request = routes.requestsTo(Routes.SET_PASSWORD).single()
         assertEquals("Bearer session-p", request.headers["Authorization"])
         val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
         assertEquals("made-up-pass", body["password"]!!.jsonPrimitive.content)
         assertEquals("old-made-up", body["current"]!!.jsonPrimitive.content)
+        assertEquals("tr", request.url.queryParameter("lang"))
         assertEquals(true, (account.state.value as Account.State.SignedIn).me!!.hasPassword)
     }
 
@@ -336,7 +497,7 @@ class AccountTest {
         val account = account(store().apply { set("session-p") })
         suspend fun answer(status: Int, code: String): SignInError? {
             routes.on(Routes.SET_PASSWORD, json(status, """{"code":"$code"}"""))
-            return account.setPassword("made-up-pass", null)
+            return account.setPassword("made-up-pass", null, AppLang.EN)
         }
         assertEquals(SignInError.PASSWORD_SHORT, answer(400, "too_short"))
         assertEquals(SignInError.PASSWORD_SHORT, answer(400, "too_long"))
@@ -401,6 +562,40 @@ class AccountTest {
     }
 
     @Test
+    fun aLateSignOut_leavesASessionThatBeganDuringTheCallAlone() = runBlocking {
+        routes.on(SIGN_OUT, json(200, """{"success":true}""").newBuilder().headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build())
+        val tokens = store().apply { set("session-old") }
+        val account = account(tokens)
+        var left = 0
+        var ended = 0
+        account.onLeaving = { left++ }
+        account.onEndedByUser = { ended++ }
+        val out = scope.launch { account.signOut() }
+        while (routes.requestsTo(SIGN_OUT).isEmpty()) delay(10)
+        tokens.set("session-new")
+        out.join()
+        assertEquals("session-new", tokens.get())
+        assertEquals(0, left)
+        assertEquals(0, ended)
+        assertFalse(account.working.value)
+    }
+
+    @Test
+    fun aSignOutThatOutlivesAnExpiry_stillEndsTheAccount() = runBlocking {
+        routes.on(SIGN_OUT, json(200, """{"success":true}""").newBuilder().headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build())
+        val tokens = store().apply { set("session-old") }
+        val account = account(tokens)
+        var ended = 0
+        account.onEndedByUser = { ended++ }
+        val out = scope.launch { account.signOut() }
+        while (routes.requestsTo(SIGN_OUT).isEmpty()) delay(10)
+        tokens.clear()
+        out.join()
+        assertEquals(1, ended)
+        assertEquals(Account.State.SignedOut, account.state.value)
+    }
+
+    @Test
     fun signOut_clearsTheToken_evenOnANetworkError() = runBlocking {
         routes.on(SIGN_OUT, Routes.dropped())
         val tokens = store().apply { set("session-o") }
@@ -436,6 +631,83 @@ class AccountTest {
         assertNull(tokens.get())
         assertEquals(Account.State.SignedOut, account.state.value)
         assertEquals(Account.Notice.DELETED, account.nextNotice())
+    }
+
+    @Test
+    fun deleteAccount_sendsTheReauthHeader_andThePasswordWhenGiven() = runBlocking {
+        routes.on(DELETE_ME, json(200, """{"deleted":true}"""))
+        routes.on(DELETE_ME, json(200, """{"deleted":true}"""))
+        val account = account(store().apply { set("session-d") })
+        assertTrue(account.deleteAccount("made-up-pass"))
+        val withPassword = routes.requestsTo(DELETE_ME).single()
+        assertEquals("1", withPassword.headers["Judge-Reauth"])
+        assertEquals("made-up-pass", Json.parseToJsonElement(withPassword.body!!.utf8()).jsonObject["password"]!!.jsonPrimitive.content)
+
+        val second = account(store().apply { set("session-e") })
+        assertTrue(second.deleteAccount())
+        val without = routes.requestsTo(DELETE_ME).last()
+        assertEquals("1", without.headers["Judge-Reauth"])
+        assertNull(Json.parseToJsonElement(without.body!!.utf8()).jsonObject["password"])
+    }
+
+    @Test
+    fun deleteAccount_refusalsThePersonCanFix_landInDeleteProblem() = runBlocking {
+        val tokens = store().apply { set("session-d") }
+        val account = account(tokens)
+        suspend fun answer(status: Int, code: String): DeleteProblem? {
+            routes.on(DELETE_ME, json(status, """{"error":"x","code":"$code"}"""))
+            assertFalse(account.deleteAccount())
+            return account.deleteProblem.value
+        }
+        assertEquals(DeleteProblem.REAUTH_REQUIRED, answer(403, "reauth_required"))
+        assertEquals(DeleteProblem.PASSWORD_WRONG, answer(403, "password_wrong"))
+        assertEquals(DeleteProblem.RATE_LIMITED, answer(429, "rate_limited"))
+        assertEquals("the session stays", "session-d", tokens.get())
+        assertFalse("not the generic failure", account.deleteFailed.value)
+        assertNull("another failure clears it", answer(503, "unavailable"))
+        assertTrue(account.deleteFailed.value)
+        account.clearDeleteProblem()
+        assertNull(account.deleteProblem.value)
+    }
+
+    @Test
+    fun deleteAccount_afterAFreshSignIn_deletes() = runBlocking {
+        routes.on(DELETE_ME, json(403, """{"error":"x","code":"reauth_required"}"""))
+        routes.on(DELETE_ME, json(200, """{"deleted":true}"""))
+        val account = account(store().apply { set("session-d") })
+        assertFalse(account.deleteAccount())
+        assertEquals(DeleteProblem.REAUTH_REQUIRED, account.deleteProblem.value)
+        assertTrue(account.deleteAccount())
+        assertNull(account.deleteProblem.value)
+    }
+
+    @Test
+    fun aReauthRefusal_doesNotSurviveSigningOutAndIn() = runBlocking {
+        routes.on(DELETE_ME, json(403, """{"error":"x","code":"reauth_required"}"""))
+        routes.on(SIGN_OUT, json(200, """{"success":true}"""))
+        routes.on(VERIFY_CODE, Routes.grant("fresh"))
+        routes.on(ME, Routes.me())
+        val account = account(store().apply { set("old") })
+        assertFalse(account.deleteAccount())
+        assertEquals(DeleteProblem.REAUTH_REQUIRED, account.deleteProblem.value)
+        account.signOut()
+        assertNull("gone with the session", account.deleteProblem.value)
+
+        account.verifyCode("ada@example.com", "123456")
+        routes.on(DELETE_ME, json(200, """{"deleted":true}"""))
+        assertTrue("after a fresh sign-in the delete goes through", account.deleteAccount())
+        assertNull(account.deleteProblem.value)
+    }
+
+    @Test
+    fun aFailedDelete_isForgottenWhenTheSessionExpires() = runBlocking {
+        routes.on(DELETE_ME, json(503, """{"error":"x","code":"unavailable"}"""))
+        routes.on(DELETE_ME, json(401, """{"error":"x","code":"signin_required"}"""))
+        val account = account(store().apply { set("s") })
+        assertFalse(account.deleteAccount())
+        assertTrue(account.deleteFailed.value)
+        assertFalse(account.deleteAccount())
+        assertFalse(account.deleteFailed.value)
     }
 
     @Test
@@ -495,6 +767,35 @@ class AccountTest {
         refresh.await()
         assertEquals("new", tokens.get())
         assertTrue(account.isSignedIn)
+    }
+
+    // --- restore sync ---
+
+    @Test
+    fun syncPurchases_showsTheBalanceTheServerAnswers() = runBlocking {
+        routes.on(ME, Routes.me(credits = 0))
+        routes.on(
+            "POST /api/v1/me/purchases/sync",
+            json(200, """{"synced":1,"entitlement":{"canUsePremium":true,"blockedReason":null,"credits":7,"subscription":null,"resetsAt":null}}"""),
+        )
+        val account = account(store().apply { set("session-s") })
+        account.refresh()
+        account.syncPurchases()
+        assertEquals(7, (account.state.value as Account.State.SignedIn).me!!.entitlement!!.credits)
+        assertEquals("Bearer session-s", routes.requestsTo("POST /api/v1/me/purchases/sync").single().headers["Authorization"])
+    }
+
+    @Test
+    fun syncPurchases_notConfigured_isSilent() = runBlocking {
+        routes.on(ME, Routes.me(credits = 3))
+        routes.on("POST /api/v1/me/purchases/sync", json(503, """{"error":"x","code":"not_configured"}"""))
+        val account = account(store().apply { set("session-s") })
+        account.refresh()
+        account.syncPurchases()
+        val state = account.state.value as Account.State.SignedIn
+        assertEquals(3, state.me!!.entitlement!!.credits)
+        assertFalse(state.loadFailed)
+        assertNull(account.nextNoticeQuick())
     }
 
     // --- 401 ---

@@ -11,6 +11,7 @@ import com.okjudge.judge.core.model.VerdictOutcome
 import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -21,7 +22,18 @@ class FakeHistory(private var clock: Long = 1_000L) : HistoryRepository {
 
     override fun observeAll(): Flow<List<SavedVerdict>> = rows.map { list -> list.sortedByDescending { it.createdAt } }
 
-    override fun observe(id: String): Flow<SavedVerdict?> = rows.map { list -> list.firstOrNull { it.id == id } }
+    private val held = MutableStateFlow<List<SavedVerdict>>(emptyList())
+
+    override fun observe(id: String): Flow<SavedVerdict?> =
+        combine(rows, held) { list, kept -> (list + kept).firstOrNull { it.id == id } }
+
+    override fun hold(outcome: VerdictOutcome) {
+        held.update { it + SavedVerdict(outcome.id, clock, outcome.result, outcome.nameMap, emptyMap()) }
+    }
+
+    override fun dropHeld() {
+        held.value = emptyList()
+    }
 
     override suspend fun save(outcome: VerdictOutcome) {
         clock += 1

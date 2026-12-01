@@ -12,9 +12,13 @@
 import { randomBytes } from "node:crypto";
 import type { PartyLetter as CaseParty } from "@/lib/case-types";
 import type { InStatement } from "@libsql/client";
+import { deleteBlocksStatement, ensureBlockTables } from "@/lib/blocks/db";
 import { getCase, type CaseRow } from "@/lib/cases/db";
 import { entitlementWriteBatch, refundStatements } from "@/lib/entitlements";
 import { ensureFeedbackTables, ratingWithdrawStatement } from "@/lib/feedback/db";
+import { deleteReportsStatements, ensureReportTables } from "@/lib/reports/db";
+import { deleteFriendsStatements, ensureFriendTables } from "@/lib/friends/db";
+import { deletePushStatements, ensurePushTables } from "@/lib/push/db";
 import type { RemovalReason } from "@/lib/originals-types";
 import type { SignInRevocation } from "@/lib/signin-tokens";
 import { getDb, getVerdict } from "@/lib/db";
@@ -227,6 +231,10 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
   await ensureOriginalsTables();
   await ensureVerdictJobTables();
   await ensureFeedbackTables();
+  await ensureBlockTables();
+  await ensureReportTables();
+  await ensureFriendTables();
+  await ensurePushTables();
   const nowIso = now.toISOString();
   // Answers waiting for an owner's side hold that owner's unit; it comes back
   // now instead of at the entitlements backstop.
@@ -251,7 +259,7 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
             WHERE owner_user_id = ? AND status = 'judging'`,
       args: [nowIso, userId],
     },
-    { sql: "UPDATE verdict_jobs SET owner_user_id = NULL WHERE owner_user_id = ?", args: [userId] },
+    { sql: "UPDATE verdict_jobs SET owner_user_id = NULL, private_id = NULL WHERE owner_user_id = ?", args: [userId] },
     ...userBackfillStatements(userId, nowIso),
     {
       sql: `UPDATE originals SET sealed = NULL, key_id = NULL, removed_at = COALESCE(removed_at, ?), updated_at = ?
@@ -279,6 +287,10 @@ export async function removeUserData(userId: string, now: Date = new Date(), opt
     { sql: "UPDATE case_appeals SET user_id = NULL WHERE user_id = ?", args: [userId] },
     ratingWithdrawStatement(userId, nowIso),
     ...unlinkFeedbackStatements(userId),
+    deleteBlocksStatement(userId),
+    ...deleteReportsStatements(userId),
+    ...deleteFriendsStatements(userId, nowIso),
+    ...deletePushStatements(userId),
   ]);
   if (opts.log !== false) {
     await appendRemovalLog({

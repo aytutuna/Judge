@@ -118,6 +118,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(L10n.footerNote(lang))
                         Text(L10n.appSettingsVersion(lang, version: "\(app.config.version) (\(app.config.build))"))
+                        Text(verbatim: "© 2026 Alazy Inc.")
                     }
                     .brandText(.footnote)
                     .foregroundStyle(Brand.muted)

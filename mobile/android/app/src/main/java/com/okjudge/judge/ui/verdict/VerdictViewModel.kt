@@ -158,21 +158,15 @@ class VerdictViewModel(
         else -> TranslationEntry.Failed(offline = false)
     }
 
-    private val _rating = MutableStateFlow<Rating?>(null)
+    private val ratings = RatingState(api, viewModelScope)
 
-    /** The signed-in viewer's answer to "Fair verdict?" for [ratedId], the latest round. */
-    val rating: StateFlow<Rating?> = _rating
+    /** The signed-in viewer's answer to "Fair verdict?" for the latest round. */
+    val rating: StateFlow<Rating?> = ratings.rating
 
-    private var ratedId: String? = null
+    /** Whether the signed-in viewer may rate it: its writer or one of the case's sides. */
+    val canRate: StateFlow<Boolean> = ratings.canRate
 
-    fun loadRating(rulingId: String) {
-        if (ratedId != rulingId) _rating.value = null
-        ratedId = rulingId
-        viewModelScope.launch {
-            val res = api.rating(rulingId)
-            if (res is ApiResult.Ok && ratedId == rulingId) _rating.value = res.value
-        }
-    }
+    fun loadRating(rulingId: String) = ratings.load(rulingId)
 
     private val _written = MutableStateFlow<WrittenSides?>(null)
 
@@ -196,16 +190,7 @@ class VerdictViewModel(
         }
     }
 
-    /** A tap on the chosen thumb clears it. Shown at once, put back if the server refuses. */
-    fun rate(tapped: Rating) {
-        val rulingId = ratedId ?: return
-        val before = _rating.value
-        val next = if (before == tapped) null else tapped
-        _rating.value = next
-        viewModelScope.launch {
-            if (api.setRating(rulingId, next) is ApiResult.Err && ratedId == rulingId && _rating.value == next) _rating.value = before
-        }
-    }
+    fun rate(tapped: Rating) = ratings.rate(tapped)
 
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {

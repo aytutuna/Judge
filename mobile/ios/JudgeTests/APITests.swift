@@ -8,24 +8,93 @@ final class StubURLProtocol: URLProtocol {
         var headers: [String: String] = ["Content-Type": "application/json"]
         var body = Data()
         var error: URLError?
+        /// Holds the answer back until the gate opens.
+        var gate: Gate?
+    }
+
+    /// Lets a test decide when a stubbed answer arrives.
+    final class Gate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var opened = false
+        private var waiting: [() -> Void] = []
+
+        func open() {
+            let run = lock.withLock { () -> [() -> Void] in
+                opened = true
+                defer { waiting = [] }
+                return waiting
+            }
+            run.forEach { $0() }
+        }
+
+        func whenOpen(_ action: @escaping () -> Void) {
+            let now = lock.withLock { () -> Bool in
+                if !opened { waiting.append(action) }
+                return opened
+            }
+            if now { action() }
+        }
     }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var storedHandler: (@Sendable (URLRequest) -> Reply)?
     nonisolated(unsafe) private static var storedRequests: [URLRequest] = []
+    nonisolated(unsafe) private static var storedScope = UUID().uuidString
+
+    private static let scopeHeader = "X-Stub-Scope"
+
+    /// Starts a fresh scope before every test, so a request that an earlier
+    /// test left in flight is turned away instead of landing in this one's log.
+    private final class ScopeObserver: NSObject, XCTestObservation, @unchecked Sendable {
+        func testCaseWillStart(_ testCase: XCTestCase) {
+            StubURLProtocol.newScope()
+        }
+    }
+
+    private static let observer: ScopeObserver = {
+        let observer = ScopeObserver()
+        XCTestObservationCenter.shared.addTestObserver(observer)
+        return observer
+    }()
+
+    static func newScope() {
+        lock.withLock {
+            storedScope = UUID().uuidString
+            storedHandler = nil
+            storedRequests = []
+        }
+    }
+
+    /// A session that stamps its requests with the scope of the running test.
+    static func session() -> URLSession {
+        _ = observer
+        let base = JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+        let configuration = base.configuration
+        var headers = configuration.httpAdditionalHeaders ?? [:]
+        headers[scopeHeader] = lock.withLock { storedScope }
+        configuration.httpAdditionalHeaders = headers
+        base.finishTasksAndInvalidate()
+        return URLSession(configuration: configuration)
+    }
 
     static var handler: (@Sendable (URLRequest) -> Reply)? {
-        get { lock.withLock { storedHandler } }
-        set { lock.withLock { storedHandler = newValue } }
+        get { _ = observer; return lock.withLock { storedHandler } }
+        set { _ = observer; lock.withLock { storedHandler = newValue } }
     }
 
     static var requests: [URLRequest] {
-        get { lock.withLock { storedRequests } }
-        set { lock.withLock { storedRequests = newValue } }
+        get { _ = observer; return lock.withLock { storedRequests } }
+        set { _ = observer; lock.withLock { storedRequests = newValue } }
     }
 
-    private static func record(_ request: URLRequest) {
-        lock.withLock { storedRequests.append(request) }
+    /// Records the request and hands back the handler to answer it with.
+    /// The outer nil means the request belongs to another test's scope.
+    private static func accept(_ request: URLRequest, scope: String) -> (@Sendable (URLRequest) -> Reply)?? {
+        lock.withLock { () -> (@Sendable (URLRequest) -> Reply)?? in
+            guard scope == storedScope else { return nil }
+            storedRequests.append(request)
+            return .some(storedHandler)
+        }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -33,11 +102,28 @@ final class StubURLProtocol: URLProtocol {
 
     override func startLoading() {
         var recorded = request
+        guard let scope = recorded.value(forHTTPHeaderField: Self.scopeHeader) else {
+            XCTFail("request \(request.url?.absoluteString ?? "?") has no stub scope; build the session with StubURLProtocol.session()")
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+        recorded.setValue(nil, forHTTPHeaderField: Self.scopeHeader)
         if recorded.httpBody == nil, let stream = request.httpBodyStream {
             recorded.httpBody = Self.read(stream)
         }
-        Self.record(recorded)
-        let reply = Self.handler?(recorded) ?? Reply(error: URLError(.unknown))
+        guard let handled = Self.accept(recorded, scope: scope) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+            return
+        }
+        let reply = handled?(recorded) ?? Reply(error: URLError(.unknown))
+        if let gate = reply.gate {
+            gate.whenOpen { [self] in answer(reply) }
+        } else {
+            answer(reply)
+        }
+    }
+
+    private func answer(_ reply: Reply) {
         if let error = reply.error {
             client?.urlProtocol(self, didFailWithError: error)
             return
@@ -88,12 +174,29 @@ final class JudgeAPITests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/1.0.0 (1)",
             tokenStore: tokenStore,
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 
     private func request() -> VerdictRequest {
         VerdictRequest(argument: "My friend Sam says a hot dog is a sandwich.", lang: .en)
+    }
+
+    func testARequestLeftFromAnEarlierTestIsTurnedAway() async throws {
+        let url = try XCTUnwrap(URL(string: "https://okjudge.com/api/v1/me"))
+        let earlier = StubURLProtocol.session()
+        StubURLProtocol.newScope()
+        StubURLProtocol.handler = { _ in StubURLProtocol.Reply(body: Data("{}".utf8)) }
+        do {
+            _ = try await earlier.data(from: url)
+            XCTFail("a request from an earlier scope was answered")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cancelled)
+        }
+        XCTAssertTrue(StubURLProtocol.requests.isEmpty)
+
+        _ = try await StubURLProtocol.session().data(from: url)
+        XCTAssertEqual(StubURLProtocol.requests.count, 1)
     }
 
     private func reply(_ status: Int, json: Any?, headers: [String: String] = [:]) throws -> StubURLProtocol.Reply {

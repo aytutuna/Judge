@@ -1,9 +1,13 @@
+import { plainUser } from "./plain-user";
+import { FENCE_RULE } from "../lib/fence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const search = vi.hoisted(() => vi.fn());
-vi.mock("../lib/claude", () => ({ claudeSearchJson: search }));
+const gate = vi.hoisted(() => vi.fn());
+vi.mock("../lib/claude", () => ({ claudeSearchJson: search, claudeJson: gate }));
 
 import {
+  FACTCHECK_GATE_SYSTEM,
   FACTCHECK_SYSTEM,
   FACTCHECK_TIMEOUT_MS,
   factCheckBlock,
@@ -33,6 +37,8 @@ function claim(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   search.mockReset();
+  gate.mockReset();
+  gate.mockResolvedValue({ ok: true, data: { claims: ["The wall is visible from orbit"] } });
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -185,14 +191,56 @@ describe("runFactCheck", () => {
     expect(fc.status).toBe("checked");
     const call = search.mock.calls[0][0];
     expect(call).toMatchObject({
-      system: FACTCHECK_SYSTEM,
-      user: "THE DISPUTE:\n\nParty A says x; Party B says y.",
+      system: `${FENCE_RULE}\n\n${FACTCHECK_SYSTEM}`,
       model: "claude-haiku-5-5",
       effort: "low",
-      timeoutMs: FACTCHECK_TIMEOUT_MS,
       maxSearches: 3,
     });
+    expect(plainUser(call.user)).toBe("THE DISPUTE:\n\nParty A says x; Party B says y.");
     expect(call.system).toContain("even when you feel confident");
+    expect(call.timeoutMs).toBeGreaterThan(FACTCHECK_TIMEOUT_MS - 5_000);
+    expect(call.timeoutMs).toBeLessThanOrEqual(FACTCHECK_TIMEOUT_MS);
+  });
+
+  it("asks the gate first, on the same model and the same fenced text, without the search tool", async () => {
+    search.mockResolvedValue({ ok: true, data: { claims: [claim()] }, searches: 1, results: RESULTS });
+    await runFactCheck("Party A says x; Party B says y.", "en");
+    const g = gate.mock.calls[0][0];
+    const s = search.mock.calls[0][0];
+    expect(g).toMatchObject({ system: `${FENCE_RULE}
+
+${FACTCHECK_GATE_SYSTEM}`, model: "claude-haiku-5-5", effort: "low" });
+    expect(g).not.toHaveProperty("maxSearches");
+    expect(g.user).toBe(s.user);
+  });
+
+  it("makes no search call when the dispute has no checkable claim", async () => {
+    gate.mockResolvedValue({ ok: true, data: { claims: [] } });
+    expect(await runFactCheck("Party A wants pizza; Party B wants sushi.", "en")).toEqual({ status: "none", claims: [] });
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it("treats blank claims from the gate as none", async () => {
+    gate.mockResolvedValue({ ok: true, data: { claims: ["  ", ""] } });
+    expect((await runFactCheck("text", "en")).status).toBe("none");
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it("searches when the gate finds a claim", async () => {
+    search.mockResolvedValue({ ok: true, data: { claims: [claim()] }, searches: 1, results: RESULTS });
+    expect((await runFactCheck("Party A says the wall is visible from space.", "en")).status).toBe("checked");
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("searches anyway when the gate fails, is refused, throws or answers oddly", async () => {
+    search.mockResolvedValue({ ok: true, data: { claims: [claim()] }, searches: 1, results: RESULTS });
+    gate.mockResolvedValueOnce({ ok: false, blocked: false, error: "timeout" });
+    gate.mockResolvedValueOnce({ ok: false, blocked: true, reason: "general_harms" });
+    gate.mockRejectedValueOnce(new Error("boom"));
+    gate.mockResolvedValueOnce({ ok: true, data: { nope: 1 } });
+    for (let i = 0; i < 4; i++) await runFactCheck("text", "en");
+    expect(search).toHaveBeenCalledTimes(4);
   });
 
   it("adds the Turkish language block for tr and honors the env overrides", async () => {

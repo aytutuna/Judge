@@ -111,7 +111,7 @@ enum PremiumFixtures {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: MemoryTokenStore(token: token),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             pollPolicy: fastPolicy
         )
         let app = AppModel(config: config, container: container, defaults: defaults, persistsDraft: false, api: api, caseNames: MemoryCaseNamesStore())
@@ -375,7 +375,7 @@ final class EvidenceTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: MemoryTokenStore(token: "s3ss10n"),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 
@@ -575,6 +575,7 @@ final class PremiumFlowTests: XCTestCase {
         router.on("GET", "/api/v1/verdicts/premium001", try judging(), try ready())
         router.on("GET", Self.mePath, try me("subscriber"))
         let app = try premiumApp(router, container: container)
+        app.account.onUserKnown?("usr_jordan1")
         let home = app.home
 
         home.submit(app: app)

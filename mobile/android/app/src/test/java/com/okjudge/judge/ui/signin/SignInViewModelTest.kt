@@ -5,9 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.api.MemoryTokenStore
 import com.okjudge.judge.core.auth.Account
+import com.okjudge.judge.core.auth.AppleWebResult
+import com.okjudge.judge.core.auth.FakeApple
 import com.okjudge.judge.core.auth.FakeGoogle
 import com.okjudge.judge.core.auth.GoogleIdResult
 import com.okjudge.judge.core.auth.Routes
+import com.okjudge.judge.core.auth.Routes.Companion.APPLE_EXCHANGE
 import com.okjudge.judge.core.auth.Routes.Companion.CONFIG
 import com.okjudge.judge.core.auth.Routes.Companion.LOOKUP
 import com.okjudge.judge.core.auth.Routes.Companion.PASSWORD_SIGN_IN
@@ -51,6 +54,7 @@ class SignInViewModelTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val tokens = MemoryTokenStore()
     private val google = FakeGoogle(GoogleIdResult.Token("id"))
+    private val apple = FakeApple(AppleWebResult.Code("one-time-code"))
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val last = LastSignInStore(context.getSharedPreferences(LastSignInStore.FILE, Context.MODE_PRIVATE))
     private lateinit var account: Account
@@ -74,7 +78,7 @@ class SignInViewModelTest {
 
     private fun vm(): SignInViewModel {
         val api = JudgeApi(server.url("/").toString(), OkHttpClient(), "ua", tokens)
-        account = Account(api, tokens, google, scope)
+        account = Account(api, tokens, google, scope, apple = apple)
         return SignInViewModel(account, last)
     }
 
@@ -98,6 +102,53 @@ class SignInViewModelTest {
         val ready = vm().await { it.providers is Account.Providers.Ready }
         assertTrue(ready.showGoogle)
         assertTrue(ready.showEmail)
+    }
+
+    @Test
+    fun appleIsOffered_onlyWhenTheServerSaysSo() = runBlocking {
+        assertFalse(vm().await { it.providers is Account.Providers.Ready }.showApple)
+        routes.always(CONFIG, Routes.config(google = true, emailCode = true, apple = true))
+        val vm = vm()
+        assertTrue(vm.await { it.providers is Account.Providers.Ready }.showApple)
+    }
+
+    @Test
+    fun apple_success_remembersTheMethod_andHandsOver() = runBlocking {
+        routes.always(CONFIG, Routes.config(google = true, emailCode = true, apple = true))
+        routes.on(APPLE_EXCHANGE, Routes.grant("apple-session"))
+        val vm = vm()
+        vm.await { it.showApple }
+        vm.apple(context)
+        vm.await { it.done }
+        assertEquals("apple-session", tokens.get())
+        assertEquals(SignInMethod.APPLE, last.method)
+        assertNull(vm.state.value.error)
+    }
+
+    @Test
+    fun apple_closedTab_returnsToTheScreenWithoutAnError() = runBlocking {
+        routes.always(CONFIG, Routes.config(google = true, emailCode = true, apple = true))
+        apple.result = AppleWebResult.Cancelled
+        val vm = vm()
+        vm.await { it.showApple }
+        vm.apple(context)
+        val s = vm.await { it.busy == null && apple.calls == 1 }
+        assertNull(s.error)
+        assertFalse(s.done)
+        assertTrue(s.canApple)
+        assertTrue(routes.requestsTo(APPLE_EXCHANGE).isEmpty())
+        assertNull(last.method)
+    }
+
+    @Test
+    fun apple_failure_showsTheExistingError() = runBlocking {
+        routes.always(CONFIG, Routes.config(google = true, emailCode = true, apple = true))
+        apple.result = AppleWebResult.Failed
+        val vm = vm()
+        vm.await { it.showApple }
+        vm.apple(context)
+        val s = vm.await { it.busy == null && it.error != null }
+        assertEquals(SignInError.FAILED, s.error)
     }
 
     @Test
@@ -304,6 +355,7 @@ class SignInViewModelTest {
         assertTrue(save.body!!.utf8().contains("made-up-pass"))
         assertFalse(save.body!!.utf8().contains("current"))
         assertEquals("Bearer new-session", save.headers["Authorization"])
+        assertEquals("en", save.url.queryParameter("lang"))
     }
 
     @Test

@@ -82,7 +82,7 @@ final class AccountTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: store,
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+            session: StubURLProtocol.session()
         )
     }
 
@@ -346,7 +346,7 @@ final class AccountTests: XCTestCase {
 
     func testGoogleCodeExchange() async throws {
         route(["/token": try json(200, ["access_token": "at", "id_token": "google.id.token", "expires_in": 3599, "token_type": "Bearer"])])
-        let session = JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+        let session = StubURLProtocol.session()
         let idToken = try await GoogleOAuthClient.exchange(code: "4/0Ab+c", verifier: "v3rifier", session: session)
         XCTAssertEqual(idToken, "google.id.token")
 
@@ -368,7 +368,7 @@ final class AccountTests: XCTestCase {
 
     func testGoogleCodeExchangeFailure() async throws {
         route(["/token": try json(400, ["error": "invalid_grant"])])
-        let session = JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self])
+        let session = StubURLProtocol.session()
         do {
             _ = try await GoogleOAuthClient.exchange(code: "c", verifier: "v", session: session)
             XCTFail("expected a failure")

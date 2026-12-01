@@ -1,3 +1,4 @@
+import { materialText } from "../lib/fence";
 /** Evidence in the one-sided premium flow, through POST /api/v1/verdict:
  * signed tokens in, one anonymization call over text and transcripts, the
  * EVIDENCE block to the judges (not to the fact-check), stored anonymized. */
@@ -144,16 +145,19 @@ describe("premium verdict with evidence", () => {
     ]);
 
     // One anonymization call saw the account and the raw transcript.
-    expect(m.claudeJson).toHaveBeenCalledTimes(1);
+    // The screen before the judges is the second call and sees only the anonymized text.
+    expect(m.claudeJson).toHaveBeenCalledTimes(2);
     expect(m.claudeJson.mock.calls[0][0].user).toContain(RAW_CHAT);
+    expect(m.claudeJson.mock.calls[1][0].user).toContain(ANON_TEXT);
+    expect(m.claudeJson.mock.calls[1][0].user).not.toContain(RAW_CHAT);
 
     // The fact-check sees the account only; the judges see the evidence.
     expect(m.runFactCheck).toHaveBeenCalledWith(ANON_TEXT, "en");
     const [text, , context, , opts] = m.judgePremiumPanel.mock.calls[0];
     expect(text).toBe(ANON_TEXT);
-    expect(context).toContain("EVIDENCE (machine transcripts of images the person asking attached;");
-    expect(context).toContain('[E1 · Chat screenshot · "Party B"]');
-    expect(context).toContain("21:02 Party A: Did you pay the bill?");
+    expect(materialText(context)).toContain("EVIDENCE (machine transcripts of images the person asking attached;");
+    expect(materialText(context)).toContain('[E1 · Chat screenshot · "Party B"]');
+    expect(materialText(context)).toContain("21:02 Party A: Did you pay the bill?");
     expect(opts).toEqual({ evidence: true });
 
     // Nothing with a real name is stored.

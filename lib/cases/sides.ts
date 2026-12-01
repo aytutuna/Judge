@@ -193,8 +193,8 @@ export async function respondToSide(input: RespondSideInput): Promise<RespondSid
         );
       } else if (!ownerWrote && present === 0) {
         scheduleJudging(
-          () => notifyOwnerSideWaiting(fresh, input.origin),
-          { name: "ownerNotice", args: [fresh, input.origin] },
+          () => notifyOwnerSideWaiting(fresh, input.origin, input.userId),
+          { name: "ownerNotice", args: [fresh, input.origin, input.userId] },
         );
       }
       const claim = claimFor(fresh, await getInvites(row.id), party);

@@ -9,10 +9,16 @@ import com.okjudge.judge.core.model.MineVerdict
 import com.okjudge.judge.core.model.NameMapping
 import com.okjudge.judge.core.model.ParsedResult
 import com.okjudge.judge.core.model.VerdictOutcome
+import com.okjudge.judge.core.model.VerdictResult
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -44,6 +50,12 @@ interface HistoryRepository {
     fun observeAll(): Flow<List<SavedVerdict>>
     fun observe(id: String): Flow<SavedVerdict?>
     suspend fun save(outcome: VerdictOutcome)
+
+    /** A verdict whose owner is not known yet: shown by [observe] but never written, listed or kept past [dropHeld]. */
+    fun hold(outcome: VerdictOutcome)
+
+    /** The account was left: held verdicts go. */
+    fun dropHeld()
 
     /** A later ruling on saved verdict [id] (added context): the entry keeps its id and date and shows [ruling]. */
     suspend fun saveRuling(id: String, ruling: VerdictOutcome)
@@ -95,6 +107,8 @@ internal fun inWindow(at: String, key: String, lower: HistoryItem?, upper: Histo
 
 class RoomHistoryRepository(
     private val db: HistoryDb,
+    /** Runs between writing the held verdicts and forgetting them. */
+    private val afterHeldWritten: suspend () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) : HistoryRepository {
     private val dao = db.history()
@@ -103,27 +117,80 @@ class RoomHistoryRepository(
 
     override fun observeAll(): Flow<List<SavedVerdict>> = dao.observeAll().map { rows -> rows.mapNotNull(::decode) }
 
-    override fun observe(id: String): Flow<SavedVerdict?> = dao.observe(id).map { row -> row?.let(::decode) }
+    // One writer at a time over the held verdicts, so an update cannot land between writing them and forgetting them.
+    private val heldLock = Mutex()
+
+    private val held = MutableStateFlow<Map<String, SavedVerdict>>(emptyMap())
+
+    override fun observe(id: String): Flow<SavedVerdict?> =
+        combine(dao.observe(id), held) { row, kept -> row?.let(::decode) ?: kept[id] }
+
+    override fun hold(outcome: VerdictOutcome) {
+        held.update { it + (outcome.id to SavedVerdict(outcome.id, clock(), outcome.result, outcome.nameMap, emptyMap())) }
+    }
+
+    override fun dropHeld() {
+        held.value = emptyMap()
+    }
 
     override suspend fun save(outcome: VerdictOutcome) {
         val existing = dao.get(outcome.id)
         write(outcome, existing, existing?.createdAt ?: clock(), existing?.ownerUserId ?: account)
         // Listed at once; the next load of the list confirms it.
         val user = account ?: return
-        if (dao.cachedRow(user, "v:${outcome.id}") != null) return
-        val result = outcome.result.result
+        listAtOnce(user, outcome.id, outcome.result.result, outcome.nameMap)
+    }
+
+    private suspend fun listAtOnce(user: String, id: String, result: VerdictResult, nameMap: List<NameMapping>) {
+        if (dao.cachedRow(user, "v:$id") != null) return
         val item = HistoryItem(
             kind = "verdict",
-            id = outcome.id,
+            id = id,
             at = isoMillis(clock()),
             createdAt = isoMillis(clock()),
             state = "ready",
             verdict = result.verdict,
             headline = result.headline,
-            nameMap = outcome.nameMap,
+            nameMap = nameMap,
             removable = true,
         )
         dao.upsertCached(listOf(cacheRow(user, item)))
+    }
+
+    /** The account is known: what was shown from memory is kept for it now. */
+    private suspend fun flushHeld(user: String) {
+        // Verdicts held while this runs are picked up by the next round.
+        while (heldLock.withLock { flushRound(user) }) Unit
+    }
+
+    /** Writes what is held and forgets it; false when there was nothing. */
+    private suspend fun flushRound(user: String): Boolean {
+        val kept = held.value.values.toList()
+        if (kept.isEmpty()) return false
+        for (v in kept) {
+            val result = v.original.result
+            val translations = buildJsonObject { v.translations.forEach { (lang, p) -> put(lang.tag, WireJson.json.parseToJsonElement(p.rawJson)) } }
+            dao.upsert(
+                SavedVerdictRow(
+                    id = v.id,
+                    createdAt = v.createdAt,
+                    headline = result.headline,
+                    verdict = result.verdict,
+                    lang = ContentLang.verdictLang(result).tag,
+                    confidence = result.confidence,
+                    tier = result.tier ?: "free",
+                    resultJson = v.original.rawJson,
+                    nameMapJson = WireJson.encodeNameMap(v.nameMap),
+                    translationsJson = translations.takeIf { it.isNotEmpty() }?.toString(),
+                    rulingId = v.rulingId.takeIf { it != v.id },
+                    ownerUserId = user,
+                ),
+            )
+            listAtOnce(user, v.id, result, v.nameMap)
+        }
+        afterHeldWritten()
+        held.update { it - kept.map { v -> v.id }.toSet() }
+        return true
     }
 
     private suspend fun write(outcome: VerdictOutcome, existing: SavedVerdictRow?, createdAt: Long, owner: String?) {
@@ -149,6 +216,14 @@ class RoomHistoryRepository(
     }
 
     override suspend fun saveRuling(id: String, ruling: VerdictOutcome) {
+        val wasHeld = heldLock.withLock {
+            val kept = held.value[id] ?: return@withLock false
+            val have = kept.nameMap.map { it.replacement }.toSet()
+            val names = kept.nameMap + ruling.nameMap.filter { it.replacement !in have }
+            held.update { it + (id to kept.copy(original = ruling.result, nameMap = names, translations = emptyMap(), rulingId = ruling.id)) }
+            true
+        }
+        if (wasHeld) return
         val row = dao.get(id) ?: return
         val result = ruling.result.result
         // The round's own people join the writer's names (withRoundNames).
@@ -175,6 +250,12 @@ class RoomHistoryRepository(
     }
 
     override suspend fun cacheTranslation(id: String, lang: AppLang, translation: ParsedResult) {
+        val updated = heldLock.withLock {
+            val kept = held.value[id] ?: return@withLock false
+            held.update { it + (id to kept.copy(translations = kept.translations + (lang to translation))) }
+            true
+        }
+        if (updated) return
         val row = dao.get(id) ?: return
         val current = parseTranslations(row.translationsJson)
         val merged = buildJsonObject {
@@ -198,6 +279,7 @@ class RoomHistoryRepository(
             dao.deleteCachedOfOthers(user)
             dao.deleteSavedOfOthers(user)
         }
+        flushHeld(user)
     }
 
     override suspend fun forgetAccounts() {

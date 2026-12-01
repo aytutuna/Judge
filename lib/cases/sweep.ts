@@ -82,12 +82,13 @@ export function failAppealStatements(
   reservationId: string,
   error: "quota" | "unavailable" | "refused",
   nowIso: string,
+  reason: "support" | null = null,
 ): InStatement[] {
   return [
     {
-      sql: `UPDATE case_appeals SET status = 'failed', error = ?, updated_at = ?
+      sql: `UPDATE case_appeals SET status = 'failed', error = ?, error_reason = ?, updated_at = ?
             WHERE id = ? AND status = 'judging' AND attempt_token = ?`,
-      args: [error, nowIso, appealId, attemptToken],
+      args: [error, reason, nowIso, appealId, attemptToken],
     },
     ...refundStatements(reservationId, nowIso, {
       sql: "EXISTS (SELECT 1 FROM case_appeals WHERE id = ? AND status = 'failed' AND attempt_token = ?)",

@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ConsentCard, RatingRow } from "../components/verdict/FeedbackRow";
 import { t } from "../lib/i18n";
+import { ConsentCard, RatingRow } from "../components/verdict/FeedbackRow";
 
 describe("RatingRow", () => {
-  it("shows the prompt and both thumbs unpressed", () => {
+  it("shows the prompt and both thumbs unpressed to a signed-out viewer", () => {
     const html = renderToStaticMarkup(<RatingRow id="v1" lang="en" />);
     expect(html).toContain(t("en", "rating.prompt"));
     expect(html).toContain(`aria-label="${t("en", "rating.fair")}"`);

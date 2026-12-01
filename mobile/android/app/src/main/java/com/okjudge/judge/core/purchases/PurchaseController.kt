@@ -37,6 +37,10 @@ class PurchaseController(
     private val onBought: () -> Unit = {},
     /** Why the age check holds purchases back (Account.ageRefusal), or null. */
     private val ageRefusal: () -> String? = { null },
+    /** Asks the server to read the store's plans after a restore (Account.syncPurchases). */
+    private val syncRestored: suspend () -> Unit = {},
+    /** Told once the store is logged in, which is when it can name its country (Account.settleStoreCountry). */
+    private val onStoreReady: suspend () -> Unit = {},
 ) {
     /** The purchase message on the pricing screen. */
     enum class Notice {
@@ -142,6 +146,7 @@ class PurchaseController(
         val customer = gateway.logIn(userId) ?: return
         if (currentUserId != userId) return
         _state.update { it.copy(storeUserId = userId, subscriptionInStore = customer.subscriptionActive) }
+        scope.launch { onStoreReady() }
         loadOffersLocked(gateway, userId)
     }
 
@@ -212,7 +217,7 @@ class PurchaseController(
         _state.update { it.copy(restoring = true, restoreNotice = null) }
         return scope.launch {
             val outcome = try {
-                gateway.restore()
+                gateway.restore().also { syncRestored() }
             } finally {
                 _state.update { it.copy(restoring = false) }
             }

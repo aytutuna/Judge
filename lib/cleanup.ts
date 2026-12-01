@@ -3,7 +3,12 @@
  * code rows, consent ledger rows six years after their account was deleted,
  * signed-out answer ticks (case_side_attest) after six years, removal-log
  * entries older than 90 days, and accounts whose final under-13 block is 7
- * days old (lib/minor-deletion). Runs at startup and then
+ * days old (lib/minor-deletion), accounts that waited 30 days for a parent,
+ * and parent consent records 12 months after their account went
+ * (lib/parent-consent), and device claims for the free verdict older than
+ * two days, expired friend requests, leave marks past the rename wait, ended
+ * username holds and friend codes (lib/friends/db) and case deliveries 30 days
+ * after their case ended (lib/friends/deliveries). Runs at startup and then
  * daily; a step that fails is logged and the others still run. (Name
  * fingerprints are blanked with the case in lib/erasure, usage events and
  * old device links in lib/analytics/db.) Server only.
@@ -11,9 +16,15 @@
 
 import { clearAdultDobs } from "@/lib/age";
 import { getDb } from "@/lib/db";
+import { pruneFreeDeviceClaims } from "@/lib/entitlements";
 import { ensureCaseTables } from "@/lib/cases/db";
 import { ensureFeedbackTables } from "@/lib/feedback/db";
-import { deleteBlockedAccounts } from "@/lib/minor-deletion";
+import { pruneFriends } from "@/lib/friends/db";
+import { pruneDeliveries } from "@/lib/friends/deliveries";
+import { retryPendingStripeCancels } from "@/lib/stripe-billing";
+import { deleteBlockedAccounts, deleteParentAccounts } from "@/lib/minor-deletion";
+import { pruneParentRecords } from "@/lib/parent-consent";
+import { prunePush } from "@/lib/push/db";
 import { pruneRemovalLog } from "@/lib/originals/removal-log";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -70,10 +81,17 @@ export type CleanupCounts = {
   adultDobs: number;
   attests: number;
   blocked: number;
+  parentless: number;
+  parentRecords: number;
+  deviceClaims: number;
+  stripeCancels: number;
+  friends: number;
+  deliveries: number;
+  push: number;
 };
 
 export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts> {
-  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0 };
+  const counts: CleanupCounts = { verification: 0, ledger: 0, removalLog: 0, adultDobs: 0, attests: 0, blocked: 0, parentless: 0, parentRecords: 0, deviceClaims: 0, stripeCancels: 0, friends: 0, deliveries: 0, push: 0 };
   const steps: [keyof CleanupCounts, () => Promise<number>][] = [
     ["verification", () => purgeVerification(now.toISOString())],
     ["ledger", () => pruneLedger()],
@@ -81,6 +99,13 @@ export async function runCleanup(now: Date = new Date()): Promise<CleanupCounts>
     ["adultDobs", () => clearAdultDobs()],
     ["attests", () => pruneAttests(now)],
     ["blocked", () => deleteBlockedAccounts(now)],
+    ["parentless", () => deleteParentAccounts(now)],
+    ["parentRecords", () => pruneParentRecords(now)],
+    ["deviceClaims", () => pruneFreeDeviceClaims(now)],
+    ["stripeCancels", () => retryPendingStripeCancels()],
+    ["friends", () => pruneFriends(now)],
+    ["deliveries", () => pruneDeliveries(now)],
+    ["push", () => prunePush(now)],
   ];
   for (const [name, step] of steps) {
     try {
@@ -96,9 +121,9 @@ const globalForCleanup = globalThis as unknown as { __judgeCleanup?: boolean };
 
 async function cleanQuietly(): Promise<void> {
   const n = await runCleanup();
-  if (n.verification || n.ledger || n.removalLog || n.adultDobs || n.attests || n.blocked) {
+  if (n.verification || n.ledger || n.removalLog || n.adultDobs || n.attests || n.blocked || n.parentless || n.parentRecords || n.deviceClaims) {
     console.info(
-      `[cleanup] dropped ${n.verification} expired sign-in codes, ${n.ledger} old consent records, ${n.removalLog} old removal-log entries, ${n.attests} old answer ticks and ${n.adultDobs} dates of birth of people who turned 18; deleted ${n.blocked} blocked accounts`,
+      `[cleanup] dropped ${n.verification} expired sign-in codes, ${n.ledger} old consent records, ${n.removalLog} old removal-log entries, ${n.attests} old answer ticks and ${n.adultDobs} dates of birth of people who turned 18; deleted ${n.blocked} blocked accounts and ${n.parentless} accounts no parent said yes for, dropped ${n.parentRecords} old parent consent records and ${n.deviceClaims} old device claims`,
     );
   }
 }

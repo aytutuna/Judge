@@ -1,13 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// /c/{id}: the owner's case page (components/case/CaseScreen.tsx).
+/// /c/{id}: the owner's case page (components/case/CaseScreen.tsx). With an
+/// `invite` it is the page of the person who answered that invite link, read
+/// and changed through the respond routes; `first` is the view just in hand.
 struct CaseScreen: View {
     @Environment(AppModel.self) private var app
     let id: String
+    var invite: String?
+    var first: CaseView?
 
     var body: some View {
-        CaseScreenContent(app: app, id: id)
+        CaseScreenContent(app: app, id: id, invite: invite, first: first)
     }
 }
 
@@ -41,9 +45,9 @@ private struct CaseScreenContent: View {
 
     /// AppModel keeps one model per case, so a re-render reuses it.
     @MainActor
-    init(app: AppModel, id: String) {
+    init(app: AppModel, id: String, invite: String?, first: CaseView?) {
         self.app = app
-        _model = State(initialValue: app.makeCaseModel(id: id))
+        _model = State(initialValue: invite.map { app.makeInviteCaseModel(token: $0, first: first) } ?? app.makeCaseModel(id: id))
     }
 
     var body: some View {
@@ -133,7 +137,7 @@ private struct CaseScreenContent: View {
         VStack(alignment: .leading, spacing: 10) {
             if writesSide(view) {
                 writeHead(view, lang: lang)
-            } else if view.status == .awaitingRespondent {
+            } else if view.status == .awaitingRespondent, model.invite == nil {
                 waitingHead(view, lang: lang)
             } else {
                 Text(L10n.caseTitle(lang))
@@ -179,14 +183,14 @@ private struct CaseScreenContent: View {
         }
         switch view.status {
         case .judging:
-            Text(view.respondentAnswered ? L10n.caseAnswered(lang) : L10n.caseJudgingAlone(lang))
+            Text(model.invite != nil ? L10n.respondSent(lang) : view.respondentAnswered ? L10n.caseAnswered(lang) : L10n.caseJudgingAlone(lang))
                 .brandText(.body)
                 .foregroundStyle(Brand.ink2)
                 .accessibilityAddTraits(.updatesFrequently)
             CaseJudgingCard(lang: lang, premium: view.tier == .premium)
         case .awaitingRespondent:
-            if view.role == .respondent, view.ownerSideMissing, view.respondentAnswered {
-                note(L10n.respondSentWaiting(lang))
+            if model.invite != nil || (view.role == .respondent && view.ownerSideMissing && view.respondentAnswered) {
+                note(view.isMany ? L10n.respondSentWaitingMany(lang) : L10n.respondSentWaiting(lang))
             } else {
                 awaiting(view, lang: lang)
             }
@@ -206,6 +210,10 @@ private struct CaseScreenContent: View {
                     appeal: (draft: model, area: area, evidenceOn: evidenceOn)
                 )
                 .id("\(current.id)-\(model.names.count)")
+                if view.removed == nil {
+                    RatingRow(id: current.id, lang: lang, afterConsent: false)
+                        .id(current.id)
+                }
                 // The judging, busy and used lines; the form is in the sheet.
                 if !area.inSheet {
                     AppealSection(model: model, area: area, evidenceOn: evidenceOn, lang: lang) {
@@ -215,26 +223,30 @@ private struct CaseScreenContent: View {
                 VerdictHistory(app: app, view: view, names: model.names, lang: lang)
             }
         case .failed:
-            banner(CaseLogic.failedBody(view, lang: lang))
+            banner(model.invite != nil ? L10n.respondFailed(lang) : CaseLogic.failedBody(view, lang: lang))
             actionError(lang)
-            Button(L10n.caseRetry(lang)) { Task { await model.judge(onlyMine: false) } }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(model.busy)
+            if model.invite == nil {
+                Button(L10n.caseRetry(lang)) { Task { await model.judge(onlyMine: false) } }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(model.busy)
+            }
         case .expired, .unknown:
-            banner(CaseLogic.expiredBody(view, lang: lang))
+            banner(model.invite != nil ? L10n.respondExpired(lang) : CaseLogic.expiredBody(view, lang: lang))
             actionError(lang)
-            VStack(spacing: 10) {
-                if view.isMany, view.canJudgeAnswered {
-                    Button(L10n.caseJudgeAnswered(lang)) { ask(.judgeAnswered(expired: true)) }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(model.busy)
-                } else if view.canJudgeNow {
-                    Button(L10n.caseJudgeNow(lang)) { ask(.judgeNow(expired: true)) }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(model.busy)
+            if model.invite == nil {
+                VStack(spacing: 10) {
+                    if view.isMany, view.canJudgeAnswered {
+                        Button(L10n.caseJudgeAnswered(lang)) { ask(.judgeAnswered(expired: true)) }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(model.busy)
+                    } else if view.canJudgeNow {
+                        Button(L10n.caseJudgeNow(lang)) { ask(.judgeNow(expired: true)) }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(model.busy)
+                    }
+                    Button(L10n.caseStartOver(lang)) { startOver() }
+                        .buttonStyle(GhostButtonStyle())
                 }
-                Button(L10n.caseStartOver(lang)) { startOver() }
-                    .buttonStyle(GhostButtonStyle())
             }
         }
         if !view.verdicts.isEmpty, view.removed == nil {
@@ -245,7 +257,7 @@ private struct CaseScreenContent: View {
             Button {
                 ask(.remove)
             } label: {
-                Text(L10n.caseRemove(lang))
+                Text(model.invite != nil ? L10n.respondRemove(lang) : L10n.caseRemove(lang))
                     .brandText(.chip)
                     .foregroundStyle(Brand.danger)
                     .frame(minHeight: 44)
@@ -368,7 +380,7 @@ private struct CaseScreenContent: View {
         case .judgeNow: return L10n.caseJudgeNow(lang)
         case .judgeAnswered: return L10n.caseJudgeAnswered(lang)
         case .resetInvite: return L10n.caseInviteReset(lang)
-        case .remove: return L10n.caseRemove(lang)
+        case .remove: return model.invite != nil ? L10n.respondRemove(lang) : L10n.caseRemove(lang)
         case nil: return ""
         }
     }
@@ -378,7 +390,7 @@ private struct CaseScreenContent: View {
         case .judgeNow(let expired): return CaseLogic.judgeNowConfirm(expired: expired, lang: lang).text
         case .judgeAnswered: return L10n.caseJudgeAnsweredConfirm(lang)
         case .resetInvite: return L10n.caseInviteResetConfirm(lang)
-        case .remove: return L10n.caseRemoveConfirm(lang)
+        case .remove: return model.invite != nil ? L10n.respondRemoveConfirm(lang) : L10n.caseRemoveConfirm(lang)
         }
     }
 

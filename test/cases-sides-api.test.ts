@@ -70,12 +70,14 @@ const { historyHandler } = await import("../lib/history/http");
 const ent = await import("../lib/entitlements");
 const { getDb } = await import("../lib/db");
 // The real table comes from Better Auth, which these tests do not load.
-await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT)');
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 const { getCase, getInvites, loadCaseBundle } = await import("../lib/cases/db");
 const { claimSeat } = await import("../lib/cases/seats");
 const { claimFor } = await import("../lib/cases/service");
+const { registerDevice } = await import("../lib/push/db");
 
 const { inviteHash, inviteToken } = await import("../lib/cases/invite");
+import { disablePush, enablePush } from "./push-on";
 import type { CaseView } from "../lib/case-types";
 import type { HistoryResponse } from "../lib/history-types";
 import type { VerdictResult } from "../lib/types";
@@ -1448,5 +1450,93 @@ describe("answering and seats", () => {
       args: [new Date().toISOString(), uid("holder"), data.case.id],
     });
     expect(await claimSeat(stale, uid("late"), new Date())).toBeNull();
+  });
+});
+
+describe("the case read by an account that holds another side", () => {
+  const read = (user: string | undefined, id: string, headers: Record<string, string> = {}) =>
+    http.getCaseHandler(req("GET", `/api/v1/cases/${id}`, { user, headers }), id);
+
+  it("a respondent who answered reads the page their link shows, and a stranger gets the missing-case answer", async () => {
+    const o = await owner();
+    const { data } = await create(o);
+    const token = tokenOf(data.case);
+    const bob = uid("bob");
+    expect((await respond(token, { user: bob })).status).toBe(202);
+    const res = await read(bob, data.case.id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const seen = (await body<{ case: CaseView }>(res)).case;
+    expect(seen.role).toBe("respondent");
+    expect(seen.yourParty).toBe("b");
+    expect(seen.inviteUrl).toBeNull();
+    const viaLink = (await getRespondent(token, bob)).view!;
+    expect({ ...seen, serverTime: undefined }).toEqual({ ...viaLink, serverTime: undefined });
+    // The owner's read is unchanged.
+    expect((await getOwner(o, data.case.id)).role).toBe("owner");
+    const stranger = await read(uid("stranger"), data.case.id);
+    const missing = await read(uid("stranger"), "NoSuchCase12");
+    expect(stranger.status).toBe(404);
+    expect(await stranger.json()).toEqual(await missing.json());
+    expect((await read(undefined, data.case.id)).status).toBe(401);
+  });
+
+  it("an account that opened the link but has not answered is not a party", async () => {
+    const o = await owner();
+    const { data } = await create(o);
+    const token = tokenOf(data.case);
+    const carol = uid("carol");
+    expect((await openLink(token, carol)).res.status).toBe(200);
+    expect((await read(carol, data.case.id)).status).toBe(404);
+  });
+
+  it("sides C and D read their own page, and only with the sides header", async () => {
+    const o = await owner(2);
+    const made = await createMany(o, 3);
+    const [bob, carol] = [uid("bob"), uid("carol")];
+    for (const who of [bob, carol]) expect((await respondAs(made.shared, who, SIDE_B)).status).toBe(202);
+    const seen = await read(carol, made.data.case.id, SIDES);
+    expect(seen.status).toBe(200);
+    expect((await body<{ case: CaseView }>(seen)).case.yourParty).toBe("c");
+    const old = await read(carol, made.data.case.id);
+    expect(old.status).toBe(426);
+    expect((await read(uid("stranger"), made.data.case.id)).status).toBe(404);
+  });
+
+  it("a side that was removed no longer reads the case", async () => {
+    const o = await owner();
+    const { data } = await create(o);
+    const bob = uid("bob");
+    expect((await respond(tokenOf(data.case), { user: bob })).status).toBe(202);
+    expect((await read(bob, data.case.id)).status).toBe(200);
+    await (await getDb()).execute({ sql: "UPDATE cases SET removed_b_at = ?, removed_at = ? WHERE id = ?", args: [new Date().toISOString(), new Date().toISOString(), data.case.id] });
+    expect((await read(bob, data.case.id)).status).toBe(404);
+  });
+});
+
+describe("push for a case with three sides", () => {
+  beforeEach(enablePush);
+  afterEach(disablePush);
+
+  it("the verdict goes once to the owner and both other sides", async () => {
+    const o = await owner(2);
+    const b = uid("bob");
+    const c = uid("carol");
+    const db = await getDb();
+    const now = new Date().toISOString();
+    for (const id of [o, b, c]) {
+      await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_confirmed_at, age_dob_at) VALUES (?, ?, ?)', args: [id, now, now] });
+      await registerDevice(id, `sess-${id}`, `dev-${id}`.slice(0, 40), { platform: "android", token: `tok-${id}-`.padEnd(48, "f"), appVersion: "1", locale: "en" });
+    }
+    const { data, links } = await createMany(o, 3);
+    await respondAs(links.b, b, "Bob here: I think I am right, Deniz was late.");
+    await respondAs(links.c, c, "Carol says it was all a misunderstanding.");
+    m.judgeAnonymized.mockResolvedValue(okOutcome(manyResult(["a", "b", "c"])));
+    await drain();
+    const verdictId = (await ownerView(o, data.case.id)).verdicts[0].id;
+    for (const who of [o, b, c]) {
+      const rows = (await db.execute({ sql: "SELECT kind, ref FROM push_outbox WHERE user_id = ?", args: [who] })).rows;
+      expect(rows.map((r) => ({ kind: String(r.kind), ref: String(r.ref) }))).toEqual([{ kind: "verdict", ref: `c:${data.case.id}:${verdictId}` }]);
+    }
   });
 });

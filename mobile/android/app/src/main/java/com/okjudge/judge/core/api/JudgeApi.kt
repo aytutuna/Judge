@@ -4,6 +4,7 @@ import com.okjudge.judge.core.analytics.Delivery
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.evidence.PreparedImage
+import com.okjudge.judge.core.model.AgeHint
 import com.okjudge.judge.core.model.AgeStatus
 import com.okjudge.judge.core.model.CaseListResponse
 import com.okjudge.judge.core.model.CaseRemovalResponse
@@ -16,17 +17,20 @@ import com.okjudge.judge.core.model.ConsentStatus
 import com.okjudge.judge.core.model.EmailLookup
 import com.okjudge.judge.core.model.EmailMethod
 import com.okjudge.judge.core.model.Rating
+import com.okjudge.judge.core.model.RatingInfo
 import com.okjudge.judge.core.model.ClarifyRequest
 import com.okjudge.judge.core.model.InviteResponse
 import com.okjudge.judge.core.model.LiveCasesResponse
 import com.okjudge.judge.core.model.ClarifyResponse
 import com.okjudge.judge.core.model.EvidenceUploadResponse
 import com.okjudge.judge.core.model.HistoryPage
+import com.okjudge.judge.core.model.ParentView
 import com.okjudge.judge.core.model.MeResponse
 import com.okjudge.judge.core.model.MineVerdict
 import com.okjudge.judge.core.model.WrittenSides
 import com.okjudge.judge.core.model.decodeWrittenSides
 import com.okjudge.judge.core.model.NameMapping
+import com.okjudge.judge.core.model.PurchaseSyncResponse
 import com.okjudge.judge.core.model.ServerConfig
 import com.okjudge.judge.core.model.SessionGrant
 import com.okjudge.judge.core.model.StoredVerdict
@@ -52,6 +56,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -87,7 +92,7 @@ sealed interface ApiResult<out T> {
  *
  * Every call carries `Authorization: Bearer` while [tokenStore] holds a
  * session; a 401 `signin_required` to such a call clears it and calls
- * [onSignedOut]. A 403 `age_blocked` or `age_unconfirmed` to any call is
+ * [onSignedOut]. A 403 `age_blocked`, `age_unconfirmed`, `age_region` or `age_parent_pending` to any call is
  * passed to [onAgeGate]. A 403 `agreement_required` to a signed-in call waits
  * for [askAgreement] and, when the person agreed, sends the same request once
  * more. Sign-in requests also carry [deviceId] as `Device-Id`.
@@ -320,6 +325,71 @@ class JudgeApi(
         return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
     }
 
+    // --- An invite link: the other side's answer (lib/cases/http.ts, respond*) -----------
+
+    private fun respondUrl(token: String, action: String? = null): HttpUrl =
+        base.newBuilder().addPathSegments("api/v1/respond").addPathSegment(token).apply { action?.let { addPathSegment(it) } }.build()
+
+    /** GET /api/v1/respond/{token}: what the invite shows. Signed out or in, it takes no seat. */
+    suspend fun respondView(token: String): ApiResult<CaseView> {
+        val req = request(respondUrl(token)).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(CaseResponse.serializer(), text).case }
+    }
+
+    /** POST /api/v1/respond/{token}/open: the signed-in person takes the next open side. */
+    suspend fun respondOpen(token: String): ApiResult<CaseView> {
+        val req = request(respondUrl(token, "open")).post(EMPTY).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(CaseResponse.serializer(), text).case }
+    }
+
+    /** POST /api/v1/respond/{token}: their side. [body] is the exact JSON [idempotencyKey] belongs to. */
+    suspend fun respondSubmit(token: String, body: String, idempotencyKey: String): ApiResult<CaseWithNames> {
+        val req = request(respondUrl(token))
+            .header("Idempotency-Key", idempotencyKey)
+            .post(body.toRequestBody(JSON))
+            .build()
+        return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
+    }
+
+    /** POST /api/v1/respond/{token}/typing: a heartbeat the owner sees as "typing". */
+    suspend fun respondTyping(token: String): ApiResult<Unit> {
+        val req = request(respondUrl(token, "typing")).post(EMPTY).build()
+        return execute(accountClient, req) { _, _ -> }
+    }
+
+    /** POST /api/v1/respond/{token}/evidence: screenshots for their side. */
+    suspend fun uploadRespondEvidence(token: String, images: List<PreparedImage>): ApiResult<EvidenceUploadResponse> {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+        images.forEachIndexed { i, img ->
+            form.addFormDataPart("image", "image-${i + 1}.${img.extension}", img.bytes.toRequestBody(img.mimeType.toMediaType()))
+        }
+        val req = request(respondUrl(token, "evidence")).post(form.build()).build()
+        return execute(evidenceClient, req) { _, text -> WireJson.json.decodeFromString(EvidenceUploadResponse.serializer(), text) }
+    }
+
+    /** POST /api/v1/respond/{token}/appeals: added context from the answering side. */
+    suspend fun respondAppeal(token: String, body: String, idempotencyKey: String): ApiResult<CaseWithNames> {
+        val req = request(respondUrl(token, "appeals"))
+            .header("Idempotency-Key", idempotencyKey)
+            .post(body.toRequestBody(JSON))
+            .build()
+        return execute(caseWriteClient, req) { _, text -> WireJson.json.decodeFromString(CaseWithNames.serializer(), text) }
+    }
+
+    /** PATCH /api/v1/respond/{token}/display: the answering side's name on the share pages ([displayName] null resets it). */
+    suspend fun respondDisplay(token: String, displayName: String?): ApiResult<CaseView> {
+        val body = buildJsonObject { put("displayName", displayName) }.toString()
+        val req = request(respondUrl(token, "display")).patch(body.toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(CaseResponse.serializer(), text).case }
+    }
+
+    /** POST /api/v1/respond/{token}/removal: the answering side is blanked. */
+    suspend fun respondRemoval(token: String): ApiResult<CaseRemovalResponse> {
+        val body = buildJsonObject { put("confirm", "remove") }.toString()
+        val req = request(respondUrl(token, "removal")).post(body.toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(CaseRemovalResponse.serializer(), text) }
+    }
+
     /** GET /api/v1/me/history: the account's verdicts and cases, newest first, a page at a time. */
     suspend fun history(limit: Int = 20, cursor: String? = null): ApiResult<HistoryPage> {
         val url = url("api", "v1", "me", "history").newBuilder()
@@ -436,12 +506,15 @@ class JudgeApi(
         return execute(accountClient, req) { _, text -> decodeConsent(text) }
     }
 
-    /** The signed-in viewer's rating, from GET /api/v1/verdicts/{id} (absent when signed out). */
-    suspend fun rating(id: String): ApiResult<Rating?> {
+    /** The signed-in viewer's rating and whether they may rate, from GET /api/v1/verdicts/{id} (absent when signed out). */
+    suspend fun rating(id: String): ApiResult<RatingInfo> {
         val req = request(verdictUrl(id)).cacheControl(CacheControl.FORCE_NETWORK).get().build()
         return execute(getClient, req) { _, text ->
-            val field = (WireJson.json.parseToJsonElement(text) as? JsonObject)?.get("rating")
-            Rating.fromWire((field as? JsonPrimitive)?.contentOrNull)
+            val body = WireJson.json.parseToJsonElement(text) as? JsonObject
+            RatingInfo(
+                Rating.fromWire((body?.get("rating") as? JsonPrimitive)?.contentOrNull),
+                (body?.get("canRate") as? JsonPrimitive)?.booleanOrNull == true,
+            )
         }
     }
 
@@ -470,6 +543,12 @@ class JudgeApi(
         return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(MeResponse.serializer(), text) }
     }
 
+    /** POST /api/v1/me/purchases/sync: the server asks RevenueCat for the account's plans and answers with its balance. */
+    suspend fun syncPurchases(): ApiResult<PurchaseSyncResponse> {
+        val req = request(url("api", "v1", "me", "purchases", "sync")).post(EMPTY).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(PurchaseSyncResponse.serializer(), text) }
+    }
+
     /** POST /api/v1/me/age with the store's answer ([under13] only with `adult = false`). */
     suspend fun reportAge(adult: Boolean, under13: Boolean = false): ApiResult<AgeStatus> = postAge(
         buildJsonObject {
@@ -479,8 +558,51 @@ class JudgeApi(
         },
     )
 
-    /** POST /api/v1/me/age with the date of birth, `YYYY-MM-DD`, accepted once. */
-    suspend fun submitDob(dob: String): ApiResult<AgeStatus> = postAge(buildJsonObject { put("dob", dob) })
+    /**
+     * POST /api/v1/me/age with the date of birth, `YYYY-MM-DD`, accepted once. [country] and [quebec]
+     * only for the questions the date calls for; [storeCountry] whenever the store says it.
+     */
+    suspend fun submitDob(dob: String, storeCountry: String? = null, country: String? = null, quebec: Boolean? = null): ApiResult<AgeStatus> =
+        postAge(
+            buildJsonObject {
+                put("dob", dob)
+                storeCountry?.let { put("storeCountry", it) }
+                country?.let { put("country", it) }
+                quebec?.let { put("quebec", it) }
+            },
+        )
+
+    /** POST /api/v1/me/age with only the store's country; it can add the parent step or the Brazil refusal, never lift one. */
+    suspend fun reportStoreCountry(storeCountry: String): ApiResult<AgeStatus> =
+        postAge(buildJsonObject { put("storeCountry", storeCountry) })
+
+    /** GET /api/v1/me/age: the guess from the request's IP for the date step's questions. */
+    suspend fun ageHint(): ApiResult<AgeHint> {
+        val req = request(url("api", "v1", "me", "age")).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(AgeHint.serializer(), text) }
+    }
+
+    /** GET /api/v1/me/parent. */
+    suspend fun parent(): ApiResult<ParentView> {
+        val req = request(url("api", "v1", "me", "parent")).cacheControl(CacheControl.FORCE_NETWORK).get().build()
+        return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(ParentView.serializer(), text) }
+    }
+
+    /** POST /api/v1/me/parent: gives the parent's address, changes it, or (the same address) sends the link again. The mail is written in [lang]. */
+    suspend fun sendParent(email: String, lang: AppLang): ApiResult<ParentView> {
+        val body = buildJsonObject { put("email", email) }.toString()
+        val req = request(parentUrl(lang)).post(body.toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(ParentView.serializer(), text) }
+    }
+
+    /** POST /api/v1/me/parent/resend: the link to the current address again. */
+    suspend fun resendParent(lang: AppLang): ApiResult<ParentView> {
+        val req = request(parentUrl(lang, "resend")).post("{}".toRequestBody(JSON)).build()
+        return execute(accountClient, req) { _, text -> WireJson.json.decodeFromString(ParentView.serializer(), text) }
+    }
+
+    private fun parentUrl(lang: AppLang, vararg more: String): HttpUrl =
+        url("api", "v1", "me", "parent", *more).newBuilder().addQueryParameter("lang", lang.tag).build()
 
     private suspend fun postAge(body: JsonObject): ApiResult<AgeStatus> {
         val req = request(url("api", "v1", "me", "age")).post(body.toString().toRequestBody(JSON)).build()
@@ -497,6 +619,20 @@ class JudgeApi(
         buildJsonObject {
             put("provider", "google")
             put("idToken", buildJsonObject { put("token", idToken) })
+        },
+        signIn = true,
+    ) { _, text -> decodeGrant(text) }
+
+    /** The page that starts Apple's web sign-in in the browser; [challenge] is the S256 challenge of the app's verifier. */
+    fun appleStartUrl(challenge: String): String =
+        url("api", "v1", "auth", "apple", "android", "start").newBuilder().addQueryParameter("challenge", challenge).build().toString()
+
+    /** POST /api/v1/auth/apple/android/exchange: trades the return link's one-time code, with the verifier it was bound to, for a session. */
+    suspend fun exchangeApple(code: String, verifier: String): ApiResult<SessionGrant> = postAuth(
+        url("api", "v1", "auth", "apple", "android", "exchange"),
+        buildJsonObject {
+            put("code", code)
+            put("verifier", verifier)
         },
         signIn = true,
     ) { _, text -> decodeGrant(text) }
@@ -545,13 +681,17 @@ class JudgeApi(
         signIn = true,
     ) { _, text -> decodeGrant(text) }
 
-    /** POST /api/v1/me/password: sets the password, or replaces it ([current] unless the sign-in is fresh). */
-    suspend fun setPassword(password: String, current: String?): ApiResult<Unit> {
+    /**
+     * POST /api/v1/me/password: sets the password, or replaces it ([current] unless the sign-in is fresh).
+     * The server writes the "password changed" email in `lang`; OkHttp sends no Accept-Language.
+     */
+    suspend fun setPassword(password: String, current: String?, lang: AppLang): ApiResult<Unit> {
         val body = buildJsonObject {
             put("password", password)
             if (current != null) put("current", current)
         }.toString()
-        val req = request(url("api", "v1", "me", "password")).post(body.toRequestBody(JSON)).build()
+        val url = url("api", "v1", "me", "password").newBuilder().addQueryParameter("lang", lang.tag).build()
+        val req = request(url).post(body.toRequestBody(JSON)).build()
         return execute(accountClient, req) { _, _ -> }
     }
 
@@ -574,10 +714,16 @@ class JudgeApi(
         return execute(exportClient, req) { _, text -> text }
     }
 
-    /** DELETE /api/v1/me: deletes the account (the server keeps verdict rows, anonymized). */
-    suspend fun deleteAccount(): ApiResult<Unit> {
-        val body = buildJsonObject { put("confirm", "delete") }.toString()
-        val req = request(url("api", "v1", "me")).delete(body.toRequestBody(JSON)).build()
+    /**
+     * DELETE /api/v1/me: deletes the account (the server keeps verdict rows, anonymized). Judge-Reauth
+     * tells the server this build can ask for a password; [password] goes along for an account that has one.
+     */
+    suspend fun deleteAccount(password: String? = null): ApiResult<Unit> {
+        val body = buildJsonObject {
+            put("confirm", "delete")
+            if (password != null) put("password", password)
+        }.toString()
+        val req = request(url("api", "v1", "me")).header("Judge-Reauth", "1").delete(body.toRequestBody(JSON)).build()
         return execute(deleteClient, req) { _, _ -> }
     }
 
@@ -648,7 +794,7 @@ class JudgeApi(
             tokenStore.clear()
             onSignedOut()
         }
-        val ageCode = error?.takeIf { it.status == 403 }?.code?.takeIf { it == AgeCheck.BLOCKED || it == AgeCheck.UNCONFIRMED }
+        val ageCode = error?.takeIf { it.status == 403 }?.code?.takeIf { it in AgeCheck.REFUSALS }
         if (stillCurrent && ageCode != null) onAgeGate(ageCode)
         return result
     }

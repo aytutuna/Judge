@@ -193,7 +193,11 @@ extension View {
 struct AccountView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    #if DEBUG
+    @State private var confirmDelete = ScreenshotState.deleteAlertOpen
+    #else
     @State private var confirmDelete = false
+    #endif
     @State private var exporting = false
     @State private var exportFailed = false
     @State private var exported: ExportedFile?
@@ -262,7 +266,7 @@ struct AccountView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Brand.ivory.ignoresSafeArea())
-        .sheet(item: $exported) { file in
+        .sheet(item: $exported, onDismiss: { app.removeExport() }) { file in
             ActivityView(items: [file.url])
                 .presentationDetents([.medium, .large])
         }
@@ -280,7 +284,7 @@ struct AccountView: View {
         exportFailed = false
         defer { exporting = false }
         do {
-            exported = ExportedFile(url: try await app.api.exportData())
+            if let url = try await app.exportData() { exported = ExportedFile(url: url) }
         } catch {
             exportFailed = true
         }

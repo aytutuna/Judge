@@ -1,3 +1,4 @@
+import { plainUser } from "./plain-user";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/claude", () => ({
@@ -97,11 +98,14 @@ describe("judgePremiumPanel", () => {
     const calls = mockClaude.mock.calls.map(([c]) => c as ClaudeJsonCall);
     expect(calls.map((c) => c.model)).toEqual(["claude-sonnet-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
     expect(calls.map((c) => c.effort)).toEqual(["medium", "medium", "medium"]);
-    expect(calls.map((c) => c.system.includes(B_FIRST))).toEqual([false, true, false]);
+    // One Sonnet seat writes the cache and the Haiku seat its own; the second Sonnet seat does not.
+    expect(calls.map((c) => c.cache !== false)).toEqual([true, false, true]);
+    expect(calls[1].system).toBe(calls[0].system);
+    expect(calls.map((c) => (c.systemTail ?? "").includes(B_FIRST))).toEqual([false, true, false]);
     for (const c of calls) {
       expect(c.system.endsWith(`\n\n${PREMIUM_JUDGE_NOTE}`)).toBe(true);
       expect(c.system).toContain("LANGUAGE:");
-      expect(c.user).toBe(`THE ARGUMENT:\n\nParty A says x.\n\n${CONTEXT}`);
+      expect(plainUser(c.user)).toBe(`THE ARGUMENT:\n\nParty A says x.\n\n${CONTEXT}`);
       expect(c).not.toHaveProperty("temperature");
     }
   });
@@ -109,12 +113,12 @@ describe("judgePremiumPanel", () => {
   it("sends no context when there is none", async () => {
     mockClaude.mockResolvedValue({ ok: true, data: RUN });
     await judgePremiumPanel("text", "en", null, premiumPanel({}));
-    for (const [c] of mockClaude.mock.calls) expect((c as ClaudeJsonCall).user).toBe("THE ARGUMENT:\n\ntext");
+    for (const [c] of mockClaude.mock.calls) expect(plainUser((c as ClaudeJsonCall).user)).toBe("THE ARGUMENT:\n\ntext");
   });
 
   it("reruns a refused Sonnet seat once on Haiku and records the model that served", async () => {
     mockClaude.mockImplementation(async (call) =>
-      call.model === "claude-sonnet-5-5" && !call.system.includes(B_FIRST)
+      call.model === "claude-sonnet-5-5" && !(call.systemTail ?? "").includes(B_FIRST)
         ? { ok: false, blocked: true, reason: "general_harms" }
         : { ok: true, data: RUN },
     );
@@ -131,7 +135,7 @@ describe("judgePremiumPanel", () => {
   it("does not rerun Haiku refusals or plain failures; models lists only successful runs", async () => {
     mockClaude.mockImplementation(async (call) => {
       if (call.model === "claude-haiku-5-5") return { ok: false, blocked: true, reason: "general_harms" };
-      if (call.system.includes(B_FIRST)) return { ok: false, blocked: false, error: "Claude HTTP 529" };
+      if ((call.systemTail ?? "").includes(B_FIRST)) return { ok: false, blocked: false, error: "Claude HTTP 529" };
       return { ok: true, data: RUN };
     });
     const { runs, models } = await judgePremiumPanel("text", "en", null, premiumPanel({}));

@@ -1,3 +1,4 @@
+import { docText } from "../lib/fence";
 import { createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,17 +64,19 @@ const { appealVerdicts, roundsBlock, splitStoredInput } = await import("../lib/v
 const ent = await import("../lib/entitlements");
 const { getDb } = await import("../lib/db");
 // The real table comes from Better Auth, which these tests do not load.
-await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT)');
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 const { plainVerdictStatement, saveVerdictWithOriginals } = await import("../lib/originals/save");
 const { getVerdictMeta, listOwnerVerdicts } = await import("../lib/originals/db");
 const { operatorRemoveVerdict, removeVerdict } = await import("../lib/originals/removal");
 const { removalHandler } = await import("../lib/originals/http");
 const { verdictRemoved } = await import("../lib/originals/removed");
 const { ensureVerdictJobTables } = await import("../lib/verdict-jobs");
+const { registerDevice } = await import("../lib/push/db");
 const route = await import("../app/api/v1/verdicts/[id]/route");
 import { APPEAL_ONE_SIDED_JUDGE_NOTE } from "../lib/judge";
 import { multiAppealNote } from "../lib/judge-multi";
 import { childSafetyOn } from "../lib/claude";
+import { disablePush, enablePush } from "./push-on";
 import type { VerdictAppealView, VerdictResult } from "../lib/types";
 import type { VerdictAppealResponse, VerdictOwnerState } from "../lib/verdict-poll";
 
@@ -371,6 +374,15 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     expect(call.parties).toEqual(["a", "b", "c"]);
     expect(call.appeal).toBe(multiAppealNote("a"));
     expect(call.text.startsWith(doc)).toBe(true);
+    // Each side is fenced apart from the heading the code wrote.
+    expect(call.parts.slice(0, 3)).toEqual([
+      { heading: "PARTY A'S SIDE:", text: "Party A paid." },
+      { heading: "PARTY B'S SIDE:", text: "Party B says no." },
+      { heading: "PARTY C'S SIDE:", text: "Party C saw it." },
+    ]);
+    expect(call.parts).toHaveLength(4);
+    expect(call.parts[3].heading).toMatch(/^NEW CONTEXT FROM/);
+    expect(docText(call.parts)).toBe(call.text);
     const ready = await get(body.appeal.id, { sides: true });
     expect(ready.body.result.appeal?.outcome).toBe("overturned");
     expect(ready.body.result.winner).toBe("a");
@@ -468,7 +480,23 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true }), { refused: true }));
     const refused = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
     await drain();
-    expect((await get(refused.appeal.id)).body).toMatchObject({ status: "failed", code: "refused" });
+    const plain = (await get(refused.appeal.id)).body;
+    expect(plain).toMatchObject({ status: "failed", code: "refused" });
+    expect(plain).not.toHaveProperty("reason");
+    expect(await credits(o)).toBe(3);
+
+    // A matter for support is the same failure with its reason, in the poll and in the list.
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true, cant_judge: "support" }), { refused: true, cantJudge: "support" }));
+    const support = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
+    await drain();
+    expect((await get(support.appeal.id, { user: o })).body).toMatchObject({ status: "failed", code: "refused", reason: "support" });
+    expect((await get(id, { user: o })).body.appeals!.find((a) => a.id === support.appeal.id)).toMatchObject({ error: "refused", reason: "support" });
+    // Anyone else, signed out or signed in, sees the failure without the reason.
+    expect((await get(support.appeal.id)).body).not.toHaveProperty("reason");
+    expect((await get(support.appeal.id, { user: "someone-else" })).body).not.toHaveProperty("reason");
+    expect((await get(id)).body.appeals!.find((a) => a.id === support.appeal.id)).toMatchObject({ error: "refused" });
+    expect((await get(id)).body.appeals!.find((a) => a.id === support.appeal.id)).not.toHaveProperty("reason");
+    expect((await get(id)).body.appeals!.find((a) => a.id === refused.appeal.id)).not.toHaveProperty("reason");
     expect(await credits(o)).toBe(3);
 
     m.anonymizeSubmission.mockRejectedValueOnce(new Error("timeout"));
@@ -480,7 +508,7 @@ describe("POST /api/v1/verdicts/{id}/appeals", () => {
     await drain();
     expect((await get(degraded.appeal.id)).body.status).toBe("ready");
     expect(await credits(o)).toBe(3);
-    expect(await usage(o)).toEqual(["refunded", "refunded", "refunded", "refunded"]);
+    expect(await usage(o)).toEqual(["refunded", "refunded", "refunded", "refunded", "refunded"]);
     expect((await get(id, { user: o })).body.owner?.appeal).toEqual({ allowed: true, blockedBy: null });
   });
 
@@ -661,5 +689,41 @@ describe("rounds and removal", () => {
     expect(roundsBlock([round("failed"), round("judged")])).toBeNull();
     expect(roundsBlock([round("judged"), round("judging")])).toBe("busy");
     expect(roundsBlock([round("judged"), round("failed"), round("judged")])).toBe("appeal_limit");
+  });
+});
+
+describe("push for an appeal round of a one-sided verdict", () => {
+  beforeEach(enablePush);
+  afterEach(disablePush);
+
+  async function writer(): Promise<string> {
+    const o = await owner(3);
+    const db = await getDb();
+    const now = new Date().toISOString();
+    await db.execute({ sql: 'INSERT OR REPLACE INTO "user" (id, age_confirmed_at, age_dob_at) VALUES (?, ?, ?)', args: [o, now, now] });
+    await registerDevice(o, `sess-${o}`, `dev-${o}`.slice(0, 40), { platform: "android", token: `tok-${o}-`.padEnd(48, "e"), appVersion: "1", locale: "en" });
+    return o;
+  }
+  const queued = async (id: string) =>
+    (await (await getDb()).execute({ sql: "SELECT kind, ref FROM push_outbox WHERE user_id = ? ORDER BY created_at, id", args: [id] })).rows.map((r) => ({
+      kind: String(r.kind),
+      ref: String(r.ref),
+    }));
+
+  it("pings the writer once for a finished round, and not for a failed or refused one", async () => {
+    const o = await writer();
+    const { id } = await verdict(o);
+    m.judgeAnonymized.mockResolvedValueOnce({ status: "failed", code: "unavailable", error: "down" });
+    await post(id, { user: o });
+    await drain();
+    m.judgeAnonymized.mockResolvedValueOnce(okOutcome(result({ model_refused: true }), { refused: true }));
+    await post(id, { user: o });
+    await drain();
+    expect(await queued(o)).toEqual([]);
+    const round = (await (await post(id, { user: o })).json()) as VerdictAppealResponse;
+    await drain();
+    const privateId = await (await import("../lib/verdict-jobs")).jobPrivateId(round.appeal.id);
+    expect(privateId).not.toBe(round.appeal.id);
+    expect(await queued(o)).toEqual([{ kind: "verdict", ref: `j:${privateId}` }]);
   });
 });

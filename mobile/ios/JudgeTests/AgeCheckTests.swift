@@ -158,7 +158,7 @@ final class AgeCheckTests: XCTestCase {
     func testTheConsentCardNeverShowsForAnAccountUnder18() async throws {
         StubURLProtocol.handler = { _ in StubURLProtocol.Reply(status: 200, body: Data(#"{"state":"not_asked","updatedAt":null,"policyVersion":"2026-11-14","ask":true,"sensitiveAgreed":true}"#.utf8)) }
         defer { StubURLProtocol.handler = nil }
-        let api = JudgeAPI(baseURL: AppConfig.production, userAgent: "Judge-iOS/test", session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]))
+        let api = JudgeAPI(baseURL: AppConfig.production, userAgent: "Judge-iOS/test", session: StubURLProtocol.session())
         let model = ConsentModel(api: api)
         await model.load()
         XCTAssertTrue(model.shows(underEighteen: false))
@@ -220,7 +220,7 @@ final class AccountAgeTests: XCTestCase {
             baseURL: AppConfig.production,
             userAgent: "Judge-iOS/test",
             tokenStore: MemoryTokenStore(token: token),
-            session: JudgeAPI.makeSession(protocolClasses: [StubURLProtocol.self]),
+            session: StubURLProtocol.session(),
             ageGate: sink
         )
         return (api, stream)
@@ -403,6 +403,7 @@ final class AccountAgeTests: XCTestCase {
         var reported: [Bool] = []
         account.onUnderEighteen = { reported.append($0) }
         account.pickDob(AgeCheck.gregorian.date(byAdding: .year, value: -15, to: Date())!)
+        account.pickCountry("FR")
         await account.submitDob()
         XCTAssertEqual(account.ageGate, .none)
         XCTAssertTrue(account.underEighteen)

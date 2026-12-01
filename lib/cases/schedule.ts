@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { backgroundWork, type JobSpec } from "@/lib/jobs";
+import { kickPush } from "@/lib/push/drain";
 
 /**
  * Runs judging after the response is sent (Next's after(), supported under
@@ -11,9 +12,12 @@ import { backgroundWork, type JobSpec } from "@/lib/jobs";
 export function scheduleJudging(fn: () => Promise<void>, job?: JobSpec): void {
   const work = backgroundWork(fn, job);
   const run = () =>
-    work().catch((e: unknown) => {
-      console.error("[cases] background judging failed:", e instanceof Error ? e.message : String(e));
-    });
+    work()
+      .catch((e: unknown) => {
+        console.error("[cases] background judging failed:", e instanceof Error ? e.message : String(e));
+      })
+      // After the verdict and the email, so a slow provider delays neither.
+      .then(() => kickPush());
   try {
     after(run);
   } catch {

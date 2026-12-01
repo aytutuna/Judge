@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { logId } from "../lib/log-id";
 import { premiumLogLine } from "../lib/premium/run";
 
-const usage = { calls: 1, input: 2, output: 3, searches: 0, byModel: {} };
+const usage = { calls: 1, input: 2, output: 3, searches: 0, cacheRead: 0, cacheWrite: 0, byModel: {} };
 const stats = { factCheck: "off", claims: 0, escalated: false, trial: false, ms: 5 } as never;
 
 describe("verdict ids in logs", () => {

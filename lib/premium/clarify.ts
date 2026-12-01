@@ -8,6 +8,7 @@
  */
 
 import { claudeJson, LITE_MODEL } from "../claude";
+import { FENCE_RULE, fenceHeader, fenced, newFenceId } from "../fence";
 import { loadLocales, voiceNote, type Lang } from "../i18n";
 import { LANGS } from "../langs";
 import type { ClarifyResponse } from "../types";
@@ -121,9 +122,10 @@ function languageLine(lang: Lang): string {
 export async function clarifyQuestions(argument: string, lang: Lang): Promise<ClarifyResponse> {
   try {
     await loadLocales();
+    const fence = newFenceId();
     const res = await claudeJson<unknown>({
-      system: `${CLARIFY_SYSTEM}${languageLine(lang)}`,
-      user: `THE ARGUMENT:\n\n${argument}`,
+      system: `${FENCE_RULE}\n\n${CLARIFY_SYSTEM}${languageLine(lang)}`,
+      user: `${fenceHeader(fence)}\n\nTHE ARGUMENT:\n\n${fenced(fence, argument)}`,
       schema: SCHEMA,
       model: LITE_MODEL,
       effort: "low",

@@ -16,6 +16,7 @@ import {
 } from "@/lib/auth";
 import { deadBearerResponse } from "@/lib/bearer-guard";
 import { deleteUserEntitlements, getEntitlement } from "@/lib/entitlements";
+import { cancelStripePlan } from "@/lib/stripe-billing";
 import { removeUserData } from "@/lib/originals/removal";
 import { hasPassword, looksLikeApp, REAUTH_HEADER, reauthForDelete } from "@/lib/password";
 import { checkUserLimits } from "@/lib/ratelimit";
@@ -136,7 +137,8 @@ export async function DELETE(req: Request): Promise<NextResponse> {
       const message = reauth === "password_wrong" ? "That password is not right." : "Sign in again to delete the account.";
       return NextResponse.json(apiErrorBody(reauth, message), { status: 403, headers: NO_STORE });
     }
-    // TODO: cancel a Stripe plan here once web payments exist; store plans are cancelled by the person.
+    // A web plan is cancelled here; store plans are cancelled by the person.
+    await cancelStripePlan(viewer.user.id);
     const claim = viewer.age.blocked ? welcomeClaim(viewer.user.email) : null;
     if (claim) await keepBlock(claim, !viewer.age.needsDob);
     const signInTokens = await revokeSignInTokens(viewer.user.id);

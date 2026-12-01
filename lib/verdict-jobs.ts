@@ -18,6 +18,7 @@
  * client polls a stale job.
  */
 
+import { randomBytes } from "node:crypto";
 import type { InStatement, ResultSet, Row } from "@libsql/client";
 import type { Db } from "@/lib/d1";
 import { getDb, schemaManaged } from "@/lib/db";
@@ -53,10 +54,12 @@ const SCHEMA = [
     kind            TEXT NOT NULL CHECK (kind IN ('free','premium')),
     status          TEXT NOT NULL CHECK (status IN ('judging','ready','failed')),
     error_code      TEXT CHECK (error_code IN ('quota','unavailable','refused')),
+    error_reason    TEXT CHECK (error_reason IN ('support')),
     reservation_id  TEXT,
     owner_user_id   TEXT,
     created_at      TEXT NOT NULL,
-    updated_at      TEXT NOT NULL
+    updated_at      TEXT NOT NULL,
+    private_id      TEXT
   )`,
   "CREATE INDEX IF NOT EXISTS verdict_jobs_judging ON verdict_jobs (created_at) WHERE status = 'judging'",
   "CREATE INDEX IF NOT EXISTS verdict_jobs_reservation ON verdict_jobs (reservation_id) WHERE reservation_id IS NOT NULL",
@@ -79,7 +82,11 @@ export async function ensureVerdictJobTables(): Promise<void> {
   const client = await getDb();
   const cached = globalForJobs.__verdictJobsReady;
   if (cached?.client === client) return cached.ready;
-  const ready = client.batch(SCHEMA, "write").then(
+  const ready = client
+    .batch(SCHEMA, "write")
+    .then(() => addReasonColumn(client))
+    .then(() => addPrivateIdColumn(client))
+    .then(
     () => undefined,
     (e: unknown) => {
       globalForJobs.__verdictJobsReady = undefined;
@@ -88,6 +95,34 @@ export async function ensureVerdictJobTables(): Promise<void> {
   );
   globalForJobs.__verdictJobsReady = { client, ready };
   return ready;
+}
+
+/** Adds verdict_jobs.error_reason to tables created before it existed. A
+ * concurrent process adding it first is fine. */
+async function addReasonColumn(db: Db): Promise<void> {
+  const info = await db.execute("PRAGMA table_info(verdict_jobs)");
+  if (info.rows.some((r) => String(r.name) === "error_reason")) return;
+  try {
+    await db.execute("ALTER TABLE verdict_jobs ADD COLUMN error_reason TEXT CHECK (error_reason IN ('support'))");
+  } catch (e) {
+    if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
+}
+
+/** Adds verdict_jobs.private_id, the id a push opens a one-sided verdict
+ * by (the job id is also the public share id), gives every earlier job one
+ * and then makes it unique. A concurrent process doing the same is fine. */
+async function addPrivateIdColumn(db: Db): Promise<void> {
+  const info = await db.execute("PRAGMA table_info(verdict_jobs)");
+  if (!info.rows.some((r) => String(r.name) === "private_id")) {
+    try {
+      await db.execute("ALTER TABLE verdict_jobs ADD COLUMN private_id TEXT");
+    } catch (e) {
+      if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
+    }
+  }
+  await db.execute("UPDATE verdict_jobs SET private_id = lower(hex(randomblob(16))) WHERE private_id IS NULL AND owner_user_id IS NOT NULL");
+  await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS verdict_jobs_private ON verdict_jobs (private_id) WHERE private_id IS NOT NULL");
 }
 
 async function jobsDb(): Promise<Db> {
@@ -100,6 +135,8 @@ export type VerdictJob = {
   kind: "free" | "premium";
   status: VerdictJobStatus;
   errorCode: VerdictJobErrorCode | null;
+  /** Why a refused job was refused, when it was a matter for support. */
+  errorReason: "support" | null;
   reservationId: string | null;
   ownerUserId: string | null;
   createdAt: string;
@@ -107,6 +144,7 @@ export type VerdictJob = {
 };
 
 const COLUMNS = "id, kind, status, error_code, reservation_id, owner_user_id, created_at, updated_at";
+const READ = `${COLUMNS}, error_reason`;
 
 function toJob(row: Row): VerdictJob {
   const str = (v: unknown) => (v == null ? null : String(v));
@@ -115,6 +153,7 @@ function toJob(row: Row): VerdictJob {
     kind: String(row.kind) as VerdictJob["kind"],
     status: String(row.status) as VerdictJobStatus,
     errorCode: str(row.error_code) as VerdictJobErrorCode | null,
+    errorReason: row.error_reason === "support" ? "support" : null,
     reservationId: str(row.reservation_id),
     ownerUserId: str(row.owner_user_id),
     createdAt: String(row.created_at),
@@ -126,13 +165,13 @@ type NewJob = { id: string; kind: VerdictJob["kind"]; reservationId?: string | n
 
 /** The insert of a job in 'judging', skipped unless `guard` holds. */
 export function jobInsertStatement(job: NewJob, nowIso: string, guard?: StatementGuard): InStatement {
-  const args = [job.id, job.kind, job.reservationId ?? null, job.ownerUserId ?? null, nowIso, nowIso];
+  const args = [job.id, job.kind, job.reservationId ?? null, job.ownerUserId ?? null, nowIso, nowIso, randomBytes(16).toString("hex")];
   return guard
     ? {
-        sql: `INSERT INTO verdict_jobs (${COLUMNS}) SELECT ?, ?, 'judging', NULL, ?, ?, ?, ? WHERE ${guard.sql}`,
+        sql: `INSERT INTO verdict_jobs (${COLUMNS}, private_id) SELECT ?, ?, 'judging', NULL, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
         args: [...args, ...guard.args],
       }
-    : { sql: `INSERT INTO verdict_jobs (${COLUMNS}) VALUES (?, ?, 'judging', NULL, ?, ?, ?, ?)`, args };
+    : { sql: `INSERT INTO verdict_jobs (${COLUMNS}, private_id) VALUES (?, ?, 'judging', NULL, ?, ?, ?, ?, ?)`, args };
 }
 
 /** Starts a job in 'judging'. Throws when it cannot be written. */
@@ -144,8 +183,33 @@ export async function createVerdictJob(job: NewJob, now: Date = new Date()): Pro
 /** One primary-key read; null when there is no job with that id. */
 export async function getVerdictJob(id: string): Promise<VerdictJob | null> {
   const db = await jobsDb();
-  const rs = await db.execute({ sql: `SELECT ${COLUMNS} FROM verdict_jobs WHERE id = ?`, args: [id] });
+  const rs = await db.execute({ sql: `SELECT ${READ} FROM verdict_jobs WHERE id = ?`, args: [id] });
   return rs.rows[0] ? toJob(rs.rows[0]) : null;
+}
+
+/** The private id of a job, made now for a job that has none (D1 has no
+ * backfill at start). Null when there is no such job. */
+export async function jobPrivateId(jobId: string): Promise<string | null> {
+  const db = await jobsDb();
+  const read = async () => {
+    const rs = await db.execute({ sql: "SELECT private_id FROM verdict_jobs WHERE id = ?", args: [jobId] });
+    return rs.rows[0] ? (rs.rows[0].private_id == null ? undefined : String(rs.rows[0].private_id)) : null;
+  };
+  const found = await read();
+  if (found !== undefined) return found;
+  await db.execute({
+    sql: "UPDATE verdict_jobs SET private_id = lower(hex(randomblob(16))) WHERE id = ? AND private_id IS NULL AND owner_user_id IS NOT NULL",
+    args: [jobId],
+  });
+  return (await read()) ?? null;
+}
+
+/** The job behind a private id: its verdict id, owner and state. */
+export async function jobByPrivateId(privateId: string): Promise<Pick<VerdictJob, "id" | "ownerUserId" | "status"> | null> {
+  const db = await jobsDb();
+  const rs = await db.execute({ sql: "SELECT id, owner_user_id, status FROM verdict_jobs WHERE private_id = ?", args: [privateId] });
+  const r = rs.rows[0];
+  return r ? { id: String(r.id), ownerUserId: r.owner_user_id == null ? null : String(r.owner_user_id), status: String(r.status) as VerdictJobStatus } : null;
 }
 
 /** The job still judging on this user's Idempotency-Key, if any (a retried
@@ -153,7 +217,7 @@ export async function getVerdictJob(id: string): Promise<VerdictJob | null> {
 export async function judgingJobForKey(userId: string, key: string): Promise<VerdictJob | null> {
   const db = await jobsDb();
   const rs = await db.execute({
-    sql: `SELECT ${COLUMNS.split(", ").map((c) => `j.${c}`).join(", ")}
+    sql: `SELECT ${READ.split(", ").map((c) => `j.${c}`).join(", ")}
           FROM verdict_jobs j JOIN premium_usage p ON p.id = j.reservation_id
           WHERE p.user_id = ? AND p.idempotency_key = ? AND p.status = 'reserved' AND j.status = 'judging'
           LIMIT 1`,
@@ -177,11 +241,12 @@ export function failJobStatements(
   reservationId: string | null,
   code: VerdictJobErrorCode,
   nowIso: string,
+  reason: "support" | null = null,
 ): InStatement[] {
   const stmts: InStatement[] = [
     {
-      sql: "UPDATE verdict_jobs SET status = 'failed', error_code = ?, updated_at = ? WHERE id = ? AND status = 'judging'",
-      args: [code, nowIso, id],
+      sql: "UPDATE verdict_jobs SET status = 'failed', error_code = ?, error_reason = ?, updated_at = ? WHERE id = ? AND status = 'judging'",
+      args: [code, reason, nowIso, id],
     },
   ];
   if (reservationId) {
@@ -201,9 +266,10 @@ export async function failVerdictJob(
   code: VerdictJobErrorCode,
   reservationId: string | null,
   now: Date = new Date(),
+  reason: "support" | null = null,
 ): Promise<boolean> {
   await ensureVerdictJobTables();
-  const rs = await entitlementWriteBatch(failJobStatements(id, reservationId, code, now.toISOString()));
+  const rs = await entitlementWriteBatch(failJobStatements(id, reservationId, code, now.toISOString(), reason));
   return rs[0].rowsAffected === 1;
 }
 
@@ -294,7 +360,14 @@ export async function maybeSweepVerdictJobs(now: Date = new Date()): Promise<voi
 export function startVerdictJobSweeper(): void {
   if (globalForJobs.__verdictJobsSweeper) return;
   globalForJobs.__verdictJobsSweeper = true;
-  void maybeSweepVerdictJobs();
-  const timer = setInterval(() => void maybeSweepVerdictJobs(), SWEEP_INTERVAL_MS);
+  const tick = () => {
+    void maybeSweepVerdictJobs();
+    // Reports whose email to support failed ride on this sweep, so none waits for the daily ones.
+    void import("./reports/mail").then((m) => m.resendUnsentReports()).catch(() => undefined);
+    // The backstop for pushes whose inline drain was lost or that wait for a retry.
+    void import("./push/drain").then((m) => m.kickPush()).catch(() => undefined);
+  };
+  tick();
+  const timer = setInterval(tick, SWEEP_INTERVAL_MS);
   timer.unref?.();
 }

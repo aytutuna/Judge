@@ -345,7 +345,6 @@ struct SideMenu: View {
     @Query private var cachedRows: [HistoryCacheRow]
     @State private var pull: CGFloat = 0
     @GestureState private var dragging = false
-    @State private var webLink: WebLink?
     @State private var profileOpen = false
     @State private var confirmSignOut = false
     /// The one open remove question, with the rows it was opened for.
@@ -412,12 +411,6 @@ struct SideMenu: View {
         .onChange(of: app.home.path.count) { close() }
         .onChange(of: app.home.isJudging) { _, judging in
             if judging { close() }
-        }
-        .sheet(item: $webLink) { link in
-            SafariView(url: link.url).ignoresSafeArea()
-        }
-        .onChange(of: webLink != nil) { _, open in
-            app.sheetOpen = open
         }
         .alert(L10n.appAccountSignOutConfirm(app.lang), isPresented: $confirmSignOut) {
             Button(L10n.accountSignOut(app.lang), role: .destructive) {
@@ -906,7 +899,7 @@ struct SideMenu: View {
         return Button {
             app.menuOpen = false
             Task {
-                if let url = await app.openRecent(entry) { webLink = WebLink(url: url) }
+                await app.openRecent(entry)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
@@ -1097,11 +1090,9 @@ extension AppModel {
     }
 
     /// A menu row: opens on its page from a fresh New tab.
-    func openRecent(_ entry: HistoryEntry) async -> URL? {
-        // An invite is answered in the browser, so the tab stays as it is.
-        if let url = inviteURL(entry) { return url }
+    func openRecent(_ entry: HistoryEntry) async {
         go(.new)
-        return await openHistory(entry)
+        await openHistory(entry)
     }
 
     private func dismissKeyboard() {

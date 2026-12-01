@@ -9,19 +9,27 @@ import type { BrowserOptions, Breadcrumb, ErrorEvent, NodeOptions } from "@sentr
  */
 
 // The app's routes with a [param] folder (test/sentry.test.ts checks this
-// against app/). A /r/<token> link alone opens a case.
+// against app/). A /r/<token> link alone opens a case, a /parent/<token> link answers for a teen.
 export const DYNAMIC_ROUTES = [
   "/api/auth/[...all]",
+  "/api/v1/blocks/[id]",
   "/api/v1/cases/[id]",
+  "/api/v1/friends/[id]",
+  "/api/v1/friends/cases/[id]",
+  "/api/v1/friends/requests/[id]",
+  "/api/v1/me/jobs/[key]",
+  "/api/v1/parent/[token]",
   "/api/v1/respond/[token]",
   "/api/v1/verdicts/[id]",
   "/api/verdict/[id]",
   "/c/[id]",
+  "/parent/[token]",
   "/r/[token]",
   "/v/[id]",
 ];
 
-const PATTERNS = DYNAMIC_ROUTES.map((route) => {
+// Longest route first, so /friends/cases/[id] is tried before /friends/[id].
+const PATTERNS = [...DYNAMIC_ROUTES].sort((a, b) => b.split("/").length - a.split("/").length).map((route) => {
   const parts = route.split("/").slice(1);
   const source = parts.map((p) => (p.startsWith("[...") ? ".+" : p.startsWith("[") ? "[^/]+" : p)).join("/");
   return {

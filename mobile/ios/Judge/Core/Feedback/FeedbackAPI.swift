@@ -43,6 +43,9 @@ extension JudgeAPI {
         guard (try? WireDecoding.topLevelObject(data))?["agreed"] as? Bool == true else { throw APIError.malformed }
     }
 
+    /// Where exports are written; cleared at launch.
+    static var exportRoot: URL { FileManager.default.temporaryDirectory.appending(path: "judge-export") }
+
     /// GET /api/v1/me/export, saved as a .json file in the temporary folder.
     func exportData() async throws -> URL {
         let request = makeRequest(url: endpoint("me").appending(path: "export"), method: "GET", timeout: 60)
@@ -50,7 +53,7 @@ extension JudgeAPI {
         let disposition = response.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         var name = "judge-data.json"
         if let found = disposition.firstMatch(of: /filename="([\w.-]+)"/) { name = String(found.1) }
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let folder = Self.exportRoot.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: name)
         try data.write(to: file)
@@ -70,11 +73,11 @@ extension JudgeAPI {
         return try consentState(from: try await send(request))
     }
 
-    /// The signed-in viewer's own rating of a verdict.
-    func rating(id: String) async throws -> Rating? {
+    /// The signed-in viewer's own rating of a verdict and whether they may rate it.
+    func ratingInfo(id: String) async throws -> (rating: Rating?, canRate: Bool) {
         let request = makeRequest(url: endpoint("verdicts").appending(component: id), method: "GET", timeout: Timeout.get)
         let object = try? WireDecoding.topLevelObject(try await send(request))
-        return (object?["rating"] as? String).flatMap(Rating.init)
+        return ((object?["rating"] as? String).flatMap(Rating.init), object?["canRate"] as? Bool == true)
     }
 
     /// Nil clears the rating.

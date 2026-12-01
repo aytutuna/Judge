@@ -481,8 +481,8 @@ export async function respondToCase(input: RespondInput): Promise<RespondResult>
         );
       } else {
         scheduleJudging(
-          () => notifyOwnerSideWaiting(fresh, input.origin),
-          { name: "ownerNotice", args: [fresh, input.origin] },
+          () => notifyOwnerSideWaiting(fresh, input.origin, input.userId),
+          { name: "ownerNotice", args: [fresh, input.origin, input.userId] },
         );
       }
       return { ok: true, row: fresh, nameMap: sub.nameMap, claim: claimFor(fresh), replayed: false };
@@ -1044,7 +1044,7 @@ export async function submitAppeal(input: AppealInput): Promise<AppealResult> {
                 AND NOT EXISTS (SELECT 1 FROM case_appeals WHERE case_id = ? AND status = 'judging')
                 ${bindingOk}
               ON CONFLICT (case_id, party) DO UPDATE SET
-                user_id = excluded.user_id, text = excluded.text, status = 'judging', error = NULL,
+                user_id = excluded.user_id, text = excluded.text, status = 'judging', error = NULL, error_reason = NULL,
                 reservation_id = excluded.reservation_id, attempt_token = excluded.attempt_token,
                 base_seq = excluded.base_seq, result_seq = NULL, outcome = NULL, updated_at = excluded.updated_at
               WHERE case_appeals.status = 'failed'`,

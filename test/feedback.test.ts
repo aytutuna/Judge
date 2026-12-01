@@ -41,7 +41,7 @@ const consentRoute = await import("../app/api/v1/me/consent/route");
 const publicRoute = await import("../app/api/v1/verdicts/[id]/route");
 const { getDb } = await import("../lib/db");
 // The real table comes from Better Auth, which these tests do not load.
-await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT)');
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 const { POLICY_VERSION } = await import("../lib/policy");
 const { EN } = await import("../lib/i18n");
 import type { VerdictResult } from "../lib/types";
@@ -87,6 +87,32 @@ async function save(userId: string, id = vid()) {
     original: { v: 1, text: "raw", nameMap: [] },
   });
   return id;
+}
+
+/** A judged case with its verdict; `extra` are the bound accounts of sides C and D. */
+async function caseVerdict(owner: string, respondent: string | null, extra: [string, string | null][] = []) {
+  const db = await getDb();
+  const id = vid();
+  const at = "2026-11-01T00:00:00.000Z";
+  await db.execute({
+    sql: `INSERT INTO cases (id, owner_id, status, mode, framework, lang, invite_nonce, invite_hash, respondent_user_id,
+            sides, expires_at, created_at, updated_at)
+          VALUES (?, ?, 'judged', 'two_sided', '{}', 'en', 'n', ?, ?, ?, ?, ?, ?)`,
+    args: [id, owner, `h-${id}`, respondent, 2 + extra.length, at, at, at],
+  });
+  for (const [party, userId] of extra) {
+    await db.execute({
+      sql: "INSERT INTO case_invites (case_id, party, invite_nonce, invite_hash, user_id, created_at, updated_at) VALUES (?, ?, 'n', ?, ?, ?, ?)",
+      args: [id, party, `h-${id}-${party}`, userId, at, at],
+    });
+  }
+  const verdictId = `${id}-v`;
+  await db.execute({ sql: "INSERT INTO verdicts (id, input, framework, result) VALUES (?, 'x', '{}', ?)", args: [verdictId, JSON.stringify(RESULT)] });
+  await db.execute({
+    sql: "INSERT INTO verdict_meta (verdict_id, kind, case_id, names_visible, created_at, updated_at) VALUES (?, 'case', ?, 1, ?, ?)",
+    args: [verdictId, id, at, at],
+  });
+  return verdictId;
 }
 
 type Opts = { user?: string; via?: "cookie" | "bearer"; cross?: boolean; body?: unknown; raw?: string };
@@ -393,7 +419,7 @@ describe("consent: which verdicts may train", () => {
 
 describe("ratings", () => {
   it("keeps whether the rater had consent on, and withdraws it when they turn it off", async () => {
-    const id = await save("u-owner6");
+    const id = await caseVerdict("u-owner6", "u-rc1", [["c", "u-rc2"], ["d", "u-rc3"]]);
     const row = async (user: string) =>
       (await all("SELECT training_ok_at, training_withdrawn_at FROM verdict_ratings WHERE verdict_id = ? AND user_id = ?", [id, user]))[0];
     await rate(id, { rating: "down" }, { user: "u-rc1" });
@@ -420,7 +446,7 @@ describe("ratings", () => {
   });
 
   it("sets, changes and clears one rating per viewer, kept with the verdict", async () => {
-    const id = await save("u-owner");
+    const id = await caseVerdict("u-owner", "u-r1", [["c", "u-r2"]]);
     const rating = async (user: string) =>
       (await json<{ rating?: string | null }>(await publicGet(id, { user }))).rating;
 
@@ -454,26 +480,52 @@ describe("ratings", () => {
     expect((await rate(id, { rating: "up" })).status).toBe(401);
     expect((await json<{ code: string }>(await rate(id, { rating: "up" }))).code).toBe("signin_required");
     for (const body of [{}, { rating: "meh" }, { rating: "up", x: 1 }, "up"]) {
-      expect((await rate(id, body, { user: "u-r1" })).status, JSON.stringify(body)).toBe(400);
+      expect((await rate(id, body, { user: "u-owner3" })).status, JSON.stringify(body)).toBe(400);
     }
-    expect((await rate("nope", { rating: "up" }, { user: "u-r1" })).status).toBe(404);
-    expect((await rate("bad id!", { rating: "up" }, { user: "u-r1" })).status).toBe(404);
-    expect((await rate(id, { rating: "up" }, { user: "u-r1", via: "cookie", cross: true })).status).toBe(403);
+    expect((await rate("nope", { rating: "up" }, { user: "u-owner3" })).status).toBe(404);
+    expect((await rate("bad id!", { rating: "up" }, { user: "u-owner3" })).status).toBe(404);
+    expect((await rate(id, { rating: "up" }, { user: "u-owner3", via: "cookie", cross: true })).status).toBe(403);
 
     const db = await getDb();
     await db.execute({
       sql: `INSERT INTO verdict_jobs (id, kind, status, created_at, updated_at) VALUES ('judging1', 'premium', 'judging', ?, ?)`,
       args: ["2026-11-01T00:00:00.000Z", "2026-11-01T00:00:00.000Z"],
     });
-    expect((await rate("judging1", { rating: "up" }, { user: "u-r1" })).status).toBe(404);
+    expect((await rate("judging1", { rating: "up" }, { user: "u-owner3" })).status).toBe(404);
     expect(await all("SELECT 1 FROM verdict_ratings WHERE verdict_id IN ('nope', 'judging1')")).toHaveLength(0);
+  });
+
+  it("lets only the writer and the case's sides rate", async () => {
+    const mine = await save("u-w1");
+    expect((await rate(mine, { rating: "up" }, { user: "u-w1" })).status).toBe(200);
+    expect(await json(await publicGet(mine, { user: "u-w1" }))).toMatchObject({ canRate: true });
+    const stranger = await rate(mine, { rating: "up" }, { user: "u-w2" });
+    expect(stranger.status).toBe(403);
+    expect((await json<{ code: string }>(stranger)).code).toBe("not_party");
+    expect(await json(await publicGet(mine, { user: "u-w2" }))).toMatchObject({ canRate: false });
+    expect(await json(await publicGet(mine))).not.toHaveProperty("canRate");
+
+    const caseId = await caseVerdict("u-co", "u-cb", [["c", "u-cc"]]);
+    for (const who of ["u-co", "u-cb", "u-cc"]) {
+      expect((await rate(caseId, { rating: "down" }, { user: who })).status, who).toBe(200);
+      expect(await json(await publicGet(caseId, { user: who }))).toMatchObject({ canRate: true });
+    }
+    // Holding the link is not a seat: nobody is bound to side D here.
+    expect((await rate(caseId, { rating: "up" }, { user: "u-link" })).status).toBe(403);
+    expect(await json(await publicGet(caseId, { user: "u-link" }))).toMatchObject({ canRate: false });
+    expect((await rate(caseId, { rating: "up" })).status).toBe(401);
+    expect(await all("SELECT user_id FROM verdict_ratings WHERE verdict_id = ? ORDER BY user_id", [caseId])).toEqual([
+      { user_id: "u-cb" },
+      { user_id: "u-cc" },
+      { user_id: "u-co" },
+    ]);
   });
 
   it("410 on a removed verdict, and the earlier rating stays in the table", async () => {
     const id = await save("u-owner4");
-    await rate(id, { rating: "up" }, { user: "u-r1" });
+    await rate(id, { rating: "up" }, { user: "u-owner4" });
     await removeVerdict((await getVerdictMeta(id))!, "owner");
-    const res = await rate(id, { rating: "down" }, { user: "u-r1" });
+    const res = await rate(id, { rating: "down" }, { user: "u-owner4" });
     expect(res.status).toBe(410);
     expect((await json<{ code: string }>(res)).code).toBe("removed");
     expect(await all("SELECT rating FROM verdict_ratings WHERE verdict_id = ?", [id])).toEqual([{ rating: "up" }]);
@@ -482,7 +534,7 @@ describe("ratings", () => {
   it("429 when the viewer is rate limited", async () => {
     const id = await save("u-owner5");
     m.checkUserLimits.mockResolvedValueOnce({ ok: false, code: "rate_limited", retryAfterSec: 30 });
-    const res = await rate(id, { rating: "up" }, { user: "u-r1" });
+    const res = await rate(id, { rating: "up" }, { user: "u-owner5" });
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("30");
   });

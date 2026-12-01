@@ -216,8 +216,21 @@ export type UserBucket =
   | "password_set"
   | "account_delete"
   | "purchase_sync"
+  | "checkout"
   | "events"
-  | "data_export";
+  | "data_export"
+  | "parent_request"
+  | "parent_address"
+  | "friend_read"
+  | "friend_search"
+  | "friend_username"
+  | "friend_profile"
+  | "friend_code"
+  | "friend_code_redeem"
+  | "friend_request"
+  | "friend_send"
+  | "push_device"
+  | "push_settings";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -307,6 +320,11 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
     { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:psy10m" },
     { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:psyday" },
   ],
+  /** Checkout and portal sessions (POST /api/v1/billing/*): one Stripe call each. */
+  checkout: [
+    { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:co10m" },
+    { limit: 40, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:coday" },
+  ],
   /** Usage event batches (POST /api/v1/events). */
   events: [{ limit: 300, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:evt1h" }],
   /** The data download (GET /api/v1/me/export): it reads everything the account has. */
@@ -314,6 +332,54 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
     { limit: 3, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:dx1h" },
     { limit: 10, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:dxday" },
   ],
+  /** Mails to a parent (set, change, resend) per account. */
+  parent_request: [
+    { limit: 4, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:pr1h" },
+    { limit: 10, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:prday" },
+  ],
+  /** Requests to one parent address, keyed by its keyed hash: the same address cannot be mailed more than 5 times a day by anyone. */
+  parent_address: [{ limit: 5, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:paday" }],
+  /** Friends reads (GET /api/v1/friends). */
+  friend_read: [
+    { limit: 120, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:fr10m" },
+    { limit: 1500, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:frday" },
+  ],
+  /** Exact username search. */
+  friend_search: [
+    { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:fs10m" },
+    { limit: 300, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fsday" },
+  ],
+  /** The username availability check. */
+  friend_username: [
+    { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:fu10m" },
+    { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fuday" },
+  ],
+  /** Choosing, changing or leaving a Friends profile. */
+  friend_profile: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fp1h" }],
+  /** Making and revoking a friend code. */
+  friend_code: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fc1h" }],
+  /** Looking up or redeeming someone else's friend code. */
+  friend_code_redeem: [
+    { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fcr1h" },
+    { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fcrday" },
+  ],
+  /** Sending friend requests. */
+  friend_request: [
+    { limit: 5, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fq1h" },
+    { limit: 20, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fqday" },
+  ],
+  /** Sending a case to a friend. */
+  friend_send: [
+    { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fsd1h" },
+    { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fsdday" },
+  ],
+  /** Registering and removing a push device. */
+  push_device: [
+    { limit: 20, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:pd10m" },
+    { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:pdday" },
+  ],
+  /** Reading and changing the notification switches. */
+  push_settings: [{ limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:ps10m" }],
 };
 
 /** Per-IP buckets for the no-account endpoints (keyed by visitorKey):
@@ -328,8 +394,17 @@ export type IpBucket =
   | "verdict_owner"
   | "verdict_poll"
   | "revenuecat_webhook"
+  | "stripe_webhook"
   | "signin_lookup"
-  | "events";
+  | "events"
+  | "parent_request"
+  | "parent_link"
+  | "parent_decide"
+  | "apple_web_start"
+  | "apple_web_exchange"
+  | "friend_search_ip"
+  | "friend_code_ip"
+  | "friend_request_ip";
 
 export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   respond_submit: [
@@ -354,6 +429,8 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   ],
   /** RevenueCat's servers posting purchase events (counted after the secret checks out). */
   revenuecat_webhook: [{ limit: 600, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:rc10m" }],
+  /** Stripe's servers posting events (counted after the signature checks out). */
+  stripe_webhook: [{ limit: 600, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:st10m" }],
   /** Sign-in lookups from one address, whichever emails it tries. */
   signin_lookup: [
     { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:sl10m" },
@@ -363,6 +440,46 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   events: [
     { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:evt10m" },
     { limit: 60, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:evt1h" },
+  ],
+  /** Parent mails from one address, whichever accounts ask. */
+  parent_request: [
+    { limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:pr1h" },
+    { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:prday" },
+  ],
+  /** Opening a parent link (the approve and withdraw pages). */
+  parent_link: [
+    { limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:pl10m" },
+    { limit: 150, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:plday" },
+  ],
+  /** Approving, declining or withdrawing through a parent link. */
+  parent_decide: [
+    { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:pd10m" },
+    { limit: 30, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:pdday" },
+  ],
+  /** The Android app opening Apple's web sign-in. */
+  apple_web_start: [
+    { limit: 10, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:aws10m" },
+    { limit: 60, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:awsday" },
+  ],
+  /** The Android app trading its hand-off code for a session. */
+  apple_web_exchange: [
+    { limit: 20, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:awx10m" },
+    { limit: 100, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:awxday" },
+  ],
+  /** Username searches from one address, whichever accounts ask (a looser ceiling for shared networks). */
+  friend_search_ip: [
+    { limit: 90, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:ip:fs10m" },
+    { limit: 900, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fsday" },
+  ],
+  /** Friend code lookups and redeems from one address. */
+  friend_code_ip: [
+    { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fc1h" },
+    { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fcday" },
+  ],
+  /** Friend requests from one address, whichever accounts send them. */
+  friend_request_ip: [
+    { limit: 15, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fq1h" },
+    { limit: 60, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fqday" },
   ],
 };
 

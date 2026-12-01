@@ -144,12 +144,12 @@ struct VerdictDetails<Appeal: View>: View {
     }
 
     private func summary(_ result: VerdictResult, parties: PartyNames, restoredNames: [String]) -> some View {
-        let label = VerdictDisplay.label(result, parties: parties, lang: lang)
+        let heading = VerdictDisplay.headline(result, parties: parties, lang: lang)
         var style = TypeStyle.ruling
         style.size = 24
         return card {
             RulingLine(result: result, parties: parties, lang: lang)
-            Text(result.headline.isEmpty ? label : result.headline)
+            Text(heading)
                 .brandText(style)
                 .foregroundStyle(Brand.ink)
                 .fixedSize(horizontal: false, vertical: true)

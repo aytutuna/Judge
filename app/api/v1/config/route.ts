@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import type { AppConfig } from "@/lib/account-types";
 import { authProviders, premiumEnabled } from "@/lib/auth";
 import { WELCOME_CREDITS } from "@/lib/entitlements";
-import { analyticsEnabled, casesEnabled, evidenceEnabled, purchasesEnabled } from "@/lib/features";
+import { analyticsEnabled, casesEnabled, evidenceEnabled, purchasesEnabled, pushEnabled } from "@/lib/features";
 import { PRICING } from "@/lib/pricing";
+import { stripeEnabled } from "@/lib/stripe";
 
 export const runtime = "nodejs";
 // Per request: `signIn.dev` depends on the request's host.
@@ -17,10 +18,11 @@ export function GET(req: Request): NextResponse<AppConfig> {
     pricing: {
       ...PRICING,
       purchasesEnabled: purchasesEnabled(),
+      webCheckout: stripeEnabled(),
       packs: PRICING.packs.map((p) => ({ ...p })),
       monthly: { ...PRICING.monthly },
     },
-    features: { cases: casesEnabled(), evidence: evidenceEnabled(), history: true, analytics: analyticsEnabled() },
+    features: { cases: casesEnabled(), evidence: evidenceEnabled(), history: true, analytics: analyticsEnabled(), push: pushEnabled() },
     freeTier: false,
     welcomeCredits: WELCOME_CREDITS,
   };

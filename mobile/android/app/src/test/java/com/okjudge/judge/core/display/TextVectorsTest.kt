@@ -52,6 +52,22 @@ class TextVectorsTest {
     }
 
     @Test
+    fun tooCloseHeadline_isTheLabelInTheReadersLanguage() {
+        val outcome = Fixtures.sample(Fixtures.list("verdicts").first().str("sample")!!)
+        val base = outcome.result.result
+        val parties = PartyNames.partyNames(outcome.nameMap, ContentLang.verdictLang(base), s("tr"))
+        val close = base.copy(verdict = "too_close", headline = "Too close to call")
+        assertEquals(s("tr").verdictTooClose, VerdictDisplay.headline(close, parties, s("tr")))
+        assertNotEquals("Too close to call", VerdictDisplay.headline(close, parties, s("tr")))
+        val refused = close.copy(headline = "The judges declined", modelRefused = true)
+        assertEquals("The judges declined", VerdictDisplay.headline(refused, parties, s("tr")))
+        val refusedMany = refused.copy(parties = listOf("a", "b", "c"), winner = null)
+        assertEquals("The judges declined", VerdictDisplay.headline(refusedMany, parties, s("tr")))
+        val won = base.copy(verdict = "side_a", headline = "Table to A", winner = null, parties = null)
+        assertEquals("Table to A", VerdictDisplay.headline(won, parties, s("tr")))
+    }
+
+    @Test
     fun pluralWaits_takeEachLanguagesForms() {
         val waits = Fixtures.list("pluralWaits")
         assertEquals(80, waits.size)

@@ -86,6 +86,7 @@ import {
   getCase,
   getCaseByAnyInviteHash,
   getInvites,
+  hasSide,
   listOwnerCases,
   listWaitingCases,
   loadCaseBundle,
@@ -93,9 +94,10 @@ import {
   type CaseRow,
   type SeatRow,
 } from "./db";
+import { blockedByOwner } from "@/lib/blocks/db";
 import { acceptsManySides } from "./capability";
 import { claimMatches, inviteHash, inviteUrl, isInviteToken, publicOrigin } from "./invite";
-import { provenParty } from "./party";
+import { partyOfViewer, provenParty } from "./party";
 import { claimSeat, heldSide, liveSides, nextOpenSide, recordTyping, releaseSeat, sideIsOpen, touchSeat } from "./seats";
 import { respondToSide } from "./sides";
 import {
@@ -369,6 +371,18 @@ async function ownedCase(id: string, viewerId: string, req: Request): Promise<Ca
   return row;
 }
 
+/** The case for an account that holds side B, C or D of it (it answered, or took the side through its claim), or null
+ * for anyone else. A missing case, a stranger and a side that was removed all look alike. */
+async function partyCase(id: string, viewerId: string, req: Request): Promise<{ row: CaseRow; party: PartyLetter } | null> {
+  if (!CASE_ID.test(id)) return null;
+  const row = await getCase(id);
+  if (!row || row.mode !== "two_sided") return null;
+  const party = partyOfViewer(row, await getInvites(row.id), viewerId);
+  if (!party || party === "a" || { b: row.removedBAt, c: row.removedCAt, d: row.removedDAt }[party]) return null;
+  gateSides(req, row);
+  return { row, party };
+}
+
 type Found = { row: CaseRow; party: "b" | "c" | "d"; shared: boolean; retired: boolean };
 
 /** The case behind an invite link. A per-side link names its side; the
@@ -537,7 +551,7 @@ export function listCasesHandler(req: Request): Promise<NextResponse> {
   });
 }
 
-/** GET /api/v1/cases/{id} */
+/** GET /api/v1/cases/{id}: the owner's view, or a respondent's view for an account holding another side. */
 export function getCaseHandler(req: Request, id: string): Promise<NextResponse> {
   return guarded("get", async () => {
     if (!casesEnabled()) return fail("not_configured");
@@ -546,7 +560,13 @@ export function getCaseHandler(req: Request, id: string): Promise<NextResponse> 
     if (!viewer) return fail("signin_required");
     await maybeSweepCases();
     const row = await ownedCase(id, viewer.user.id, req);
-    if (!row) return fail("not_found");
+    if (!row) {
+      // Not the owner's: a respondent reads it as the page their link shows.
+      const party = await partyCase(id, viewer.user.id, req);
+      if (!party) return fail("not_found");
+      const seen: CaseResponse = { case: await respondentView(party.row, party.party, viewer.user.id) };
+      return json(seen);
+    }
     const body: CaseResponse = { case: await ownerView(row, req, viewer.user.id) };
     return json(body);
   });
@@ -718,8 +738,15 @@ export function respondGetHandler(req: Request, token: string): Promise<NextResp
     const { viewer, deadBearer, refused } = await lookupViewer(req);
     if (deadBearer) return deadBearerResponse();
     if (refused) return refused;
-    if (await staleInvite(found.row, found.party)) return fail("case_closed");
     const viewerId = viewer?.user.id ?? null;
+    if (viewerId && viewerId !== found.row.ownerId) {
+      // Same answer as a wrong link, ahead of any other refusal.
+      const b = await loadCaseBundle(found.row);
+      if (await refusedByBlock(found.row, heldSide(found.row, b.invites, b.seats, viewerId, null), viewerId)) {
+        return fail("not_found", "No invite with that link.");
+      }
+    }
+    if (await staleInvite(found.row, found.party)) return fail("case_closed");
     let party: PartyLetter = found.party;
     if (found.shared) {
       // Nobody is given a side by looking: a visitor sees the form of the
@@ -754,6 +781,15 @@ export function respondGetHandler(req: Request, token: string): Promise<NextResp
   });
 }
 
+/** Whether the owner's block of this viewer turns the link away: unless the
+ * viewer already answered a side of the case. A seat taken in a race with the
+ * block holds nothing until it is answered. */
+async function refusedByBlock(row: CaseRow, held: "b" | "c" | "d" | null, viewerId: string): Promise<boolean> {
+  if (viewerId === row.ownerId) return false;
+  if (held !== null && (await hasSide(row.id, held))) return false;
+  return blockedByOwner(row.ownerId, viewerId);
+}
+
 /** The link is for a side the case no longer has (it was judged without that
  * side) and nobody answered through it. */
 async function staleInvite(row: CaseRow, party: PartyLetter): Promise<boolean> {
@@ -783,13 +819,10 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
     const found = await caseByToken(token, req);
     if (!found) return fail("not_found", "No invite with that link.");
     const { row } = found;
-    if (row.removedAt) return fail("removed");
 
     const gate = await signedIn(req);
-    if ("response" in gate) return gate.response;
+    if ("response" in gate) return row.removedAt ? fail("removed") : gate.response;
     const { viewer } = gate;
-    const unagreed = await agreementRefusal(viewer.user.id);
-    if (unagreed) return unagreed;
     const proof = await heldProof(found, viewer.user.id);
     const held = proof?.party ?? null;
     let party: "b" | "c" | "d" = held ?? found.party;
@@ -803,6 +836,14 @@ export function respondPostHandler(req: Request, token: string): Promise<NextRes
         retry = true;
       }
     }
+    // A block answers like a wrong link, whatever state the case is in. A seat taken
+    // in a race with the block holds nothing until it is answered.
+    if (!retry && (await refusedByBlock(row, held, viewer.user.id))) {
+      return fail("not_found", "No invite with that link.");
+    }
+    if (row.removedAt) return fail("removed");
+    const unagreed = await agreementRefusal(viewer.user.id);
+    if (unagreed) return unagreed;
     if (found.retired && held === null && !retry) return fail("not_found", "No invite with that link.");
     const ip = clientIp(req.headers);
     if (viewer.via !== "bearer") {
@@ -974,6 +1015,13 @@ export function respondOpenHandler(req: Request, token: string): Promise<NextRes
     const gate = await signedIn(req);
     if ("response" in gate) return gate.response;
     const viewerId = gate.viewer.user.id;
+    // A blocked person gets the wrong-link answer whatever state the case is in.
+    if (viewerId !== row.ownerId) {
+      const b = await loadCaseBundle(row);
+      if (await refusedByBlock(row, heldSide(row, b.invites, b.seats, viewerId, null), viewerId)) {
+        return fail("not_found", "No invite with that link.");
+      }
+    }
     if (row.removedAt) return fail("removed");
     if (viewerId === row.ownerId) {
       const body: OpenResponse = { case: await respondentView(row, "b", viewerId), respondent_claim: null };

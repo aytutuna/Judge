@@ -1,3 +1,4 @@
+import { materialText } from "../lib/fence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { childSafetyOn } from "../lib/claude";
 
@@ -373,8 +374,8 @@ describe("premium verdict: success", () => {
     const [text, lang, context] = m.judgePremiumPanel.mock.calls[0];
     expect(text).toBe(ANON);
     expect(lang).toBe("tr");
-    expect(context).toMatch(/^FACT-CHECK \(web search run before judging; evidence, not a ruling\):\n1\. \[refuted\]/);
-    expect(context).toContain("(sources: nasa.gov)");
+    expect(materialText(context)).toMatch(/^FACT-CHECK \(web search run before judging; evidence, not a ruling\):\n1\. \[refuted\]/);
+    expect(materialText(context)).toContain("(sources: nasa.gov)");
   });
 
   it("gives the panel no context when nothing was checked", async () => {
@@ -411,7 +412,7 @@ describe("premium verdict: success", () => {
     const lines = vi.mocked(console.info).mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith("[premium]"));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(
-      /^\[premium\] verdict id=\S+ outcome=ok fact_check=checked claims=1 escalated=0 trial=0 ms=\d+ calls=\d+ in=\d+ out=\d+ total=\d+ searches=\d+ models=\S+$/,
+      /^\[premium\] verdict id=\S+ outcome=ok fact_check=checked claims=1 escalated=0 trial=0 ms=\d+ calls=\d+ in=\d+ out=\d+ total=\d+ searches=\d+ cache_read=\d+ cache_write=\d+ models=\S+$/,
     );
     expect(lines[0]).not.toContain("Mark");
     expect(lines[0]).not.toContain("Party");
@@ -726,7 +727,7 @@ describe("premium verdict: escalation, trial and deadlines", () => {
     expect(text).toBe(ANON);
     expect(lang).toBe("en");
     expect(extra.premium).toBe(true);
-    expect(extra.context).toMatch(/^FACT-CHECK/);
+    expect(materialText(extra.context)).toMatch(/^FACT-CHECK/);
     expect(result.escalated).toBe(true);
     expect(result.runs).toHaveLength(4);
     expect(result.panel!.models).toEqual(["strong", "strong", "quick", "quick"]);
@@ -739,7 +740,9 @@ describe("premium verdict: escalation, trial and deadlines", () => {
     });
     m.runCruxTrial.mockResolvedValue({ attack: "atk", outcome: "uncertain", reasoning: "r" });
     const result: VerdictResult = (await (await POST(request(premium()))).json()).result;
-    expect(m.runCruxTrial.mock.calls[0][0]).toMatch(new RegExp(`^${ANON.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\n\nFACT-CHECK`));
+    // The argument and the supporting material reach the trial as separate things.
+    expect(m.runCruxTrial.mock.calls[0][0]).toBe(ANON);
+    expect(materialText(m.runCruxTrial.mock.calls[0][3].context)).toMatch(/^FACT-CHECK/);
     expect(result.crux_trial?.outcome).toBe("uncertain");
     expect(result.confidence).toBe(3);
   });
@@ -824,7 +827,7 @@ describe("premium verdict with evidence", () => {
     expect(m.runFactCheck).toHaveBeenCalledWith(ANON, "en");
     const [text, , context, , opts] = m.judgePremiumPanel.mock.calls[0];
     expect(text).toBe(ANON);
-    expect(context).toMatch(/^EVIDENCE \(machine transcripts[\s\S]*\n\nFACT-CHECK/);
+    expect(materialText(context)).toMatch(/^EVIDENCE \(machine transcripts[\s\S]*\n\nFACT-CHECK/);
     expect(opts).toEqual({ evidence: true });
     const saved = m.saveVerdict.mock.calls[0][0];
     expect(saved.input).toBe(`${ANON}\n\n${EV_BLOCK}`);

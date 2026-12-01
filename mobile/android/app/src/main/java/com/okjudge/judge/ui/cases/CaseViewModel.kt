@@ -18,9 +18,11 @@ import com.okjudge.judge.core.model.CaseStatus
 import com.okjudge.judge.core.model.CaseView
 import com.okjudge.judge.core.model.Entitlement
 import com.okjudge.judge.core.model.NameMapping
+import com.okjudge.judge.core.model.Rating
 import com.okjudge.judge.core.model.WireJson
 import com.okjudge.judge.core.model.WriteSideRequest
 import com.okjudge.judge.ui.home.MAX_EVIDENCE_PER_SIDE
+import com.okjudge.judge.ui.verdict.RatingState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +65,9 @@ data class CaseUiState(
     val namesError: NamesError? = null,
     val namesSaved: Boolean = false,
     val typedName: String? = null,
+    /** "Fair verdict?" for the case's current verdict. */
+    val rating: Rating? = null,
+    val canRate: Boolean = false,
 ) {
     /** Party A's names: the server's copy, else this phone's (owner view only). */
     val names: List<NameMapping>
@@ -117,6 +122,10 @@ class CaseViewModel(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val newKey: () -> String = { UUID.randomUUID().toString() },
     private val saved: SavedStateHandle = SavedStateHandle(),
+    /** The invite link this case is read through, for the person who answered it; null for the owner. */
+    private val invite: String? = null,
+    /** A view already in hand (the one the answer just returned). */
+    first: CaseView? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CaseUiState(localNames = names.get(caseId), sideText = saved[KEY_SIDE] ?: ""))
@@ -128,8 +137,10 @@ class CaseViewModel(
 
     val sideEvidence = EvidenceController(viewModelScope, MAX_EVIDENCE_PER_SIDE) { api.uploadEvidence(it) }
 
-    val state: StateFlow<CaseUiState> = combine(_state, evidence.state, sideEvidence.state) { s, ev, side ->
-        s.copy(appealEvidence = ev, sideEvidence = side)
+    private val ratings = RatingState(api, viewModelScope)
+
+    val state: StateFlow<CaseUiState> = combine(_state, evidence.state, sideEvidence.state, ratings.rating, ratings.canRate) { s, ev, side, rating, canRate ->
+        s.copy(appealEvidence = ev, sideEvidence = side, rating = rating, canRate = canRate)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, _state.value)
 
     private var failures = 0
@@ -139,8 +150,12 @@ class CaseViewModel(
     private var sideKey: Pair<String, String>? = null
 
     init {
-        viewModelScope.launch { refresh() }
+        if (first != null) show(first) else viewModelScope.launch { refresh() }
     }
+
+    fun loadRating(verdictId: String) = ratings.load(verdictId)
+
+    fun rate(tapped: Rating) = ratings.rate(tapped)
 
     /** GET the case again (also "Try again" after a failed load). */
     fun reload() {
@@ -149,7 +164,7 @@ class CaseViewModel(
     }
 
     private suspend fun refresh() {
-        when (val res = api.getCase(caseId)) {
+        when (val res = if (invite != null) api.respondView(invite) else api.getCase(caseId)) {
             is ApiResult.Ok -> {
                 failures = 0
                 show(res.value)
@@ -253,7 +268,7 @@ class CaseViewModel(
     fun remove() {
         if (_state.value.busy) return
         viewModelScope.launch {
-            val res = action { api.removeCase(caseId) } ?: return@launch
+            val res = action { if (invite != null) api.respondRemoval(invite) else api.removeCase(caseId) } ?: return@launch
             val view = res.case ?: return@launch
             names.forget(caseId)
             _state.update { it.copy(localNames = emptyList(), removedNow = true) }
@@ -269,7 +284,8 @@ class CaseViewModel(
 
     fun saveDisplayName() {
         val s = _state.value
-        val value = (s.typedName ?: s.view?.display?.a ?: "").trim()
+        val mine = s.view?.let { v -> v.yourSide?.let { v.display.name(it) } }
+        val value = (s.typedName ?: mine ?: "").trim()
         patchDisplay(setName = true, name = value.ifEmpty { null }, visible = null)
     }
 
@@ -279,7 +295,7 @@ class CaseViewModel(
         if (_state.value.namesBusy) return
         _state.update { it.copy(namesBusy = true, namesError = null, namesSaved = false) }
         viewModelScope.launch {
-            val res = api.patchCaseDisplay(caseId, setName, name, visible)
+            val res = if (invite != null) api.respondDisplay(invite, name) else api.patchCaseDisplay(caseId, setName, name, visible)
             when (res) {
                 is ApiResult.Ok -> {
                     _state.update { it.copy(namesBusy = false, typedName = null, namesSaved = true) }
@@ -374,7 +390,7 @@ class CaseViewModel(
         val key = appealKey?.takeIf { it.first == body }?.second ?: newKey().also { appealKey = body to it }
         _state.update { it.copy(appealSending = true, appealError = null) }
         viewModelScope.launch {
-            when (val res = api.appeal(caseId, body, key)) {
+            when (val res = if (invite != null) api.respondAppeal(invite, body, key) else api.appeal(caseId, body, key)) {
                 is ApiResult.Ok -> {
                     appealKey = null
                     val created = res.value

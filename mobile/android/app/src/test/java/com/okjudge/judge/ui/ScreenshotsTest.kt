@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.okjudge.judge.Fixtures
 import com.okjudge.judge.core.auth.Account
+import com.okjudge.judge.core.auth.DeleteProblem
+import com.okjudge.judge.ui.settings.DeleteAccountForm
+import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.core.auth.SignInError
 import com.okjudge.judge.core.auth.SignInMethod
 import com.okjudge.judge.core.data.Appearance
@@ -314,6 +317,42 @@ class ScreenshotsTest {
         }
     }
 
+    private fun answerShot(name: String, state: com.okjudge.judge.ui.answer.AnswerUiState, signedIn: Boolean = true, tall: Boolean = false) =
+        capture(name, tall = tall) {
+            Themed(AppLang.EN) {
+                com.okjudge.judge.ui.answer.AnswerScreen(
+                    state, signedIn, userName = "Ada", suggestedName = "Ada", canAnswer = true, evidenceOn = true,
+                    actions = com.okjudge.judge.ui.answer.AnswerActions(onBack = {}),
+                )
+            }
+        }
+
+    private fun inviteState(vararg over: Pair<String, kotlinx.serialization.json.JsonElement>, seated: Boolean = false) =
+        com.okjudge.judge.ui.answer.AnswerUiState(
+            load = com.okjudge.judge.ui.answer.InviteLoad.READY,
+            view = com.okjudge.judge.ui.answer.InviteViews.view(*over),
+            seated = seated,
+        )
+
+    @Test
+    fun answer_signedOut_en() = answerShot("answer_signed_out_en", inviteState(), signedIn = false)
+
+    @Test
+    fun answer_seat_en() = answerShot("answer_seat_en", inviteState())
+
+    @Test
+    fun answer_form_en() = answerShot(
+        "answer_form_en",
+        inviteState(seated = true).copy(text = UiTestSupport.s(AppLang.EN).exampleHotdogText),
+        tall = true,
+    )
+
+    @Test
+    fun answer_closed_en() = answerShot(
+        "answer_closed_en",
+        com.okjudge.judge.ui.answer.AnswerUiState(load = com.okjudge.judge.ui.answer.InviteLoad.CLOSED),
+    )
+
     @Test
     fun account_page_en() = capture("account_page_en") {
         val me = MeResponse(user = Viewer(id = "u1", email = "ada@example.com", name = "Ada"))
@@ -321,6 +360,33 @@ class ScreenshotsTest {
             com.okjudge.judge.ui.settings.AccountScreen(Account.State.SignedIn(me), busy = false, onDelete = {}, onBack = {}, onManageSubscription = {})
         }
     }
+
+    /** The sheet's content on its paper surface; the dialog window itself is not drawn by the screenshot rule. */
+    private fun deleteSheet(name: String, dark: Boolean, ui: DeleteUi, lang: AppLang = AppLang.EN, billing: Boolean = false) = capture(name) {
+        Themed(lang, dark = dark) {
+            androidx.compose.material3.Surface(color = Palette.paper) {
+                DeleteAccountForm(ui, busy = false, billing = billing, onDelete = {}, onManageSubscription = if (billing) ({}) else null, onDismiss = {}, modifier = Modifier.padding(24.dp))
+            }
+        }
+    }
+
+    @Test
+    fun account_delete_password_en() = deleteSheet("account_delete_password_en", false, DeleteUi(hasPassword = true, problem = DeleteProblem.PASSWORD_WRONG))
+
+    @Test
+    fun account_delete_password_en_dark() = deleteSheet("account_delete_password_en_dark", true, DeleteUi(hasPassword = true, problem = DeleteProblem.PASSWORD_WRONG))
+
+    @Test
+    fun account_delete_four_buttons_de() = deleteSheet(
+        "account_delete_four_buttons_de", false,
+        DeleteUi(hasPassword = true, problem = DeleteProblem.REAUTH_REQUIRED), lang = AppLang.DE, billing = true,
+    )
+
+    @Test
+    fun account_delete_reauth_en() = deleteSheet("account_delete_reauth_en", false, DeleteUi(problem = DeleteProblem.REAUTH_REQUIRED))
+
+    @Test
+    fun account_delete_reauth_en_dark() = deleteSheet("account_delete_reauth_en_dark", true, DeleteUi(problem = DeleteProblem.REAUTH_REQUIRED))
 
     @Test
     fun settings_tr() = capture("settings_tr") {
@@ -336,7 +402,7 @@ class ScreenshotsTest {
 
     private fun ageDate(dark: Boolean, confirm: Boolean = false) = @androidx.compose.runtime.Composable {
         Themed(AppLang.EN, dark = dark) {
-            AgeDateScreen(busy = false, failed = false, onSubmit = {}, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
+            AgeDateScreen(busy = false, failed = false, onSubmit = { _, _, _ -> }, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
         }
     }
 
@@ -349,7 +415,7 @@ class ScreenshotsTest {
     @Test
     fun age_date_tr() = capture("age_date_tr") {
         Themed(AppLang.TR) {
-            AgeDateScreen(busy = false, failed = false, onSubmit = {}, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
+            AgeDateScreen(busy = false, failed = false, onSubmit = { _, _, _ -> }, onSignOut = {}, onDelete = {}, nowMillis = System::currentTimeMillis)
         }
     }
 
@@ -397,6 +463,30 @@ class ScreenshotsTest {
     }
 
     @Test
+    fun age_region_en() = capture("age_region_en") {
+        Themed(AppLang.EN) { com.okjudge.judge.ui.age.AgeRegionScreen(busy = false, onSignOut = {}, onDelete = {}, onContact = {}) }
+    }
+
+    private fun parentView(sent: Boolean) = com.okjudge.judge.core.model.ParentView(
+        status = "pending", sent = sent, emailHint = "m***@example.com", resendsLeft = 3, changesLeft = 3, deleteAt = "2026-12-28T12:00:00.000Z",
+    )
+
+    private fun parentScreen(status: String, sent: Boolean) = @androidx.compose.runtime.Composable {
+        Themed(AppLang.EN) {
+            com.okjudge.judge.ui.age.AgeParentScreen(status, parentView(sent), busy = false, error = null, onSend = {}, onResend = {}, onReload = {}, onSignOut = {}, onDelete = {})
+        }
+    }
+
+    @Test
+    fun age_parent_email_en() = capture("age_parent_email_en", content = parentScreen("pending", sent = false))
+
+    @Test
+    fun age_parent_wait_en() = capture("age_parent_wait_en", content = parentScreen("pending", sent = true))
+
+    @Test
+    fun age_parent_declined_en() = capture("age_parent_declined_en", content = parentScreen("declined", sent = true))
+
+    @Test
     fun settings_teen_en() = capture("settings_teen_en") {
         Themed(AppLang.EN) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com", teen = true) }
     }
@@ -421,7 +511,7 @@ class ScreenshotsTest {
         }
     }
 
-    private val bothProviders = Account.Providers.Ready(ServerConfig(SignInProviders(apple = true, google = true, email = true, emailCode = true)))
+    private val bothProviders = Account.Providers.Ready(ServerConfig(SignInProviders(apple = true, appleWeb = true, google = true, email = true, emailCode = true)))
 
     @Test
     fun signin_en() = capture("signin_en") {

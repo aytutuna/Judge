@@ -22,18 +22,22 @@ import { applyCruxTrial, runCruxTrial, shouldTryCrux } from "../lib/trial";
 import type { JudgeRunOutput, VerdictResult } from "../lib/types";
 
 /** USD per million tokens (input, output) and per web search. Estimates for
- * the summary only; check current pricing before quoting them. */
+ * the summary only; check current pricing before quoting them. Cache reads
+ * cost 0.1 of the input price (0.05 on Sonnet 5.5), cache writes 1.25. */
 const PRICES: Record<string, [number, number]> = {
   "claude-haiku-5-5": [0.1, 0.5],
   "claude-sonnet-5-5": [2, 10],
 };
+const CACHE_READ: Record<string, number> = { "claude-haiku-5-5": 0.1, "claude-sonnet-5-5": 0.05 };
+const CACHE_WRITE = 1.25;
 const SEARCH_USD = 0.01;
 
 function costUsd(usage: UsageTotals): number {
   let usd = usage.searches * SEARCH_USD;
   for (const [model, m] of Object.entries(usage.byModel)) {
     const [inP, outP] = PRICES[model] ?? PRICES["claude-sonnet-5-5"];
-    usd += (m.input * inP + m.output * outP) / 1e6;
+    const read = CACHE_READ[model] ?? CACHE_READ["claude-sonnet-5-5"];
+    usd += (m.input * inP + m.output * outP + m.cacheRead * inP * read + m.cacheWrite * inP * CACHE_WRITE) / 1e6;
   }
   return Math.round(usd * 100_000) / 100_000;
 }

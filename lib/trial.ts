@@ -14,6 +14,7 @@
 
 import { z } from "zod";
 import { claudeJson } from "./claude";
+import { FENCE_RULE, fenceHeader, fenced, fencedInput, fencedMaterial, newFenceId, type DocPart, type Material } from "./fence";
 import { loadLocales, voiceNote, type Lang } from "./i18n";
 import { LANGS } from "./langs";
 import { partyLabel, winnerOf } from "./multi";
@@ -199,21 +200,32 @@ function trialLanguageBlock(lang: Lang, sides = 2): string {
 LANGUAGE: Write the attack and reasoning text in ${LANGS[lang].name}, following the VOICE rules below.${voice ? ` ${voice}` : ""} Keep all JSON enum values exactly as specified in the schema (English identifiers).`;
 }
 
+/** What the trial reads besides the argument: the supporting material (its
+ * own fence) and the argument's parts when it was composed from them. */
+export type TrialInput = { context?: Material | null; parts?: readonly DocPart[] };
+
 async function trialCalls(
   anonymizedArgument: string,
   result: VerdictResult,
   isExpired: () => boolean,
   lang: Lang,
+  seen: TrialInput,
 ): Promise<CruxTrial | null> {
   const summary = rulingSummary(result);
-  const context = `THE ARGUMENT:\n\n${anonymizedArgument}\n\nTHE RULING:\n\n${summary}`;
+  const fence = newFenceId();
+  const material = seen.context
+    ? `
+
+${fencedMaterial(fence, seen.context)}`
+    : "";
+  const context = `${fenceHeader(fence)}\n\nTHE ARGUMENT:\n\n${fencedInput(fence, anonymizedArgument, seen.parts)}${material}\n\nTHE RULING:\n\n${fenced(fence, summary)}`;
   // Both texts are shown on the verdict card, so both calls get the voice.
   await loadLocales();
   const sides = result.parties?.length ?? 2;
   const langBlock = `${trialLanguageBlock(lang, sides)}\n\n${humanStyle(lang)}`;
 
   const attackRes = await claudeJson<unknown>({
-    system: `${attackerSystem(sides)}${langBlock}`,
+    system: `${FENCE_RULE}\n\n${attackerSystem(sides)}${langBlock}`,
     user: context,
     schema: ATTACKER_SCHEMA as unknown as Record<string, unknown>,
   });
@@ -248,8 +260,8 @@ async function trialCalls(
   if (isExpired()) return null;
 
   const adjRes = await claudeJson<unknown>({
-    system: `${adjudicatorSystem(sides)}${langBlock}`,
-    user: `${context}\n\nTHE ATTACK:\n\n${attacker.data.attack}`,
+    system: `${FENCE_RULE}\n\n${adjudicatorSystem(sides)}${langBlock}`,
+    user: `${context}\n\nTHE ATTACK:\n\n${fenced(fence, attacker.data.attack)}`,
     schema: ADJUDICATOR_SCHEMA as unknown as Record<string, unknown>,
   });
   if (!adjRes.ok) {
@@ -289,6 +301,7 @@ export async function runCruxTrial(
   anonymizedArgument: string,
   result: VerdictResult,
   lang: Lang = "en",
+  seen: TrialInput = {},
 ): Promise<CruxTrial | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let expired = false;
@@ -304,7 +317,7 @@ export async function runCruxTrial(
     // must still not 500 a request that already holds a good verdict. The
     // catch is attached to the work promise itself so a rejection after the
     // deadline fires cannot become an unhandled rejection.
-    const work = trialCalls(anonymizedArgument, result, () => expired, lang).catch((e: unknown) => {
+    const work = trialCalls(anonymizedArgument, result, () => expired, lang, seen).catch((e: unknown) => {
       console.warn("[trial] failed open:", e instanceof Error ? e.message : String(e));
       return null;
     });

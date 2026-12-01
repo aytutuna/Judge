@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * EMAIL: Google and the address. PASSWORD: the address is known and takes a
+ * EMAIL: Apple, Google and the address. PASSWORD: the address is known and takes a
  * password (sign in, or create one). CHOOSE_PASSWORD: signed in by the code,
  * offered a password.
  */
@@ -32,7 +32,7 @@ enum class SignInStep { EMAIL, PASSWORD, CODE, CHOOSE_PASSWORD }
  */
 enum class SignInMode { PASSWORD, CREATE, FORGOT, CODE }
 
-enum class SignInBusy { GOOGLE, SEND, VERIFY, PASSWORD }
+enum class SignInBusy { APPLE, GOOGLE, SEND, VERIFY, PASSWORD }
 
 data class SignInUiState(
     val providers: Account.Providers = Account.Providers.Loading,
@@ -52,16 +52,17 @@ data class SignInUiState(
 ) {
     private val providerFlags get() = (providers as? Account.Providers.Ready)?.config?.signIn
 
-    /** Apple sign-in is iOS only: Android never offers it, whatever the server says. */
+    val showApple: Boolean get() = providerFlags?.appleWeb == true
     val showGoogle: Boolean get() = providerFlags?.google == true
     val showEmail: Boolean get() = providerFlags?.emailCode == true
-    val noneAvailable: Boolean get() = providers is Account.Providers.Ready && !showGoogle && !showEmail
+    val noneAvailable: Boolean get() = providers is Account.Providers.Ready && !showApple && !showGoogle && !showEmail
 
     val passwordSignIn: Boolean get() = (providers as? Account.Providers.Ready)?.config?.passwordSignIn == true
 
     /** The mode in effect: a server without passwords only has the code. */
     val flow: SignInMode get() = if (passwordSignIn) mode else SignInMode.CODE
 
+    val canApple: Boolean get() = busy == null
     val canGoogle: Boolean get() = busy == null
     val canContinue: Boolean get() = busy == null && email.isNotBlank()
     val canRequestCode: Boolean get() = canContinue && (flow != SignInMode.CREATE || password.isNotEmpty())
@@ -77,7 +78,7 @@ data class SignInUiState(
     }
 }
 
-/** The sign-in screen: Google, a password, or an emailed six-digit code. */
+/** The sign-in screen: Apple, Google, a password, or an emailed six-digit code. */
 class SignInViewModel(private val account: Account, private val last: LastSignInStore) : ViewModel() {
     private val _state = MutableStateFlow(
         SignInUiState(providers = account.providers.value, email = last.email, lastUsed = last.method),
@@ -163,7 +164,11 @@ class SignInViewModel(private val account: Account, private val last: LastSignIn
         if (s.busy == null && s.resendIn == 0) send(lang, s.mode)
     }
 
+    /** The app's language when the code was sent; the password call carries it for the server's email. */
+    private var lang = AppLang.EN
+
     private fun send(lang: AppLang, mode: SignInMode) {
+        this.lang = lang
         val email = _state.value.email.trim()
         _state.update { it.copy(busy = SignInBusy.SEND, error = null) }
         viewModelScope.launch {
@@ -220,7 +225,7 @@ class SignInViewModel(private val account: Account, private val last: LastSignIn
         }
         _state.update { it.copy(busy = SignInBusy.PASSWORD, error = null) }
         viewModelScope.launch {
-            val error = account.setPassword(s.password, null)
+            val error = account.setPassword(s.password, null, lang)
             _state.update {
                 when (error) {
                     null, SignInError.PASSWORD_NOT_TAKEN -> it.copy(busy = null, password = "", done = true)
@@ -243,6 +248,16 @@ class SignInViewModel(private val account: Account, private val last: LastSignIn
         if (_state.value.busy != null) return
         countdown?.cancel()
         _state.update { it.copy(step = SignInStep.EMAIL, mode = SignInMode.PASSWORD, code = "", password = "", resendIn = 0, error = null) }
+    }
+
+    /** [host] is the Activity the browser tab opens from. */
+    fun apple(host: Context) {
+        if (!_state.value.canApple) return
+        _state.update { it.copy(busy = SignInBusy.APPLE, error = null) }
+        viewModelScope.launch {
+            val result = account.signInWithApple(host)
+            finish(result, SignInMethod.APPLE, account.grantEmail)
+        }
     }
 
     /** [host] is the Activity the account picker attaches to. */

@@ -67,6 +67,9 @@ fun ConsentCard(onAnswer: (Boolean) -> Unit, onInfo: () -> Unit, modifier: Modif
     }
 }
 
+/** Signed out the row shows and a tap asks for sign-in; signed in it shows only for the writer and the case's sides. */
+fun showsRating(signedOut: Boolean, canRate: Boolean): Boolean = signedOut || canRate
+
 /** "Fair verdict?" with two thumbs; a tap on the chosen one clears it (the caller decides). */
 @Composable
 fun RatingRow(rating: Rating?, onRate: (Rating) -> Unit, modifier: Modifier = Modifier) {

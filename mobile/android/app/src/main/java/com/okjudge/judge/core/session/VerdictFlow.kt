@@ -55,6 +55,8 @@ class VerdictFlow(
     private val pickVenue: () -> String? = { null },
     /** A verdict or a case went through: the place for the next one can be picked. */
     private val onSent: () -> Unit = {},
+    /** Whether the verdict can be kept on this phone: not while the account it belongs to is unknown. */
+    private val canSave: () -> Boolean = { true },
     /** Keeps the held key, venue and accepted verdict across a restart of the app. */
     private val pending: PendingStore = MemoryPending(),
 ) {
@@ -192,7 +194,7 @@ class VerdictFlow(
     }
 
     private suspend fun succeed(outcome: VerdictOutcome) {
-        history.save(outcome)
+        if (canSave()) history.save(outcome) else history.hold(outcome)
         val running = _state.value as? State.Running
         heldVenue = null
         persist()
@@ -431,6 +433,9 @@ class VerdictFlow(
         acceptedId = null
         persist()
         _premiumStep.value = PremiumStep.None
+        _creating.value = false
+        _lastError.value = null
+        _blockedUntil.value = null
         _state.value = State.Idle
     }
 

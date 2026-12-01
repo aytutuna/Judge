@@ -51,7 +51,10 @@ import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
+const val PUBLISHER_LINE = "© 2026 Alazy Inc."
+
 object SettingsTags {
+    const val PUBLISHER = "settings.publisher"
     const val SIGN_IN = "settings.signIn"
     const val SIGN_OUT = "settings.signOut"
     const val DELETE = "settings.delete"
@@ -177,6 +180,7 @@ fun SettingsScreen(
             Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Text(s.footerNote, style = JudgeType.footnote, textAlign = TextAlign.Start)
                 Text(s.appSettingsVersion(versionName), style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp))
+                Text(PUBLISHER_LINE, style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp).testTag(SettingsTags.PUBLISHER))
             }
         }
     }
@@ -260,11 +264,12 @@ private fun AccountGroup(
 fun AccountScreen(
     account: Account.State,
     busy: Boolean,
-    onDelete: () -> Unit,
+    onDelete: (String?) -> Unit,
     onBack: () -> Unit,
     onManageSubscription: () -> Unit,
     modifier: Modifier = Modifier,
     export: ExportUi? = null,
+    delete: DeleteUi = DeleteUi(),
 ) {
     val s = LocalStrings.current
     // A subscription that still renews keeps billing after the account is gone.
@@ -306,25 +311,13 @@ fun AccountScreen(
         }
     }
     if (confirmDelete && signedIn) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(s.appAccountDeleteTitle, style = JudgeType.sectionTitle) },
-            text = {
-                Text(
-                    if (billing) s.appAccountDeleteBody + "\n\n" + s.appAccountDeleteSubscription else s.appAccountDeleteBody,
-                    style = JudgeType.body,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(s.appAccountDeleteConfirm, color = Palette.danger) }
-            },
-            dismissButton = {
-                Row {
-                    if (billing) TextButton(onClick = onManageSubscription) { Text(s.appAccountManageSubscription, color = Palette.ink) }
-                    TextButton(onClick = { confirmDelete = false }) { Text(s.appCancel, color = Palette.ink) }
-                }
-            },
-            containerColor = Palette.paper,
+        DeleteAccountDialog(
+            ui = delete,
+            busy = busy,
+            billing = billing,
+            onDelete = onDelete,
+            onManageSubscription = if (billing) onManageSubscription else null,
+            onDismiss = { confirmDelete = false },
         )
     }
 }
