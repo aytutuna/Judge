@@ -380,6 +380,7 @@ export type IpBucket =
   | "apple_web_exchange"
   | "friend_search_ip"
   | "friend_code_ip"
+  | "friend_preview_ip"
   | "friend_request_ip";
 
 export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
@@ -451,6 +452,11 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   friend_code_ip: [
     { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fc1h" },
     { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fcday" },
+  ],
+  /** Who a friend link belongs to, asked by people who are not signed in. */
+  friend_preview_ip: [
+    { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fp1h" },
+    { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fpday" },
   ],
   /** Friend requests from one address, whichever accounts send them. */
   friend_request_ip: [

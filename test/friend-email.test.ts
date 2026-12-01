@@ -273,3 +273,46 @@ describe("the email itself", () => {
     expect(friendText("en", "friends.code.preview", { displayName: "Alex", username: "alex_1" })).toBe("Alex (@alex_1)");
   });
 });
+
+describe("the signed-out friend link", () => {
+  const preview = async (code: string) => {
+    const { codePreviewHandler } = await import("../lib/friends/preview");
+    return codePreviewHandler(request("POST", "/api/v1/friends/code/preview", "", { code }));
+  };
+  const makeCode = async (id: string) => ((await (await profile.codePostHandler(request("POST", "/api/v1/friends/code", id))).json()) as { code: string }).code;
+
+  it("answers a live code with the name and username and nothing else, with no session", async () => {
+    const a = await member("Alex");
+    const res = await preview(await makeCode(a.id));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ username: a.name, displayName: "Alex" });
+    const b = await member();
+    expect(await (await preview(await makeCode(b.id))).json()).toEqual({ username: b.name, displayName: null });
+  });
+
+  it("answers an unknown, replaced or revoked code the same 404", async () => {
+    const a = await member();
+    const old = await makeCode(a.id);
+    await makeCode(a.id);
+    const bodies = [];
+    for (const code of ["ZZZZ-ZZZZ", "", old]) {
+      const res = await preview(code);
+      expect(res.status).toBe(404);
+      bodies.push(await res.json());
+    }
+    expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1);
+    expect((await preview(123 as unknown as string)).status).toBe(400);
+  });
+
+  it("every name-showing string has a no-name sibling that holds only the username", () => {
+    for (const key of ["friends.code.preview", "friends.link.signInFirst", "email.friendRequest.intro", "email.friendCase.intro", "email.friendAccepted.intro"] as const) {
+      for (const lang of ["en"] as const) {
+        const noName = friendText(lang, key, { displayName: null, username: "alex_1" });
+        expect(noName).toContain("@alex_1");
+        expect(noName).not.toMatch(/[{}()]/);
+        expect(friendText(lang, key, { displayName: "Alex", username: "alex_1" })).toContain("Alex (@alex_1)");
+      }
+    }
+    expect(friendText("en", "friends.link.signInFirst", { displayName: null, username: "alex_1" })).toBe("Sign in to add @alex_1.");
+  });
+});
