@@ -257,7 +257,14 @@ fun JudgeRoot(
                 val account = container.account
                 val snackbar = remember { SnackbarHostState() }
                 val currentStrings by rememberUpdatedState(strings)
-                val openPricing: () -> Unit = { if (backStack.lastOrNull() !is PricingKey) backStack.add(PricingKey) }
+                // Signed in: Upgrade, or Usage for a subscriber who hit the cap. Signed out keeps the price page.
+                val openPaywall: () -> Unit = {
+                    val target: NavKey = when (val now = account.state.value) {
+                        is Account.State.SignedIn -> if (now.me?.entitlement?.subscription != null) UsageKey else UpgradeKey
+                        else -> PricingKey
+                    }
+                    if (backStack.lastOrNull() != target) backStack.add(target)
+                }
                 LaunchedEffect(container.verdictFlow) {
                     // A verdict moves on by itself: questions first, then the judging screen.
                     container.verdictFlow.navigation.collect { nav ->
@@ -270,7 +277,7 @@ fun JudgeRoot(
                             // The verdict was refused for the account: no judging screen behind the answer.
                             VerdictFlow.Nav.Pricing -> {
                                 backStack.removeAll { it is ClarifyKey || it is JudgingKey }
-                                openPricing()
+                                openPaywall()
                             }
                             VerdictFlow.Nav.SignIn -> {
                                 backStack.removeAll { it is ClarifyKey || it is JudgingKey }
@@ -524,7 +531,7 @@ fun JudgeRoot(
                             account = AccountActions(
                                 signedIn = accountNow is Account.State.SignedIn,
                                 user = (accountNow as? Account.State.SignedIn)?.me?.user,
-                                onPricing = openPricing,
+                                onPricing = openPaywall,
                                 onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
                                 onSignOut = { container.appScope.launch { account.signOut() } },
                                 subscriber = subscriber,
@@ -590,7 +597,7 @@ fun JudgeRoot(
                                 onBack = if (backStack.size > 1) ({ backStack.removeAt(backStack.lastIndex) }) else null,
                                 onReload = vm::reload,
                                 onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
-                                onPricing = { if (backStack.lastOrNull() !is PricingKey) backStack.add(PricingKey) },
+                                onPricing = openPaywall,
                                 onStartOver = {
                                     clearDraft = true
                                     backStack.resetTo(listOf(HomeKey))
@@ -705,7 +712,7 @@ fun JudgeRoot(
                                             linkAfterSignIn = false
                                             heldTap = HELD_NONE
                                             val started = if (link) vm.sendLink(lang) else vm.submit(lang, strings)
-                                            if (counted(started) == Submitted.PRICING) openPricing()
+                                            if (counted(started) == Submitted.PRICING) openPaywall()
                                         }
                                     }
                                     val venue by container.venues.home.collectAsStateWithLifecycle()
@@ -729,7 +736,7 @@ fun JudgeRoot(
                                             when (counted(vm.submit(lang, strings))) {
                                                 // Every verdict needs an account: sign in first, then go on.
                                                 Submitted.SIGN_IN -> if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = true))
-                                                Submitted.PRICING -> openPricing()
+                                                Submitted.PRICING -> openPaywall()
                                                 else -> Unit
                                             }
                                         },
@@ -741,10 +748,11 @@ fun JudgeRoot(
                                             }
                                             when (counted(vm.sendLink(lang))) {
                                                 Submitted.SIGN_IN -> if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false, thenLink = true))
-                                                Submitted.PRICING -> openPricing()
+                                                Submitted.PRICING -> openPaywall()
                                                 else -> Unit
                                             }
                                         },
+                                        onUpgrade = if (accountNow is Account.State.SignedIn && !subscriber) openUpgrade else null,
                                         onExample = {
                                             if (state.argument.isEmpty()) analytics.track("case_started")
                                             vm.fillExample(lang)
@@ -878,7 +886,7 @@ fun JudgeRoot(
                                         signedOut = accountState is Account.State.SignedOut,
                                         evidenceOn = (providers as? Account.Providers.Ready)?.config?.features?.evidence == true,
                                         onSignIn = { if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false)) },
-                                        onPricing = { if (backStack.lastOrNull() !is PricingKey) backStack.add(PricingKey) },
+                                        onPricing = openPaywall,
                                         onShared = { container.analytics.track("share_tapped") },
                                         feedback = true,
                                         askConsent = askConsent,

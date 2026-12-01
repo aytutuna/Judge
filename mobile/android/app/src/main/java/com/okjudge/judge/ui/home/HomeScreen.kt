@@ -123,6 +123,7 @@ import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.JudgeIcons
 import com.okjudge.judge.ui.components.LocalGamify
 import com.okjudge.judge.ui.components.SceneView
+import com.okjudge.judge.ui.components.TextAction
 import com.okjudge.judge.ui.components.TintedIcon
 import com.okjudge.judge.ui.components.clearFocusOnTap
 import com.okjudge.judge.ui.components.dragDismissesKeyboard
@@ -162,6 +163,7 @@ object HomeTags {
     const val OTHER_NAME = "home.otherName"
     const val SEND_LINK = "home.sendLink"
     const val EXAMPLE = "home.example"
+    const val UPGRADE = "home.upgrade"
     const val ADD_THEIRS = "home.addTheirs"
     const val ADD_SIDE = "home.addSide"
     const val REMOVE_THEIRS = "home.removeTheirs"
@@ -209,6 +211,8 @@ fun HomeScreen(
     onRemoveEvidence: (Side, String) -> Unit = { _, _ -> },
     onDisplayName: (String) -> Unit = {},
     onAddContextSignIn: () -> Unit = {},
+    /** Signed in without a plan: the Upgrade entry under the balance. */
+    onUpgrade: (() -> Unit)? = null,
 ) {
     val s = LocalStrings.current
     val reduced = rememberReducedMotion()
@@ -537,6 +541,7 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth().testTag(HomeTags.BALANCE),
                         )
                     }
+                    onUpgrade?.let { TextAction(s.upgradeAction, it, Modifier.align(Alignment.CenterHorizontally).testTag(HomeTags.UPGRADE)) }
                 }
             }
         }
