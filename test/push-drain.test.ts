@@ -10,7 +10,14 @@ import { disablePush, enablePush } from "./push-on";
  * senders: nothing here can reach Apple or Google.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (label: string, fn: () => Promise<void>) => {
+    const p = fn().catch(() => {});
+    if (label !== "push") m.pending.push(p);
+  },
+}));
 
 vi.mock("@/lib/auth", async () => {
   const { getDb } = await import("../lib/db");
@@ -112,6 +119,7 @@ const requestFrom = async (to: Member) => {
   const from = await member();
   const res = await rq.requestPostHandler(request("POST", "/api/v1/friends/requests", from.id, { username: to.name }));
   expect(res.status).toBe(200);
+  while (m.pending.length) await Promise.all(m.pending.splice(0));
   return { from, id: ((await res.json()) as { id: string }).id };
 };
 

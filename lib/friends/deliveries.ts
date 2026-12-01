@@ -103,7 +103,7 @@ export async function sendDelivery(ownerId: string, caseId: string, friendId: st
 
   const id = await insert(hidden);
   if (id) {
-    if (!hidden) await emitFriendEvent({ event: "case_from_friend", toUserId: toId, fromUserId: ownerId, ref: id });
+    if (!hidden) emitFriendEvent({ event: "case_from_friend", toUserId: toId, fromUserId: ownerId, ref: id });
     return { ok: true, id };
   }
   // A guard refused it: a concurrent send, an unfriend, a closed case or a full cap.
