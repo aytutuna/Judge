@@ -5,8 +5,11 @@ import { useRef, useState } from "react";
 import type { HistoryResponse, HistoryRow } from "@/lib/history-types";
 import { t, type Lang } from "@/lib/i18n";
 import { call, sendErrorKey, whoText, type Friend } from "@/lib/social-client";
+import { fromRow } from "../shell/useHistory";
 import account from "../account/AccountPages.module.css";
 import styles from "./social.module.css";
+
+const MAX_PAGES = 5;
 
 /** "Send a case" on a friend: the cases of yours that still wait for answers, each with a Send button. */
 export function SendCaseToFriend({ lang, friend, show }: { lang: Lang; friend: Friend; show: (m: string) => void }) {
@@ -19,9 +22,19 @@ export function SendCaseToFriend({ lang, friend, show }: { lang: Lang; friend: F
     ref.current?.showModal();
     setError(null);
     setRows(null);
-    const r = await call<HistoryResponse>("GET", "/api/v1/me/history?limit=50");
-    if (!r.ok) return setError(t(lang, "shell.loadFailed"));
-    setRows(r.data.items.filter((i) => i.kind === "case" && i.role === "owner" && i.state === "waiting" && !i.removed));
+    const found: HistoryRow[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const r: Awaited<ReturnType<typeof call<HistoryResponse>>> = await call<HistoryResponse>(
+        "GET",
+        `/api/v1/me/history?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      );
+      if (!r.ok) return setError(t(lang, "shell.loadFailed"));
+      found.push(...r.data.items.filter((i) => i.kind === "case" && i.role === "owner" && i.state === "waiting" && !i.removed));
+      cursor = r.data.next;
+      if (!cursor) break;
+    }
+    setRows(found);
   }
 
   async function send(row: HistoryRow) {
@@ -56,7 +69,7 @@ export function SendCaseToFriend({ lang, friend, show }: { lang: Lang; friend: F
           <ul className={styles.list}>
             {rows.map((row) => (
               <li key={row.id} className={styles.item}>
-                <span className={styles.who}>{row.headline ?? row.excerpt ?? t(lang, "shell.untitled")}</span>
+                <span className={styles.who}>{fromRow(row).title ?? t(lang, "shell.untitled")}</span>
                 <button
                   type="button"
                   className={`${account.btn} ${account.primary} ${styles.small}`}
