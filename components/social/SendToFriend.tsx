@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { call, whoText, type Friend, type FriendsHome } from "@/lib/social-client";
+import { call, sendErrorKey, whoText, type Friend, type FriendsHome } from "@/lib/social-client";
 import { Toast, useToast } from "../Toast";
 import account from "../account/AccountPages.module.css";
 import styles from "./social.module.css";
@@ -39,18 +39,7 @@ export function SendToFriend({ lang, caseId }: { lang: Lang; caseId: string }) {
       setSent((s) => [...s, { id: r.data.id, friend: f.username }]);
       return show(t(lang, "friends.send.sent", { username: f.username }));
     }
-    setError(
-      t(
-        lang,
-        r.code === "case_closed" || r.code === "not_found"
-          ? "friends.send.closed"
-          : r.code === "invalid"
-            ? "friends.send.noRoom"
-            : r.code === "rate_limited"
-              ? "friends.send.limit"
-              : "friends.send.failed",
-      ),
-    );
+    setError(t(lang, sendErrorKey(r.code)));
   }
 
   async function withdraw(s: Sent) {

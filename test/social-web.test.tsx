@@ -5,7 +5,7 @@ import { ReportButton } from "../components/social/ReportDialog";
 import type { MeResponse } from "../lib/account-types";
 import { t } from "../lib/i18n";
 import { accountLinks } from "../lib/menu-links";
-import { friendError, waitText, whoText } from "../lib/social-client";
+import { friendError, requestLimitKey, sendErrorKey, waitText, whoText } from "../lib/social-client";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;");
 const me = (subscribed: boolean): MeResponse =>
@@ -70,6 +70,16 @@ describe("friends helpers", () => {
     expect(friendError("en", fail("age_unconfirmed"), "friends.requestFailed", "friends.limit.search")).toBe(t("en", "friends.needDob"));
     expect(friendError("en", fail("age_parent_pending"), "friends.requestFailed", "friends.limit.search")).toBe(t("en", "friends.gateHeld"));
     expect(friendError("en", fail(null), "friends.requestFailed", "friends.limit.search")).toBe(t("en", "friends.requestFailed"));
+  });
+  it("maps the server's send codes", () => {
+    expect(sendErrorKey("friend_limit")).toBe("friends.send.noRoom");
+    expect(sendErrorKey("invalid")).toBe("friends.send.failed");
+    expect(sendErrorKey("case_closed")).toBe("friends.send.closed");
+    expect(sendErrorKey("rate_limited")).toBe("friends.send.limit");
+  });
+  it("tells the 300 friends cap from the 20 pending one", () => {
+    expect(requestLimitKey(300)).toBe("friends.limit.friends");
+    expect(requestLimitKey(12)).toBe("friends.limit.pending");
   });
   it("turns a wait into a phrase", () => {
     expect(waitText("en", null, 3 * 3600)).toBe(t("en", "wait.hours", { n: 3 }));

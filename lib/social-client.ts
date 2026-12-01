@@ -74,6 +74,26 @@ export function friendError(lang: Lang, r: Extract<Reply<unknown>, { ok: false }
   }
 }
 
+/** The text for a failed send of a case to a friend, by the server's code. */
+export function sendErrorKey(code: string | null): Key {
+  switch (code) {
+    case "case_closed":
+    case "not_found":
+      return "friends.send.closed";
+    case "friend_limit":
+      return "friends.send.noRoom";
+    case "rate_limited":
+      return "friends.send.limit";
+    default:
+      return "friends.send.failed";
+  }
+}
+
+/** friend_limit on a request: the person's own 300 friends, else the 20 pending requests. */
+export function requestLimitKey(friends: number): Key {
+  return friends >= 300 ? "friends.limit.friends" : "friends.limit.pending";
+}
+
 /** A server wait as one phrase for `friends.wait`. */
 export function waitText(lang: Lang, until: string | null, seconds: number | null): string {
   return formatWait(lang, seconds ?? (until ? (new Date(until).getTime() - Date.now()) / 1000 : null));
