@@ -43,6 +43,7 @@ struct AddFriendSheet: View {
                     Button(L10n.appClose(lang)) { dismiss() }
                 }
             }
+            .toast(app.toastText, problem: app.toastIsProblem) { app.toastText = nil }
         }
         .presentationDragIndicator(.visible)
     }
