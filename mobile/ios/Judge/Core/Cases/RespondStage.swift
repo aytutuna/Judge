@@ -24,7 +24,7 @@ enum RespondStage: Equatable {
     static func of(_ view: CaseView) -> RespondStage {
         if view.ownInvite { return .ownInvite }
         // Only the account that answered is spoken to as that side; anyone
-        // else meets a closed invite, a verdict included.
+        // else meets a closed invite, or the verdict from the neutral side.
         let answered = view.respondentAnswered && view.inAccount == true
         let oneSided = view.mode == .oneSided
         switch view.status {
@@ -33,7 +33,7 @@ enum RespondStage: Equatable {
         case .judging: return oneSided ? .withoutYou : (answered ? .judging : .closed)
         case .judged:
             if oneSided { return .withoutYou }
-            return answered && !view.verdicts.isEmpty ? .verdict : .closed
+            return !view.verdicts.isEmpty ? .verdict : .closed
         case .failed: return oneSided ? .withoutYou : (answered ? .failed : .closed)
         case .unknown: return .closed
         }

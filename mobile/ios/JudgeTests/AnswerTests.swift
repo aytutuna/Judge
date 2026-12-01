@@ -81,7 +81,12 @@ final class AnswerTests: XCTestCase {
         withVerdict.inAccount = true
         XCTAssertEqual(RespondStage.of(withVerdict), .verdict)
         withVerdict.inAccount = false
-        XCTAssertEqual(RespondStage.of(withVerdict), .closed, "a bystander meets a closed invite, the verdict included")
+        XCTAssertEqual(RespondStage.of(withVerdict), .verdict, "a bystander reads the verdict, as on the website")
+        withVerdict.respondentAnswered = false
+        withVerdict.inAccount = true
+        XCTAssertEqual(RespondStage.of(withVerdict), .verdict, "a seat taken without writing a side reads it too")
+        withVerdict.verdicts = []
+        XCTAssertEqual(RespondStage.of(withVerdict), .closed, "nothing to read stays closed")
 
         XCTAssertTrue(RespondStage.waiting.answered)
         XCTAssertTrue(RespondStage.expiredAnswered.answered)

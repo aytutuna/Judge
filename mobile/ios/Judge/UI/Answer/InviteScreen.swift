@@ -47,9 +47,11 @@ private struct InviteContent: View {
         let stage = model.stage
         let closed = model.full || model.load == .closed
         let shut = closed || stage?.shut == true
+        // Someone who took no part reads the ruling, under the invite's title.
+        let bystander = stage == .verdict && model.view?.inAccount != true
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(shut || stage == .ownInvite ? L10n.respondInviteTitle(lang) : L10n.respondTitle(lang))
+                Text(shut || bystander || stage == .ownInvite ? L10n.respondInviteTitle(lang) : L10n.respondTitle(lang))
                     .brandText(Self.title)
                     .foregroundStyle(Brand.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -61,6 +63,10 @@ private struct InviteContent: View {
                     case .expired: shutNote(L10n.respondExpired(lang), lang)
                     case .withoutYou: shutNote(L10n.respondWithoutYou(lang), lang)
                     case .closed: shutNote(L10n.respondClosed(lang), lang)
+                    case .verdict:
+                        if let current = view.current {
+                            CaseVerdictBlock(app: app, verdict: current, names: [], shareable: view.removed == nil, asWritten: false)
+                        }
                     case .form: form(view, lang)
                     default: EmptyView()
                     }

@@ -451,7 +451,7 @@ struct CaseStatusChip: View {
 /// The verdict of a case, translated like any verdict, with Party A's real
 /// names put back for the owner. The current one carries the case's
 /// "Add context & appeal".
-private struct CaseVerdictBlock: View {
+struct CaseVerdictBlock: View {
     let app: AppModel
     let shareable: Bool
     let appeal: (draft: CaseModel, area: CaseLogic.AppealArea, evidenceOn: Bool)?
