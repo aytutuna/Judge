@@ -9,13 +9,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
  * counter, through the real routes against a temporary database.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), sameOrigin: vi.fn(() => true) }));
 
 vi.mock("@/lib/auth", async () => {
   const { getDb } = await import("../lib/db");
   return {
     getViewer: m.getViewer,
-    isSameOrigin: () => true,
+    isSameOrigin: m.sameOrigin,
     authConfigured: () => true,
     premiumEnabled: () => true,
     resolveViewer: async (req: Request) => ({ viewer: (await m.getViewer(req)) ?? null, deadBearer: false }),
@@ -134,6 +134,22 @@ describe("per-event switches", () => {
     expect(await res.json()).toMatchObject({ events: { friend_case: { push: true, email: false } } });
     // Registering a device and clearing the badge stay with the apps.
     expect((await seen({ user: u, via: "cookie" })).status).toBe(403);
+  });
+
+  it("refuses a cross-site cookie PATCH but still lets the cookie read", async () => {
+    const u = await account();
+    m.sameOrigin.mockReturnValueOnce(false);
+    const res = await http.settingsPatchHandler(request("PATCH", "/api/v1/me/push", { user: u, via: "cookie", body: { events: { friend_case: { email: false } } } }));
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe("bad_origin");
+    m.sameOrigin.mockReturnValue(false);
+    try {
+      expect((await http.settingsGetHandler(request("GET", "/api/v1/me/push", { user: u, via: "cookie" }))).status).toBe(200);
+    } finally {
+      m.sameOrigin.mockReturnValue(true);
+    }
+    const after = await http.settingsGetHandler(request("GET", "/api/v1/me/push", { user: u, via: "cookie" }));
+    expect(await after.json()).toMatchObject({ events: { friend_case: { email: true } } });
   });
 
   it("refuses an unknown event or channel, a non-boolean and signed out", async () => {
