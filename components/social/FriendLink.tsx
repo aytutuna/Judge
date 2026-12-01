@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { t, type Key } from "@/lib/i18n";
 import { useLang } from "@/lib/lang";
-import { call, friendError, whoText, type Relation } from "@/lib/social-client";
+import { friendText } from "@/lib/friends/label";
+import { call, friendError, requestLimitKey, whoText, type FriendsHome, type Relation } from "@/lib/social-client";
+import { useViewer } from "@/lib/use-viewer";
 import { PageShell } from "../account/PageShell";
 import account from "../account/AccountPages.module.css";
 import { Gate } from "./Gate";
@@ -12,15 +14,58 @@ import styles from "./social.module.css";
 
 type Found = { username: string; displayName: string | null; relation: Relation };
 
-/** /f/[code]: who the code belongs to and a button to add them. Signed out, it asks for sign-in and comes back. */
+/** /f/[code]: who the code belongs to and a button to add them. Signed out, it names them and asks for sign-in, then comes back. */
 export function FriendLink({ code }: { code: string }) {
   const lang = useLang();
+  const viewer = useViewer();
+  const signedOut = viewer.status === "ready" && viewer.me !== null && !viewer.me.user;
   return (
     <PageShell lang={lang} title={t(lang, "friends.title")}>
-      <Gate lang={lang} next={`/f/${code}`}>
-        <Lookup code={code} />
-      </Gate>
+      {signedOut ? (
+        <Preview code={code} />
+      ) : (
+        <Gate lang={lang} next={`/f/${code}`}>
+          <Lookup code={code} />
+        </Gate>
+      )}
     </PageShell>
+  );
+}
+
+/** The public preview: display name and username only, no session needed. */
+function Preview({ code }: { code: string }) {
+  const lang = useLang();
+  const [who, setWho] = useState<{ username: string; displayName: string | null } | null>(null);
+  const [error, setError] = useState<Key | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void call<{ username: string; displayName: string | null }>("POST", "/api/v1/friend-link/preview", { code }).then((r) => {
+      if (!live) return;
+      if (r.ok) return setWho(r.data);
+      setError(r.code === "not_found" || r.code === "invalid" ? "friends.code.invalid" : "friends.loadFailed");
+    });
+    return () => {
+      live = false;
+    };
+  }, [code]);
+
+  return (
+    <section className={account.card}>
+      {error ? (
+        <p className={account.error} role="alert">
+          {t(lang, error)}
+        </p>
+      ) : null}
+      {who ? (
+        <>
+          <p className={styles.who}>{friendText(lang, "friends.link.signInFirst", who)}</p>
+          <Link href={`/signin?next=${encodeURIComponent(`/f/${code}`)}`} className={`${account.btn} ${account.primary}`}>
+            {t(lang, "nav.signIn")}
+          </Link>
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -46,9 +91,17 @@ function Lookup({ code }: { code: string }) {
   async function add() {
     setBusy(true);
     const r = await call<{ state: "sent" | "friends" }>("POST", "/api/v1/friends/requests", { code });
+    if (r.ok) {
+      setBusy(false);
+      return setDone(r.data.state === "friends" ? "friends.requests.accepted" : "friends.sentToast");
+    }
+    if (r.code === "friend_limit") {
+      const home = await call<FriendsHome>("GET", "/api/v1/friends");
+      setBusy(false);
+      return setError(t(lang, requestLimitKey(home.ok ? home.data.friends.length : 0)));
+    }
     setBusy(false);
-    if (r.ok) return setDone(r.data.state === "friends" ? "friends.requests.accepted" : "friends.sentToast");
-    setError(r.code === "friend_limit" ? t(lang, "friends.limit.theirs") : friendError(lang, r, "friends.requestFailed", "friends.limit.requests"));
+    setError(friendError(lang, r, "friends.requestFailed", "friends.limit.requests"));
   }
 
   return (
