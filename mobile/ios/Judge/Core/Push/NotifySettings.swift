@@ -48,6 +48,9 @@ enum NotifyRow: CaseIterable, Sendable {
         }
     }
 
+    /// "Verdicts that couldn't finish" has no email.
+    var hasEmail: Bool { self != .failed }
+
     func title(_ lang: AppLang) -> String {
         switch self {
         case .answered: return L10n.notifyAnswered(lang)
@@ -114,6 +117,9 @@ final class NotifyModel {
     @ObservationIgnored private let api: JudgeAPI
     /// Applies one change at a time, so quick taps reach the server in order.
     @ObservationIgnored private var chain: Task<Void, Never>?
+    /// The last copy the server confirmed; a refused change goes back to it, offline or not.
+    @ObservationIgnored private var confirmed: NotifySettings?
+    @ObservationIgnored private var inflight = 0
 
     init(api: JudgeAPI) {
         self.api = api
@@ -121,7 +127,9 @@ final class NotifyModel {
 
     func refresh() async {
         do {
-            settings = try await api.notifySettings()
+            let fresh = try await api.notifySettings()
+            confirmed = fresh
+            if inflight == 0 { settings = fresh }
             load = .loaded
         } catch is CancellationError {
         } catch {
@@ -143,27 +151,40 @@ final class NotifyModel {
     }
 
     private func enqueue(_ call: @escaping @Sendable () async throws -> NotifySettings) {
+        inflight += 1
         let previous = chain
         chain = Task { [weak self] in
             await previous?.value
             do {
                 let fresh = try await call()
-                self?.apply(fresh)
+                self?.saved(fresh)
             } catch is CancellationError {
+                self?.cancelled()
             } catch {
                 await self?.failed()
             }
         }
     }
 
-    private func apply(_ fresh: NotifySettings) {
-        settings = fresh
+    /// The screen shows the server's copy once the last queued change is through.
+    private func saved(_ fresh: NotifySettings) {
+        inflight -= 1
+        confirmed = fresh
+        if inflight == 0 { settings = fresh }
         saveFailed = false
     }
 
-    /// Reads the server's copy again, which puts a refused switch back.
+    private func cancelled() {
+        inflight -= 1
+        if inflight == 0, let confirmed { settings = confirmed }
+    }
+
+    /// Puts the last confirmed state back first, so it holds when the next read fails too.
     private func failed() async {
+        inflight -= 1
         saveFailed = true
+        guard inflight == 0 else { return }
+        if let confirmed { settings = confirmed }
         await refresh()
     }
 }

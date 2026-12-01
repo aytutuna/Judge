@@ -144,6 +144,27 @@ final class NotifyTests: XCTestCase {
     }
 
     @MainActor
+    func testARefusedChangeGoesBackEvenWhenTheNextReadFailsToo() async throws {
+        let router = StubRouter()
+        router.on("GET", "/api/v1/me/push", try PremiumFixtures.json(200, body()))
+        router.on("PATCH", "/api/v1/me/push", try PremiumFixtures.json(500, ["code": "unavailable", "error": "later"]))
+        router.install()
+        let model = NotifyModel(api: api())
+        await model.refresh()
+        router.on("GET", "/api/v1/me/push", try PremiumFixtures.json(500, ["code": "unavailable", "error": "later"]))
+
+        model.set(.answered, .push, to: false)
+        try await PremiumFixtures.waitUntil("failed") { model.saveFailed }
+
+        XCTAssertEqual(model.settings?.isOn(.answered, .push), true)
+    }
+
+    func testOnlyTheFailedRowHasNoEmailSwitch() {
+        XCTAssertFalse(NotifyRow.failed.hasEmail)
+        XCTAssertTrue(NotifyRow.allCases.filter { $0 != .failed }.allSatisfy { $0.hasEmail })
+    }
+
+    @MainActor
     func testTheCookieIsNotNeededTheAppUsesItsBearerToken() async throws {
         let router = StubRouter()
         router.on("GET", "/api/v1/me/push", try PremiumFixtures.json(200, body()))

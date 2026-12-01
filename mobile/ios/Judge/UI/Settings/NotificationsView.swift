@@ -72,7 +72,11 @@ private struct NotificationsContent: View {
                             .foregroundStyle(Brand.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if pushOn { switchView(row, .push, settings, lang) }
-                        switchView(row, .email, settings, lang)
+                        if row.hasEmail {
+                            switchView(row, .email, settings, lang)
+                        } else {
+                            Color.clear.frame(width: Self.column, height: 1).accessibilityHidden(true)
+                        }
                     }
                 }
             } header: {
