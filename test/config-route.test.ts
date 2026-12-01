@@ -120,11 +120,11 @@ describe("GET /api/v1/config", () => {
     expect((await call()).body.features?.analytics).toBe(false);
   });
 
-  it("features.push stays false while there are no push texts", async () => {
+  it("features.push needs PUSH_ENABLED and the push texts", async () => {
     clearAuthEnv();
     expect((await call()).body.features?.push).toBe(false);
     vi.stubEnv("PUSH_ENABLED", "1");
-    expect((await call()).body.features?.push).toBe(false);
+    expect((await call()).body.features?.push).toBe(true);
   });
 
   it("development: the test login shows only with DEV_LOGIN=1 on localhost", async () => {
