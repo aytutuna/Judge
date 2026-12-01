@@ -120,6 +120,41 @@ describe("the display name rules", () => {
     for (const name of bad) expect(checkDisplayName(name), JSON.stringify(name)).toEqual({ ok: false, code: "display_name_invalid" });
   });
 
+  it("refuses names that draw nothing or stack marks", () => {
+    const blank = ["ㅤㅤ", "ﾠ", "⠀⠀", "ᅟ", "͸", "́", "a͏b", "a" + "̶".repeat(29)];
+    for (const name of blank) expect(checkDisplayName(name), JSON.stringify(name)).toEqual({ ok: false, code: "display_name_invalid" });
+    expect(checkDisplayName("Zoé")).toMatchObject({ ok: true });
+  });
+
+  it("keeps the joiners that Persian and emoji need, and only between letters or emoji", () => {
+    expect(checkDisplayName("می‌خواهم")).toMatchObject({ ok: true });
+    expect(checkDisplayName("Dev \u{1F469}‍\u{1F4BB}")).toMatchObject({ ok: true });
+    for (const name of ["‍ab", "ab‍", "a‍‍b", "a ‌b"]) {
+      expect(checkDisplayName(name), JSON.stringify(name)).toEqual({ ok: false, code: "display_name_invalid" });
+    }
+  });
+
+  it("refuses the username screen's words when they are dotted, dashed, accented or punctuated", () => {
+    for (const name of ["f.u.c.k", "f-u-c-k", "N.A.Z.I", "h.i.t.l.e.r", "kill-yourself", "kill_yourself", "nazi!", "kys.", "o.r.o.s.p.u", "s-i-k-t-i-r", "f́úck", "oróspu"]) {
+      expect(checkDisplayName(name), name).toEqual({ ok: false, code: "display_name_unavailable" });
+    }
+    expect(checkDisplayName("Anna-Marie O'Neil")).toMatchObject({ ok: true });
+  });
+
+  it("refuses a name that poses as staff or as a party label", () => {
+    for (const name of ["Judge Support", "Official Moderator", "okjudge", "Party A", "Side b", "Admin", "J.u.d.g.e"]) {
+      expect(checkDisplayName(name), name).toEqual({ ok: false, code: "display_name_unavailable" });
+    }
+    for (const name of ["Padmini", "Judy"]) expect(checkDisplayName(name), name).toMatchObject({ ok: true });
+  });
+
+  it("refuses links, handles and phone numbers", () => {
+    for (const name of ["snap@kidz", "www.kidz.com", "kidz.com", "https://x.co/a", "call 416 555 0199", "t.me/kidz"]) {
+      expect(checkDisplayName(name), name).toEqual({ ok: false, code: "display_name_invalid" });
+    }
+    expect(checkDisplayName("Dr. Sam Lee 3rd")).toMatchObject({ ok: true });
+  });
+
   it("refuses what the username screen refuses, in words and across spaces", () => {
     for (const name of ["fuck you", "Big Shit", "n1gger", "f u c k", "i am a n i g g e r", "Heil Hitler", "kill yourself", "1488"]) {
       expect(checkDisplayName(name), name).toEqual({ ok: false, code: "display_name_unavailable" });

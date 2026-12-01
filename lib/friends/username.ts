@@ -47,6 +47,19 @@ function reserved(name: string): boolean {
   return RESERVED_WITHIN.some((w) => flat.includes(w));
 }
 
+/**
+ * For display names: whether a word, or the words of a name run together,
+ * poses as us or as a party label. Whole words only, so a real name that
+ * merely contains one (Padmini) is fine.
+ */
+export function isReservedWord(word: string, whole: boolean): boolean {
+  const flat = skeleton(word);
+  if (RESERVED_WITHIN.some((w) => flat === w)) return true;
+  if (!whole) return false;
+  if (/^(party|side)[a-d]$/.test(word) || /^user\d*$/.test(word)) return true;
+  return RESERVED_EXACT.some((w) => lookalikeKey(w) === lookalikeKey(word));
+}
+
 export type UsernameCheck =
   | { ok: true; name: string; key: string }
   | { ok: false; code: "username_invalid" | "username_unavailable" };
