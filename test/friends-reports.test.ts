@@ -216,6 +216,19 @@ describe("reporting a person", () => {
     expect((await reportContent({ kind: "person", key })).text).toBe("(profile not found)");
   });
 
+  it("shows support the display name and lets them clear it", async () => {
+    const [a, b] = [await member("rep"), await member("tgt")];
+    expect((await friends.profilePutHandler(request("PUT", "/api/v1/friends/profile", b.id, { displayName: "Sam Rivera" }))).status).toBe(200);
+    await report(a.id, { type: "person", username: b.name }, "username");
+    const key = (await rows("SELECT report_key FROM friend_profiles WHERE user_id = ?", [b.id]))[0].report_key as string;
+    expect((await reportContent({ kind: "person", key })).text).toContain("Display name: Sam Rivera");
+    const [{ id }] = await rows("SELECT id FROM reports WHERE reporter_id = ? AND target_key = ?", [a.id, `person:${key}`]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await (await import("../scripts/reports")).run({ kind: "clear-name", id: String(id) })).toBe(0);
+    expect((await reportContent({ kind: "person", key })).text).toContain("Display name: none");
+    expect((await rows("SELECT status, resolution FROM reports WHERE id = ?", [String(id)]))[0]).toEqual({ status: "resolved", resolution: "removed" });
+  });
+
   it("lists the report with its person target", async () => {
     const [a, b] = [await member("rep"), await member("tgt")];
     await report(a.id, { type: "person", username: b.name }, "username");

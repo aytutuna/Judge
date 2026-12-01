@@ -1,6 +1,7 @@
 /**
  * Friend codes: one live code per account, shown once, stored only as a keyed
- * hash. Redeeming one (a request the owner approves) comes with the requests.
+ * hash. A code lasts until a new one is made or it is revoked, like a profile
+ * link. Redeeming one (a request the owner approves) comes with the requests.
  * Server only.
  */
 
@@ -8,7 +9,7 @@ import { createHmac, randomBytes, randomInt } from "node:crypto";
 import { derivedSecret } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
-import { CODE_ALPHABET, CODE_DAYS, CODE_LENGTH, CODE_USES, DAY_MS } from "./constants";
+import { CODE_ALPHABET, CODE_LENGTH, CODE_NO_EXPIRY } from "./constants";
 import { ensureFriendTables, isUnique, mapProfile, type Profile } from "./db";
 
 /** Only the keyed hash of a code is stored. Null when accounts are not configured. */
@@ -30,13 +31,10 @@ function newCode(): string {
   return code;
 }
 
-export type CodeView = { expiresAt: string; usesLeft: number };
-
 /** Makes the account's one live code, revoking the earlier one. The code is returned once; only its hash is kept. */
-export async function createCode(userId: string, now: Date = new Date()): Promise<(CodeView & { code: string }) | null> {
+export async function createCode(userId: string, now: Date = new Date()): Promise<{ code: string } | null> {
   await ensureFriendTables();
   const nowIso = now.toISOString();
-  const expiresAt = new Date(now.getTime() + CODE_DAYS * DAY_MS).toISOString();
   for (let tries = 0; tries < 3; tries++) {
     const code = newCode();
     const hash = codeHash(code);
@@ -45,11 +43,11 @@ export async function createCode(userId: string, now: Date = new Date()): Promis
       await entitlementWriteBatch([
         { sql: "UPDATE friend_codes SET revoked_at = ? WHERE owner_id = ? AND revoked_at IS NULL", args: [nowIso, userId] },
         {
-          sql: "INSERT INTO friend_codes (id, owner_id, hash, expires_at, max_uses, uses, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
-          args: [randomBytes(9).toString("base64url"), userId, hash, expiresAt, CODE_USES, nowIso],
+          sql: "INSERT INTO friend_codes (id, owner_id, hash, expires_at, max_uses, uses, created_at) VALUES (?, ?, ?, ?, 0, 0, ?)",
+          args: [randomBytes(9).toString("base64url"), userId, hash, CODE_NO_EXPIRY, nowIso],
         },
       ]);
-      return { code, expiresAt, usesLeft: CODE_USES };
+      return { code };
     } catch (e) {
       if (!isUnique(e)) throw e;
     }
@@ -57,15 +55,14 @@ export async function createCode(userId: string, now: Date = new Date()): Promis
   return null;
 }
 
-/** The account's live code (not revoked, not expired), without the code itself. */
-export async function liveCode(userId: string, now: Date = new Date()): Promise<CodeView | null> {
+/** Whether the account has a live (not revoked) code. */
+export async function liveCode(userId: string): Promise<boolean> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({
-    sql: "SELECT expires_at, max_uses, uses FROM friend_codes WHERE owner_id = ? AND revoked_at IS NULL AND expires_at > ?",
-    args: [userId, now.toISOString()],
+    sql: "SELECT 1 FROM friend_codes WHERE owner_id = ? AND revoked_at IS NULL",
+    args: [userId],
   });
-  const r = rs.rows[0];
-  return r ? { expiresAt: String(r.expires_at), usesLeft: Math.max(0, Number(r.max_uses) - Number(r.uses)) } : null;
+  return rs.rows.length > 0;
 }
 
 export async function revokeCode(userId: string, now: Date = new Date()): Promise<void> {
@@ -75,22 +72,20 @@ export async function revokeCode(userId: string, now: Date = new Date()): Promis
   ]);
 }
 
-/** A live code (not revoked, not expired, uses left) and the profile behind it, or null for any other reason. */
-/** A full code stays live for an account that already used it, so its own repeat answers as before. */
-export async function liveCodeOf(raw: string, userId: string, now: Date = new Date()): Promise<{ id: string; owner: Profile } | null> {
+/** A live (not revoked) code and the profile behind it, or null for any other reason. */
+export async function liveCodeOf(raw: string): Promise<{ id: string; owner: Profile } | null> {
   await ensureFriendTables();
   const hash = codeHash(normalizeCode(raw));
   if (!hash) return null;
   const rs = await (await getDb()).execute({
     sql: `SELECT p.*, c.id AS code_id FROM friend_codes c JOIN friend_profiles p ON p.user_id = c.owner_id
-          WHERE c.hash = ? AND c.revoked_at IS NULL AND c.expires_at > ?
-            AND (c.uses < c.max_uses OR EXISTS (SELECT 1 FROM friend_code_uses u WHERE u.code_id = c.id AND u.user_id = ?))`,
-    args: [hash, now.toISOString(), userId],
+          WHERE c.hash = ? AND c.revoked_at IS NULL`,
+    args: [hash],
   });
   return rs.rows[0] ? { id: String(rs.rows[0].code_id), owner: mapProfile(rs.rows[0]) } : null;
 }
 
-export async function ownerOfCode(raw: string, userId: string, now: Date = new Date()): Promise<Profile | null> {
-  return (await liveCodeOf(raw, userId, now))?.owner ?? null;
+export async function ownerOfCode(raw: string): Promise<Profile | null> {
+  return (await liveCodeOf(raw))?.owner ?? null;
 }
 

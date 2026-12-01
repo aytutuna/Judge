@@ -10,7 +10,7 @@ import type { Client, InStatement } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import { rebuildTable } from "@/lib/db-rebuild";
 import { entitlementWriteBatch } from "@/lib/entitlements";
-import { DAY_MS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
+import { CODE_NO_EXPIRY, DAY_MS, DECLINE_COOLDOWN_HOURS, HOLD_DAYS, NAME_WAIT_DAYS } from "./constants";
 import { KEY_VERSION, lookalikeKey } from "./username";
 
 const SCHEMA = [
@@ -18,6 +18,7 @@ const SCHEMA = [
     user_id             TEXT PRIMARY KEY,
     username            TEXT NOT NULL,
     username_key        TEXT NOT NULL,
+    display_name        TEXT,
     key_version         INTEGER NOT NULL,
     report_key          TEXT NOT NULL,
     username_changed_at TEXT,
@@ -47,12 +48,6 @@ const SCHEMA = [
   )`,
   "CREATE UNIQUE INDEX IF NOT EXISTS friend_codes_hash ON friend_codes (hash)",
   "CREATE UNIQUE INDEX IF NOT EXISTS friend_codes_live ON friend_codes (owner_id) WHERE revoked_at IS NULL",
-  `CREATE TABLE IF NOT EXISTS friend_code_uses (
-    code_id    TEXT NOT NULL,
-    user_id    TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    PRIMARY KEY (code_id, user_id)
-  )`,
   `CREATE TABLE IF NOT EXISTS friend_requests (
     id         TEXT PRIMARY KEY,
     from_id    TEXT NOT NULL,
@@ -100,6 +95,25 @@ export async function ensureFriendTables(): Promise<void> {
     .batch(SCHEMA, "write")
     // A table made before 'withdrawn' joined the status CHECK is rebuilt. On D1 that is a migration instead.
     .then(async () => {
+      // A profile table made before display names has no column. On D1 this is a migration instead.
+      const cols = await client.execute("PRAGMA table_info(friend_profiles)");
+      if (!cols.rows.some((c) => c.name === "display_name")) {
+        await client.execute("ALTER TABLE friend_profiles ADD COLUMN display_name TEXT").catch((e: unknown) => {
+          if (!/duplicate column/i.test(String(e))) throw e;
+        });
+      }
+      // A declined request from before declines vanished is a day-long mark now, and a longer old mark is cut to a day.
+      await client.execute({
+        sql: `UPDATE friend_requests SET status = 'cancelled',
+                expires_at = min(expires_at, strftime('%Y-%m-%dT%H:%M:%fZ', decided_at, '+' || ? || ' hours'))
+              WHERE status IN ('declined','cancelled') AND decided_at IS NOT NULL
+                AND (status = 'declined' OR expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', decided_at, '+' || ? || ' hours'))`,
+        args: [DECLINE_COOLDOWN_HOURS, DECLINE_COOLDOWN_HOURS],
+      });
+      // Friend codes stopped counting redemptions; the old table held account ids, so it goes.
+      await client.execute("DROP TABLE IF EXISTS friend_code_uses");
+      // A code made under the old 7-day, 10-use promise is revoked instead of turning permanent; its owner makes a new one.
+      await client.execute({ sql: "UPDATE friend_codes SET revoked_at = ? WHERE revoked_at IS NULL AND expires_at <> ?", args: [new Date().toISOString(), CODE_NO_EXPIRY] });
       await rebuildTable(client, "case_deliveries", /status\s+IN\s*\(\s*'pending'\s*,\s*'declined'\s*\)/i, "status IN ('pending','declined','withdrawn')");
     })
     .catch((e: unknown) => {
@@ -113,6 +127,7 @@ export async function ensureFriendTables(): Promise<void> {
 export type Profile = {
   userId: string;
   username: string;
+  displayName: string | null;
   key: string;
   reportKey: string;
   changedAt: string | null;
@@ -123,6 +138,7 @@ export function mapProfile(r: Record<string, unknown>): Profile {
   return {
     userId: String(r.user_id),
     username: String(r.username),
+    displayName: r.display_name == null ? null : String(r.display_name),
     key: String(r.username_key),
     reportKey: String(r.report_key),
     changedAt: r.username_changed_at == null ? null : String(r.username_changed_at),
@@ -134,6 +150,15 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE user_id = ?", args: [userId] });
   return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
+}
+
+/** Sets or clears (null) the display name of an existing profile; null when there is no profile. */
+export async function saveDisplayName(userId: string, value: string | null, now: Date = new Date()): Promise<Profile | null> {
+  await ensureFriendTables();
+  await entitlementWriteBatch([
+    { sql: "UPDATE friend_profiles SET display_name = ?, updated_at = ? WHERE user_id = ?", args: [value, now.toISOString(), userId] },
+  ]);
+  return getProfile(userId);
 }
 
 /** The account whose folded username is exactly `name`. */
@@ -192,8 +217,8 @@ export async function canJoinAt(userId: string, now: Date): Promise<string | nul
 
 /**
  * Daily cleanup (6.3 of the design): requests past their expiry, leave marks
- * past the rename wait, username holds that ran out, and friend codes that
- * expired or were revoked with their uses. Deliveries are pruned in
+ * past the rename wait, username holds that ran out, and revoked friend
+ * codes. Deliveries are pruned in
  * deliveries.ts, since they depend on the case. Returns the rows dropped.
  */
 export async function pruneFriends(now: Date): Promise<number> {
@@ -205,15 +230,8 @@ export async function pruneFriends(now: Date): Promise<number> {
     db.execute({ sql: "DELETE FROM friend_leaves WHERE left_at <= ?", args: [new Date(now.getTime() - NAME_WAIT_DAYS * DAY_MS).toISOString()] }),
     db.execute({ sql: "DELETE FROM friend_username_holds WHERE until IS NOT NULL AND until <= ?", args: [nowIso] }),
   ]);
-  // Uses go with their code, so the codes are dropped second.
-  const [uses, codes] = await db.batch(
-    [
-      { sql: "DELETE FROM friend_code_uses WHERE code_id IN (SELECT id FROM friend_codes WHERE expires_at <= ? OR revoked_at IS NOT NULL)", args: [nowIso] },
-      { sql: "DELETE FROM friend_codes WHERE expires_at <= ? OR revoked_at IS NOT NULL", args: [nowIso] },
-    ],
-    "write",
-  );
-  return requests.rowsAffected + leaves.rowsAffected + holds.rowsAffected + uses.rowsAffected + codes.rowsAffected;
+  const codes = await db.execute("DELETE FROM friend_codes WHERE revoked_at IS NOT NULL");
+  return requests.rowsAffected + leaves.rowsAffected + holds.rowsAffected + codes.rowsAffected;
 }
 
 /** When the account last left Friends, kept so leaving and rejoining does not skip the wait. */
@@ -281,9 +299,8 @@ export async function saveUsername(userId: string, name: string, key: string, no
 
 /**
  * What leaving Friends and every account deletion remove: the profile (its
- * key held for HOLD_DAYS with no account behind it), the friend code and its
- * uses, the account's own uses of other people's codes, and its requests and
- * friendships and case deliveries.
+ * key held for HOLD_DAYS with no account behind it), the friend code, and its
+ * requests and friendships and case deliveries.
  */
 function leaveStatements(userId: string, nowIso: string): InStatement[] {
   const until = new Date(new Date(nowIso).getTime() + HOLD_DAYS * DAY_MS).toISOString();
@@ -296,7 +313,6 @@ function leaveStatements(userId: string, nowIso: string): InStatement[] {
     },
     { sql: "UPDATE friend_username_holds SET user_id = NULL WHERE user_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_profiles WHERE user_id = ?", args: [userId] },
-    { sql: "DELETE FROM friend_code_uses WHERE user_id = ? OR code_id IN (SELECT id FROM friend_codes WHERE owner_id = ?)", args: [userId, userId] },
     { sql: "DELETE FROM friend_codes WHERE owner_id = ?", args: [userId] },
     { sql: "DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?", args: [userId, userId] },
     { sql: "DELETE FROM friendships WHERE user_lo = ? OR user_hi = ?", args: [userId, userId] },

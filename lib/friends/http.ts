@@ -3,16 +3,17 @@
  * runs the age gate and the limits first.
  *
  *   GET    /api/v1/friends           -> { profile, friends, counts }
- *   PUT    /api/v1/friends/profile   { username } -> { profile }
+ *   PUT    /api/v1/friends/profile   { username?, displayName? } -> { profile } (displayName "" or null clears it)
  *   DELETE /api/v1/friends/profile   -> { left: true }
  *   GET    /api/v1/friends/username?name= -> { available }
- *   GET    /api/v1/friends/search?q=  -> { results: [] | [{ username, relation }] }
- *   POST   /api/v1/friends/code       -> { code, url, expiresAt, usesLeft } (the code is shown once)
- *   GET    /api/v1/friends/code       -> { expiresAt, usesLeft } (null and 0 when there is none)
+ *   GET    /api/v1/friends/search?q=  -> { results: [] | [{ username, displayName, relation }] }
+ *   POST   /api/v1/friends/code       -> { code, url } (the code is shown once)
+ *   GET    /api/v1/friends/code       -> { active } (whether there is a live code)
  *   DELETE /api/v1/friends/code       -> { revoked: true }
- *   POST   /api/v1/friends/code/lookup { code } -> { username, relation }
+ *   POST   /api/v1/friends/code/lookup { code } -> { username, displayName, relation }
  *
- * A profile is { username, canChangeAt }. Nothing here returns an account id,
+ * A profile is { username, displayName, canChangeAt }. Another person's
+ * display name shows wherever their username does, to everyone. Nothing here returns an account id,
  * an email or a real name. Server only.
  */
 
@@ -20,19 +21,22 @@ import type { NextResponse } from "next/server";
 import { z } from "zod";
 import { publicOrigin } from "@/lib/cases/invite";
 import { createCode, liveCode, ownerOfCode, revokeCode, showCode } from "./codes";
-import { canChangeAt, canJoinAt, getProfile, keyUnavailable, leaveFriends, profileByUsername, saveUsername, type Profile } from "./db";
-import { fail, friendRoute, json, readJson } from "./gate";
+import { canChangeAt, canJoinAt, getProfile, keyUnavailable, leaveFriends, profileByUsername, saveDisplayName, saveUsername, type Profile } from "./db";
+import { checkDisplayName } from "./displayname";
+import { extraLimits, fail, friendRoute, json, readJson } from "./gate";
 import { listReceived } from "./deliveries";
 import { listFriends, listIncoming, relationOf } from "./requests";
 import { checkUsername, foldUsername, hasValidShape } from "./username";
 
 const NAME_PARAM_MAX = 64;
 
-const ProfileRequest = z.strictObject({ username: z.string().max(NAME_PARAM_MAX) });
+const ProfileRequest = z
+  .strictObject({ username: z.string().max(NAME_PARAM_MAX).optional(), displayName: z.string().max(NAME_PARAM_MAX).nullable().optional() })
+  .refine((b) => b.username !== undefined || b.displayName !== undefined);
 const LookupRequest = z.strictObject({ code: z.string().max(32) });
 
 function view(profile: Profile) {
-  return { username: profile.username, canChangeAt: canChangeAt(profile, new Date()) };
+  return { username: profile.username, displayName: profile.displayName, canChangeAt: canChangeAt(profile, new Date()) };
 }
 
 /** GET /api/v1/friends */
@@ -45,16 +49,31 @@ export function friendsGetHandler(req: Request): Promise<NextResponse> {
   }, req);
 }
 
-/** PUT /api/v1/friends/profile: choose a username, which is joining Friends, or change it. */
+/** PUT /api/v1/friends/profile: choose a username, which is joining Friends, or change it; set or clear the display name. */
 export function profilePutHandler(req: Request): Promise<NextResponse> {
   return friendRoute("profile put", { write: true, user: "friend_profile" }, async ({ userId }) => {
     const parsed = ProfileRequest.safeParse(await readJson(req));
-    if (!parsed.success) return fail("invalid", 'Send { "username": <3 to 20 letters, numbers or underscores> }.');
-    const checked = checkUsername(parsed.data.username);
-    if (!checked.ok) return fail(checked.code);
-    const saved = await saveUsername(userId, checked.name, checked.key);
-    if (!saved.ok) return fail(saved.code, undefined, "retryAfterSec" in saved ? saved.retryAfterSec : undefined);
-    return json({ profile: view(saved.profile) });
+    if (!parsed.success) return fail("invalid", 'Send { "username": <3 to 20 letters, numbers or underscores>, "displayName": <1 to 30 characters, or "" to clear> }.');
+    const { username, displayName } = parsed.data;
+    const checked = username === undefined ? null : checkUsername(username);
+    if (checked && !checked.ok) return fail(checked.code);
+    const shown = displayName === undefined ? undefined : checkDisplayName(displayName);
+    if (shown && !shown.ok) return fail("invalid", shown.code === "display_name_invalid" ? "Use 1 to 30 characters, with no control or invisible characters." : "That name is not available.");
+    let profile = await getProfile(userId);
+    // The limit counts only a real change, and is taken before anything is saved.
+    const changes = shown?.ok === true && shown.value !== (profile?.displayName ?? null);
+    if (changes) {
+      const more = await extraLimits(req, userId, "friend_display_name");
+      if (more) return more;
+    }
+    if (checked) {
+      const saved = await saveUsername(userId, checked.name, checked.key);
+      if (!saved.ok) return fail(saved.code, undefined, "retryAfterSec" in saved ? saved.retryAfterSec : undefined);
+      profile = saved.profile;
+    }
+    if (!profile) return fail("username_required");
+    if (changes && shown?.ok) profile = (await saveDisplayName(userId, shown.value)) ?? profile;
+    return json({ profile: view(profile) });
   }, req);
 }
 
@@ -89,7 +108,7 @@ export function searchGetHandler(req: Request): Promise<NextResponse> {
     // A well-formed miss and a malformed name answer alike, so the shape says nothing about accounts.
     const found = name !== null && hasValidShape(name) ? await profileByUsername(name) : null;
     if (!found || found.userId === userId) return json({ results: [] });
-    return json({ results: [{ username: found.username, relation: await relationOf(userId, found.userId) }] });
+    return json({ results: [{ username: found.username, displayName: found.displayName, relation: await relationOf(userId, found.userId) }] });
   }, req);
 }
 
@@ -102,18 +121,15 @@ export function codePostHandler(req: Request): Promise<NextResponse> {
     return json({
       code: showCode(made.code),
       url: `${publicOrigin(req)}/f/${made.code}`,
-      expiresAt: made.expiresAt,
-      usesLeft: made.usesLeft,
     });
   }, req);
 }
 
-/** GET /api/v1/friends/code: when the live code runs out and how many uses are left. */
+/** GET /api/v1/friends/code: whether the account has a live code. */
 export function codeGetHandler(req: Request): Promise<NextResponse> {
   return friendRoute("code get", { write: false, user: "friend_read" }, async ({ userId }) => {
     if (!(await getProfile(userId))) return fail("username_required");
-    const live = await liveCode(userId);
-    return json(live ?? { expiresAt: null, usesLeft: 0 });
+    return json({ active: await liveCode(userId) });
   }, req);
 }
 
@@ -130,9 +146,9 @@ export function codeLookupHandler(req: Request): Promise<NextResponse> {
   return friendRoute("code lookup", { write: true, user: "friend_code_redeem", ip: "friend_code_ip" }, async ({ userId }) => {
     const parsed = LookupRequest.safeParse(await readJson(req));
     if (!parsed.success) return fail("invalid", 'Send { "code": <a friend code> }.');
-    const owner = await ownerOfCode(parsed.data.code, userId);
+    const owner = await ownerOfCode(parsed.data.code);
     if (!owner) return fail("not_found");
     if (owner.userId === userId) return fail("own_code");
-    return json({ username: owner.username, relation: await relationOf(userId, owner.userId) });
+    return json({ username: owner.username, displayName: owner.displayName, relation: await relationOf(userId, owner.userId) });
   }, req);
 }

@@ -3,7 +3,9 @@
  * (blocked by them, a Friends block either way, held by their age, or with a
  * full inbox) is stored for
  * the sender only, hidden, and answers exactly like a normal one. A declined
- * request stays "sent" for the sender until it expires. Every multi-step
+ * request leaves the sender's reads at once, as on Instagram, and a new one
+ * within DECLINE_COOLDOWN_HOURS is stored hidden, so a decline cannot be
+ * turned into a loop that pings the receiver. Every multi-step
  * change is one guarded batch, so concurrent accept, cancel, block and mutual
  * requests have one winner. Server only.
  */
@@ -14,7 +16,7 @@ import { readAge } from "@/lib/age";
 import { ensureBlockTables, FRIENDS_SOURCE } from "@/lib/blocks/db";
 import { getDb } from "@/lib/db";
 import { entitlementWriteBatch } from "@/lib/entitlements";
-import { DAY_MS, MAX_FRIENDS, MAX_INCOMING, MAX_OUTGOING, REQUEST_DAYS } from "./constants";
+import { DAY_MS, DECLINE_COOLDOWN_HOURS, MAX_FRIENDS, MAX_INCOMING, MAX_OUTGOING, REQUEST_DAYS } from "./constants";
 import { ensureFriendTables, getProfile, isUnique, type Profile } from "./db";
 import { emitFriendEvent } from "./events";
 
@@ -23,7 +25,7 @@ export type Relation = "none" | "friend" | "sent" | "received";
 const newId = () => randomBytes(9).toString("base64url");
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 
-/** A declined request the sender cancelled: gone from their reads, but still a decline until it expires. */
+/** The mark a decline leaves: gone from the sender's reads, and a new request is hidden until the mark expires. */
 const CANCELLED_DECLINE = "status = 'cancelled' AND decided_at IS NOT NULL AND expires_at > ?";
 
 /** Rows a sender still counts and cannot repeat: pending and declined, until they expire. */
@@ -125,14 +127,8 @@ async function makeFriends(requestId: string, receiverId: string, senderId: stri
 
 export type SendResult = { ok: true; state: "sent" | "friends"; id: string } | { ok: false; code: "friend_limit" | "not_found" };
 
-async function codeLive(codeId: string, userId: string, nowIso: string): Promise<boolean> {
-  return (
-    (await count(
-      `SELECT COUNT(*) AS n FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
-         AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?))`,
-      [codeId, nowIso, codeId, userId],
-    )) > 0
-  );
+async function codeLive(codeId: string): Promise<boolean> {
+  return (await count("SELECT COUNT(*) AS n FROM friend_codes WHERE id = ? AND revoked_at IS NULL", [codeId])) > 0;
 }
 
 /**
@@ -181,14 +177,16 @@ export async function sendRequest(
   ]);
   if (out >= MAX_OUTGOING || mine >= MAX_FRIENDS) return { ok: false, code: "friend_limit" };
 
-  // Only a new row is hidden by an earlier decline the sender cancelled.
-  const hidden =
-    (await stopped(fromId, toId)) ||
-    (await ageHeld(toId)) ||
-    inbox.rows.length >= MAX_INCOMING ||
-    (await count(`SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`, [fromId, toId, nowIso])) > 0;
+  // Only a new row is hidden by an earlier decline, and it lives no longer than the mark, so the next send after the day reaches the receiver.
+  const mark = await (await getDb()).execute({
+    sql: `SELECT MAX(expires_at) AS until FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${CANCELLED_DECLINE}`,
+    args: [fromId, toId, nowIso],
+  });
+  const markUntil = mark.rows[0]?.until == null ? null : String(mark.rows[0].until);
+  const hidden = (await stopped(fromId, toId)) || (await ageHeld(toId)) || inbox.rows.length >= MAX_INCOMING || markUntil !== null;
 
-  const expires = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
+  const full = new Date(now.getTime() + REQUEST_DAYS * DAY_MS).toISOString();
+  const expires = markUntil !== null && markUntil < full ? markUntil : full;
   // Writes the row unless a guard refuses it; gives the stored id or null.
   const insert = async (hide: boolean): Promise<string | null> => {
     const id = newId();
@@ -199,13 +197,8 @@ export async function sendRequest(
                  AND NOT EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ${INBOX})`,
           args: [toId, fromId, fromId, toId, toId, nowIso, inbox.held.length, MAX_INCOMING, toId, fromId, nowIso],
         };
-    // A hidden send uses up a code use too, so the code moves the same way whether or not the row is shown.
     const viaCode = codeId
-      ? {
-          sql: ` AND EXISTS (SELECT 1 FROM friend_codes WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
-                   AND (uses < max_uses OR EXISTS (SELECT 1 FROM friend_code_uses WHERE code_id = ? AND user_id = ?)))`,
-          args: [codeId, nowIso, codeId, fromId],
-        }
+      ? { sql: " AND EXISTS (SELECT 1 FROM friend_codes WHERE id = ? AND revoked_at IS NULL)", args: [codeId] }
       : { sql: "", args: [] as string[] };
     const stmts: InStatement[] = [
       {
@@ -220,15 +213,6 @@ export async function sendRequest(
         args: [id, fromId, toId, via, hide ? 1 : 0, nowIso, expires, fromId, nowIso, MAX_OUTGOING, lo, hi, ...visible.args, ...viaCode.args],
       },
     ];
-    if (codeId) {
-      stmts.push(
-        {
-          sql: "INSERT OR IGNORE INTO friend_code_uses (code_id, user_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friend_requests WHERE id = ?)",
-          args: [codeId, fromId, nowIso, id],
-        },
-        { sql: "UPDATE friend_codes SET uses = (SELECT COUNT(*) FROM friend_code_uses WHERE code_id = ?) WHERE id = ?", args: [codeId, codeId] },
-      );
-    }
     try {
       await entitlementWriteBatch(stmts);
     } catch (e) {
@@ -254,7 +238,7 @@ export async function sendRequest(
     return { ok: false, code: "friend_limit" };
   }
   // The code died between lookup and insert: the same answer as a dead code, and nothing stored.
-  if (codeId && !(await codeLive(codeId, fromId, nowIso))) return { ok: false, code: "not_found" };
+  if (codeId && !(await codeLive(codeId))) return { ok: false, code: "not_found" };
   // A block, a full inbox or an age hold landed in between: keep the row for the sender only, as for any hidden target.
   const quiet = await insert(true);
   if (quiet) return { ok: true, state: "sent", id: quiet };
@@ -262,7 +246,7 @@ export async function sendRequest(
   return late ? { ok: true, state: "sent", id: late } : { ok: false, code: "friend_limit" };
 }
 
-export type FriendView = { id: string; username: string; since: string };
+export type FriendView = { id: string; username: string; displayName: string | null; since: string };
 export type AcceptResult = { ok: true; friend: FriendView } | { ok: false; code: "not_found" | "friend_limit" };
 
 export async function acceptRequest(receiverId: string, requestId: string, now: Date = new Date()): Promise<AcceptResult> {
@@ -281,17 +265,18 @@ export async function acceptRequest(receiverId: string, requestId: string, now: 
   const id = await makeFriends(requestId, receiverId, senderId, now);
   if (!id) return { ok: false, code: "not_found" };
   await emitFriendEvent({ event: "friend_request_accepted", toUserId: senderId, fromUserId: receiverId, ref: id });
-  return { ok: true, friend: { id, username: sender.username, since: nowIso } };
+  return { ok: true, friend: { id, username: sender.username, displayName: sender.displayName, since: nowIso } };
 }
 
-/** Silent for the sender: the row stays and still reads as sent. */
+/** Silent for the sender: the row turns into a short-lived mark that no read of theirs shows. */
 export async function declineRequest(receiverId: string, requestId: string, now: Date = new Date()): Promise<boolean> {
   await ensureFriendTables();
   const nowIso = now.toISOString();
+  const until = new Date(now.getTime() + DECLINE_COOLDOWN_HOURS * 60 * 60_000).toISOString();
   const [done] = await entitlementWriteBatch([
     {
-      sql: `UPDATE friend_requests SET status = 'declined', decided_at = ? WHERE id = ? AND to_id = ? AND ${INBOX}`,
-      args: [nowIso, requestId, receiverId, nowIso],
+      sql: `UPDATE friend_requests SET status = 'cancelled', decided_at = ?, expires_at = ? WHERE id = ? AND to_id = ? AND ${INBOX}`,
+      args: [nowIso, until, requestId, receiverId, nowIso],
     },
   ]);
   return done.rowsAffected === 1;
@@ -328,16 +313,18 @@ export async function unfriend(userId: string, friendId: string): Promise<boolea
 export async function listFriends(userId: string): Promise<FriendView[]> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT f.id, f.created_at, p.username FROM friendships f
+    sql: `SELECT f.id, f.created_at, p.username, p.display_name FROM friendships f
           JOIN friend_profiles p ON p.user_id = CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END
           WHERE f.user_lo = ? OR f.user_hi = ? ORDER BY p.username`,
     args: [userId, userId, userId],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), since: String(r.created_at) }));
+  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), displayName: nameOf(r), since: String(r.created_at) }));
 }
 
-export type IncomingView = { id: string; username: string; via: string; createdAt: string; expiresAt: string };
-export type OutgoingView = { id: string; username: string; createdAt: string; expiresAt: string };
+export type IncomingView = { id: string; username: string; displayName: string | null; via: string; createdAt: string; expiresAt: string };
+export type OutgoingView = { id: string; username: string; displayName: string | null; createdAt: string; expiresAt: string };
+
+const nameOf = (r: Record<string, unknown>) => (r.display_name == null ? null : String(r.display_name));
 
 /** Pending requests to the account; a sender who is held by their age is dormant and not listed. */
 export async function listIncoming(userId: string, now: Date = new Date(), only?: string): Promise<IncomingView[]> {
@@ -354,7 +341,7 @@ async function visibleIncoming(userId: string, nowIso: string, only?: string): P
   await ensureFriendTables();
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username FROM friend_requests r
+    sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username, p.display_name FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.from_id
           WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ? AND ${UNBLOCKED}${only === undefined ? "" : " AND r.id = ?"}
           ORDER BY r.created_at DESC, r.id`,
@@ -364,7 +351,7 @@ async function visibleIncoming(userId: string, nowIso: string, only?: string): P
   const held = rs.rows.filter((_, i) => heldFlags[i]).map((r) => String(r.from_id));
   const rows = rs.rows
     .filter((_, i) => !heldFlags[i])
-    .map((r) => ({ id: String(r.id), username: String(r.username), via: String(r.via), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
+    .map((r) => ({ id: String(r.id), username: String(r.username), displayName: nameOf(r), via: String(r.via), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
   return { rows, held };
 }
 
@@ -372,11 +359,11 @@ async function visibleIncoming(userId: string, nowIso: string, only?: string): P
 export async function listOutgoing(userId: string, now: Date = new Date()): Promise<OutgoingView[]> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT r.id, r.created_at, r.expires_at, p.username FROM friend_requests r
+    sql: `SELECT r.id, r.created_at, r.expires_at, p.username, p.display_name FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.to_id
           WHERE r.from_id = ? AND ${LIVE}
           ORDER BY r.created_at DESC, r.id`,
     args: [userId, now.toISOString()],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
+  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), displayName: nameOf(r), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
 }

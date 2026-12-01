@@ -133,8 +133,10 @@ async function existingId(caseId: string, toId: string): Promise<string | null> 
   return rs.rows[0] ? String(rs.rows[0].id) : null;
 }
 
-export type ReceivedView = { id: string; from: string; sides: number; expiresAt: string; createdAt: string };
-export type SentView = { id: string; friend: string; state: "sent" };
+export type ReceivedView = { id: string; from: string; fromDisplayName: string | null; sides: number; expiresAt: string; createdAt: string };
+export type SentView = { id: string; friend: string; friendDisplayName: string | null; state: "sent" };
+
+const nameOf = (r: Record<string, unknown>) => (r.display_name == null ? null : String(r.display_name));
 
 /**
  * Cases waiting for the account: pending, shown, the case still awaiting an
@@ -147,7 +149,7 @@ export async function listReceived(userId: string, now: Date = new Date(), only?
   await ensureCaseTables();
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT d.id, d.from_id, d.created_at, c.sides, c.expires_at, p.username
+    sql: `SELECT d.id, d.from_id, d.created_at, c.sides, c.expires_at, p.username, p.display_name
           FROM case_deliveries d JOIN cases c ON c.id = d.case_id JOIN friend_profiles p ON p.user_id = d.from_id
           WHERE d.to_id = ? AND d.status = 'pending' AND d.hidden = 0 AND ${LIVE_CASE} AND ${UNBLOCKED_FOR("d")}${only === undefined ? "" : " AND d.id = ?"}
           ORDER BY d.created_at DESC, d.id`,
@@ -156,7 +158,7 @@ export async function listReceived(userId: string, now: Date = new Date(), only?
   const held = await Promise.all(rs.rows.map((r) => ageHeld(String(r.from_id))));
   return rs.rows
     .filter((_, i) => !held[i])
-    .map((r) => ({ id: String(r.id), from: String(r.username), sides: Number(r.sides), expiresAt: String(r.expires_at), createdAt: String(r.created_at) }));
+    .map((r) => ({ id: String(r.id), from: String(r.username), fromDisplayName: nameOf(r), sides: Number(r.sides), expiresAt: String(r.expires_at), createdAt: String(r.created_at) }));
 }
 
 /** What the owner sent from one case: pending, declined and hidden all read as sent. */
@@ -164,11 +166,11 @@ export async function listSent(ownerId: string, caseId: string, now: Date = new 
   await ensureFriendTables();
   await ensureCaseTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT d.id, p.username FROM case_deliveries d JOIN cases c ON c.id = d.case_id JOIN friend_profiles p ON p.user_id = d.to_id
+    sql: `SELECT d.id, p.username, p.display_name FROM case_deliveries d JOIN cases c ON c.id = d.case_id JOIN friend_profiles p ON p.user_id = d.to_id
           WHERE d.from_id = ? AND d.case_id = ? AND d.status != 'withdrawn' AND ${LIVE_CASE} ORDER BY d.created_at DESC, d.id`,
     args: [ownerId, caseId, now.toISOString()],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), friend: String(r.username), state: "sent" as const }));
+  return rs.rows.map((r) => ({ id: String(r.id), friend: String(r.username), friendDisplayName: nameOf(r), state: "sent" as const }));
 }
 
 export type OpenResult = { ok: true; invite: string } | { ok: false; code: "not_found" | "case_closed" | "case_expired" | "removed" | "unavailable" };

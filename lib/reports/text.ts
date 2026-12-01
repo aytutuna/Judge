@@ -1,7 +1,7 @@
 /**
  * What support reads about a report: the reported text as stored (anonymized),
  * and for a side only that side's own evidence transcripts (never an appeal's
- * evidence, never another side's). For a person, the username and profile dates. Server only.
+ * evidence, never another side's). For a person, the username, the display name and profile dates. Server only.
  */
 
 import { getCase, caseDb } from "@/lib/cases/db";
@@ -20,14 +20,14 @@ export async function reportContent(target: ReportTarget): Promise<{ label: stri
   if (target.kind === "person") {
     await ensureFriendTables();
     const rs = await (await getDb()).execute({
-      sql: "SELECT username, username_changed_at, created_at FROM friend_profiles WHERE report_key = ?",
+      sql: "SELECT username, display_name, username_changed_at, created_at FROM friend_profiles WHERE report_key = ?",
       args: [target.key],
     });
     const p = rs.rows[0];
     return {
       label: `person:${target.key}`,
       text: p
-        ? `Username: ${String(p.username)}\nProfile created: ${String(p.created_at)}\nUsername changed: ${p.username_changed_at == null ? "never" : String(p.username_changed_at)}`
+        ? `Username: ${String(p.username)}\nDisplay name: ${p.display_name == null ? "none" : String(p.display_name)}\nProfile created: ${String(p.created_at)}\nUsername changed: ${p.username_changed_at == null ? "never" : String(p.username_changed_at)}`
         : "(profile not found)",
     };
   }

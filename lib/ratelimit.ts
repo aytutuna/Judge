@@ -195,6 +195,7 @@ export type UserBucket =
   | "friend_search"
   | "friend_username"
   | "friend_profile"
+  | "friend_display_name"
   | "friend_code"
   | "friend_code_redeem"
   | "friend_request"
@@ -326,6 +327,8 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
   ],
   /** Choosing, changing or leaving a Friends profile. */
   friend_profile: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fp1h" }],
+  /** Changing the display name. */
+  friend_display_name: [{ limit: 5, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fdnday" }],
   /** Making and revoking a friend code. */
   friend_code: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fc1h" }],
   /** Looking up or redeeming someone else's friend code. */
