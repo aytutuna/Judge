@@ -57,13 +57,11 @@ function Preview({ code }: { code: string }) {
           {t(lang, error)}
         </p>
       ) : null}
-      {who ? (
-        <>
-          <p className={styles.who}>{friendText(lang, "friends.link.signInFirst", who)}</p>
-          <Link href={`/signin?next=${encodeURIComponent(`/f/${code}`)}`} className={`${account.btn} ${account.primary}`}>
-            {t(lang, "nav.signIn")}
-          </Link>
-        </>
+      {who ? <p className={styles.who}>{friendText(lang, "friends.link.signInFirst", who)}</p> : null}
+      {who || (error && error !== "friends.code.invalid") ? (
+        <Link href={`/signin?next=${encodeURIComponent(`/f/${code}`)}`} className={`${account.btn} ${account.primary}`}>
+          {t(lang, "nav.signIn")}
+        </Link>
       ) : null}
     </section>
   );
@@ -81,7 +79,7 @@ function Lookup({ code }: { code: string }) {
     void call<Found>("POST", "/api/v1/friends/code/lookup", { code }).then((r) => {
       if (!live) return;
       if (r.ok) return setFound(r.data);
-      setError(r.code === "not_found" ? t(lang, "friends.code.invalid") : r.code === "own_code" ? t(lang, "friends.code.own") : friendError(lang, r, "friends.loadFailed", "friends.limit.code"));
+      setError(r.code === "not_found" || r.code === "invalid" ? t(lang, "friends.code.invalid") : r.code === "own_code" ? t(lang, "friends.code.own") : friendError(lang, r, "friends.loadFailed", "friends.limit.code"));
     });
     return () => {
       live = false;
