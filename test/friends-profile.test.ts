@@ -276,7 +276,7 @@ describe("leaving and deleting", () => {
       deliveriesSent: [],
       deliveriesReceived: [],
       requestsSent: [],
-      code: null,
+      hasCode: false,
       leftAt: null,
       heldUntil: [],
     });
