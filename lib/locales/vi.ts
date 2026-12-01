@@ -534,6 +534,13 @@ const vi: Locale = {
     "error.not_found": "Không tìm thấy.",
     "error.case_closed": "Vụ này không nhận thêm nữa.",
     "error.seat_moved": "Chỗ của bạn đã bị bỏ trống. Hãy mở lại liên kết.",
+    "cantJudge.notArgument.headline": "Ở đây không có gì để phán xét",
+    "cantJudge.notArgument.body": "Hãy kể cho chúng tôi biết tranh chấp là gì và mỗi bên nói gì. Phán quyết của bạn đã được trả lại.",
+    "cantJudge.refused.headline": "Các thẩm phán không thể đưa ra ý kiến về vụ này",
+    "cantJudge.refused.body": "Hãy thử diễn đạt theo cách khác. Phán quyết của bạn đã được trả lại.",
+    "cantJudge.support.headline": "Chuyện này nghe có vẻ lớn hơn một phán quyết",
+    "cantJudge.support.body": "Nếu bạn hoặc ai đó đang gặp nguy hiểm, hoặc bạn đang nghĩ đến việc làm hại bản thân, hãy nói chuyện với người bạn tin tưởng hoặc gọi đường dây hỗ trợ tại địa phương. Phán quyết của bạn đã được trả lại.",
+    "cantJudge.support.action": "Tìm trợ giúp gần bạn",
     "error.case_expired": "Lời mời này đã hết hạn.",
     "error.appeal_used": "Bạn đã bổ sung thông tin cho vụ này rồi.",
     "error.appeal_limit":

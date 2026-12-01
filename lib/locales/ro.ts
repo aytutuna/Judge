@@ -525,6 +525,13 @@ const ro: Locale = {
     "error.not_found": "N-am găsit asta.",
     "error.case_closed": "Cazul ăsta nu mai permite asta.",
     "error.seat_moved": "Locul tău a fost eliberat. Deschide din nou linkul.",
+    "cantJudge.notArgument.headline": "Aici nu e nimic de judecat",
+    "cantJudge.notArgument.body": "Spune-ne care e dezacordul și ce zice fiecare parte. Verdictul ți se returnează.",
+    "cantJudge.refused.headline": "Judecătorii nu pot avea o părere despre asta",
+    "cantJudge.refused.body": "Încearcă să spui altfel. Verdictul ți se returnează.",
+    "cantJudge.support.headline": "Pare ceva mai mare decât un verdict",
+    "cantJudge.support.body": "Dacă tu sau altcineva sunteți în pericol sau te gândești să-ți faci rău, vorbește cu cineva în care ai încredere sau sună la o linie de ajutor din zona ta. Verdictul ți se returnează.",
+    "cantJudge.support.action": "Găsește ajutor în apropiere",
     "error.case_expired": "Invitația a expirat.",
     "error.appeal_used": "Ai adăugat deja context la acest caz.",
     "error.appeal_limit":
