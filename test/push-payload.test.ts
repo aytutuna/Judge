@@ -23,10 +23,10 @@ const REFS: Record<PushKind, string[]> = {
 };
 
 describe("the texts", () => {
-  it("start empty: no key has a text in any language", () => {
-    expect(Object.keys(PUSH_TEXTS)).toEqual([]);
-    for (const key of PUSH_TEXT_KEYS) for (const lang of ENABLED) expect(pushText(key, lang)).toBeUndefined();
-    expect(pushTextsComplete()).toBe(false);
+  it("every key has a text in every shipped language", () => {
+    expect(Object.keys(PUSH_TEXTS).sort()).toEqual([...PUSH_TEXT_KEYS].sort());
+    for (const key of PUSH_TEXT_KEYS) for (const lang of ENABLED) expect(pushText(key, lang)).toBeDefined();
+    expect(pushTextsComplete()).toBe(true);
   });
 
   it("a missing text drops the push instead of sending a blank or an English stand-in", () => {
@@ -41,9 +41,10 @@ describe("the texts", () => {
 });
 
 describe("features.push", () => {
-  it("is false while the map is empty, even with PUSH_ENABLED=1", () => {
+  it("is off unless PUSH_ENABLED is 1, whatever the texts", () => {
     expect(pushEnabled({})).toBe(false);
-    expect(pushEnabled({ PUSH_ENABLED: "1" })).toBe(false);
+    expect(pushEnabled({ PUSH_ENABLED: "0" })).toBe(false);
+    expect(pushEnabled({ PUSH_ENABLED: "1" })).toBe(true);
   });
 
   it("needs the switch and every shipped language", () => {
