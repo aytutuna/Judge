@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +101,9 @@ data class AnswerActions(
     val onRemoveEvidence: (String) -> Unit = {},
     val onSubmit: () -> Unit = {},
     val onStartOwn: () -> Unit = {},
+    val onTranslate: (String, AppLang) -> Unit = { _, _ -> },
+    val onShareVerdict: (String, String) -> Unit = { _, _ -> },
+    val onCopyVerdict: (String) -> Unit = {},
 )
 
 /**
@@ -160,7 +164,7 @@ fun AnswerScreen(
                         }
                     }
                     // Someone who took no part reads the ruling from the neutral side.
-                    stage == RespondStage.VERDICT && view.inAccount != true -> Bystander(view)
+                    stage == RespondStage.VERDICT && view.inAccount != true -> Bystander(view, state, actions)
                     // Taking part: the case screen is drawn instead.
                     else -> Unit
                 }
@@ -170,19 +174,32 @@ fun AnswerScreen(
 }
 
 @Composable
-private fun Bystander(view: CaseView) {
+private fun Bystander(view: CaseView, state: AnswerUiState, answer: AnswerActions) {
     val current = view.current ?: return
     val s = LocalStrings.current
     var details by rememberSaveable { mutableStateOf(false) }
-    val lang = ContentLang.verdictLang(current.result)
-    val shown = remember(current.result) { TranslationView(current.result, TranslationStatus.ORIGINAL, lang) }
+    var copied by remember { mutableStateOf(false) }
+    val source = ContentLang.verdictLang(current.result)
+    val uiLang = LocalLang.current
+    LaunchedEffect(current.id, uiLang) { if (source != uiLang) answer.onTranslate(current.id, uiLang) }
+    val translated = state.translated.takeIf { state.translatedKey == "${current.id}/${uiLang.tag}" }
+    val lang = if (source == uiLang || translated != null) uiLang else source
+    val shown = remember(current.result, translated) {
+        if (translated != null) TranslationView(translated, TranslationStatus.TRANSLATED, source)
+        else TranslationView(current.result, TranslationStatus.ORIGINAL, source)
+    }
     val parties = PartyNames.partyNames(emptyList(), lang, s, current.result.sideCount)
-    val actions = CardActions(onShare = null, onCopy = null, copied = false)
+    val shareable = view.removed == null
+    val actions = CardActions(
+        onShare = if (shareable) ({ answer.onShareVerdict(current.id, current.result.headline) }) else null,
+        onCopy = if (shareable) ({ answer.onCopyVerdict(current.id); copied = true }) else null,
+        copied = copied,
+    )
     CompositionLocalProvider(LocalSides provides Sides.forViewer(null, Palette)) {
         if (details) {
-            VerdictDetails(shown, parties, emptyList(), actions, showShare = false)
+            VerdictDetails(shown, parties, emptyList(), actions, showShare = shareable)
         } else {
-            RulingSummary(shown, parties, actions, onDetails = { details = true }, reducedMotion = rememberReducedMotion(), showShare = false)
+            RulingSummary(shown, parties, actions, onDetails = { details = true }, reducedMotion = rememberReducedMotion(), showShare = shareable)
         }
     }
 }

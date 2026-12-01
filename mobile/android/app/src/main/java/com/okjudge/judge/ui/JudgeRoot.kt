@@ -866,6 +866,12 @@ fun JudgeRoot(
                                                 onRemoveEvidence = vm::onRemoveEvidence,
                                                 onSubmit = { vm.submit(CaseLogic.firstNameOf(me?.name)) },
                                                 onStartOwn = { backStack.resetTo(listOf(HomeKey)) },
+                                                onTranslate = vm::translate,
+                                                onShareVerdict = { id, headline ->
+                                                    container.analytics.track("share_tapped")
+                                                    shareVerdict(context, currentStrings.appShareTitle, headline, currentStrings.shareText, shareUrl(container.config.shareBaseUrl, id))
+                                                },
+                                                onCopyVerdict = { id -> copyLink(context, shareUrl(container.config.shareBaseUrl, id)) },
                                             ),
                                         )
                                     }
