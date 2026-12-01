@@ -321,11 +321,12 @@ final class PushTests: XCTestCase {
     }
 
     @MainActor
-    func testAFriendsTapGoesHome() throws {
+    func testAFriendsTapOpensFriends() throws {
         let app = try routedApp()
         app.openFromPush(try XCTUnwrap(PushLink.parse(path: "/friends/requests")))
-        XCTAssertEqual(app.home.path, [])
-        XCTAssertEqual(app.tab, .new)
+        XCTAssertEqual(app.settingsPath, [.friends])
+        XCTAssertEqual(app.tab, .settings)
+        XCTAssertFalse(app.menuOpen)
     }
 
     @MainActor

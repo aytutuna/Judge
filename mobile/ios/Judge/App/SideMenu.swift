@@ -101,10 +101,12 @@ struct VerdictBarTrailing: ToolbarContent {
     let shareSubject: String
     let lang: AppLang
     let writer: Bool
+    /// The verdict a report is about; no menu without it.
+    var reportID: String?
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            VerdictBarButtons(shareURL: shareURL, shareSubject: shareSubject, lang: lang, writer: writer)
+            VerdictBarButtons(shareURL: shareURL, shareSubject: shareSubject, lang: lang, writer: writer, reportID: reportID)
         }
         .ownBackground()
     }
@@ -116,6 +118,7 @@ private struct VerdictBarButtons: View {
     let shareSubject: String
     let lang: AppLang
     let writer: Bool
+    let reportID: String?
     @State private var copied = false
 
     var body: some View {
@@ -145,6 +148,9 @@ private struct VerdictBarButtons: View {
             }
             .accessibilityLabel(L10n.share(lang))
             .simultaneousGesture(TapGesture().onEnded { app.analytics.track("share_tapped") })
+            if let reportID {
+                SafetyMenu(report: .verdict(id: reportID), block: nil)
+            }
         }
     }
 }
@@ -691,6 +697,11 @@ struct SideMenu: View {
             .padding(.top, 8)
             .contentShape(Rectangle())
             .simultaneousGesture(closeDrag(width))
+            .onChange(of: profileOpen) { _, open in
+                // The counts on the Friends row come from the server.
+                guard open, app.usesNetwork, app.account.isSignedIn, app.account.ageCleared else { return }
+                Task { await app.friends.refresh() }
+            }
             .background(GeometryReader { geo in
                 Color.clear.preference(key: FloatSizesKey.self, value: FloatSizes(bottom: geo.size.height))
             })
@@ -1021,9 +1032,29 @@ struct SideMenu: View {
 
     private func profileItems(_ lang: AppLang) -> some View {
         VStack(spacing: 0) {
-            profileItem(L10n.navPricing(lang)) {
+            profileItem(L10n.friendsTitle(lang), badge: app.friends.incomingCount + app.friends.casesWaiting) {
                 app.menuOpen = false
-                app.openPricing()
+                app.openFriends()
+            }
+            if !app.account.isSignedIn {
+                profileItem(L10n.navPricing(lang)) {
+                    app.menuOpen = false
+                    app.openPricing()
+                }
+            } else if app.hasPlan {
+                profileItem(L10n.billingTitle(lang)) {
+                    app.menuOpen = false
+                    app.openSettingsPage(.billing)
+                }
+                profileItem(L10n.usageTitle(lang)) {
+                    app.menuOpen = false
+                    app.openSettingsPage(.usage)
+                }
+            } else {
+                profileItem(L10n.upgradeAction(lang)) {
+                    app.menuOpen = false
+                    app.openSettingsPage(.upgrade)
+                }
             }
             if app.account.isSignedIn {
                 profileItem(L10n.navSignOut(lang), destructive: true) { confirmSignOut = true }
@@ -1038,14 +1069,25 @@ struct SideMenu: View {
         .floatingPill(in: RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: false)
     }
 
-    private func profileItem(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+    private func profileItem(_ title: String, destructive: Bool = false, badge: Int = 0, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .brandText(Self.rowType)
-                .foregroundStyle(destructive ? Brand.danger : Brand.ink)
-                .padding(.horizontal, 20)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Text(title)
+                    .brandText(Self.rowType)
+                    .foregroundStyle(destructive ? Brand.danger : Brand.ink)
+                if badge > 0 {
+                    Text(verbatim: String(badge))
+                        .brandText(.micro)
+                        .foregroundStyle(Brand.paper)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Brand.terraInk))
+                        .accessibilityLabel(String(badge))
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -1082,6 +1124,20 @@ extension AppModel {
     func openPricing() {
         go(.settings)
         settingsPath = [.pricing]
+    }
+
+    /// A page under Settings (Upgrade, Billing, Usage), so Back lands on the list.
+    func openSettingsPage(_ route: SettingsRoute) {
+        go(.settings)
+        settingsPath = [route]
+    }
+
+    /// Friends: signed out, sign-in first.
+    func openFriends() {
+        account.requireSignIn { [weak self] in
+            self?.menuOpen = false
+            self?.openSettingsPage(.friends)
+        }
     }
 
     func openMenu() {

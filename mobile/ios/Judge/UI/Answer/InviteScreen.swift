@@ -85,6 +85,14 @@ private struct InviteContent: View {
         .background(Brand.ivory.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .clearBar()
+        .toolbar {
+            if bystander, let verdictID = model.view?.current?.id {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SafetyMenu(report: .verdict(id: verdictID), block: nil)
+                }
+                .ownBackground()
+            }
+        }
         .refreshable { await model.reload() }
         .onAppear { app.analytics.track("screen_view", ["screen": "invite"]) }
     }
