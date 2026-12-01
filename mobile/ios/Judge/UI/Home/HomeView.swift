@@ -184,6 +184,11 @@ struct HomeView: View {
             ActivityView(items: [L10n.caseInviteShareText(lang), link.url]) {
                 home.shareLink = nil
                 app.sheetOpen = false
+                // The first case is out: a good moment to offer notifications, once the share sheet is gone.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    await app.pushPrompt.offer()
+                }
             }
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()

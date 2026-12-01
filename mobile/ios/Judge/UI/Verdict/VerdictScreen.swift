@@ -148,7 +148,8 @@ private struct VerdictScreenContent: View {
                 shareURL: app.config.shareURL(id: model.session.id),
                 shareSubject: model.session.original.result.headline,
                 lang: lang,
-                writer: area.inSheet
+                writer: area.inSheet,
+                reportID: model.session.id
             ) }
         }
     }

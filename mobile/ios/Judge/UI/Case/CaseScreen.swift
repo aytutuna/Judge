@@ -37,6 +37,7 @@ private struct CaseScreenContent: View {
     @State private var confirm: CaseConfirm?
     @State private var showConfirm = false
     @State private var showPricing = false
+    @State private var showSendToFriend = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tabShown) private var tabShown
@@ -96,6 +97,20 @@ private struct CaseScreenContent: View {
         .sheet(isPresented: $showPricing) {
             NavigationStack { PricingView(inSheet: true) }
                 .environment(app)
+        }
+        .sheet(isPresented: $showSendToFriend) {
+            if let id = model.view?.id {
+                SendCaseSheet(caseId: id)
+                    .environment(app)
+            }
+        }
+        .toolbar {
+            if let verdictID = model.view?.current?.id, model.view?.removed == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SafetyMenu(report: .verdict(id: verdictID), block: nil)
+                }
+                .ownBackground()
+            }
         }
         .alert(confirmTitle(lang), isPresented: $showConfirm, presenting: confirm) { item in
             Button(confirmYes(item, lang: lang), role: isDestructive(item) ? .destructive : nil) {
@@ -284,6 +299,15 @@ private struct CaseScreenContent: View {
             resetDone: model.resetDone
         ) {
             ask(.resetInvite)
+        }
+        if view.role == .owner, model.invite == nil, !writing {
+            Button {
+                showSendToFriend = true
+            } label: {
+                Text(L10n.friendsSendAction(lang))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(GhostButtonStyle())
         }
         actionError(lang)
         if view.isMany, view.canJudgeAnswered, !writing {

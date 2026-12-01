@@ -595,9 +595,20 @@ struct AccountsReadView: View {
             }
             .padding(.top, 8)
         } label: {
-            Text(title)
-                .brandText(.slotTitle)
-                .foregroundStyle(Brand.ink)
+            HStack(spacing: 8) {
+                Text(title)
+                    .brandText(.slotTitle)
+                    .foregroundStyle(Brand.ink)
+                Spacer(minLength: 0)
+                // Another side's words can be reported, and their link closed.
+                if party != view.yourParty, party != .unknown, text != nil {
+                    SafetyMenu(
+                        report: .side(caseId: view.id, party: party),
+                        block: .side(caseId: view.id, party: party, label: party.label(lang)),
+                        plate: false
+                    )
+                }
+            }
         }
         .tint(Brand.ink2)
         .padding(14)

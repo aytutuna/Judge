@@ -22,15 +22,13 @@ struct AccountSection: View {
                 }
                 .disabled(purchases.isRestoring || account.busy != nil)
             }
-            NavigationLink(value: SettingsRoute.pricing) {
-                Label {
-                    Text(L10n.navPricing(lang))
-                        .brandText(.body)
-                        .foregroundStyle(Brand.ink)
-                } icon: {
-                    Image(systemName: "sparkle")
-                        .foregroundStyle(Brand.terraInk)
-                }
+            if !account.isSignedIn {
+                planLink(.pricing, title: L10n.navPricing(lang), icon: "sparkle")
+            } else if app.hasPlan {
+                planLink(.billing, title: L10n.billingTitle(lang), icon: "creditcard")
+                planLink(.usage, title: L10n.usageTitle(lang), icon: "chart.bar")
+            } else {
+                planLink(.upgrade, title: L10n.upgradeAction(lang), icon: "sparkle")
             }
         } header: {
             Kicker(text: L10n.accountTitle(lang))
@@ -38,6 +36,19 @@ struct AccountSection: View {
             footer(lang, account: account)
         }
         .listRowBackground(Brand.paper)
+    }
+
+    private func planLink(_ route: SettingsRoute, title: String, icon: String) -> some View {
+        NavigationLink(value: route) {
+            Label {
+                Text(title)
+                    .brandText(.body)
+                    .foregroundStyle(Brand.ink)
+            } icon: {
+                Image(systemName: icon)
+                    .foregroundStyle(Brand.terraInk)
+            }
+        }
     }
 
     @ViewBuilder

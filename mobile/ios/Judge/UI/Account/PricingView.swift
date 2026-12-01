@@ -19,8 +19,6 @@ struct PricingView: View {
 
     private static let title = TypeStyle(face: .interTight, weight: 700, size: 30, lineHeight: 1.05, tracking: -0.03, textStyle: .title1, maxScale: 1.4)
     private static let planTitle = TypeStyle(face: .interTight, weight: 700, size: 20, lineHeight: 1.2, tracking: -0.01, textStyle: .title3, maxScale: 1.5)
-    private static let price = TypeStyle(face: .interTight, weight: 700, size: 18, lineHeight: 1.2, textStyle: .headline, maxScale: 1.5)
-
     static let packsAnchor = "pricing.packs"
 
     var body: some View {
@@ -246,8 +244,25 @@ struct PricingView: View {
     }
 
     private func offer(planId: String, name: String, meta: String?, labels: PurchaseModel.OfferLabels) -> some View {
+        OfferCard(planId: planId, name: name, meta: meta, labels: labels)
+    }
+}
+
+/// One plan or pack with its store price and buy button: on the price page and on Upgrade.
+struct OfferCard: View {
+    @Environment(AppModel.self) private var app
+    let planId: String
+    let name: String
+    let meta: String?
+    let labels: PurchaseModel.OfferLabels
+    /// False when the price is already in `meta`.
+    var showsPrice = true
+
+    private static let price = TypeStyle(face: .interTight, weight: 700, size: 18, lineHeight: 1.2, textStyle: .headline, maxScale: 1.5)
+
+    var body: some View {
         let purchases = app.purchases
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)
@@ -261,7 +276,7 @@ struct PricingView: View {
                 }
                 Spacer(minLength: 12)
                 // The store's button already is the price.
-                if labels.button != labels.price {
+                if showsPrice, labels.button != labels.price {
                     Text(labels.price)
                         .brandText(Self.price)
                         .foregroundStyle(Brand.ink)
@@ -270,7 +285,7 @@ struct PricingView: View {
             }
             if labels.purchasable {
                 Button {
-                    buy(planId)
+                    buy()
                 } label: {
                     HStack(spacing: 8) {
                         if purchases.buying == planId {
@@ -294,9 +309,10 @@ struct PricingView: View {
     }
 
     /// Buying needs an account: signed out, sign-in comes first.
-    private func buy(_ planId: String) {
+    private func buy() {
         app.analytics.track("buy_tapped", ["product": planId])
         let purchases = app.purchases
+        let planId = planId
         app.account.requireSignIn {
             Task { await purchases.buy(planId) }
         }

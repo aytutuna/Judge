@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SettingsRoute: Hashable {
     case pricing, language, account
+    case friends, upgrade, billing, usage, notifications, blocked
 }
 
 struct SettingsView: View {
@@ -25,6 +26,12 @@ struct SettingsView: View {
                     }
                 } header: {
                     Kicker(text: L10n.appSettingsLanguage(lang))
+                }
+                .listRowBackground(Brand.paper)
+
+                Section {
+                    routeRow(L10n.settingsNotifications(lang), route: .notifications)
+                    routeRow(L10n.blockListTitle(lang), route: .blocked)
                 }
                 .listRowBackground(Brand.paper)
 
@@ -147,6 +154,12 @@ struct SettingsView: View {
                 case .pricing: PricingView()
                 case .language: LanguageList()
                 case .account: AccountView()
+                case .friends: FriendsView()
+                case .upgrade: UpgradeView()
+                case .billing: BillingPage()
+                case .usage: UsagePage()
+                case .notifications: NotificationsView()
+                case .blocked: BlockedView()
                 }
             }
             .onTabAppear {
@@ -159,6 +172,26 @@ struct SettingsView: View {
                 if tab != .settings { app.purchases.clearRestoreResult() }
             }
         }
+    }
+
+    /// A page of its own; signed out, a tap asks for sign-in first.
+    private func routeRow(_ title: String, route: SettingsRoute) -> some View {
+        Button {
+            app.account.requireSignIn { app.settingsPath.append(route) }
+        } label: {
+            HStack {
+                Text(title)
+                    .brandText(.body)
+                    .foregroundStyle(Brand.ink)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Brand.muted)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func languageChoice(_ lang: AppLang) -> String {

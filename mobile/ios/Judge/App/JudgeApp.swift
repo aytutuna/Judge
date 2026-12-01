@@ -65,6 +65,7 @@ struct RootView: View {
         }
         .accessibilityHidden(app.menuOpen)
         .overlay { SideMenu() }
+        .toast(app.toastText, problem: app.toastIsProblem) { app.toastText = nil }
         .background(Brand.ivory.ignoresSafeArea())
         .accessibilityHidden(ageCovered)
         .dismissesKeyboard(closeLabel: L10n.appClose(lang))
@@ -108,6 +109,12 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { app.agreement.asking }, set: { if !$0 { app.agreement.cancel() } })) {
             AgreementSheet()
                 .environment(app)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: Binding(get: { app.pushPrompt.isPresented }, set: { if !$0 { app.pushPrompt.later() } })) {
+            PushPromptView()
+                .environment(app)
+                .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
         }
         // Outside the sheets, so they follow the app's language too.
@@ -255,7 +262,7 @@ private struct HomeTab: View {
                     case .saved(let id):
                         HistoryDetailView(id: id)
                     case .pricing:
-                        PricingView()
+                        PlanRouteView()
                     case .caseDetail(let id):
                         CaseScreen(id: id)
                     case .invite(let token):
