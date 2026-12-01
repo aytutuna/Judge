@@ -11,7 +11,11 @@ import { enablePush } from "./push-on";
  * rule table has a case here, once for the queue and once for the send check.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn().catch(() => {})),
+}));
 
 vi.mock("@/lib/auth", async () => {
   const { getDb } = await import("../lib/db");
@@ -94,7 +98,13 @@ function uname(prefix: string): string {
 
 const rows = async (sql: string, args: (string | number | null)[] = []) => (await (await getDb()).execute({ sql, args })).rows.map((r) => ({ ...r }));
 const run = async (sql: string, args: (string | number | null)[] = []) => void (await (await getDb()).execute({ sql, args }));
-const outbox = (userId: string, kind = "%") => rows("SELECT id, kind, ref, status FROM push_outbox WHERE user_id = ? AND kind LIKE ? ORDER BY created_at, id", [userId, kind]);
+const flush = async () => {
+  while (m.pending.length) await Promise.all(m.pending.splice(0));
+};
+const outbox = async (userId: string, kind = "%") => {
+  await flush();
+  return rows("SELECT id, kind, ref, status FROM push_outbox WHERE user_id = ? AND kind LIKE ? ORDER BY created_at, id", [userId, kind]);
+};
 
 function request(method: string, url: string, user: string, body?: unknown): Request {
   return new Request(`http://localhost:3700${url}`, {
@@ -180,7 +190,7 @@ describe("friend requests", () => {
     await device(b.id);
     const id = await idOf(await send(a.id, { username: b.name }));
     expect(await outbox(b.id)).toEqual([expect.objectContaining({ kind: "friend_request", ref: id, status: "pending" })]);
-    await emitFriendEvent({ event: "friend_request_received", toUserId: b.id, fromUserId: a.id, ref: id });
+    emitFriendEvent({ event: "friend_request_received", toUserId: b.id, fromUserId: a.id, ref: id });
     expect(await outbox(b.id)).toHaveLength(1);
   });
 
@@ -272,6 +282,7 @@ describe("friend requests", () => {
     expect(m.track).not.toHaveBeenCalled();
     const adult = await member();
     await send(a.id, { username: adult.name });
+    await flush();
     expect(m.track).toHaveBeenCalledTimes(1);
   });
 

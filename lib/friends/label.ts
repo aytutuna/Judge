@@ -10,5 +10,5 @@ import { t, type Key, type Lang } from "@/lib/i18n";
 
 export function friendText(lang: Lang, key: Key, who: { displayName: string | null; username: string }): string {
   const text = who.displayName ? t(lang, key) : t(lang, `${key}NoName` as Key);
-  return text.split("{name}").join(who.displayName ?? "").split("{username}").join(who.username);
+  return text.replace(/\{(name|username)\}/g, (_, k: string) => (k === "name" ? (who.displayName ?? "") : who.username));
 }

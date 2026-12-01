@@ -19,6 +19,7 @@ const SCHEMA = [
     username            TEXT NOT NULL,
     username_key        TEXT NOT NULL,
     display_name        TEXT,
+    lang                TEXT,
     key_version         INTEGER NOT NULL,
     report_key          TEXT NOT NULL,
     username_changed_at TEXT,
@@ -102,6 +103,11 @@ export async function ensureFriendTables(): Promise<void> {
           if (!/duplicate column/i.test(String(e))) throw e;
         });
       }
+      if (!cols.rows.some((c) => c.name === "lang")) {
+        await client.execute("ALTER TABLE friend_profiles ADD COLUMN lang TEXT").catch((e: unknown) => {
+          if (!/duplicate column/i.test(String(e))) throw e;
+        });
+      }
       // A declined request from before declines vanished is a day-long mark now, and a longer old mark is cut to a day.
       await client.execute({
         sql: `UPDATE friend_requests SET status = 'cancelled',
@@ -150,6 +156,12 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE user_id = ?", args: [userId] });
   return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
+}
+
+/** Keeps the language of the person's latest request on the profile, for the emails sent to them. */
+export async function touchLang(userId: string, lang: string): Promise<void> {
+  await ensureFriendTables();
+  await (await getDb()).execute({ sql: "UPDATE friend_profiles SET lang = ? WHERE user_id = ? AND (lang IS NULL OR lang <> ?)", args: [lang, userId, lang] });
 }
 
 /** Sets or clears (null) the display name of an existing profile; null when there is no profile. */
