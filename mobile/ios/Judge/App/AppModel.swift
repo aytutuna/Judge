@@ -60,6 +60,8 @@ final class AppModel {
     let agreement: AgreementModel
     /// In-app purchases (off without a RevenueCat key).
     let purchases: PurchaseModel
+    /// This phone's push token on the server.
+    let push: PushModel
     /// Usage events for POST /api/v1/events.
     let analytics: Analytics
     /// Whether Home saves the unsent draft and brings it back next session
@@ -181,18 +183,26 @@ final class AppModel {
             gateway = RevenueCatGateway(apiKey: config.revenueCatAPIKey)
         }
         purchases = PurchaseModel(gateway: gateway, account: account)
+        push = PushModel(
+            api: judgeAPI, account: account,
+            appVersion: DeviceIdentity.token("(config.version)_(config.build)", max: 32) ?? "0",
+            locale: { Locale.current.identifier(.bcp47) }
+        )
         let names = self.caseNames
         let list = historyList
         let store = history
         let purchases = self.purchases
         let consent = self.consent
         let analytics = self.analytics
+        let push = self.push
         try? FileManager.default.removeItem(at: JudgeAPI.exportRoot)
         account.listen(toAgeGates: ageGates)
         account.onUnderEighteen = { [weak self] _ in self?.syncUsageStats() }
-        account.onConfig = { [weak analytics] config in
+        account.onConfig = { [weak analytics, weak push] config in
             analytics?.setServerOn(config.features.analytics)
+            Task { await push?.sync() }
         }
+        account.beforeSessionEnds = { [weak push] in await push?.removeDevice() }
         purchases.onPurchased = { [weak analytics] in
             analytics?.track("purchase_completed")
         }
@@ -225,8 +235,9 @@ final class AppModel {
             }
         }
         account.language = { [weak self] in self?.lang ?? .en }
-        account.onUserKnown = { [weak self, weak purchases] id in
+        account.onUserKnown = { [weak self, weak purchases, weak push] id in
             purchases?.userSignedIn(id)
+            Task { await push?.sync() }
             try? store.setAccount(id)
             self?.historyUser = id
             if let self, self.home.accountKnown(id) { self.home.resumeSaved(app: self) }
@@ -474,7 +485,26 @@ final class AppModel {
             if home.path.last != .invite(token: token) { home.path.append(.invite(token: token)) }
         case .caseDetail(let id):
             home.path = [.caseDetail(id: id)]
+        case .job(let privateId):
+            Task { await openJob(privateId) }
+        case .friends:
+            // No friends area yet: Home.
+            home.path = []
         }
+    }
+
+    /// A tapped notification. Only a signed-in person is taken anywhere.
+    func openFromPush(_ link: AppLink) {
+        guard account.isSignedIn else { return }
+        open(link)
+    }
+
+    /// A one-sided verdict named by its private job id, opened when it is the signed-in account's own.
+    func openJob(_ privateId: String) async {
+        guard account.isSignedIn, usesNetwork, let job = try? await api.pushJob(privateId: privateId) else { return }
+        let item = HistoryItem(kind: "verdict", id: job.verdictId, at: ISO8601DateFormatter().string(from: .now), state: job.status)
+        guard await historyList.openVerdict(item, user: historyUser) else { return }
+        home.path = [.saved(id: job.verdictId)]
     }
 }
 
@@ -493,6 +523,14 @@ enum AppLink: Equatable {
     case invite(token: String)
     /// /c/{id}: the owner's case page.
     case caseDetail(id: String)
+    /// /j/{id}: a one-sided verdict, by its private job id.
+    case job(privateId: String)
+    /// A notification for the friends area.
+    case friends
+
+    static func isJobId(_ id: String) -> Bool {
+        id.wholeMatch(of: /[0-9a-f]{32}/) != nil
+    }
 
     static func parse(_ url: URL, site: URL) -> AppLink? {
         guard let host = url.host?.lowercased(), let siteHost = site.host?.lowercased(),
@@ -503,6 +541,7 @@ enum AppLink: Equatable {
         switch parts[0] {
         case "r": return parts[1].wholeMatch(of: /[A-Za-z0-9_-]{1,64}/) == nil ? nil : .invite(token: parts[1])
         case "c": return .caseDetail(id: parts[1])
+        case "j": return isJobId(parts[1]) ? .job(privateId: parts[1]) : nil
         default: return nil
         }
     }

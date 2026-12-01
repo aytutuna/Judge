@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct JudgeApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     private let container: ModelContainer
     @State private var app: AppModel
     private let sceneLive: Bool
@@ -26,7 +27,9 @@ struct JudgeApp: App {
         if !testing { CrashReporting.start(config) }
         let container = HistoryContainer.make()
         self.container = container
-        _app = State(initialValue: AppModel(config: config, container: container, analyticsFile: Analytics.defaultFile, sendsUsageEvents: !testing, storeCountry: testing ? nil : StoreCountry.current))
+        let model = AppModel(config: config, container: container, analyticsFile: Analytics.defaultFile, sendsUsageEvents: !testing, storeCountry: testing ? nil : StoreCountry.current)
+        _app = State(initialValue: model)
+        PushDelegate.app = model
         sceneLive = true
     }
 
@@ -84,6 +87,10 @@ struct RootView: View {
             if phase == .active {
                 app.analytics.becameActive()
                 Task { await app.account.retryAppleCode() }
+                Task {
+                    await app.push.sync()
+                    await app.push.seen()
+                }
             }
             if phase == .background { app.analytics.enteredBackground() }
         }

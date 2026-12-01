@@ -1,0 +1,93 @@
+import Foundation
+import UIKit
+import UserNotifications
+
+/// What the push client needs from the system, so tests can stand in for it.
+@MainActor
+protocol PushSystem: AnyObject {
+    /// The person already allowed notifications. Nothing here asks.
+    func isAuthorized() async -> Bool
+    func register()
+    func unregister()
+    func clearBadge()
+}
+
+@MainActor
+final class SystemPush: PushSystem {
+    func isAuthorized() async -> Bool {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return true
+        default: return false
+        }
+    }
+
+    func register() { UIApplication.shared.registerForRemoteNotifications() }
+    func unregister() { UIApplication.shared.unregisterForRemoteNotifications() }
+    func clearBadge() { UNUserNotificationCenter.current().setBadgeCount(0) }
+}
+
+/// Keeps this phone's push token on the server for the signed-in account. Inert unless
+/// the server's `features.push` is on and the person is signed in and has already allowed
+/// notifications.
+@MainActor
+final class PushModel {
+    private let api: JudgeAPI
+    private let account: AccountModel
+    private let system: any PushSystem
+    private let appVersion: String
+    private let locale: () -> String
+    private var token: String?
+    /// The account and token the server last accepted.
+    private var registered: String?
+
+    init(api: JudgeAPI, account: AccountModel, system: any PushSystem = SystemPush(), appVersion: String, locale: @escaping () -> String) {
+        self.api = api
+        self.account = account
+        self.system = system
+        self.appVersion = appVersion
+        self.locale = locale
+    }
+
+    var isActive: Bool { account.isSignedIn && account.features.push }
+
+    /// On launch, on coming to the front and when the config or the account changes.
+    func sync() async {
+        guard isActive else { return }
+        guard await system.isAuthorized() else { return }
+        system.register()
+        await putToken()
+    }
+
+    /// The system handed over a token (or a new one).
+    func didRegister(deviceToken: Data) async {
+        token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        await putToken()
+    }
+
+    private func putToken() async {
+        guard isActive, let token, let user = account.user?.id else { return }
+        let key = user + "|" + token
+        guard registered != key else { return }
+        do {
+            try await api.registerPushDevice(token: token, appVersion: appVersion, locale: locale())
+            registered = key
+        } catch {}
+    }
+
+    /// Before the session goes: best effort, then the system token is dropped.
+    func removeDevice() async {
+        guard isActive else { return }
+        try? await api.removePushDevice()
+        registered = nil
+        token = nil
+        system.unregister()
+    }
+
+    /// The app was opened: the badge count starts again.
+    func seen() async {
+        guard isActive else { return }
+        try? await api.markPushSeen()
+        system.clearBadge()
+    }
+}
