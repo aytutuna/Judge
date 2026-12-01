@@ -153,7 +153,7 @@ async function seed(x: Member) {
 
 const TABLES: Record<string, string | null> = {
   case_deliveries: "deliveriesSent",
-  friend_codes: "code",
+  friend_codes: "hasCode",
   friend_leaves: "leftAt",
   friend_profiles: "username",
   friend_requests: "requestsSent",
@@ -200,7 +200,7 @@ describe("every Friends table", () => {
     for (const [table, key] of Object.entries(TABLES)) {
       if (key === null) continue;
       const value = data[key];
-      expect(Array.isArray(value) ? value.length > 0 : value !== null, `${table} -> ${key}`).toBe(true);
+      expect(Array.isArray(value) ? value.length > 0 : value !== null && value !== false, `${table} -> ${key}`).toBe(true);
     }
     expect(data.friends).toHaveLength(1);
     expect(data.deliveriesReceived).toHaveLength(1);

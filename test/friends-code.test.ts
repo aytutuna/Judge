@@ -95,7 +95,7 @@ describe("search", () => {
   it("returns nothing for a prefix, a lookalike, yourself or a malformed name", async () => {
     const me = await member("searcher_two");
     await member("exactly_this");
-    for (const q of ["exactly_thi", "exact", "exactly_th1s", "searcher_two", "no-such name", "Ã¼nal", "ab"]) {
+    for (const q of ["exactly_thi", "exact", "exactly_th1s", "searcher_two", "no-such name", "ünal", "ab"]) {
       expect(await (await search(me, q)).json(), q).toEqual({ results: [] });
     }
   });
@@ -179,8 +179,29 @@ describe("friend code", () => {
     const owner = await member("code_owner_open");
     const { code } = await makeCode(owner);
     await (await getDb()).execute({ sql: "UPDATE friend_codes SET created_at = ? WHERE owner_id = ?", args: [new Date(Date.now() - 400 * DAY).toISOString(), owner] });
+    // A far past expiry and a spent use count, as an old-format row would carry, change nothing.
+    await (await getDb()).execute({ sql: "UPDATE friend_codes SET expires_at = ?, uses = 50 WHERE owner_id = ?", args: [new Date(Date.now() - DAY).toISOString(), owner] });
     for (let i = 0; i < 12; i++) expect((await lookup(await member(`code_taker_o${"abcdefghjkmn"[i]}`), code, `10.9.0.${i + 1}`)).status).toBe(200);
     expect(await (await http.codeGetHandler(request("GET", "/api/v1/friends/code", owner))).json()).toEqual({ active: true });
+  });
+
+  it("revokes a code made under the old expiry and drops the redemption table", async () => {
+    const db = await getDb();
+    const owner = await member("code_owner_oldfmt");
+    const legacy = await member("code_owner_oldfmt_b");
+    const { code } = await makeCode(owner);
+    await db.execute({
+      sql: "INSERT INTO friend_codes (id, owner_id, hash, expires_at, max_uses, uses, created_at) VALUES ('old-code', ?, 'old-hash', ?, 10, 2, ?)",
+      args: [legacy, new Date(Date.now() + 5 * DAY).toISOString(), NOW],
+    });
+    await db.execute("CREATE TABLE friend_code_uses (code_id TEXT NOT NULL, user_id TEXT NOT NULL)");
+    await db.execute({ sql: "INSERT INTO friend_code_uses (code_id, user_id) VALUES ('old-code', ?)", args: [owner] });
+    (globalThis as unknown as { __judgeFriendsReady?: unknown }).__judgeFriendsReady = undefined;
+    await (await import("../lib/friends/db")).ensureFriendTables();
+    expect(await rows("SELECT revoked_at FROM friend_codes WHERE id = 'old-code'")).not.toEqual([{ revoked_at: null }]);
+    expect(await rows("SELECT 1 FROM friend_codes WHERE owner_id = ? AND revoked_at IS NULL", [owner])).toHaveLength(1);
+    expect(await rows("SELECT name FROM sqlite_master WHERE name = 'friend_code_uses'")).toEqual([]);
+    expect((await lookup(await member("code_taker_oldfmt"), code, "10.9.1.1")).status).toBe(200);
   });
 
   it("keeps one live code: making a new one revokes the old", async () => {
