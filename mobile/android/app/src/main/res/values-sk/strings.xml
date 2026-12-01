@@ -280,11 +280,11 @@
     <string name="error_case_closed">Do tohto prípadu sa to už nedá pridať.</string>
     <string name="error_seat_moved">Tvoje miesto sa uvoľnilo. Otvor odkaz znova.</string>
     <string name="cant_judge_not_argument_headline">Tu nie je čo posudzovať</string>
-    <string name="cant_judge_not_argument_body">Napíš nám, v čom je nezhoda a čo hovorí každá strana. Verdikt sa ti vracia.</string>
+    <string name="cant_judge_not_argument_body">Napíš nám, v čom je nezhoda a čo hovorí každá strana. Žiadny verdikt sa nespotreboval.</string>
     <string name="cant_judge_refused_headline">K tomuto sa sudcovia nemôžu vyjadriť</string>
-    <string name="cant_judge_refused_body">Skús to napísať inak. Verdikt sa ti vracia.</string>
+    <string name="cant_judge_refused_body">Skús to napísať inak. Žiadny verdikt sa nespotreboval.</string>
     <string name="cant_judge_support_headline">Znie to ako niečo väčšie než verdikt</string>
-    <string name="cant_judge_support_body">Ak si v nebezpečenstve ty alebo niekto iný, alebo uvažuješ o tom, že si ublížiš, porozprávaj sa s niekým, komu dôveruješ, alebo zavolaj na miestnu linku pomoci. Verdikt sa ti vracia.</string>
+    <string name="cant_judge_support_body">Ak si v nebezpečenstve ty alebo niekto iný, alebo uvažuješ o tom, že si ublížiš, porozprávaj sa s niekým, komu dôveruješ, alebo zavolaj na miestnu linku pomoci. Žiadny verdikt sa nespotreboval.</string>
     <string name="cant_judge_support_action">Nájsť pomoc v okolí</string>
     <string name="error_case_expired">Platnosť tejto pozvánky vypršala.</string>
     <string name="error_appeal_used">K tomuto prípadu už máš doplnený kontext.</string>

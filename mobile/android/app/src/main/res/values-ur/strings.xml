@@ -270,11 +270,11 @@
     <string name="error_case_closed">اس کیس میں اب یہ نہیں ہو سکتا۔</string>
     <string name="error_seat_moved">آپ کی جگہ خالی ہو گئی۔ لنک دوبارہ کھولیں۔</string>
     <string name="cant_judge_not_argument_headline">یہاں فیصلہ کرنے کے لیے کچھ نہیں ہے</string>
-    <string name="cant_judge_not_argument_body">ہمیں بتائیں کہ اختلاف کیا ہے اور ہر فریق کیا کہتا ہے۔ آپ کا فیصلہ واپس مل گیا ہے۔</string>
+    <string name="cant_judge_not_argument_body">ہمیں بتائیں کہ اختلاف کیا ہے اور ہر فریق کیا کہتا ہے۔ کوئی فیصلہ استعمال نہیں ہوا۔</string>
     <string name="cant_judge_refused_headline">اس معاملے پر جج رائے نہیں دے سکتے</string>
-    <string name="cant_judge_refused_body">اسے کسی اور طرح لکھ کر دیکھیں۔ آپ کا فیصلہ واپس مل گیا ہے۔</string>
+    <string name="cant_judge_refused_body">اسے کسی اور طرح لکھ کر دیکھیں۔ کوئی فیصلہ استعمال نہیں ہوا۔</string>
     <string name="cant_judge_support_headline">یہ کسی فیصلے سے بڑی بات لگتی ہے</string>
-    <string name="cant_judge_support_body">اگر آپ یا کوئی اور خطرے میں ہے، یا آپ خود کو نقصان پہنچانے کا سوچ رہے ہیں، تو براہِ کرم کسی بھروسے مند شخص یا اپنے علاقے کی ہیلپ لائن سے بات کریں۔ آپ کا فیصلہ واپس مل گیا ہے۔</string>
+    <string name="cant_judge_support_body">اگر آپ یا کوئی اور خطرے میں ہے، یا آپ خود کو نقصان پہنچانے کا سوچ رہے ہیں، تو براہِ کرم کسی بھروسے مند شخص یا اپنے علاقے کی ہیلپ لائن سے بات کریں۔ کوئی فیصلہ استعمال نہیں ہوا۔</string>
     <string name="cant_judge_support_action">اپنے قریب مدد تلاش کریں</string>
     <string name="error_case_expired">اس دعوتی لنک کی میعاد ختم ہو گئی ہے۔</string>
     <string name="error_appeal_used">آپ اس کیس میں پہلے ہی مزید تفصیل شامل کر چکے ہیں۔</string>

@@ -66236,271 +66236,271 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أخبرنا ما هو الخلاف، وماذا يقول كل طرف. وقد استعدتَ حكمك."
+            "value" : "أخبرنا ما هو الخلاف، وماذا يقول كل طرف. لم يُستخدم أي حكم."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "বিরোধটা কী আর প্রতিটি পক্ষ কী বলছে, তা আমাদের জানান। আপনার রায় ফেরত পেয়েছেন।"
+            "value" : "বিরোধটা কী আর প্রতিটি পক্ষ কী বলছে, তা আমাদের জানান। কোনো রায় খরচ হয়নি।"
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Explica'ns quina és la discussió i què diu cada part. Recuperes el veredicte."
+            "value" : "Explica'ns quina és la discussió i què diu cada part. No s'ha gastat cap veredicte."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Napiš nám, v čem spočívá neshoda a co říká každá strana. Verdikt se ti vrací."
+            "value" : "Napiš nám, v čem spočívá neshoda a co říká každá strana. Žádný verdikt se nespotřeboval."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fortæl os, hvad uenigheden handler om, og hvad hver side siger. Du får din dom tilbage."
+            "value" : "Fortæl os, hvad uenigheden handler om, og hvad hver side siger. Der blev ikke brugt nogen dom."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erzähl uns, worum es im Streit geht und was jede Seite sagt. Dein Urteil bekommst du zurück."
+            "value" : "Erzähl uns, worum es im Streit geht und was jede Seite sagt. Es wurde kein Urteil verbraucht."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Πες μας ποια είναι η διαφωνία και τι λέει η κάθε πλευρά. Η απόφασή σου επιστράφηκε."
+            "value" : "Πες μας ποια είναι η διαφωνία και τι λέει η κάθε πλευρά. Δεν χρησιμοποιήθηκε καμία απόφαση."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell us what the disagreement is, and what each side says. Your verdict is back."
+            "value" : "Tell us what the disagreement is, and what each side says. No verdict was used."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuéntanos cuál es el desacuerdo y qué dice cada parte. Tu veredicto te lo devolvemos."
+            "value" : "Cuéntanos cuál es el desacuerdo y qué dice cada parte. No se ha usado ningún veredicto."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kerro, mistä erimielisyydessä on kyse ja mitä kumpikin osapuoli sanoo. Tuomiosi palautuu sinulle."
+            "value" : "Kerro, mistä erimielisyydessä on kyse ja mitä kumpikin osapuoli sanoo. Yhtään tuomiota ei kulunut."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dis-nous quel est le désaccord et ce que dit chaque camp. Ton verdict t’est rendu."
+            "value" : "Dis-nous quel est le désaccord et ce que dit chaque camp. Aucun verdict n’a été utilisé."
           }
         },
         "gu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "વિવાદ શું છે અને દરેક પક્ષ શું કહે છે તે અમને જણાવો. તમારો ચુકાદો પાછો મળી ગયો છે."
+            "value" : "વિવાદ શું છે અને દરેક પક્ષ શું કહે છે તે અમને જણાવો. કોઈ ચુકાદો વપરાયો નથી."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אפשר לספר לנו מה המחלוקת ומה אומר כל צד. פסק הדין שלך חוזר אליך."
+            "value" : "אפשר לספר לנו מה המחלוקת ומה אומר כל צד. לא נוצל אף פסק דין."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "हमें बताइए कि असहमति क्या है और हर पक्ष क्या कहता है। आपका फ़ैसला वापस मिल गया है।"
+            "value" : "हमें बताइए कि असहमति क्या है और हर पक्ष क्या कहता है। कोई फ़ैसला इस्तेमाल नहीं हुआ।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reci nam u čemu je nesuglasica i što kaže svaka strana. Tvoja presuda ti se vraća."
+            "value" : "Reci nam u čemu je nesuglasica i što kaže svaka strana. Nijedna presuda nije potrošena."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mondd el, miről szól a vita, és mit mond mindkét fél. Az ítéleted visszajár."
+            "value" : "Mondd el, miről szól a vita, és mit mond mindkét fél. Nem használtunk fel ítéletet."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ceritakan apa yang diperdebatkan dan apa kata masing-masing pihak. Putusanmu dikembalikan."
+            "value" : "Ceritakan apa yang diperdebatkan dan apa kata masing-masing pihak. Tidak ada putusan yang terpakai."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Raccontaci qual è il disaccordo e cosa dice ciascuna parte. Il tuo verdetto ti viene restituito."
+            "value" : "Raccontaci qual è il disaccordo e cosa dice ciascuna parte. Nessun verdetto è stato usato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何について揉めているのか、それぞれの言い分を教えてください。判定の回数は戻っています。"
+            "value" : "何について揉めているのか、それぞれの言い分を教えてください。判定の回数は減っていません。"
           }
         },
         "kn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ಭಿನ್ನಾಭಿಪ್ರಾಯ ಏನು ಮತ್ತು ಪ್ರತಿ ಪಕ್ಷ ಏನು ಹೇಳುತ್ತದೆ ಎಂದು ನಮಗೆ ತಿಳಿಸಿ. ನಿಮ್ಮ ತೀರ್ಪು ಹಿಂದಿರುಗಿದೆ."
+            "value" : "ಭಿನ್ನಾಭಿಪ್ರಾಯ ಏನು ಮತ್ತು ಪ್ರತಿ ಪಕ್ಷ ಏನು ಹೇಳುತ್ತದೆ ಎಂದು ನಮಗೆ ತಿಳಿಸಿ. ಯಾವುದೇ ತೀರ್ಪು ಬಳಕೆಯಾಗಿಲ್ಲ."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "무엇을 두고 의견이 갈리는지, 양쪽이 각각 뭐라고 하는지 알려 주세요. 판결 횟수는 그대로 돌려드렸어요."
+            "value" : "무엇을 두고 의견이 갈리는지, 양쪽이 각각 뭐라고 하는지 알려 주세요. 판결 횟수는 차감되지 않았어요."
           }
         },
         "ml" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "തർക്കം എന്താണെന്നും ഓരോ ഭാഗവും എന്താണ് പറയുന്നതെന്നും ഞങ്ങളോട് പറയൂ. നിങ്ങളുടെ വിധി തിരികെ കിട്ടി."
+            "value" : "തർക്കം എന്താണെന്നും ഓരോ ഭാഗവും എന്താണ് പറയുന്നതെന്നും ഞങ്ങളോട് പറയൂ. ഒരു വിധിയും ഉപയോഗിച്ചിട്ടില്ല."
           }
         },
         "mr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "वाद कशावरून आहे आणि प्रत्येक पक्ष काय म्हणतो ते आम्हाला सांगा. तुमचा निकाल परत मिळाला आहे."
+            "value" : "वाद कशावरून आहे आणि प्रत्येक पक्ष काय म्हणतो ते आम्हाला सांगा. कोणताही निकाल वापरला गेला नाही."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beritahu kami apa pertikaiannya dan apa kata setiap pihak. Keputusan anda dikembalikan."
+            "value" : "Beritahu kami apa pertikaiannya dan apa kata setiap pihak. Tiada keputusan digunakan."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fortell oss hva uenigheten handler om, og hva hver side sier. Du får dommen din tilbake."
+            "value" : "Fortell oss hva uenigheten handler om, og hva hver side sier. Ingen dom ble brukt."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vertel ons waar de onenigheid over gaat en wat elke kant zegt. Je uitspraak krijg je terug."
+            "value" : "Vertel ons waar de onenigheid over gaat en wat elke kant zegt. Er is geen uitspraak verbruikt."
           }
         },
         "or" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ବିବାଦଟି କ'ଣ ଏବଂ ପ୍ରତ୍ୟେକ ପକ୍ଷ କ'ଣ କହୁଛି, ଆମକୁ କୁହନ୍ତୁ। ଆପଣଙ୍କ ରାୟ ଫେରିଆସିଛି।"
+            "value" : "ବିବାଦଟି କ'ଣ ଏବଂ ପ୍ରତ୍ୟେକ ପକ୍ଷ କ'ଣ କହୁଛି, ଆମକୁ କୁହନ୍ତୁ। କୌଣସି ରାୟ ବ୍ୟବହୃତ ହୋଇନାହିଁ।"
           }
         },
         "pa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ਸਾਨੂੰ ਦੱਸੋ ਕਿ ਮਤਭੇਦ ਕੀ ਹੈ ਅਤੇ ਹਰ ਪੱਖ ਕੀ ਕਹਿੰਦਾ ਹੈ। ਤੁਹਾਡਾ ਫ਼ੈਸਲਾ ਵਾਪਸ ਮਿਲ ਗਿਆ ਹੈ।"
+            "value" : "ਸਾਨੂੰ ਦੱਸੋ ਕਿ ਮਤਭੇਦ ਕੀ ਹੈ ਅਤੇ ਹਰ ਪੱਖ ਕੀ ਕਹਿੰਦਾ ਹੈ। ਕੋਈ ਫ਼ੈਸਲਾ ਵਰਤਿਆ ਨਹੀਂ ਗਿਆ।"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Napisz, o co chodzi w sporze i co mówi każda ze stron. Twój werdykt wraca do ciebie."
+            "value" : "Napisz, o co chodzi w sporze i co mówi każda ze stron. Żaden werdykt nie został zużyty."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conte qual é a discordância e o que cada lado diz. Seu veredito foi devolvido."
+            "value" : "Conte qual é a discordância e o que cada lado diz. Nenhum veredito foi usado."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conta-nos qual é o desentendimento e o que diz cada lado. O teu veredicto foi devolvido."
+            "value" : "Conta-nos qual é o desentendimento e o que diz cada lado. Nenhum veredicto foi usado."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spune-ne care e dezacordul și ce zice fiecare parte. Verdictul ți se returnează."
+            "value" : "Spune-ne care e dezacordul și ce zice fiecare parte. Niciun verdict nu a fost folosit."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Расскажите, в чём разногласие и что говорит каждая сторона. Ваш вердикт возвращён."
+            "value" : "Расскажите, в чём разногласие и что говорит каждая сторона. Ни один вердикт не потрачен."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Napíš nám, v čom je nezhoda a čo hovorí každá strana. Verdikt sa ti vracia."
+            "value" : "Napíš nám, v čom je nezhoda a čo hovorí každá strana. Žiadny verdikt sa nespotreboval."
           }
         },
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Povej nam, za kaj gre v sporu in kaj pravi vsaka stran. Tvoja razsodba se ti vrne."
+            "value" : "Povej nam, za kaj gre v sporu in kaj pravi vsaka stran. Nobena razsodba ni bila porabljena."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berätta vad oenigheten gäller och vad varje sida säger. Du får tillbaka din dom."
+            "value" : "Berätta vad oenigheten gäller och vad varje sida säger. Ingen dom användes."
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "கருத்து வேறுபாடு என்ன, ஒவ்வொரு தரப்பும் என்ன சொல்கிறது என்று எங்களிடம் சொல்லுங்கள். உங்கள் தீர்ப்பு திரும்பக் கிடைத்துவிட்டது."
+            "value" : "கருத்து வேறுபாடு என்ன, ஒவ்வொரு தரப்பும் என்ன சொல்கிறது என்று எங்களிடம் சொல்லுங்கள். எந்தத் தீர்ப்பும் பயன்படுத்தப்படவில்லை."
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "విభేదం ఏమిటో, ప్రతి పక్షం ఏం చెబుతోందో మాకు చెప్పండి. మీ తీర్పు తిరిగి వచ్చేసింది."
+            "value" : "విభేదం ఏమిటో, ప్రతి పక్షం ఏం చెబుతోందో మాకు చెప్పండి. ఏ తీర్పూ వాడబడలేదు."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "บอกเราว่าความขัดแย้งคืออะไร และแต่ละฝ่ายพูดว่าอย่างไร คำตัดสินของคุณถูกคืนให้แล้ว"
+            "value" : "บอกเราว่าความขัดแย้งคืออะไร และแต่ละฝ่ายพูดว่าอย่างไร ไม่มีคำตัดสินถูกใช้ไป"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anlaşmazlığın ne olduğunu ve tarafların ne dediğini anlat. Kararın sana geri verildi."
+            "value" : "Anlaşmazlığın ne olduğunu ve tarafların ne dediğini anlat. Hiçbir karar harcanmadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Розкажи, у чому розбіжність і що каже кожна сторона. Твій вердикт повернуто."
+            "value" : "Розкажи, у чому розбіжність і що каже кожна сторона. Жодного вердикту не витрачено."
           }
         },
         "ur" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ہمیں بتائیں کہ اختلاف کیا ہے اور ہر فریق کیا کہتا ہے۔ آپ کا فیصلہ واپس مل گیا ہے۔"
+            "value" : "ہمیں بتائیں کہ اختلاف کیا ہے اور ہر فریق کیا کہتا ہے۔ کوئی فیصلہ استعمال نہیں ہوا۔"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hãy kể cho chúng tôi biết tranh chấp là gì và mỗi bên nói gì. Phán quyết của bạn đã được trả lại."
+            "value" : "Hãy kể cho chúng tôi biết tranh chấp là gì và mỗi bên nói gì. Không có phán quyết nào bị dùng."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "告诉我们分歧是什么，以及双方各自怎么说。你的裁决次数已退还。"
+            "value" : "告诉我们分歧是什么，以及双方各自怎么说。没有消耗裁决次数。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "告訴我們爭執的是什麼，以及雙方各自怎麼說。你的判決次數已退還。"
+            "value" : "告訴我們爭執的是什麼，以及雙方各自怎麼說。沒有消耗判決次數。"
           }
         }
       }
@@ -66788,271 +66788,271 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جرّب أن تصوغها بطريقة أخرى. وقد استعدتَ حكمك."
+            "value" : "جرّب أن تصوغها بطريقة أخرى. لم يُستخدم أي حكم."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অন্যভাবে বলার চেষ্টা করুন। আপনার রায় ফেরত পেয়েছেন।"
+            "value" : "অন্যভাবে বলার চেষ্টা করুন। কোনো রায় খরচ হয়নি।"
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prova de dir-ho d'una altra manera. Recuperes el veredicte."
+            "value" : "Prova de dir-ho d'una altra manera. No s'ha gastat cap veredicte."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zkus to napsat jinak. Verdikt se ti vrací."
+            "value" : "Zkus to napsat jinak. Žádný verdikt se nespotřeboval."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prøv at sige det på en anden måde. Du får din dom tilbage."
+            "value" : "Prøv at sige det på en anden måde. Der blev ikke brugt nogen dom."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Versuch, es anders zu formulieren. Dein Urteil bekommst du zurück."
+            "value" : "Versuch, es anders zu formulieren. Es wurde kein Urteil verbraucht."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Δοκίμασε να το πεις αλλιώς. Η απόφασή σου επιστράφηκε."
+            "value" : "Δοκίμασε να το πεις αλλιώς. Δεν χρησιμοποιήθηκε καμία απόφαση."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try putting it another way. Your verdict is back."
+            "value" : "Try putting it another way. No verdict was used."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prueba a plantearlo de otra manera. Tu veredicto te lo devolvemos."
+            "value" : "Prueba a plantearlo de otra manera. No se ha usado ningún veredicto."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kokeile kertoa se toisin. Tuomiosi palautuu sinulle."
+            "value" : "Kokeile kertoa se toisin. Yhtään tuomiota ei kulunut."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Essaie de le formuler autrement. Ton verdict t’est rendu."
+            "value" : "Essaie de le formuler autrement. Aucun verdict n’a été utilisé."
           }
         },
         "gu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "તેને બીજી રીતે લખી જુઓ. તમારો ચુકાદો પાછો મળી ગયો છે."
+            "value" : "તેને બીજી રીતે લખી જુઓ. કોઈ ચુકાદો વપરાયો નથી."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אפשר לנסות לנסח את זה אחרת. פסק הדין שלך חוזר אליך."
+            "value" : "אפשר לנסות לנסח את זה אחרת. לא נוצל אף פסק דין."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इसे किसी और तरह से लिखकर देखिए। आपका फ़ैसला वापस मिल गया है।"
+            "value" : "इसे किसी और तरह से लिखकर देखिए। कोई फ़ैसला इस्तेमाल नहीं हुआ।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokušaj to reći drukčije. Tvoja presuda ti se vraća."
+            "value" : "Pokušaj to reći drukčije. Nijedna presuda nije potrošena."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Próbáld meg másképp megfogalmazni. Az ítéleted visszajár."
+            "value" : "Próbáld meg másképp megfogalmazni. Nem használtunk fel ítéletet."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coba sampaikan dengan cara lain. Putusanmu dikembalikan."
+            "value" : "Coba sampaikan dengan cara lain. Tidak ada putusan yang terpakai."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prova a metterla in un altro modo. Il tuo verdetto ti viene restituito."
+            "value" : "Prova a metterla in un altro modo. Nessun verdetto è stato usato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "言い方を変えて試してみてください。判定の回数は戻っています。"
+            "value" : "言い方を変えて試してみてください。判定の回数は減っていません。"
           }
         },
         "kn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಬರೆದು ನೋಡಿ. ನಿಮ್ಮ ತೀರ್ಪು ಹಿಂದಿರುಗಿದೆ."
+            "value" : "ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಬರೆದು ನೋಡಿ. ಯಾವುದೇ ತೀರ್ಪು ಬಳಕೆಯಾಗಿಲ್ಲ."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다른 방식으로 다시 써 보세요. 판결 횟수는 그대로 돌려드렸어요."
+            "value" : "다른 방식으로 다시 써 보세요. 판결 횟수는 차감되지 않았어요."
           }
         },
         "ml" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "മറ്റൊരു രീതിയിൽ എഴുതി നോക്കൂ. നിങ്ങളുടെ വിധി തിരികെ കിട്ടി."
+            "value" : "മറ്റൊരു രീതിയിൽ എഴുതി നോക്കൂ. ഒരു വിധിയും ഉപയോഗിച്ചിട്ടില്ല."
           }
         },
         "mr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ते दुसऱ्या पद्धतीने मांडून पाहा. तुमचा निकाल परत मिळाला आहे."
+            "value" : "ते दुसऱ्या पद्धतीने मांडून पाहा. कोणताही निकाल वापरला गेला नाही."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuba nyatakannya dengan cara lain. Keputusan anda dikembalikan."
+            "value" : "Cuba nyatakannya dengan cara lain. Tiada keputusan digunakan."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prøv å formulere det på en annen måte. Du får dommen din tilbake."
+            "value" : "Prøv å formulere det på en annen måte. Ingen dom ble brukt."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probeer het anders te formuleren. Je uitspraak krijg je terug."
+            "value" : "Probeer het anders te formuleren. Er is geen uitspraak verbruikt."
           }
         },
         "or" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ଅନ୍ୟ ଭାବରେ ଲେଖି ଦେଖନ୍ତୁ। ଆପଣଙ୍କ ରାୟ ଫେରିଆସିଛି।"
+            "value" : "ଅନ୍ୟ ଭାବରେ ଲେଖି ଦେଖନ୍ତୁ। କୌଣସି ରାୟ ବ୍ୟବହୃତ ହୋଇନାହିଁ।"
           }
         },
         "pa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ਇਸ ਨੂੰ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਲਿਖ ਕੇ ਵੇਖੋ। ਤੁਹਾਡਾ ਫ਼ੈਸਲਾ ਵਾਪਸ ਮਿਲ ਗਿਆ ਹੈ।"
+            "value" : "ਇਸ ਨੂੰ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਲਿਖ ਕੇ ਵੇਖੋ। ਕੋਈ ਫ਼ੈਸਲਾ ਵਰਤਿਆ ਨਹੀਂ ਗਿਆ।"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spróbuj opisać to inaczej. Twój werdykt wraca do ciebie."
+            "value" : "Spróbuj opisać to inaczej. Żaden werdykt nie został zużyty."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tente explicar de outro jeito. Seu veredito foi devolvido."
+            "value" : "Tente explicar de outro jeito. Nenhum veredito foi usado."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tenta explicar de outra forma. O teu veredicto foi devolvido."
+            "value" : "Tenta explicar de outra forma. Nenhum veredicto foi usado."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Încearcă să spui altfel. Verdictul ți se returnează."
+            "value" : "Încearcă să spui altfel. Niciun verdict nu a fost folosit."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Попробуйте сформулировать иначе. Ваш вердикт возвращён."
+            "value" : "Попробуйте сформулировать иначе. Ни один вердикт не потрачен."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skús to napísať inak. Verdikt sa ti vracia."
+            "value" : "Skús to napísať inak. Žiadny verdikt sa nespotreboval."
           }
         },
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poskusi povedati drugače. Tvoja razsodba se ti vrne."
+            "value" : "Poskusi povedati drugače. Nobena razsodba ni bila porabljena."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Försök formulera det på ett annat sätt. Du får tillbaka din dom."
+            "value" : "Försök formulera det på ett annat sätt. Ingen dom användes."
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "வேறு விதமாக எழுதிப் பாருங்கள். உங்கள் தீர்ப்பு திரும்பக் கிடைத்துவிட்டது."
+            "value" : "வேறு விதமாக எழுதிப் பாருங்கள். எந்தத் தீர்ப்பும் பயன்படுத்தப்படவில்லை."
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "వేరే విధంగా రాసి చూడండి. మీ తీర్పు తిరిగి వచ్చేసింది."
+            "value" : "వేరే విధంగా రాసి చూడండి. ఏ తీర్పూ వాడబడలేదు."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ลองเล่าด้วยวิธีอื่นดู คำตัดสินของคุณถูกคืนให้แล้ว"
+            "value" : "ลองเล่าด้วยวิธีอื่นดู ไม่มีคำตัดสินถูกใช้ไป"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başka türlü anlatmayı dene. Kararın sana geri verildi."
+            "value" : "Başka türlü anlatmayı dene. Hiçbir karar harcanmadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Спробуй сформулювати інакше. Твій вердикт повернуто."
+            "value" : "Спробуй сформулювати інакше. Жодного вердикту не витрачено."
           }
         },
         "ur" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اسے کسی اور طرح لکھ کر دیکھیں۔ آپ کا فیصلہ واپس مل گیا ہے۔"
+            "value" : "اسے کسی اور طرح لکھ کر دیکھیں۔ کوئی فیصلہ استعمال نہیں ہوا۔"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hãy thử diễn đạt theo cách khác. Phán quyết của bạn đã được trả lại."
+            "value" : "Hãy thử diễn đạt theo cách khác. Không có phán quyết nào bị dùng."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "换个说法再试试。你的裁决次数已退还。"
+            "value" : "换个说法再试试。没有消耗裁决次数。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "換個說法再試試。你的判決次數已退還。"
+            "value" : "換個說法再試試。沒有消耗判決次數。"
           }
         }
       }
@@ -67616,271 +67616,271 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إذا كنت أنت أو شخص آخر في خطر، أو كنت تفكر في إيذاء نفسك، فتحدّث مع شخص تثق به أو مع خط مساعدة محلي. وقد استعدتَ حكمك."
+            "value" : "إذا كنت أنت أو شخص آخر في خطر، أو كنت تفكر في إيذاء نفسك، فتحدّث مع شخص تثق به أو مع خط مساعدة محلي. لم يُستخدم أي حكم."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আপনি বা অন্য কেউ বিপদে থাকলে, কিংবা নিজেকে আঘাত করার কথা ভাবলে, দয়া করে বিশ্বস্ত কারও সঙ্গে বা স্থানীয় হেল্পলাইনে কথা বলুন। আপনার রায় ফেরত পেয়েছেন।"
+            "value" : "আপনি বা অন্য কেউ বিপদে থাকলে, কিংবা নিজেকে আঘাত করার কথা ভাবলে, দয়া করে বিশ্বস্ত কারও সঙ্গে বা স্থানীয় হেল্পলাইনে কথা বলুন। কোনো রায় খরচ হয়নি।"
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si tu o una altra persona esteu en perill, o penses a fer-te mal, parla amb algú de confiança o amb una línia d'ajuda local. Recuperes el veredicte."
+            "value" : "Si tu o una altra persona esteu en perill, o penses a fer-te mal, parla amb algú de confiança o amb una línia d'ajuda local. No s'ha gastat cap veredicte."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokud jsi v nebezpečí ty nebo někdo jiný, nebo uvažuješ o tom, že si ublížíš, promluv si prosím s někým, komu věříš, nebo zavolej na místní linku pomoci. Verdikt se ti vrací."
+            "value" : "Pokud jsi v nebezpečí ty nebo někdo jiný, nebo uvažuješ o tom, že si ublížíš, promluv si prosím s někým, komu věříš, nebo zavolej na místní linku pomoci. Žádný verdikt se nespotřeboval."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hvis du eller en anden er i fare, eller du overvejer at gøre dig selv fortræd, så tal med en, du stoler på, eller med en lokal hjælpelinje. Du får din dom tilbage."
+            "value" : "Hvis du eller en anden er i fare, eller du overvejer at gøre dig selv fortræd, så tal med en, du stoler på, eller med en lokal hjælpelinje. Der blev ikke brugt nogen dom."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du oder jemand anderes in Gefahr ist oder du daran denkst, dir etwas anzutun, sprich bitte mit jemandem, dem du vertraust, oder ruf eine Hilfehotline in deiner Nähe an. Dein Urteil bekommst du zurück."
+            "value" : "Wenn du oder jemand anderes in Gefahr ist oder du daran denkst, dir etwas anzutun, sprich bitte mit jemandem, dem du vertraust, oder ruf eine Hilfehotline in deiner Nähe an. Es wurde kein Urteil verbraucht."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Αν εσύ ή κάποιος άλλος κινδυνεύετε, ή σκέφτεσαι να κάνεις κακό στον εαυτό σου, μίλα σε κάποιον που εμπιστεύεσαι ή σε μια τοπική γραμμή βοήθειας. Η απόφασή σου επιστράφηκε."
+            "value" : "Αν εσύ ή κάποιος άλλος κινδυνεύετε, ή σκέφτεσαι να κάνεις κακό στον εαυτό σου, μίλα σε κάποιον που εμπιστεύεσαι ή σε μια τοπική γραμμή βοήθειας. Δεν χρησιμοποιήθηκε καμία απόφαση."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If you or someone else is in danger, or you're thinking about hurting yourself, please talk to someone you trust or a local helpline. Your verdict is back."
+            "value" : "If you or someone else is in danger, or you're thinking about hurting yourself, please talk to someone you trust or a local helpline. No verdict was used."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si tú o alguien más está en peligro, o estás pensando en hacerte daño, habla con alguien de confianza o con una línea de ayuda local. Tu veredicto te lo devolvemos."
+            "value" : "Si tú o alguien más está en peligro, o estás pensando en hacerte daño, habla con alguien de confianza o con una línea de ayuda local. No se ha usado ningún veredicto."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jos sinä tai joku muu on vaarassa tai mietit satuttavasi itseäsi, puhu jollekulle, johon luotat, tai soita paikalliseen auttavaan puhelimeen. Tuomiosi palautuu sinulle."
+            "value" : "Jos sinä tai joku muu on vaarassa tai mietit satuttavasi itseäsi, puhu jollekulle, johon luotat, tai soita paikalliseen auttavaan puhelimeen. Yhtään tuomiota ei kulunut."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si toi ou quelqu’un d’autre êtes en danger, ou si tu penses à te faire du mal, parle à une personne de confiance ou appelle une ligne d’aide près de chez toi. Ton verdict t’est rendu."
+            "value" : "Si toi ou quelqu’un d’autre êtes en danger, ou si tu penses à te faire du mal, parle à une personne de confiance ou appelle une ligne d’aide près de chez toi. Aucun verdict n’a été utilisé."
           }
         },
         "gu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "જો તમે કે બીજું કોઈ જોખમમાં હોય, અથવા તમે પોતાને નુકસાન પહોંચાડવાનું વિચારતા હો, તો કૃપા કરીને કોઈ વિશ્વાસુ વ્યક્તિ અથવા સ્થાનિક હેલ્પલાઇન સાથે વાત કરો. તમારો ચુકાદો પાછો મળી ગયો છે."
+            "value" : "જો તમે કે બીજું કોઈ જોખમમાં હોય, અથવા તમે પોતાને નુકસાન પહોંચાડવાનું વિચારતા હો, તો કૃપા કરીને કોઈ વિશ્વાસુ વ્યક્તિ અથવા સ્થાનિક હેલ્પલાઇન સાથે વાત કરો. કોઈ ચુકાદો વપરાયો નથી."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אם יש סכנה לך או למישהו אחר, או שעולה בך מחשבה לפגוע בעצמך, כדאי לדבר עם אדם קרוב שאפשר לסמוך עליו או עם קו עזרה מקומי. פסק הדין שלך חוזר אליך."
+            "value" : "אם יש סכנה לך או למישהו אחר, או שעולה בך מחשבה לפגוע בעצמך, כדאי לדבר עם אדם קרוב שאפשר לסמוך עליו או עם קו עזרה מקומי. לא נוצל אף פסק דין."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अगर आप या कोई और ख़तरे में है, या आप ख़ुद को नुक़सान पहुँचाने के बारे में सोच रहे हैं, तो कृपया किसी भरोसेमंद व्यक्ति या अपने इलाक़े की हेल्पलाइन से बात करें। आपका फ़ैसला वापस मिल गया है।"
+            "value" : "अगर आप या कोई और ख़तरे में है, या आप ख़ुद को नुक़सान पहुँचाने के बारे में सोच रहे हैं, तो कृपया किसी भरोसेमंद व्यक्ति या अपने इलाक़े की हेल्पलाइन से बात करें। कोई फ़ैसला इस्तेमाल नहीं हुआ।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ako si ti ili netko drugi u opasnosti, ili razmišljaš o tome da se ozlijediš, razgovaraj s nekim kome vjeruješ ili nazovi lokalnu liniju za pomoć. Tvoja presuda ti se vraća."
+            "value" : "Ako si ti ili netko drugi u opasnosti, ili razmišljaš o tome da se ozlijediš, razgovaraj s nekim kome vjeruješ ili nazovi lokalnu liniju za pomoć. Nijedna presuda nije potrošena."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ha te vagy valaki más veszélyben van, vagy arra gondolsz, hogy bántod magad, kérlek, beszélj valakivel, akiben megbízol, vagy hívj egy helyi segélyvonalat. Az ítéleted visszajár."
+            "value" : "Ha te vagy valaki más veszélyben van, vagy arra gondolsz, hogy bántod magad, kérlek, beszélj valakivel, akiben megbízol, vagy hívj egy helyi segélyvonalat. Nem használtunk fel ítéletet."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kalau kamu atau orang lain dalam bahaya, atau kamu berpikir untuk menyakiti diri sendiri, bicaralah dengan orang yang kamu percaya atau hubungi layanan bantuan setempat. Putusanmu dikembalikan."
+            "value" : "Kalau kamu atau orang lain dalam bahaya, atau kamu berpikir untuk menyakiti diri sendiri, bicaralah dengan orang yang kamu percaya atau hubungi layanan bantuan setempat. Tidak ada putusan yang terpakai."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se tu o qualcun altro siete in pericolo, o stai pensando di farti del male, parla con una persona di cui ti fidi o con una linea di aiuto della tua zona. Il tuo verdetto ti viene restituito."
+            "value" : "Se tu o qualcun altro siete in pericolo, o stai pensando di farti del male, parla con una persona di cui ti fidi o con una linea di aiuto della tua zona. Nessun verdetto è stato usato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "あなたや誰かが危険な状況にあったり、自分を傷つけることを考えていたりするなら、信頼できる人や、お住まいの地域の相談窓口に話してみてください。判定の回数は戻っています。"
+            "value" : "あなたや誰かが危険な状況にあったり、自分を傷つけることを考えていたりするなら、信頼できる人や、お住まいの地域の相談窓口に話してみてください。判定の回数は減っていません。"
           }
         },
         "kn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ನೀವು ಅಥವಾ ಬೇರೆ ಯಾರಾದರೂ ಅಪಾಯದಲ್ಲಿದ್ದರೆ, ಅಥವಾ ನಿಮಗೇ ಹಾನಿ ಮಾಡಿಕೊಳ್ಳುವ ಯೋಚನೆ ಇದ್ದರೆ, ದಯವಿಟ್ಟು ನಂಬಿಕಸ್ಥ ವ್ಯಕ್ತಿಯೊಂದಿಗೆ ಅಥವಾ ಸ್ಥಳೀಯ ಸಹಾಯವಾಣಿಯೊಂದಿಗೆ ಮಾತನಾಡಿ. ನಿಮ್ಮ ತೀರ್ಪು ಹಿಂದಿರುಗಿದೆ."
+            "value" : "ನೀವು ಅಥವಾ ಬೇರೆ ಯಾರಾದರೂ ಅಪಾಯದಲ್ಲಿದ್ದರೆ, ಅಥವಾ ನಿಮಗೇ ಹಾನಿ ಮಾಡಿಕೊಳ್ಳುವ ಯೋಚನೆ ಇದ್ದರೆ, ದಯವಿಟ್ಟು ನಂಬಿಕಸ್ಥ ವ್ಯಕ್ತಿಯೊಂದಿಗೆ ಅಥವಾ ಸ್ಥಳೀಯ ಸಹಾಯವಾಣಿಯೊಂದಿಗೆ ಮಾತನಾಡಿ. ಯಾವುದೇ ತೀರ್ಪು ಬಳಕೆಯಾಗಿಲ್ಲ."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "본인이나 다른 사람이 위험하거나 스스로를 해치려는 생각이 든다면, 믿을 수 있는 사람이나 가까운 상담 전화에 꼭 이야기해 주세요. 판결 횟수는 그대로 돌려드렸어요."
+            "value" : "본인이나 다른 사람이 위험하거나 스스로를 해치려는 생각이 든다면, 믿을 수 있는 사람이나 가까운 상담 전화에 꼭 이야기해 주세요. 판결 횟수는 차감되지 않았어요."
           }
         },
         "ml" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "നിങ്ങളോ മറ്റാരെങ്കിലുമോ അപകടത്തിലാണെങ്കിൽ, അല്ലെങ്കിൽ സ്വയം ഉപദ്രവിക്കാൻ ആലോചിക്കുന്നുണ്ടെങ്കിൽ, വിശ്വസിക്കുന്ന ഒരാളോടോ പ്രാദേശിക ഹെൽപ്പ്‌ലൈനിലോ സംസാരിക്കൂ. നിങ്ങളുടെ വിധി തിരികെ കിട്ടി."
+            "value" : "നിങ്ങളോ മറ്റാരെങ്കിലുമോ അപകടത്തിലാണെങ്കിൽ, അല്ലെങ്കിൽ സ്വയം ഉപദ്രവിക്കാൻ ആലോചിക്കുന്നുണ്ടെങ്കിൽ, വിശ്വസിക്കുന്ന ഒരാളോടോ പ്രാദേശിക ഹെൽപ്പ്‌ലൈനിലോ സംസാരിക്കൂ. ഒരു വിധിയും ഉപയോഗിച്ചിട്ടില്ല."
           }
         },
         "mr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "तुम्ही किंवा दुसरे कोणी धोक्यात असाल, किंवा स्वतःला इजा करण्याचा विचार करत असाल, तर कृपया विश्वासू व्यक्तीशी किंवा स्थानिक हेल्पलाइनशी बोला. तुमचा निकाल परत मिळाला आहे."
+            "value" : "तुम्ही किंवा दुसरे कोणी धोक्यात असाल, किंवा स्वतःला इजा करण्याचा विचार करत असाल, तर कृपया विश्वासू व्यक्तीशी किंवा स्थानिक हेल्पलाइनशी बोला. कोणताही निकाल वापरला गेला नाही."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jika anda atau orang lain berada dalam bahaya, atau anda terfikir untuk mencederakan diri sendiri, sila berbual dengan seseorang yang anda percayai atau talian bantuan tempatan. Keputusan anda dikembalikan."
+            "value" : "Jika anda atau orang lain berada dalam bahaya, atau anda terfikir untuk mencederakan diri sendiri, sila berbual dengan seseorang yang anda percayai atau talian bantuan tempatan. Tiada keputusan digunakan."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hvis du eller noen andre er i fare, eller du tenker på å skade deg selv, ta kontakt med noen du stoler på eller en lokal hjelpelinje. Du får dommen din tilbake."
+            "value" : "Hvis du eller noen andre er i fare, eller du tenker på å skade deg selv, ta kontakt med noen du stoler på eller en lokal hjelpelinje. Ingen dom ble brukt."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als jij of iemand anders in gevaar is, of als je eraan denkt jezelf iets aan te doen, praat dan met iemand die je vertrouwt of bel een hulplijn bij jou in de buurt. Je uitspraak krijg je terug."
+            "value" : "Als jij of iemand anders in gevaar is, of als je eraan denkt jezelf iets aan te doen, praat dan met iemand die je vertrouwt of bel een hulplijn bij jou in de buurt. Er is geen uitspraak verbruikt."
           }
         },
         "or" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ଆପଣ କିମ୍ବା ଅନ୍ୟ କେହି ବିପଦରେ ଥିଲେ, ବା ନିଜକୁ ଆଘାତ ଦେବା ବିଷୟରେ ଭାବୁଥିଲେ, ଦୟାକରି ଜଣେ ବିଶ୍ୱସ୍ତ ବ୍ୟକ୍ତି କିମ୍ବା ସ୍ଥାନୀୟ ହେଲ୍ପଲାଇନ୍ ସହ କଥା ହୁଅନ୍ତୁ। ଆପଣଙ୍କ ରାୟ ଫେରିଆସିଛି।"
+            "value" : "ଆପଣ କିମ୍ବା ଅନ୍ୟ କେହି ବିପଦରେ ଥିଲେ, ବା ନିଜକୁ ଆଘାତ ଦେବା ବିଷୟରେ ଭାବୁଥିଲେ, ଦୟାକରି ଜଣେ ବିଶ୍ୱସ୍ତ ବ୍ୟକ୍ତି କିମ୍ବା ସ୍ଥାନୀୟ ହେଲ୍ପଲାଇନ୍ ସହ କଥା ହୁଅନ୍ତୁ। କୌଣସି ରାୟ ବ୍ୟବହୃତ ହୋଇନାହିଁ।"
           }
         },
         "pa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ਜੇ ਤੁਸੀਂ ਜਾਂ ਕੋਈ ਹੋਰ ਖ਼ਤਰੇ ਵਿੱਚ ਹੈ, ਜਾਂ ਤੁਸੀਂ ਆਪਣੇ ਆਪ ਨੂੰ ਨੁਕਸਾਨ ਪਹੁੰਚਾਉਣ ਬਾਰੇ ਸੋਚ ਰਹੇ ਹੋ, ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਕਿਸੇ ਭਰੋਸੇਮੰਦ ਵਿਅਕਤੀ ਜਾਂ ਸਥਾਨਕ ਹੈਲਪਲਾਈਨ ਨਾਲ ਗੱਲ ਕਰੋ। ਤੁਹਾਡਾ ਫ਼ੈਸਲਾ ਵਾਪਸ ਮਿਲ ਗਿਆ ਹੈ।"
+            "value" : "ਜੇ ਤੁਸੀਂ ਜਾਂ ਕੋਈ ਹੋਰ ਖ਼ਤਰੇ ਵਿੱਚ ਹੈ, ਜਾਂ ਤੁਸੀਂ ਆਪਣੇ ਆਪ ਨੂੰ ਨੁਕਸਾਨ ਪਹੁੰਚਾਉਣ ਬਾਰੇ ਸੋਚ ਰਹੇ ਹੋ, ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਕਿਸੇ ਭਰੋਸੇਮੰਦ ਵਿਅਕਤੀ ਜਾਂ ਸਥਾਨਕ ਹੈਲਪਲਾਈਨ ਨਾਲ ਗੱਲ ਕਰੋ। ਕੋਈ ਫ਼ੈਸਲਾ ਵਰਤਿਆ ਨਹੀਂ ਗਿਆ।"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeśli ty lub ktoś inny jesteście w niebezpieczeństwie albo myślisz o zrobieniu sobie krzywdy, porozmawiaj z kimś, komu ufasz, albo zadzwoń na lokalną linię pomocy. Twój werdykt wraca do ciebie."
+            "value" : "Jeśli ty lub ktoś inny jesteście w niebezpieczeństwie albo myślisz o zrobieniu sobie krzywdy, porozmawiaj z kimś, komu ufasz, albo zadzwoń na lokalną linię pomocy. Żaden werdykt nie został zużyty."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se você ou outra pessoa está em perigo, ou se está pensando em se machucar, converse com alguém de confiança ou ligue para um serviço de apoio da sua região. Seu veredito foi devolvido."
+            "value" : "Se você ou outra pessoa está em perigo, ou se está pensando em se machucar, converse com alguém de confiança ou ligue para um serviço de apoio da sua região. Nenhum veredito foi usado."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se tu ou outra pessoa estão em perigo, ou estás a pensar em fazer mal a ti próprio, fala com alguém de confiança ou liga para uma linha de apoio da tua zona. O teu veredicto foi devolvido."
+            "value" : "Se tu ou outra pessoa estão em perigo, ou estás a pensar em fazer mal a ti próprio, fala com alguém de confiança ou liga para uma linha de apoio da tua zona. Nenhum veredicto foi usado."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dacă tu sau altcineva sunteți în pericol sau te gândești să-ți faci rău, vorbește cu cineva în care ai încredere sau sună la o linie de ajutor din zona ta. Verdictul ți se returnează."
+            "value" : "Dacă tu sau altcineva sunteți în pericol sau te gândești să-ți faci rău, vorbește cu cineva în care ai încredere sau sună la o linie de ajutor din zona ta. Niciun verdict nu a fost folosit."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Если вы или кто-то другой в опасности или вы думаете о том, чтобы причинить себе вред, поговорите с тем, кому вы доверяете, или позвоните на местную линию помощи. Ваш вердикт возвращён."
+            "value" : "Если вы или кто-то другой в опасности или вы думаете о том, чтобы причинить себе вред, поговорите с тем, кому вы доверяете, или позвоните на местную линию помощи. Ни один вердикт не потрачен."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ak si v nebezpečenstve ty alebo niekto iný, alebo uvažuješ o tom, že si ublížiš, porozprávaj sa s niekým, komu dôveruješ, alebo zavolaj na miestnu linku pomoci. Verdikt sa ti vracia."
+            "value" : "Ak si v nebezpečenstve ty alebo niekto iný, alebo uvažuješ o tom, že si ublížiš, porozprávaj sa s niekým, komu dôveruješ, alebo zavolaj na miestnu linku pomoci. Žiadny verdikt sa nespotreboval."
           }
         },
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Če si v nevarnosti ti ali kdo drug ali razmišljaš, da bi si storil kaj žalega, se pogovori z nekom, ki mu zaupaš, ali pokliči lokalno linijo za pomoč. Tvoja razsodba se ti vrne."
+            "value" : "Če si v nevarnosti ti ali kdo drug ali razmišljaš, da bi si storil kaj žalega, se pogovori z nekom, ki mu zaupaš, ali pokliči lokalno linijo za pomoč. Nobena razsodba ni bila porabljena."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Om du eller någon annan är i fara, eller om du funderar på att skada dig själv, prata med någon du litar på eller med en lokal hjälplinje. Du får tillbaka din dom."
+            "value" : "Om du eller någon annan är i fara, eller om du funderar på att skada dig själv, prata med någon du litar på eller med en lokal hjälplinje. Ingen dom användes."
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "நீங்களோ வேறு யாரோ ஆபத்தில் இருந்தால், அல்லது உங்களையே காயப்படுத்திக்கொள்ள நினைத்தால், தயவுசெய்து நீங்கள் நம்பும் ஒருவரிடமோ உள்ளூர் உதவி எண்ணிலோ பேசுங்கள். உங்கள் தீர்ப்பு திரும்பக் கிடைத்துவிட்டது."
+            "value" : "நீங்களோ வேறு யாரோ ஆபத்தில் இருந்தால், அல்லது உங்களையே காயப்படுத்திக்கொள்ள நினைத்தால், தயவுசெய்து நீங்கள் நம்பும் ஒருவரிடமோ உள்ளூர் உதவி எண்ணிலோ பேசுங்கள். எந்தத் தீர்ப்பும் பயன்படுத்தப்படவில்லை."
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "మీరు లేదా మరెవరైనా ప్రమాదంలో ఉంటే, లేదా మిమ్మల్ని మీరు బాధించుకోవాలని అనుకుంటే, దయచేసి మీరు నమ్మే వ్యక్తితో లేదా స్థానిక హెల్ప్‌లైన్‌తో మాట్లాడండి. మీ తీర్పు తిరిగి వచ్చేసింది."
+            "value" : "మీరు లేదా మరెవరైనా ప్రమాదంలో ఉంటే, లేదా మిమ్మల్ని మీరు బాధించుకోవాలని అనుకుంటే, దయచేసి మీరు నమ్మే వ్యక్తితో లేదా స్థానిక హెల్ప్‌లైన్‌తో మాట్లాడండి. ఏ తీర్పూ వాడబడలేదు."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ถ้าคุณหรือคนอื่นกำลังตกอยู่ในอันตราย หรือคุณกำลังคิดจะทำร้ายตัวเอง โปรดคุยกับคนที่คุณไว้ใจหรือสายด่วนช่วยเหลือในพื้นที่ของคุณ คำตัดสินของคุณถูกคืนให้แล้ว"
+            "value" : "ถ้าคุณหรือคนอื่นกำลังตกอยู่ในอันตราย หรือคุณกำลังคิดจะทำร้ายตัวเอง โปรดคุยกับคนที่คุณไว้ใจหรือสายด่วนช่วยเหลือในพื้นที่ของคุณ ไม่มีคำตัดสินถูกใช้ไป"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sen ya da başka biri tehlikedeyse ya da kendine zarar vermeyi düşünüyorsan, lütfen güvendiğin biriyle ya da yerel bir yardım hattıyla konuş. Kararın sana geri verildi."
+            "value" : "Sen ya da başka biri tehlikedeyse ya da kendine zarar vermeyi düşünüyorsan, lütfen güvendiğin biriyle ya da yerel bir yardım hattıyla konuş. Hiçbir karar harcanmadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Якщо ти або хтось інший у небезпеці чи ти думаєш про те, щоб заподіяти собі шкоду, поговори з кимось, кому довіряєш, або зателефонуй на місцеву лінію допомоги. Твій вердикт повернуто."
+            "value" : "Якщо ти або хтось інший у небезпеці чи ти думаєш про те, щоб заподіяти собі шкоду, поговори з кимось, кому довіряєш, або зателефонуй на місцеву лінію допомоги. Жодного вердикту не витрачено."
           }
         },
         "ur" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اگر آپ یا کوئی اور خطرے میں ہے، یا آپ خود کو نقصان پہنچانے کا سوچ رہے ہیں، تو براہِ کرم کسی بھروسے مند شخص یا اپنے علاقے کی ہیلپ لائن سے بات کریں۔ آپ کا فیصلہ واپس مل گیا ہے۔"
+            "value" : "اگر آپ یا کوئی اور خطرے میں ہے، یا آپ خود کو نقصان پہنچانے کا سوچ رہے ہیں، تو براہِ کرم کسی بھروسے مند شخص یا اپنے علاقے کی ہیلپ لائن سے بات کریں۔ کوئی فیصلہ استعمال نہیں ہوا۔"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nếu bạn hoặc ai đó đang gặp nguy hiểm, hoặc bạn đang nghĩ đến việc làm hại bản thân, hãy nói chuyện với người bạn tin tưởng hoặc gọi đường dây hỗ trợ tại địa phương. Phán quyết của bạn đã được trả lại."
+            "value" : "Nếu bạn hoặc ai đó đang gặp nguy hiểm, hoặc bạn đang nghĩ đến việc làm hại bản thân, hãy nói chuyện với người bạn tin tưởng hoặc gọi đường dây hỗ trợ tại địa phương. Không có phán quyết nào bị dùng."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果你或其他人正处于危险中，或者你在考虑伤害自己，请和信任的人聊聊，或联系当地的求助热线。你的裁决次数已退还。"
+            "value" : "如果你或其他人正处于危险中，或者你在考虑伤害自己，请和信任的人聊聊，或联系当地的求助热线。没有消耗裁决次数。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果你或其他人正處於危險中，或者你正考慮傷害自己，請和信任的人聊聊，或聯絡當地的求助專線。你的判決次數已退還。"
+            "value" : "如果你或其他人正處於危險中，或者你正考慮傷害自己，請和信任的人聊聊，或聯絡當地的求助專線。沒有消耗判決次數。"
           }
         }
       }

@@ -270,11 +270,11 @@
     <string name="error_case_closed">Det här fallet tar inte emot sådant längre.</string>
     <string name="error_seat_moved">Din plats har frigjorts. Öppna länken igen.</string>
     <string name="cant_judge_not_argument_headline">Här finns inget att döma i</string>
-    <string name="cant_judge_not_argument_body">Berätta vad oenigheten gäller och vad varje sida säger. Du får tillbaka din dom.</string>
+    <string name="cant_judge_not_argument_body">Berätta vad oenigheten gäller och vad varje sida säger. Ingen dom användes.</string>
     <string name="cant_judge_refused_headline">Domarna kan inte uttala sig om den här</string>
-    <string name="cant_judge_refused_body">Försök formulera det på ett annat sätt. Du får tillbaka din dom.</string>
+    <string name="cant_judge_refused_body">Försök formulera det på ett annat sätt. Ingen dom användes.</string>
     <string name="cant_judge_support_headline">Det här låter större än en dom</string>
-    <string name="cant_judge_support_body">Om du eller någon annan är i fara, eller om du funderar på att skada dig själv, prata med någon du litar på eller med en lokal hjälplinje. Du får tillbaka din dom.</string>
+    <string name="cant_judge_support_body">Om du eller någon annan är i fara, eller om du funderar på att skada dig själv, prata med någon du litar på eller med en lokal hjälplinje. Ingen dom användes.</string>
     <string name="cant_judge_support_action">Hitta hjälp nära dig</string>
     <string name="error_case_expired">Inbjudan har gått ut.</string>
     <string name="error_appeal_used">Du har redan kompletterat det här fallet.</string>

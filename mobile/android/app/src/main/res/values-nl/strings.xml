@@ -270,11 +270,11 @@
     <string name="error_case_closed">Deze zaak neemt dat niet meer aan.</string>
     <string name="error_seat_moved">Je plek is vrijgegeven. Open de link opnieuw.</string>
     <string name="cant_judge_not_argument_headline">Hier valt niets te beoordelen</string>
-    <string name="cant_judge_not_argument_body">Vertel ons waar de onenigheid over gaat en wat elke kant zegt. Je uitspraak krijg je terug.</string>
+    <string name="cant_judge_not_argument_body">Vertel ons waar de onenigheid over gaat en wat elke kant zegt. Er is geen uitspraak verbruikt.</string>
     <string name="cant_judge_refused_headline">De rechters kunnen hier geen oordeel over geven</string>
-    <string name="cant_judge_refused_body">Probeer het anders te formuleren. Je uitspraak krijg je terug.</string>
+    <string name="cant_judge_refused_body">Probeer het anders te formuleren. Er is geen uitspraak verbruikt.</string>
     <string name="cant_judge_support_headline">Dit klinkt groter dan een uitspraak</string>
-    <string name="cant_judge_support_body">Als jij of iemand anders in gevaar is, of als je eraan denkt jezelf iets aan te doen, praat dan met iemand die je vertrouwt of bel een hulplijn bij jou in de buurt. Je uitspraak krijg je terug.</string>
+    <string name="cant_judge_support_body">Als jij of iemand anders in gevaar is, of als je eraan denkt jezelf iets aan te doen, praat dan met iemand die je vertrouwt of bel een hulplijn bij jou in de buurt. Er is geen uitspraak verbruikt.</string>
     <string name="cant_judge_support_action">Vind hulp in de buurt</string>
     <string name="error_case_expired">Deze uitnodiging is verlopen.</string>
     <string name="error_appeal_used">Je hebt bij deze zaak al iets aangevuld.</string>

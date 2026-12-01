@@ -275,11 +275,11 @@
     <string name="error_case_closed">Este caso ya no acepta eso.</string>
     <string name="error_seat_moved">Tu lugar se liberó. Abre el enlace otra vez.</string>
     <string name="cant_judge_not_argument_headline">Aquí no hay nada que juzgar</string>
-    <string name="cant_judge_not_argument_body">Cuéntanos cuál es el desacuerdo y qué dice cada parte. Tu veredicto te lo devolvemos.</string>
+    <string name="cant_judge_not_argument_body">Cuéntanos cuál es el desacuerdo y qué dice cada parte. No se ha usado ningún veredicto.</string>
     <string name="cant_judge_refused_headline">Los jueces no pueden opinar sobre esto</string>
-    <string name="cant_judge_refused_body">Prueba a plantearlo de otra manera. Tu veredicto te lo devolvemos.</string>
+    <string name="cant_judge_refused_body">Prueba a plantearlo de otra manera. No se ha usado ningún veredicto.</string>
     <string name="cant_judge_support_headline">Esto parece más grande que un veredicto</string>
-    <string name="cant_judge_support_body">Si tú o alguien más está en peligro, o estás pensando en hacerte daño, habla con alguien de confianza o con una línea de ayuda local. Tu veredicto te lo devolvemos.</string>
+    <string name="cant_judge_support_body">Si tú o alguien más está en peligro, o estás pensando en hacerte daño, habla con alguien de confianza o con una línea de ayuda local. No se ha usado ningún veredicto.</string>
     <string name="cant_judge_support_action">Encuentra ayuda cerca de ti</string>
     <string name="error_case_expired">Esta invitación ha expirado.</string>
     <string name="error_appeal_used">Ya has añadido contexto a este caso.</string>

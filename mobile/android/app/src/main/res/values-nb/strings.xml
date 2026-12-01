@@ -270,11 +270,11 @@
     <string name="error_case_closed">Denne saken tar ikke imot det lenger.</string>
     <string name="error_seat_moved">Plassen din ble frigitt. Åpne lenken på nytt.</string>
     <string name="cant_judge_not_argument_headline">Her er det ingenting å dømme i</string>
-    <string name="cant_judge_not_argument_body">Fortell oss hva uenigheten handler om, og hva hver side sier. Du får dommen din tilbake.</string>
+    <string name="cant_judge_not_argument_body">Fortell oss hva uenigheten handler om, og hva hver side sier. Ingen dom ble brukt.</string>
     <string name="cant_judge_refused_headline">Dommerne kan ikke uttale seg om denne</string>
-    <string name="cant_judge_refused_body">Prøv å formulere det på en annen måte. Du får dommen din tilbake.</string>
+    <string name="cant_judge_refused_body">Prøv å formulere det på en annen måte. Ingen dom ble brukt.</string>
     <string name="cant_judge_support_headline">Dette høres større ut enn en dom</string>
-    <string name="cant_judge_support_body">Hvis du eller noen andre er i fare, eller du tenker på å skade deg selv, ta kontakt med noen du stoler på eller en lokal hjelpelinje. Du får dommen din tilbake.</string>
+    <string name="cant_judge_support_body">Hvis du eller noen andre er i fare, eller du tenker på å skade deg selv, ta kontakt med noen du stoler på eller en lokal hjelpelinje. Ingen dom ble brukt.</string>
     <string name="cant_judge_support_action">Finn hjelp i nærheten</string>
     <string name="error_case_expired">Denne invitasjonen har utløpt.</string>
     <string name="error_appeal_used">Du har allerede lagt til kontekst i denne saken.</string>

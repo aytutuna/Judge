@@ -270,11 +270,11 @@
     <string name="error_case_closed">Bei diesem Fall geht das nicht mehr.</string>
     <string name="error_seat_moved">Dein Platz wurde freigegeben. Öffne den Link noch einmal.</string>
     <string name="cant_judge_not_argument_headline">Hier gibt es nichts zu beurteilen</string>
-    <string name="cant_judge_not_argument_body">Erzähl uns, worum es im Streit geht und was jede Seite sagt. Dein Urteil bekommst du zurück.</string>
+    <string name="cant_judge_not_argument_body">Erzähl uns, worum es im Streit geht und was jede Seite sagt. Es wurde kein Urteil verbraucht.</string>
     <string name="cant_judge_refused_headline">Dazu können die Richter nichts sagen</string>
-    <string name="cant_judge_refused_body">Versuch, es anders zu formulieren. Dein Urteil bekommst du zurück.</string>
+    <string name="cant_judge_refused_body">Versuch, es anders zu formulieren. Es wurde kein Urteil verbraucht.</string>
     <string name="cant_judge_support_headline">Das klingt nach mehr als einem Urteil</string>
-    <string name="cant_judge_support_body">Wenn du oder jemand anderes in Gefahr ist oder du daran denkst, dir etwas anzutun, sprich bitte mit jemandem, dem du vertraust, oder ruf eine Hilfehotline in deiner Nähe an. Dein Urteil bekommst du zurück.</string>
+    <string name="cant_judge_support_body">Wenn du oder jemand anderes in Gefahr ist oder du daran denkst, dir etwas anzutun, sprich bitte mit jemandem, dem du vertraust, oder ruf eine Hilfehotline in deiner Nähe an. Es wurde kein Urteil verbraucht.</string>
     <string name="cant_judge_support_action">Hilfe in deiner Nähe finden</string>
     <string name="error_case_expired">Diese Einladung ist abgelaufen.</string>
     <string name="error_appeal_used">Du hast diesem Fall schon Kontext hinzugefügt.</string>

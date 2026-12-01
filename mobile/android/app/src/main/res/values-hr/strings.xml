@@ -275,11 +275,11 @@
     <string name="error_case_closed">Ovaj slučaj to više ne prima.</string>
     <string name="error_seat_moved">Tvoje mjesto je oslobođeno. Ponovno otvori poveznicu.</string>
     <string name="cant_judge_not_argument_headline">Ovdje nema ničega za prosuđivanje</string>
-    <string name="cant_judge_not_argument_body">Reci nam u čemu je nesuglasica i što kaže svaka strana. Tvoja presuda ti se vraća.</string>
+    <string name="cant_judge_not_argument_body">Reci nam u čemu je nesuglasica i što kaže svaka strana. Nijedna presuda nije potrošena.</string>
     <string name="cant_judge_refused_headline">Suci se o ovome ne mogu izjasniti</string>
-    <string name="cant_judge_refused_body">Pokušaj to reći drukčije. Tvoja presuda ti se vraća.</string>
+    <string name="cant_judge_refused_body">Pokušaj to reći drukčije. Nijedna presuda nije potrošena.</string>
     <string name="cant_judge_support_headline">Ovo zvuči ozbiljnije od presude</string>
-    <string name="cant_judge_support_body">Ako si ti ili netko drugi u opasnosti, ili razmišljaš o tome da se ozlijediš, razgovaraj s nekim kome vjeruješ ili nazovi lokalnu liniju za pomoć. Tvoja presuda ti se vraća.</string>
+    <string name="cant_judge_support_body">Ako si ti ili netko drugi u opasnosti, ili razmišljaš o tome da se ozlijediš, razgovaraj s nekim kome vjeruješ ili nazovi lokalnu liniju za pomoć. Nijedna presuda nije potrošena.</string>
     <string name="cant_judge_support_action">Pronađi pomoć u blizini</string>
     <string name="error_case_expired">Ovaj je poziv istekao.</string>
     <string name="error_appeal_used">Tvoj kontekst za ovaj slučaj već je dodan.</string>

@@ -280,11 +280,11 @@
     <string name="error_case_closed">В этом деле так уже нельзя.</string>
     <string name="error_seat_moved">Ваше место освободилось. Откройте ссылку ещё раз.</string>
     <string name="cant_judge_not_argument_headline">Здесь нечего судить</string>
-    <string name="cant_judge_not_argument_body">Расскажите, в чём разногласие и что говорит каждая сторона. Ваш вердикт возвращён.</string>
+    <string name="cant_judge_not_argument_body">Расскажите, в чём разногласие и что говорит каждая сторона. Ни один вердикт не потрачен.</string>
     <string name="cant_judge_refused_headline">Судьи не могут высказаться по этому поводу</string>
-    <string name="cant_judge_refused_body">Попробуйте сформулировать иначе. Ваш вердикт возвращён.</string>
+    <string name="cant_judge_refused_body">Попробуйте сформулировать иначе. Ни один вердикт не потрачен.</string>
     <string name="cant_judge_support_headline">Похоже, это серьёзнее, чем вердикт</string>
-    <string name="cant_judge_support_body">Если вы или кто-то другой в опасности или вы думаете о том, чтобы причинить себе вред, поговорите с тем, кому вы доверяете, или позвоните на местную линию помощи. Ваш вердикт возвращён.</string>
+    <string name="cant_judge_support_body">Если вы или кто-то другой в опасности или вы думаете о том, чтобы причинить себе вред, поговорите с тем, кому вы доверяете, или позвоните на местную линию помощи. Ни один вердикт не потрачен.</string>
     <string name="cant_judge_support_action">Найти помощь рядом</string>
     <string name="error_case_expired">Срок действия приглашения истёк.</string>
     <string name="error_appeal_used">Вы уже добавляли подробности к этому делу.</string>

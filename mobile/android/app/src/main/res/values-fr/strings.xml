@@ -275,11 +275,11 @@
     <string name="error_case_closed">Ce n’est plus possible sur ce dossier.</string>
     <string name="error_seat_moved">Ta place a été libérée. Ouvre à nouveau le lien.</string>
     <string name="cant_judge_not_argument_headline">Il n’y a rien à trancher ici</string>
-    <string name="cant_judge_not_argument_body">Dis-nous quel est le désaccord et ce que dit chaque camp. Ton verdict t’est rendu.</string>
+    <string name="cant_judge_not_argument_body">Dis-nous quel est le désaccord et ce que dit chaque camp. Aucun verdict n’a été utilisé.</string>
     <string name="cant_judge_refused_headline">Les juges ne peuvent pas se prononcer sur celui-ci</string>
-    <string name="cant_judge_refused_body">Essaie de le formuler autrement. Ton verdict t’est rendu.</string>
+    <string name="cant_judge_refused_body">Essaie de le formuler autrement. Aucun verdict n’a été utilisé.</string>
     <string name="cant_judge_support_headline">Ça a l’air plus grave qu’un simple verdict</string>
-    <string name="cant_judge_support_body">Si toi ou quelqu’un d’autre êtes en danger, ou si tu penses à te faire du mal, parle à une personne de confiance ou appelle une ligne d’aide près de chez toi. Ton verdict t’est rendu.</string>
+    <string name="cant_judge_support_body">Si toi ou quelqu’un d’autre êtes en danger, ou si tu penses à te faire du mal, parle à une personne de confiance ou appelle une ligne d’aide près de chez toi. Aucun verdict n’a été utilisé.</string>
     <string name="cant_judge_support_action">Trouver de l’aide près de chez toi</string>
     <string name="error_case_expired">Cette invitation a expiré.</string>
     <string name="error_appeal_used">Tu as déjà ajouté du contexte à ce dossier.</string>

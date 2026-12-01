@@ -270,11 +270,11 @@
     <string name="error_case_closed">This case isn\'t taking that anymore.</string>
     <string name="error_seat_moved">Your place was freed. Open the link again.</string>
     <string name="cant_judge_not_argument_headline">There\'s nothing here to judge</string>
-    <string name="cant_judge_not_argument_body">Tell us what the disagreement is, and what each side says. Your verdict is back.</string>
+    <string name="cant_judge_not_argument_body">Tell us what the disagreement is, and what each side says. No verdict was used.</string>
     <string name="cant_judge_refused_headline">The judges can\'t weigh in on this one</string>
-    <string name="cant_judge_refused_body">Try putting it another way. Your verdict is back.</string>
+    <string name="cant_judge_refused_body">Try putting it another way. No verdict was used.</string>
     <string name="cant_judge_support_headline">This sounds bigger than a verdict</string>
-    <string name="cant_judge_support_body">If you or someone else is in danger, or you\'re thinking about hurting yourself, please talk to someone you trust or a local helpline. Your verdict is back.</string>
+    <string name="cant_judge_support_body">If you or someone else is in danger, or you\'re thinking about hurting yourself, please talk to someone you trust or a local helpline. No verdict was used.</string>
     <string name="cant_judge_support_action">Find help near you</string>
     <string name="error_case_expired">This invite has expired.</string>
     <string name="error_appeal_used">You\'ve already added context to this case.</string>

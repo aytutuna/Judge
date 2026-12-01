@@ -270,11 +270,11 @@
     <string name="error_case_closed">ਇਸ ਕੇਸ ਵਿੱਚ ਹੁਣ ਇਹ ਨਹੀਂ ਹੋ ਸਕਦਾ।</string>
     <string name="error_seat_moved">ਤੁਹਾਡੀ ਥਾਂ ਖਾਲੀ ਹੋ ਗਈ ਹੈ। ਲਿੰਕ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।</string>
     <string name="cant_judge_not_argument_headline">ਇੱਥੇ ਫ਼ੈਸਲਾ ਕਰਨ ਲਈ ਕੁਝ ਨਹੀਂ ਹੈ</string>
-    <string name="cant_judge_not_argument_body">ਸਾਨੂੰ ਦੱਸੋ ਕਿ ਮਤਭੇਦ ਕੀ ਹੈ ਅਤੇ ਹਰ ਪੱਖ ਕੀ ਕਹਿੰਦਾ ਹੈ। ਤੁਹਾਡਾ ਫ਼ੈਸਲਾ ਵਾਪਸ ਮਿਲ ਗਿਆ ਹੈ।</string>
+    <string name="cant_judge_not_argument_body">ਸਾਨੂੰ ਦੱਸੋ ਕਿ ਮਤਭੇਦ ਕੀ ਹੈ ਅਤੇ ਹਰ ਪੱਖ ਕੀ ਕਹਿੰਦਾ ਹੈ। ਕੋਈ ਫ਼ੈਸਲਾ ਵਰਤਿਆ ਨਹੀਂ ਗਿਆ।</string>
     <string name="cant_judge_refused_headline">ਇਸ ਮਾਮਲੇ ’ਤੇ ਜੱਜ ਰਾਇ ਨਹੀਂ ਦੇ ਸਕਦੇ</string>
-    <string name="cant_judge_refused_body">ਇਸ ਨੂੰ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਲਿਖ ਕੇ ਵੇਖੋ। ਤੁਹਾਡਾ ਫ਼ੈਸਲਾ ਵਾਪਸ ਮਿਲ ਗਿਆ ਹੈ।</string>
+    <string name="cant_judge_refused_body">ਇਸ ਨੂੰ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਲਿਖ ਕੇ ਵੇਖੋ। ਕੋਈ ਫ਼ੈਸਲਾ ਵਰਤਿਆ ਨਹੀਂ ਗਿਆ।</string>
     <string name="cant_judge_support_headline">ਇਹ ਕਿਸੇ ਫ਼ੈਸਲੇ ਨਾਲੋਂ ਵੱਡੀ ਗੱਲ ਲੱਗਦੀ ਹੈ</string>
-    <string name="cant_judge_support_body">ਜੇ ਤੁਸੀਂ ਜਾਂ ਕੋਈ ਹੋਰ ਖ਼ਤਰੇ ਵਿੱਚ ਹੈ, ਜਾਂ ਤੁਸੀਂ ਆਪਣੇ ਆਪ ਨੂੰ ਨੁਕਸਾਨ ਪਹੁੰਚਾਉਣ ਬਾਰੇ ਸੋਚ ਰਹੇ ਹੋ, ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਕਿਸੇ ਭਰੋਸੇਮੰਦ ਵਿਅਕਤੀ ਜਾਂ ਸਥਾਨਕ ਹੈਲਪਲਾਈਨ ਨਾਲ ਗੱਲ ਕਰੋ। ਤੁਹਾਡਾ ਫ਼ੈਸਲਾ ਵਾਪਸ ਮਿਲ ਗਿਆ ਹੈ।</string>
+    <string name="cant_judge_support_body">ਜੇ ਤੁਸੀਂ ਜਾਂ ਕੋਈ ਹੋਰ ਖ਼ਤਰੇ ਵਿੱਚ ਹੈ, ਜਾਂ ਤੁਸੀਂ ਆਪਣੇ ਆਪ ਨੂੰ ਨੁਕਸਾਨ ਪਹੁੰਚਾਉਣ ਬਾਰੇ ਸੋਚ ਰਹੇ ਹੋ, ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਕਿਸੇ ਭਰੋਸੇਮੰਦ ਵਿਅਕਤੀ ਜਾਂ ਸਥਾਨਕ ਹੈਲਪਲਾਈਨ ਨਾਲ ਗੱਲ ਕਰੋ। ਕੋਈ ਫ਼ੈਸਲਾ ਵਰਤਿਆ ਨਹੀਂ ਗਿਆ।</string>
     <string name="cant_judge_support_action">ਆਪਣੇ ਨੇੜੇ ਮਦਦ ਲੱਭੋ</string>
     <string name="error_case_expired">ਇਸ ਸੱਦੇ ਦੀ ਮਿਆਦ ਖ਼ਤਮ ਹੋ ਗਈ ਹੈ।</string>
     <string name="error_appeal_used">ਤੁਸੀਂ ਇਸ ਕੇਸ ਵਿੱਚ ਪਹਿਲਾਂ ਹੀ ਵੇਰਵਾ ਜੋੜ ਚੁੱਕੇ ਹੋ।</string>

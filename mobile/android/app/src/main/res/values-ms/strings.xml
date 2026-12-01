@@ -265,11 +265,11 @@
     <string name="error_case_closed">Kes ini tidak lagi menerimanya.</string>
     <string name="error_seat_moved">Tempat anda telah dikosongkan. Buka pautan sekali lagi.</string>
     <string name="cant_judge_not_argument_headline">Tiada apa yang boleh diputuskan di sini</string>
-    <string name="cant_judge_not_argument_body">Beritahu kami apa pertikaiannya dan apa kata setiap pihak. Keputusan anda dikembalikan.</string>
+    <string name="cant_judge_not_argument_body">Beritahu kami apa pertikaiannya dan apa kata setiap pihak. Tiada keputusan digunakan.</string>
     <string name="cant_judge_refused_headline">Para hakim tidak dapat memberi pendapat tentang perkara ini</string>
-    <string name="cant_judge_refused_body">Cuba nyatakannya dengan cara lain. Keputusan anda dikembalikan.</string>
+    <string name="cant_judge_refused_body">Cuba nyatakannya dengan cara lain. Tiada keputusan digunakan.</string>
     <string name="cant_judge_support_headline">Ini kedengaran lebih besar daripada sekadar keputusan</string>
-    <string name="cant_judge_support_body">Jika anda atau orang lain berada dalam bahaya, atau anda terfikir untuk mencederakan diri sendiri, sila berbual dengan seseorang yang anda percayai atau talian bantuan tempatan. Keputusan anda dikembalikan.</string>
+    <string name="cant_judge_support_body">Jika anda atau orang lain berada dalam bahaya, atau anda terfikir untuk mencederakan diri sendiri, sila berbual dengan seseorang yang anda percayai atau talian bantuan tempatan. Tiada keputusan digunakan.</string>
     <string name="cant_judge_support_action">Cari bantuan berhampiran anda</string>
     <string name="error_case_expired">Jemputan ini sudah tamat tempoh.</string>
     <string name="error_appeal_used">Anda sudah menambah konteks pada kes ini.</string>

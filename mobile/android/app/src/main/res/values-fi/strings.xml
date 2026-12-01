@@ -270,11 +270,11 @@
     <string name="error_case_closed">Tähän juttuun ei voi enää lisätä tätä.</string>
     <string name="error_seat_moved">Paikkasi vapautui. Avaa linkki uudelleen.</string>
     <string name="cant_judge_not_argument_headline">Tässä ei ole mitään tuomittavaa</string>
-    <string name="cant_judge_not_argument_body">Kerro, mistä erimielisyydessä on kyse ja mitä kumpikin osapuoli sanoo. Tuomiosi palautuu sinulle.</string>
+    <string name="cant_judge_not_argument_body">Kerro, mistä erimielisyydessä on kyse ja mitä kumpikin osapuoli sanoo. Yhtään tuomiota ei kulunut.</string>
     <string name="cant_judge_refused_headline">Tuomarit eivät voi ottaa tähän kantaa</string>
-    <string name="cant_judge_refused_body">Kokeile kertoa se toisin. Tuomiosi palautuu sinulle.</string>
+    <string name="cant_judge_refused_body">Kokeile kertoa se toisin. Yhtään tuomiota ei kulunut.</string>
     <string name="cant_judge_support_headline">Tämä kuulostaa isommalta asialta kuin tuomio</string>
-    <string name="cant_judge_support_body">Jos sinä tai joku muu on vaarassa tai mietit satuttavasi itseäsi, puhu jollekulle, johon luotat, tai soita paikalliseen auttavaan puhelimeen. Tuomiosi palautuu sinulle.</string>
+    <string name="cant_judge_support_body">Jos sinä tai joku muu on vaarassa tai mietit satuttavasi itseäsi, puhu jollekulle, johon luotat, tai soita paikalliseen auttavaan puhelimeen. Yhtään tuomiota ei kulunut.</string>
     <string name="cant_judge_support_action">Etsi apua lähelläsi</string>
     <string name="error_case_expired">Tämä kutsu on vanhentunut.</string>
     <string name="error_appeal_used">Olet jo lisännyt tietoa tähän juttuun.</string>

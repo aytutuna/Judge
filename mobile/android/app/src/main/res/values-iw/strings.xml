@@ -275,11 +275,11 @@
     <string name="error_case_closed">בתיק הזה כבר אי אפשר לעשות את זה.</string>
     <string name="error_seat_moved">המקום שלך שוחרר. אפשר לפתוח את הקישור שוב.</string>
     <string name="cant_judge_not_argument_headline">אין כאן מה לשפוט</string>
-    <string name="cant_judge_not_argument_body">אפשר לספר לנו מה המחלוקת ומה אומר כל צד. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_not_argument_body">אפשר לספר לנו מה המחלוקת ומה אומר כל צד. לא נוצל אף פסק דין.</string>
     <string name="cant_judge_refused_headline">השופטים לא יכולים להביע דעה בעניין הזה</string>
-    <string name="cant_judge_refused_body">אפשר לנסות לנסח את זה אחרת. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_refused_body">אפשר לנסות לנסח את זה אחרת. לא נוצל אף פסק דין.</string>
     <string name="cant_judge_support_headline">זה נשמע גדול יותר מפסק דין</string>
-    <string name="cant_judge_support_body">אם יש סכנה לך או למישהו אחר, או שעולה בך מחשבה לפגוע בעצמך, כדאי לדבר עם אדם קרוב שאפשר לסמוך עליו או עם קו עזרה מקומי. פסק הדין שלך חוזר אליך.</string>
+    <string name="cant_judge_support_body">אם יש סכנה לך או למישהו אחר, או שעולה בך מחשבה לפגוע בעצמך, כדאי לדבר עם אדם קרוב שאפשר לסמוך עליו או עם קו עזרה מקומי. לא נוצל אף פסק דין.</string>
     <string name="cant_judge_support_action">עזרה בקרבתך</string>
     <string name="error_case_expired">תוקף ההזמנה הזו פג.</string>
     <string name="error_appeal_used">כבר הוספת הקשר לתיק הזה.</string>

@@ -275,11 +275,11 @@
     <string name="error_case_closed">Aquest cas ja no ho admet.</string>
     <string name="error_seat_moved">El teu lloc s\'ha alliberat. Torna a obrir l\'enllaç.</string>
     <string name="cant_judge_not_argument_headline">Aquí no hi ha res per jutjar</string>
-    <string name="cant_judge_not_argument_body">Explica\'ns quina és la discussió i què diu cada part. Recuperes el veredicte.</string>
+    <string name="cant_judge_not_argument_body">Explica\'ns quina és la discussió i què diu cada part. No s\'ha gastat cap veredicte.</string>
     <string name="cant_judge_refused_headline">Els jutges no es poden pronunciar sobre això</string>
-    <string name="cant_judge_refused_body">Prova de dir-ho d\'una altra manera. Recuperes el veredicte.</string>
+    <string name="cant_judge_refused_body">Prova de dir-ho d\'una altra manera. No s\'ha gastat cap veredicte.</string>
     <string name="cant_judge_support_headline">Això sembla més gran que un veredicte</string>
-    <string name="cant_judge_support_body">Si tu o una altra persona esteu en perill, o penses a fer-te mal, parla amb algú de confiança o amb una línia d\'ajuda local. Recuperes el veredicte.</string>
+    <string name="cant_judge_support_body">Si tu o una altra persona esteu en perill, o penses a fer-te mal, parla amb algú de confiança o amb una línia d\'ajuda local. No s\'ha gastat cap veredicte.</string>
     <string name="cant_judge_support_action">Troba ajuda a prop teu</string>
     <string name="error_case_expired">Aquesta invitació ha caducat.</string>
     <string name="error_appeal_used">Ja has afegit context a aquest cas.</string>

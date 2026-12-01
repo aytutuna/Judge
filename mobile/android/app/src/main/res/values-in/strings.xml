@@ -265,11 +265,11 @@
     <string name="error_case_closed">Kasus ini sudah tidak menerima itu lagi.</string>
     <string name="error_seat_moved">Tempatmu sudah dikosongkan. Buka tautannya lagi.</string>
     <string name="cant_judge_not_argument_headline">Tidak ada yang bisa diputuskan di sini</string>
-    <string name="cant_judge_not_argument_body">Ceritakan apa yang diperdebatkan dan apa kata masing-masing pihak. Putusanmu dikembalikan.</string>
+    <string name="cant_judge_not_argument_body">Ceritakan apa yang diperdebatkan dan apa kata masing-masing pihak. Tidak ada putusan yang terpakai.</string>
     <string name="cant_judge_refused_headline">Para hakim tidak bisa menilai yang satu ini</string>
-    <string name="cant_judge_refused_body">Coba sampaikan dengan cara lain. Putusanmu dikembalikan.</string>
+    <string name="cant_judge_refused_body">Coba sampaikan dengan cara lain. Tidak ada putusan yang terpakai.</string>
     <string name="cant_judge_support_headline">Ini terdengar lebih serius daripada sekadar putusan</string>
-    <string name="cant_judge_support_body">Kalau kamu atau orang lain dalam bahaya, atau kamu berpikir untuk menyakiti diri sendiri, bicaralah dengan orang yang kamu percaya atau hubungi layanan bantuan setempat. Putusanmu dikembalikan.</string>
+    <string name="cant_judge_support_body">Kalau kamu atau orang lain dalam bahaya, atau kamu berpikir untuk menyakiti diri sendiri, bicaralah dengan orang yang kamu percaya atau hubungi layanan bantuan setempat. Tidak ada putusan yang terpakai.</string>
     <string name="cant_judge_support_action">Cari bantuan di dekatmu</string>
     <string name="error_case_expired">Undangan ini sudah kedaluwarsa.</string>
     <string name="error_appeal_used">Kamu sudah menambahkan konteks ke kasus ini.</string>
