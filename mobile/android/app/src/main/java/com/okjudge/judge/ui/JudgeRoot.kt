@@ -1259,7 +1259,7 @@ fun JudgeRoot(
                                     val store by purchases.state.collectAsStateWithLifecycle()
                                     LaunchedEffect(Unit) { purchases.refresh() }
                                     // Extra credits bought here show up without leaving the page.
-                                    LaunchedEffect(store.notice) { if (store.notice == PurchaseController.Notice.ARRIVED) vm.load() }
+                                    LaunchedEffect(store.notice) { if (store.notice == PurchaseController.Notice.ARRIVED || store.notice == PurchaseController.Notice.SLOW) vm.load() }
                                     UsageScreen(
                                         st,
                                         onRetry = vm::load,
