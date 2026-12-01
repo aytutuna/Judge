@@ -181,11 +181,13 @@ export function UpgradeScreen() {
   const known = viewer.status === "ready";
   const signedIn = Boolean(viewer.me?.user);
   const subscribed = Boolean(viewer.me?.entitlement?.subscription);
-  useCheckoutReturn();
+  const reads = useCheckoutReturn();
   useRedirect(known && !signedIn ? "/pricing" : known && subscribed ? "/usage" : null);
 
   const checkout = useCheckout();
   const { pricing } = checkout;
+  const credits = viewer.me?.entitlement?.credits;
+  const returned = reads > 0 || (typeof window !== "undefined" && window.location.search.includes("checkout="));
 
   return (
     <PageShell lang={lang} wide>
@@ -197,6 +199,13 @@ export function UpgradeScreen() {
           {checkout.button(t(lang, "upgrade.plan.cta"), pricing.monthly.id, true)}
         </section>
         <Packs lang={lang} checkout={checkout} />
+        {signedIn && credits !== undefined && (credits > 0 || returned) ? (
+          <p className={styles.status} data-testid="upgrade-credits">
+            <strong>
+              {t(lang, "account.credits")}: {credits.toLocaleString(langTag(lang))}
+            </strong>
+          </p>
+        ) : null}
       </Gate>
     </PageShell>
   );

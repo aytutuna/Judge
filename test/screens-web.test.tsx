@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FriendLink } from "../components/social/FriendLink";
 import { NotificationsView } from "../components/social/NotificationsView";
-import { UsageScreen } from "../components/account/PlanViews";
+import { UpgradeScreen, UsageScreen } from "../components/account/PlanViews";
 import { t } from "../lib/i18n";
 
 const viewer = vi.hoisted(() => ({
@@ -177,5 +177,26 @@ describe("usage page", () => {
     render(<UsageScreen />);
     await screen.findByText(t("en", "upgrade.packs.title"));
     expect(screen.queryByText(/More on/)).toBeNull();
+  });
+});
+
+describe("upgrade page after a pack purchase", () => {
+  it("shows the credits once the second read has them", async () => {
+    window.history.replaceState(null, "", "/upgrade?checkout=done");
+    const me = (credits: number) => ({ ...(signedIn as object), entitlement: { credits, subscription: null } });
+    viewer.state.me = me(0);
+    let n = 0;
+    viewer.refresh.mockImplementation(() => {
+      if (++n === 2) viewer.state.me = me(10);
+      return Promise.resolve();
+    });
+    render(<UpgradeScreen />);
+    const credits = await screen.findByTestId("upgrade-credits");
+    expect(credits.textContent).toBe(`${t("en", "account.credits")}: 0`);
+    await waitFor(() => expect(screen.getByTestId("upgrade-credits").textContent).toBe(`${t("en", "account.credits")}: 10`), {
+      timeout: 4000,
+    });
+    viewer.refresh.mockImplementation(() => Promise.resolve());
+    window.history.replaceState(null, "", "/");
   });
 });
