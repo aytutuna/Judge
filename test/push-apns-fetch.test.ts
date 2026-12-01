@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultApnsTransport, fetchTransport, TimedOut } from "../lib/push/apns";
 import { setWorkerEnv } from "../lib/worker-env";
 
