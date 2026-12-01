@@ -434,14 +434,36 @@ describe("judging failed or could not judge", () => {
     const [a, b, x] = await Promise.all([member(), member(), member()]);
     for (const u of [a, b, x]) await device(u.id);
     const id = await answeredCase(a.id, b.id);
+    await run("UPDATE cases SET status = 'failed', judging_token = 'run-1' WHERE id = ?", [id]);
     expect(await queueCaseFailed(id, a.id, "run-1")).toBe(1);
     expect(await queueCaseFailed(id, a.id, "run-1")).toBe(0);
+    await run("UPDATE cases SET judging_token = 'run-2' WHERE id = ?", [id]);
     expect(await queueCaseFailed(id, a.id, "run-2")).toBe(1);
     expect(await outbox(b.id)).toEqual([]);
-    expect(await queueCaseFailed(id, x.id, "run-1")).toBe(0);
-    expect(await dropReason({ kind: "failed", userId: x.id, ref: caseVerdictRef(id, "run-1") }, new Date())).toBe("not_party");
+    expect(await queueCaseFailed(id, x.id, "run-2")).toBe(0);
+    expect(await dropReason({ kind: "failed", userId: x.id, ref: caseVerdictRef(id, "run-2") }, new Date())).toBe("not_party");
     await run("UPDATE cases SET removed_at = ? WHERE id = ?", [NOW, id]);
-    expect(await dropReason({ kind: "failed", userId: a.id, ref: caseVerdictRef(id, "run-1") }, new Date())).toBe("removed");
+    expect(await dropReason({ kind: "failed", userId: a.id, ref: caseVerdictRef(id, "run-2") }, new Date())).toBe("removed");
+  });
+
+  it("is dropped at send time once a later run has taken over, or an appeal attempt is no longer the failed one", async () => {
+    const [a, b] = await Promise.all([member(), member()]);
+    const id = await answeredCase(a.id, b.id);
+    const ref = (run: string) => ({ kind: "failed" as const, userId: a.id, ref: caseVerdictRef(id, run) });
+    await run("UPDATE cases SET status = 'failed', judging_token = 'run-1' WHERE id = ?", [id]);
+    expect(await dropReason(ref("run-1"), new Date())).toBeNull();
+    await run("UPDATE cases SET status = 'judging', judging_token = 'run-2' WHERE id = ?", [id]);
+    expect(await dropReason(ref("run-1"), new Date())).toBe("stale");
+    await run("UPDATE cases SET status = 'judged' WHERE id = ?", [id]);
+    expect(await dropReason(ref("run-1"), new Date())).toBe("stale");
+    await run(
+      `INSERT INTO case_appeals (id, case_id, party, user_id, text, status, reservation_id, attempt_token, base_seq, created_at, updated_at)
+       VALUES ('ap-f${n}', ?, 'a', ?, 'x', 'failed', 'res-a', 'att-1', 1, ?, ?)`,
+      [id, a.id, NOW, NOW],
+    );
+    expect(await dropReason(ref(`ap-f${n}:att-1`), new Date())).toBeNull();
+    await run("UPDATE case_appeals SET status = 'judged' WHERE id = ?", [`ap-f${n}`]);
+    expect(await dropReason(ref(`ap-f${n}:att-1`), new Date())).toBe("stale");
   });
 
   it("the case sweep tells the owner of a stale run and the person whose appeal went stale", async () => {

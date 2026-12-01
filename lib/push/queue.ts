@@ -114,7 +114,19 @@ async function failedRule(userId: string, ref: string): Promise<DropReason | nul
   await ensureCaseTables();
   const row = await getCase(parsed.id);
   if (!row || row.removedAt || (row.mode !== "two_sided" && row.mode !== "one_sided")) return "removed";
-  return partiesOf(row, await getInvites(parsed.id)).some((p) => p.userId === userId) ? null : "not_party";
+  if (!partiesOf(row, await getInvites(parsed.id)).some((p) => p.userId === userId)) return "not_party";
+  // The run that failed must still be the latest outcome: a retry that went on to succeed makes this news old.
+  const run = ref.split(":").slice(2).join(":");
+  const db = await getDb();
+  const [appealId, attemptToken] = run.split(":");
+  if (attemptToken !== undefined) {
+    const rs = await db.execute({ sql: "SELECT 1 FROM case_appeals WHERE id = ? AND case_id = ? AND status = 'failed' AND attempt_token = ?", args: [appealId, parsed.id, attemptToken] });
+    return rs.rows.length === 1 ? null : "stale";
+  }
+  if (row.status === "failed" && row.judgingToken === run) return null;
+  // A can't-judge verdict: the run is the verdict's id, and nothing has been judged since.
+  const rs = await db.execute({ sql: "SELECT verdict_id FROM case_verdicts WHERE case_id = ? ORDER BY seq DESC LIMIT 1", args: [parsed.id] });
+  return rs.rows[0] && String(rs.rows[0].verdict_id) === run ? null : "stale";
 }
 
 /** Whoever accepted is still a friend, alive, not held and not blocked either way. */
