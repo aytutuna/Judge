@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { askSignIn } from "@/lib/feedback-client";
 import { t, type Key, type Lang } from "@/lib/i18n";
 import { call } from "@/lib/social-client";
@@ -33,6 +33,7 @@ export function ReportButton({
   className?: string;
 }) {
   const viewer = useViewer();
+  const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState<Reason | null>(null);
   const [note, setNote] = useState("");
@@ -64,7 +65,7 @@ export function ReportButton({
       <dialog
         ref={ref}
         className={account.dialog}
-        aria-labelledby="report-title"
+        aria-labelledby={`${id}-title`}
         onClose={() => {
           setReason(null);
           setNote("");
@@ -72,7 +73,7 @@ export function ReportButton({
           setError(null);
         }}
       >
-        <h2 id="report-title" className={account.dialogTitle}>
+        <h2 id={`${id}-title`} className={account.dialogTitle}>
           {title}
         </h2>
         {state === "sent" ? (
@@ -99,17 +100,17 @@ export function ReportButton({
               <legend className={account.dialogText}>{t(lang, "report.lead")}</legend>
               {REASONS.filter((r) => r !== "username" || person).map((r) => (
                 <label key={r} className={styles.reason}>
-                  <input type="radio" name="report-reason" checked={reason === r} onChange={() => setReason(r)} />
+                  <input type="radio" name={`${id}-reason`} checked={reason === r} onChange={() => setReason(r)} />
                   {t(lang, `report.reason.${r}`)}
                 </label>
               ))}
             </fieldset>
             <div className={account.field}>
-              <label className={account.label} htmlFor="report-note">
+              <label className={account.label} htmlFor={`${id}-note`}>
                 {t(lang, "report.noteLabel")}
               </label>
               <textarea
-                id="report-note"
+                id={`${id}-note`}
                 className={`${account.input} ${styles.note}`}
                 maxLength={NOTE_MAX}
                 placeholder={t(lang, "report.notePlaceholder")}
