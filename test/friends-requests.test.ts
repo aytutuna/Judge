@@ -356,9 +356,11 @@ describe("caps", () => {
     expect(await errorCode(await send(a.id, { username: (await member("rcv")).name }))).toBe("friend_limit");
   });
 
-  it("refuses a sender with 100 friends and an accept by a receiver with 100", async () => {
+  it("refuses a sender with 300 friends and an accept by a receiver with 300", async () => {
     const full = await member("full");
-    await seedFriends(full.id, 100);
+    await seedFriends(full.id, 299);
+    expect((await sendTo(full, await member("rcv"))).state).toBe("sent");
+    await seedFriends(full.id, 1);
     const other = await member("rcv");
     const res = await send(full.id, { username: other.name });
     expect([res.status, await errorCode(res)]).toEqual([409, "friend_limit"]);
@@ -372,7 +374,7 @@ describe("caps", () => {
   it("drops an accept when the sender filled up in the meantime", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     const { id } = await sendTo(a, b);
-    await seedFriends(a.id, 100);
+    await seedFriends(a.id, 300);
     expect((await accept(b.id, id)).status).toBe(404);
   });
 
@@ -705,7 +707,7 @@ describe("review fixes", () => {
   it("stores a refused visible request as a hidden row instead of a made-up id", async () => {
     const [a, b] = [await member("snd"), await member("rcv")];
     await seedRequest(b.id, a.id);
-    await seedFriends(b.id, 100);
+    await seedFriends(b.id, 300);
     const sent = await sendTo(a, b);
     expect(sent.state).toBe("sent");
     expect(await rows("SELECT hidden, status FROM friend_requests WHERE id = ?", [sent.id])).toEqual([{ hidden: 1, status: "pending" }]);
