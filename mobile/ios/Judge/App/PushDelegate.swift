@@ -14,9 +14,12 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
         Task { @MainActor in await Self.app?.push.didRegister(deviceToken: deviceToken) }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
-        guard let link = PushLink.parse(userInfo: info) else { return }
-        await MainActor.run { Self.app?.openFromPush(link) }
+        guard info["k"] is String, let path = info["p"] as? String else { return }
+        await MainActor.run {
+            guard let link = PushLink.parse(path: path) else { return }
+            Self.app?.openFromPush(link)
+        }
     }
 }
