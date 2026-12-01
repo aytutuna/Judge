@@ -239,6 +239,8 @@ class SocialScreensTest {
         assertEquals(0, compose.onAllNodesWithTag(NotifyTags.HEAD_PUSH).fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithTag(NotifyTags.push(NotifyRow.ANSWERED)).fetchSemanticsNodes().size)
         compose.onNodeWithTag(NotifyTags.email(NotifyRow.ANSWERED)).assertExists()
+        assertEquals(0, compose.onAllNodesWithTag(NotifyTags.email(NotifyRow.FAILED)).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText(en.notifyFailed).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -374,6 +376,12 @@ class SocialScreensTest {
         compose.onNodeWithTag(BillingTags.ERROR).assertTextContains(en.billingLoadFailed)
         compose.onNodeWithText(en.appRetry).performClick()
         assertEquals(1, retried)
+    }
+
+    @Test
+    fun usage_withoutAPlanStillOffersThePacks() {
+        compose.setContent { Themed(AppLang.EN) { UsageScreen(BillingUiState(loading = false, view = BillingView(null, 0)), {}, {}) } }
+        compose.onNodeWithText(en.upgradePacksTitle).assertExists()
     }
 
     @Test

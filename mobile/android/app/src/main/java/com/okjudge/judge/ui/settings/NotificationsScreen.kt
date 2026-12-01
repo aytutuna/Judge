@@ -116,6 +116,8 @@ fun NotificationsScreen(
                                 Text(s.notifyColumnEmail, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.width(COLUMN).testTag(NotifyTags.HEAD_EMAIL))
                             }
                             NotifyRow.entries.forEach { row ->
+                                // With push off this row would have no control at all.
+                                if (row == NotifyRow.FAILED && !pushColumn) return@forEach
                                 HorizontalDivider(color = Palette.line)
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(row.label(s), style = JudgeType.body, modifier = Modifier.weight(1f).padding(end = 8.dp))
