@@ -100,4 +100,24 @@ final class BillingTests: XCTestCase {
         await fresh.refresh()
         XCTAssertEqual(fresh.load, .failed)
     }
+
+    @MainActor
+    func testAnOlderAnswerDoesNotOverwriteANewerOne() async throws {
+        let router = StubRouter()
+        let gate = StubURLProtocol.Gate()
+        var old = try PremiumFixtures.json(200, ["plan": plan(used: 3), "credits": 1])
+        old.gate = gate
+        router.on("GET", "/api/v1/me/billing", old, try PremiumFixtures.json(200, ["plan": plan(used: 4), "credits": 11]))
+        router.install()
+        let model = BillingModel(api: api())
+
+        let first = Task { await model.refresh() }
+        try await PremiumFixtures.waitUntil("the first read to go out") { router.count("GET", "/api/v1/me/billing") == 1 }
+        await model.refresh()
+        gate.open()
+        await first.value
+
+        XCTAssertEqual(model.info?.credits, 11)
+        XCTAssertEqual(model.plan?.used, 4)
+    }
 }

@@ -75,6 +75,7 @@ final class BillingModel {
 
     @ObservationIgnored private let api: JudgeAPI
     @ObservationIgnored private var epoch = 0
+    @ObservationIgnored private var requests = 0
 
     init(api: JudgeAPI) {
         self.api = api
@@ -90,15 +91,17 @@ final class BillingModel {
 
     func refresh() async {
         let mine = epoch
+        requests += 1
+        let ticket = requests
         if info == nil { load = .loading }
         do {
             let fresh = try await api.billing()
-            guard mine == epoch else { return }
+            guard mine == epoch, ticket == requests else { return }
             info = fresh
             load = .loaded
         } catch is CancellationError {
         } catch {
-            guard mine == epoch else { return }
+            guard mine == epoch, ticket == requests else { return }
             if info == nil { load = .failed }
         }
     }
