@@ -65,7 +65,7 @@ private struct NotificationsContent: View {
         List {
             if pushOn { permission(lang) }
             Section {
-                ForEach(NotifyRow.allCases, id: \.self) { row in
+                ForEach(NotifyRow.allCases.filter { pushOn || $0.hasEmail }, id: \.self) { row in
                     HStack(spacing: 0) {
                         Text(row.title(lang))
                             .brandText(.body)
