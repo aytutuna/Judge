@@ -87,6 +87,15 @@ describe("the owner's email switches", () => {
     expect(m.sendWriteYoursEmail).not.toHaveBeenCalled();
   });
 
+  it("both emails still go when the switch cannot be read", async () => {
+    m.emailConfigured.mockReturnValue(true);
+    m.emailOn.mockRejectedValue(new Error("no such column: email_verdict"));
+    await notifyOwnerSideWaiting(ROW, "https://settle.example");
+    await notifyOwnerCaseReady(ROW, "https://settle.example");
+    expect(m.sendWriteYoursEmail).toHaveBeenCalledTimes(1);
+    expect(m.sendCaseReadyEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("each email reads its own event only", async () => {
     m.emailConfigured.mockReturnValue(true);
     m.emailOn.mockImplementation(async (_user: string, event: string) => event !== "answered");

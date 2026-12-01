@@ -13,10 +13,17 @@ import { emailOn } from "@/lib/push/db";
 import { queuePush } from "@/lib/push/queue";
 import type { CaseRow } from "./db";
 
+/** An unreadable switch counts as on: these notices are not sensitive, and a broken settings table must not silence them. */
+const switchOn = (userId: string, event: "verdict" | "answered") =>
+  emailOn(userId, event).catch((e: unknown) => {
+    console.error("[cases] email switch unreadable:", e instanceof Error ? e.message : String(e));
+    return true;
+  });
+
 export async function notifyOwnerCaseReady(row: CaseRow, origin: string): Promise<void> {
   if (!emailConfigured()) return;
   try {
-    if (!(await emailOn(row.ownerId, "verdict"))) return;
+    if (!(await switchOn(row.ownerId, "verdict"))) return;
     const ctx = await (await getAuth()).$context;
     const user = await ctx.internalAdapter.findUserById(row.ownerId);
     if (!user?.email) return;
@@ -43,7 +50,7 @@ export async function notifyOwnerSideWaiting(row: CaseRow, origin: string, answe
 async function emailOwnerSideWaiting(row: CaseRow, origin: string): Promise<void> {
   if (!emailConfigured()) return;
   try {
-    if (!(await emailOn(row.ownerId, "answered"))) return;
+    if (!(await switchOn(row.ownerId, "answered"))) return;
     const ctx = await (await getAuth()).$context;
     const user = await ctx.internalAdapter.findUserById(row.ownerId);
     if (!user?.email) return;
