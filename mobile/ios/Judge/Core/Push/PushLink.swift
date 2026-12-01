@@ -6,18 +6,20 @@ enum PushLink {
     static func parse(path: String) -> AppLink? {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard parts.first == "" else { return nil }
-        switch Array(parts.dropFirst()) {
-        case ["friends"], ["friends", "requests"]:
+        let rest = Array(parts.dropFirst())
+        if rest == ["friends"] || rest == ["friends", "requests"] {
             return .friends
-        case ["friends", "cases", let id] where isCaseId(id):
-            return .friends
-        case ["c", let id] where isCaseId(id):
-            return .caseDetail(id: id)
-        case ["j", let id] where AppLink.isJobId(id):
-            return .job(privateId: id)
-        default:
-            return nil
         }
+        if rest.count == 3, rest[0] == "friends", rest[1] == "cases", isCaseId(rest[2]) {
+            return .friends
+        }
+        if rest.count == 2, rest[0] == "c", isCaseId(rest[1]) {
+            return .caseDetail(id: rest[1])
+        }
+        if rest.count == 2, rest[0] == "j", AppLink.isJobId(rest[1]) {
+            return .job(privateId: rest[1])
+        }
+        return nil
     }
 
     /// The notification's user info: `k` (kind) and `p` (path).
