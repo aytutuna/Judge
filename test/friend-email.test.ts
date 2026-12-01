@@ -9,7 +9,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
  * who gets one, in what language, and the one-click unsubscribe.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), send: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), send: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn()),
+}));
 
 vi.mock("@/lib/auth", async () => {
   const { getDb } = await import("../lib/db");
@@ -103,6 +107,7 @@ async function member(displayName: string | null = null): Promise<Member> {
 
 const send = (from: string, body: unknown) => rq.requestPostHandler(request("POST", "/api/v1/friends/requests", from, body));
 const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
+const flush = async () => void (await Promise.all(m.pending.splice(0)));
 const sent = () => m.send.mock.calls.map((c) => c[0] as Record<string, unknown>);
 
 beforeEach(() => {
@@ -119,6 +124,7 @@ describe("friend emails", () => {
     const [a, b] = [await member("Alex"), await member()];
     const id = await idOf(await send(a.id, { username: b.name }));
     expect(id).toBeTruthy();
+    await flush();
     expect(sent()).toEqual([
       expect.objectContaining({
         to: `${b.id}@judge.local`,
@@ -136,22 +142,36 @@ describe("friend emails", () => {
     const [a, b] = [await member(), await member("Bo")];
     await registerDevice(a.id, `sess-${a.id}`, "dev-a-0000000001", { platform: "ios", token: "tok-a-".padEnd(48, "e"), appVersion: "1", locale: "tr" });
     const id = await idOf(await send(a.id, { username: b.name }));
+    await flush();
     m.send.mockClear();
     expect((await rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, b.id), id)).status).toBe(200);
+    await flush();
     expect(sent()).toEqual([expect.objectContaining({ to: `${a.id}@judge.local`, kind: "friendAccepted", lang: "tr", displayName: "Bo", username: b.name, url: "https://judge.test/friends" })]);
+  });
+
+  it("without a device it falls back to the language of the account's latest case", async () => {
+    const [a, b] = [await member(), await member()];
+    await run("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, owner_id TEXT, lang TEXT, created_at TEXT)");
+    await run("INSERT INTO cases (id, owner_id, lang, created_at) VALUES (?, ?, ?, ?)", [`case-${b.id}`, b.id, "tr", NOW]);
+    await send(a.id, { username: b.name });
+    await flush();
+    expect(sent()).toEqual([expect.objectContaining({ to: `${b.id}@judge.local`, lang: "tr" })]);
   });
 
   it("the email switch of the event turns it off, and the others stay on", async () => {
     const [a, b] = [await member(), await member()];
     await setPreferences(b.id, { events: { friend_request: { email: false } } });
     await send(a.id, { username: b.name });
+    await flush();
     expect(sent()).toEqual([]);
     // Turning the request email off does not touch the accepted one.
     const c = await member();
     await setPreferences(c.id, { events: { friend_request: { email: false } } });
     const id = await idOf(await send(c.id, { username: a.name }));
+    await flush();
     m.send.mockClear();
     await rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, a.id), id);
+    await flush();
     expect(sent()).toEqual([expect.objectContaining({ kind: "friendAccepted", to: `${c.id}@judge.local` })]);
   });
 
@@ -159,7 +179,19 @@ describe("friend emails", () => {
     const [a, b] = [await member(), await member()];
     expect((await blockHttp.blockPostHandler(request("POST", "/api/v1/blocks", b.id, { username: a.name }))).status).toBe(200);
     await send(a.id, { username: b.name });
+    await flush();
     expect(sent()).toEqual([]);
+  });
+
+  it("the request does not wait for the email", async () => {
+    const [a, b] = [await member(), await member()];
+    let release = () => {};
+    m.send.mockImplementation(() => new Promise<void>((r) => (release = r)));
+    expect((await send(a.id, { username: b.name })).status).toBe(200);
+    expect(m.pending.length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(m.send).toHaveBeenCalled());
+    release();
+    await flush();
   });
 });
 
@@ -167,10 +199,23 @@ describe("unsubscribe", () => {
   const call = (method: "GET" | "POST", token: string, lang = "en") =>
     unsubscribeRoute[method](new Request(`https://judge.test/unsubscribe/friends?t=${encodeURIComponent(token)}&lang=${lang}`, { method }));
 
-  it("a good token turns off the email of the three friend events only", async () => {
+  it("opening the link changes nothing and shows one button that posts", async () => {
     const u = await member();
     const token = unsubscribeToken(u.id)!;
     const res = await call("GET", token);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Turn off friend emails");
+    expect(html).toContain('method="post"');
+    expect((await getEventSwitches(u.id)).friend_request.email).toBe(true);
+  });
+
+  it("the page's button turns off the email of the three friend events only", async () => {
+    const u = await member();
+    const token = unsubscribeToken(u.id)!;
+    const res = await unsubscribeRoute.POST(
+      new Request(`https://judge.test/unsubscribe/friends?t=${encodeURIComponent(token)}&lang=en`, { method: "POST", headers: { accept: "text/html" } }),
+    );
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Friend emails are off.");
     const events = await getEventSwitches(u.id);
@@ -179,6 +224,13 @@ describe("unsubscribe", () => {
     expect(events.friend_case.email).toBe(false);
     expect(events.friend_request.push).toBe(true);
     expect(events.verdict.email).toBe(true);
+  });
+
+  it("a token of a deleted account writes nothing and still answers ok", async () => {
+    const token = unsubscribeToken("acct-gone")!;
+    expect((await call("POST", token)).status).toBe(200);
+    const rs = await (await getDb()).execute({ sql: "SELECT 1 FROM push_settings WHERE user_id = ?", args: ["acct-gone"] });
+    expect(rs.rows).toHaveLength(0);
   });
 
   it("the mail client's one-click POST works the same", async () => {
@@ -194,8 +246,8 @@ describe("unsubscribe", () => {
       const res = await call("GET", bad);
       expect(res.status).toBe(400);
       expect(await res.text()).toContain("We couldn't turn that off.");
+      expect((await call("POST", bad)).status).toBe(400);
     }
-    expect((await call("POST", "nope")).status).toBe(400);
     expect((await getEventSwitches(u.id)).friend_request.email).toBe(true);
   });
 });
@@ -219,5 +271,48 @@ describe("the email itself", () => {
     expect(c.text.split("\n")[0]).toBe("@alex_1 accepted your friend request on Judge.");
     expect(friendText("en", "friends.code.preview", { displayName: null, username: "alex_1" })).toBe("@alex_1");
     expect(friendText("en", "friends.code.preview", { displayName: "Alex", username: "alex_1" })).toBe("Alex (@alex_1)");
+  });
+});
+
+describe("the signed-out friend link", () => {
+  const preview = async (code: string) => {
+    const { codePreviewHandler } = await import("../lib/friends/preview");
+    return codePreviewHandler(request("POST", "/api/v1/friend-link/preview", "", { code }));
+  };
+  const makeCode = async (id: string) => ((await (await profile.codePostHandler(request("POST", "/api/v1/friends/code", id))).json()) as { code: string }).code;
+
+  it("answers a live code with the name and username and nothing else, with no session", async () => {
+    const a = await member("Alex");
+    const res = await preview(await makeCode(a.id));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ username: a.name, displayName: "Alex" });
+    const b = await member();
+    expect(await (await preview(await makeCode(b.id))).json()).toEqual({ username: b.name, displayName: null });
+  });
+
+  it("answers an unknown, replaced or revoked code the same 404", async () => {
+    const a = await member();
+    const old = await makeCode(a.id);
+    await makeCode(a.id);
+    const bodies = [];
+    for (const code of ["ZZZZ-ZZZZ", "", old]) {
+      const res = await preview(code);
+      expect(res.status).toBe(404);
+      bodies.push(await res.json());
+    }
+    expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1);
+    expect((await preview(123 as unknown as string)).status).toBe(400);
+  });
+
+  it("every name-showing string has a no-name sibling that holds only the username", () => {
+    for (const key of ["friends.code.preview", "friends.link.signInFirst", "email.friendRequest.intro", "email.friendCase.intro", "email.friendAccepted.intro"] as const) {
+      for (const lang of ["en"] as const) {
+        const noName = friendText(lang, key, { displayName: null, username: "alex_1" });
+        expect(noName).toContain("@alex_1");
+        expect(noName).not.toMatch(/[{}()]/);
+        expect(friendText(lang, key, { displayName: "Alex", username: "alex_1" })).toContain("Alex (@alex_1)");
+      }
+    }
+    expect(friendText("en", "friends.link.signInFirst", { displayName: null, username: "alex_1" })).toBe("Sign in to add @alex_1.");
   });
 });

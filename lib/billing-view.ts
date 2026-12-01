@@ -3,9 +3,10 @@ import type { Entitlement, GrantSource } from "./account-types";
 /**
  * GET /api/v1/me/billing: what the Billing and Usage pages show.
  * `plan` is null without an active monthly plan. `source` says who bills it
- * (stripe: the website; apple; google; other: granted by us), so a client
- * on another platform shows billing.otherPlatform instead of a button that
- * cannot work. `status`: "cancelling" is a plan that will not renew (it
+ * (stripe: the website; apple; google; other: granted by us). A client on
+ * another platform shows billing.otherPlatform instead of a button that
+ * cannot work; for "other" it shows the status and dates only, with no
+ * button and no note, since nobody bought that plan. `status`: "cancelling" is a plan that will not renew (it
  * ends at `periodEnd`), "payment_failed" a web plan whose card was
  * refused (access still ends at `periodEnd`, no grace).
  */
