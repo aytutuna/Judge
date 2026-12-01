@@ -88,7 +88,7 @@ describe("search", () => {
     await member("findable_one");
     for (const q of ["findable_one", "FINDABLE_One"]) {
       const res = await search(me, q);
-      expect(await res.json(), q).toEqual({ results: [{ username: "findable_one", relation: "none" }] });
+      expect(await res.json(), q).toEqual({ results: [{ username: "findable_one", displayName: null, relation: "none" }] });
     }
   });
 
@@ -119,7 +119,7 @@ describe("search", () => {
     const teen = (await (await search(me, "teen_account")).json()) as { results: Record<string, unknown>[] };
     const adult = (await (await search(me, "adult_account")).json()) as { results: Record<string, unknown>[] };
     expect(Object.keys(teen.results[0]).sort()).toEqual(Object.keys(adult.results[0]).sort());
-    expect(Object.keys(teen.results[0]).sort()).toEqual(["relation", "username"]);
+    expect(Object.keys(teen.results[0]).sort()).toEqual(["displayName", "relation", "username"]);
   });
 
   it("still shows an account that is blocked or held by its age", async () => {
@@ -200,7 +200,7 @@ describe("friend code", () => {
     const { code } = await makeCode(owner);
     for (const typed of [code, code.replace("-", ""), code.toLowerCase(), ` ${code.replace("-", " ")} `]) {
       const res = await lookup(other, typed);
-      expect([res.status, await res.json()], typed).toEqual([200, { username: "code_owner_four", relation: "none" }]);
+      expect([res.status, await res.json()], typed).toEqual([200, { username: "code_owner_four", displayName: null, relation: "none" }]);
     }
   });
 

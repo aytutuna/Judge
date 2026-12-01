@@ -582,9 +582,9 @@ describe("leaving and deleting", () => {
     await sendTo(a, c);
     await sendTo(d, a);
     const data = await friendsExport(a.id);
-    expect(data.friends).toEqual([{ username: b.name, since: expect.any(String) }]);
-    expect(data.requestsSent).toEqual([{ username: c.name, createdAt: expect.any(String) }]);
-    expect(data.requestsReceived).toEqual([{ username: d.name, createdAt: expect.any(String) }]);
+    expect(data.friends).toEqual([{ username: b.name, displayName: null, since: expect.any(String) }]);
+    expect(data.requestsSent).toEqual([{ username: c.name, displayName: null, createdAt: expect.any(String) }]);
+    expect(data.requestsReceived).toEqual([{ username: d.name, displayName: null, createdAt: expect.any(String) }]);
     expect(JSON.stringify(data)).not.toContain(a.id);
   });
 

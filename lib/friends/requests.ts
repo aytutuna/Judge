@@ -244,7 +244,7 @@ export async function sendRequest(
   return late ? { ok: true, state: "sent", id: late } : { ok: false, code: "friend_limit" };
 }
 
-export type FriendView = { id: string; username: string; since: string };
+export type FriendView = { id: string; username: string; displayName: string | null; since: string };
 export type AcceptResult = { ok: true; friend: FriendView } | { ok: false; code: "not_found" | "friend_limit" };
 
 export async function acceptRequest(receiverId: string, requestId: string, now: Date = new Date()): Promise<AcceptResult> {
@@ -263,7 +263,7 @@ export async function acceptRequest(receiverId: string, requestId: string, now: 
   const id = await makeFriends(requestId, receiverId, senderId, now);
   if (!id) return { ok: false, code: "not_found" };
   await emitFriendEvent({ event: "friend_request_accepted", toUserId: senderId, fromUserId: receiverId, ref: id });
-  return { ok: true, friend: { id, username: sender.username, since: nowIso } };
+  return { ok: true, friend: { id, username: sender.username, displayName: sender.displayName, since: nowIso } };
 }
 
 /** Silent for the sender: the row turns into a short-lived mark that no read of theirs shows. */
@@ -311,16 +311,18 @@ export async function unfriend(userId: string, friendId: string): Promise<boolea
 export async function listFriends(userId: string): Promise<FriendView[]> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT f.id, f.created_at, p.username FROM friendships f
+    sql: `SELECT f.id, f.created_at, p.username, p.display_name FROM friendships f
           JOIN friend_profiles p ON p.user_id = CASE WHEN f.user_lo = ? THEN f.user_hi ELSE f.user_lo END
           WHERE f.user_lo = ? OR f.user_hi = ? ORDER BY p.username`,
     args: [userId, userId, userId],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), since: String(r.created_at) }));
+  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), displayName: nameOf(r), since: String(r.created_at) }));
 }
 
-export type IncomingView = { id: string; username: string; via: string; createdAt: string; expiresAt: string };
-export type OutgoingView = { id: string; username: string; createdAt: string; expiresAt: string };
+export type IncomingView = { id: string; username: string; displayName: string | null; via: string; createdAt: string; expiresAt: string };
+export type OutgoingView = { id: string; username: string; displayName: string | null; createdAt: string; expiresAt: string };
+
+const nameOf = (r: Record<string, unknown>) => (r.display_name == null ? null : String(r.display_name));
 
 /** Pending requests to the account; a sender who is held by their age is dormant and not listed. */
 export async function listIncoming(userId: string, now: Date = new Date(), only?: string): Promise<IncomingView[]> {
@@ -337,7 +339,7 @@ async function visibleIncoming(userId: string, nowIso: string, only?: string): P
   await ensureFriendTables();
   await ensureBlockTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username FROM friend_requests r
+    sql: `SELECT r.id, r.via, r.created_at, r.expires_at, r.from_id, p.username, p.display_name FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.from_id
           WHERE r.to_id = ? AND r.status = 'pending' AND r.hidden = 0 AND r.expires_at > ? AND ${UNBLOCKED}${only === undefined ? "" : " AND r.id = ?"}
           ORDER BY r.created_at DESC, r.id`,
@@ -347,7 +349,7 @@ async function visibleIncoming(userId: string, nowIso: string, only?: string): P
   const held = rs.rows.filter((_, i) => heldFlags[i]).map((r) => String(r.from_id));
   const rows = rs.rows
     .filter((_, i) => !heldFlags[i])
-    .map((r) => ({ id: String(r.id), username: String(r.username), via: String(r.via), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
+    .map((r) => ({ id: String(r.id), username: String(r.username), displayName: nameOf(r), via: String(r.via), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
   return { rows, held };
 }
 
@@ -355,11 +357,11 @@ async function visibleIncoming(userId: string, nowIso: string, only?: string): P
 export async function listOutgoing(userId: string, now: Date = new Date()): Promise<OutgoingView[]> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({
-    sql: `SELECT r.id, r.created_at, r.expires_at, p.username FROM friend_requests r
+    sql: `SELECT r.id, r.created_at, r.expires_at, p.username, p.display_name FROM friend_requests r
           JOIN friend_profiles p ON p.user_id = r.to_id
           WHERE r.from_id = ? AND ${LIVE}
           ORDER BY r.created_at DESC, r.id`,
     args: [userId, now.toISOString()],
   });
-  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
+  return rs.rows.map((r) => ({ id: String(r.id), username: String(r.username), displayName: nameOf(r), createdAt: String(r.created_at), expiresAt: String(r.expires_at) }));
 }

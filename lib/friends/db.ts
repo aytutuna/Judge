@@ -18,6 +18,7 @@ const SCHEMA = [
     user_id             TEXT PRIMARY KEY,
     username            TEXT NOT NULL,
     username_key        TEXT NOT NULL,
+    display_name        TEXT,
     key_version         INTEGER NOT NULL,
     report_key          TEXT NOT NULL,
     username_changed_at TEXT,
@@ -94,6 +95,13 @@ export async function ensureFriendTables(): Promise<void> {
     .batch(SCHEMA, "write")
     // A table made before 'withdrawn' joined the status CHECK is rebuilt. On D1 that is a migration instead.
     .then(async () => {
+      // A profile table made before display names has no column. On D1 this is a migration instead.
+      const cols = await client.execute("PRAGMA table_info(friend_profiles)");
+      if (!cols.rows.some((c) => c.name === "display_name")) {
+        await client.execute("ALTER TABLE friend_profiles ADD COLUMN display_name TEXT").catch((e: unknown) => {
+          if (!/duplicate column/i.test(String(e))) throw e;
+        });
+      }
       await rebuildTable(client, "case_deliveries", /status\s+IN\s*\(\s*'pending'\s*,\s*'declined'\s*\)/i, "status IN ('pending','declined','withdrawn')");
     })
     .catch((e: unknown) => {
@@ -107,6 +115,7 @@ export async function ensureFriendTables(): Promise<void> {
 export type Profile = {
   userId: string;
   username: string;
+  displayName: string | null;
   key: string;
   reportKey: string;
   changedAt: string | null;
@@ -117,6 +126,7 @@ export function mapProfile(r: Record<string, unknown>): Profile {
   return {
     userId: String(r.user_id),
     username: String(r.username),
+    displayName: r.display_name == null ? null : String(r.display_name),
     key: String(r.username_key),
     reportKey: String(r.report_key),
     changedAt: r.username_changed_at == null ? null : String(r.username_changed_at),
@@ -128,6 +138,15 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   await ensureFriendTables();
   const rs = await (await getDb()).execute({ sql: "SELECT * FROM friend_profiles WHERE user_id = ?", args: [userId] });
   return rs.rows[0] ? mapProfile(rs.rows[0]) : null;
+}
+
+/** Sets or clears (null) the display name of an existing profile; null when there is no profile. */
+export async function saveDisplayName(userId: string, value: string | null, now: Date = new Date()): Promise<Profile | null> {
+  await ensureFriendTables();
+  await entitlementWriteBatch([
+    { sql: "UPDATE friend_profiles SET display_name = ?, updated_at = ? WHERE user_id = ?", args: [value, now.toISOString(), userId] },
+  ]);
+  return getProfile(userId);
 }
 
 /** The account whose folded username is exactly `name`. */

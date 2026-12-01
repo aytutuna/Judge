@@ -179,7 +179,7 @@ describe("a parent's consent revoked and then released", () => {
     expect(hiddenSend.status).toBe(200);
     expect(await rows("SELECT hidden FROM friend_requests WHERE from_id = ? AND to_id = ?", [z.id, x.id])).toEqual([{ hidden: 1 }]);
     const sent = (await (await dl.sentGetHandler(request("GET", `/api/v1/friends/cases/${caseId}/send`, v.id), caseId)).json()) as { sent: { state: string }[] };
-    expect(sent.sent).toEqual([{ id: delivery.id, friend: x.name, state: "sent" }]);
+    expect(sent.sent).toEqual([{ id: delivery.id, friend: x.name, friendDisplayName: null, state: "sent" }]);
     // The rows themselves stay.
     expect(await rows("SELECT 1 FROM friendships WHERE user_lo = ? OR user_hi = ?", [x.id, x.id])).toHaveLength(1);
     expect(await rows("SELECT 1 FROM friend_requests WHERE id = ?", [outgoing])).toHaveLength(1);
