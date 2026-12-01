@@ -8,7 +8,18 @@ private final class FakeSystem: PushSystem {
     private(set) var unregisters = 0
     private(set) var badgeClears = 0
 
+    var asked = false
+    var allows = true
+    private(set) var requests = 0
+
     func isAuthorized() async -> Bool { authorized }
+    func permission() async -> PushPermission { authorized ? .allowed : (asked ? .denied : .notDetermined) }
+    func requestPermission() async -> Bool {
+        requests += 1
+        asked = true
+        authorized = allows
+        return allows
+    }
     func register() { registers += 1 }
     func unregister() { unregisters += 1 }
     func clearBadge() { badgeClears += 1 }
@@ -337,5 +348,93 @@ final class PushTests: XCTestCase {
         let app = try routedApp(job: try PremiumFixtures.json(404, ["error": "Not found.", "code": "not_found"]))
         await app.openJob(Self.jobId)
         XCTAssertEqual(app.home.path, [.pricing])
+    }
+
+    // MARK: - The permission screen
+
+    @MainActor
+    private func makePrompt(push: Bool = true, signedIn: Bool = true, system: FakeSystem) throws -> (PushPromptModel, PushModel) {
+        let (model, _, _, _) = try setUp(push: push, signedIn: signedIn, system: system)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "judge.tests.\(UUID().uuidString)"))
+        return (PushPromptModel(push: model, system: system, defaults: defaults), model)
+    }
+
+    @MainActor
+    func testThePermissionScreenComesOnceAndNeverAgain() async throws {
+        let system = FakeSystem()
+        system.authorized = false
+        let (prompt, _) = try makePrompt(system: system)
+
+        await prompt.offer()
+        XCTAssertTrue(prompt.isPresented)
+        prompt.later()
+        XCTAssertFalse(prompt.isPresented)
+
+        await prompt.offer()
+        XCTAssertFalse(prompt.isPresented)
+        XCTAssertEqual(system.requests, 0)
+    }
+
+    @MainActor
+    func testItIsNotOfferedOnceTheSystemAnswered() async throws {
+        let allowed = FakeSystem()
+        let (first, _) = try makePrompt(system: allowed)
+        await first.offer()
+        XCTAssertFalse(first.isPresented)
+
+        let refused = FakeSystem()
+        refused.authorized = false
+        refused.asked = true
+        let (second, _) = try makePrompt(system: refused)
+        await second.offer()
+        XCTAssertFalse(second.isPresented)
+        XCTAssertEqual(second.permission, .denied)
+    }
+
+    @MainActor
+    func testItIsNotOfferedWithPushOffOrSignedOut() async throws {
+        let off = FakeSystem()
+        off.authorized = false
+        let (serverOff, _) = try makePrompt(push: false, system: off)
+        await serverOff.offer()
+        XCTAssertFalse(serverOff.isPresented)
+
+        let out = FakeSystem()
+        out.authorized = false
+        let (signedOut, _) = try makePrompt(signedIn: false, system: out)
+        await signedOut.offer()
+        XCTAssertFalse(signedOut.isPresented)
+    }
+
+    @MainActor
+    func testTurningOnAsksTheSystemAndRegistersThisPhone() async throws {
+        let system = FakeSystem()
+        system.authorized = false
+        let (prompt, _) = try makePrompt(system: system)
+        await prompt.offer()
+
+        await prompt.accept()
+
+        XCTAssertFalse(prompt.isPresented)
+        XCTAssertEqual(system.requests, 1)
+        XCTAssertEqual(prompt.permission, .allowed)
+        XCTAssertEqual(system.registers, 1)
+    }
+
+    @MainActor
+    func testARefusedPromptRegistersNothingAndIsNotAskedAgain() async throws {
+        let system = FakeSystem()
+        system.authorized = false
+        system.allows = false
+        let (prompt, _) = try makePrompt(system: system)
+        await prompt.offer()
+
+        await prompt.accept()
+
+        XCTAssertEqual(prompt.permission, .denied)
+        XCTAssertEqual(system.registers, 0)
+        await prompt.offer()
+        XCTAssertFalse(prompt.isPresented)
+        XCTAssertEqual(system.requests, 1)
     }
 }
