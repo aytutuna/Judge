@@ -242,6 +242,7 @@ fun JudgeRoot(
                 }
                 val link by links.collectAsStateWithLifecycle()
                 var jobVerdict by remember { mutableStateOf<String?>(null) }
+                var historyNoticeShown by remember { mutableStateOf(false) }
                 LaunchedEffect(link) {
                     when (val target = link?.let { DeepLinks.parse(it.toString()) }) {
                         is DeepLinks.Target.Case -> if ((backStack.lastOrNull() as? CaseKey)?.id != target.id) backStack.add(CaseKey(target.id))
@@ -349,7 +350,7 @@ fun JudgeRoot(
                 LaunchedEffect(jobVerdict) {
                     val id = jobVerdict ?: return@LaunchedEffect
                     jobVerdict = null
-                    historyVm.openVerdict(HistoryItem(id = id)) { backStack.add(VerdictKey(it)) }
+                    historyVm.openVerdict(HistoryItem(id = id), onFailed = { historyNoticeShown = true }) { backStack.add(VerdictKey(it)) }
                 }
                 val history by historyVm.entries.collectAsStateWithLifecycle()
                 val paging by historyVm.paging.collectAsStateWithLifecycle()
@@ -377,6 +378,12 @@ fun JudgeRoot(
                 val setMenu: (Boolean) -> Unit = { open ->
                     val to = if (open) DrawerValue.Open else DrawerValue.Closed
                     scope.launch { if (reducedMotion) drawer.snapTo(to) else if (open) drawer.open() else drawer.close() }
+                }
+                LaunchedEffect(historyNoticeShown) {
+                    if (historyNoticeShown) {
+                        historyNoticeShown = false
+                        setMenu(true)
+                    }
                 }
                 val barShown = showsPageBar(top)
                 val barShownNow by rememberUpdatedState(barShown)

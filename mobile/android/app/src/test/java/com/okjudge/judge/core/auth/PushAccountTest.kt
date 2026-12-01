@@ -119,8 +119,9 @@ class PushAccountTest {
 
     @Test
     fun signOut_removesTheDeviceBeforeTheSession() = runBlocking {
-        routes.on(SIGN_OUT, json(200, """{"success":true}"""))
+        routes.always(ME, Routes.me()).always(CONFIG, config(push = true)).on(SIGN_OUT, json(200, """{"success":true}"""))
         val account = account(tokens(signedIn = true))
+        account.ready()
         account.signOut()
         val order = routes.requests.map { "${it.method} ${it.url.encodedPath}" }.filter { it == device || it == SIGN_OUT }
         assertEquals(listOf(device, SIGN_OUT), order)
@@ -131,25 +132,45 @@ class PushAccountTest {
 
     @Test
     fun signOut_stillEnds_whenTheDeviceCallFails() = runBlocking {
+        routes.always(ME, Routes.me()).always(CONFIG, config(push = true))
         routes.on(device, json(500, "{}")).on(SIGN_OUT, json(200, """{"success":true}"""))
         val account = account(tokens(signedIn = true))
+        account.ready()
         account.signOut()
         assertEquals(Account.State.SignedOut, account.state.value)
     }
 
     @Test
-    fun deleteAccount_removesTheDeviceFirst() = runBlocking {
-        routes.on(DELETE_ME, json(200, """{"success":true}"""))
+    fun deleteAccount_makesNoDeviceCall() = runBlocking {
+        routes.always(ME, Routes.me()).always(CONFIG, config(push = true)).on(DELETE_ME, json(200, """{"success":true}"""))
         val account = account(tokens(signedIn = true))
+        account.ready()
         assertTrue(account.deleteAccount())
-        val order = routes.requests.map { "${it.method} ${it.url.encodedPath}" }.filter { it == device || it == DELETE_ME }
-        assertEquals(listOf(device, DELETE_ME), order)
+        assertTrue(routes.requestsTo(device).isEmpty())
+    }
+
+    @Test
+    fun signOut_makesNoDeviceCall_whenPushIsOff() = runBlocking {
+        routes.always(ME, Routes.me()).always(CONFIG, config(push = false)).on(SIGN_OUT, json(200, """{"success":true}"""))
+        val account = account(tokens(signedIn = true))
+        account.ready()
+        account.signOut()
+        assertTrue(routes.requestsTo(device).isEmpty())
+    }
+
+    @Test
+    fun signOut_makesNoDeviceCall_beforeTheConfigLoaded() = runBlocking {
+        routes.on(SIGN_OUT, json(200, """{"success":true}"""))
+        account(tokens(signedIn = true)).signOut()
+        assertTrue(routes.requestsTo(device).isEmpty())
     }
 
     @Test
     fun noDeviceId_meansNoDeviceCall() = runBlocking {
-        routes.on(SIGN_OUT, json(200, """{"success":true}"""))
-        account(tokens(signedIn = true), deviceId = null).signOut()
+        routes.always(ME, Routes.me()).always(CONFIG, config(push = true)).on(SIGN_OUT, json(200, """{"success":true}"""))
+        val account = account(tokens(signedIn = true), deviceId = null)
+        account.ready()
+        account.signOut()
         assertTrue(routes.requestsTo(device).isEmpty())
     }
 
