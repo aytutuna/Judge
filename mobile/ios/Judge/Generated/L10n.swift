@@ -812,7 +812,9 @@ enum L10n {
     static func friendsCodeInvalid(_ lang: AppLang) -> String { string("friends.code.invalid", lang) }
     static func friendsCodeOwn(_ lang: AppLang) -> String { string("friends.code.own", lang) }
     static func friendsCodePreview(_ lang: AppLang, name: String, username: String) -> String { format("friends.code.preview", lang, name, username) }
-    static func friendsLinkSignInFirst(_ lang: AppLang, username: String) -> String { format("friends.link.signInFirst", lang, username) }
+    static func friendsCodePreviewNoName(_ lang: AppLang, username: String) -> String { format("friends.code.previewNoName", lang, username) }
+    static func friendsLinkSignInFirst(_ lang: AppLang, name: String, username: String) -> String { format("friends.link.signInFirst", lang, name, username) }
+    static func friendsLinkSignInFirstNoName(_ lang: AppLang, username: String) -> String { format("friends.link.signInFirstNoName", lang, username) }
     static func friendsRequestsTitle(_ lang: AppLang) -> String { string("friends.requests.title", lang) }
     static func friendsRequestsEmpty(_ lang: AppLang) -> String { string("friends.requests.empty", lang) }
     static func friendsRequestsAccept(_ lang: AppLang) -> String { string("friends.requests.accept", lang) }
