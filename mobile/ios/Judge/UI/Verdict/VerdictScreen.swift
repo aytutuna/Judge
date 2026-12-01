@@ -210,15 +210,19 @@ struct VerdictSections<Appeal: View>: View {
                 )
                 .padding(.bottom, 8)
             }
-            VerdictCard(
-                result: result,
-                parties: parties,
-                restoredNames: Names.restoredNames(session.nameMap, selfLang: selfLang, sides: result.sideCount),
-                lang: lang,
-                status: view.status
-            )
-            if !result.modelRefused {
-                VerdictReasons(result: result, parties: parties, lang: lang, written: written) { showDetails = true }
+            if let cant = result.cantJudge {
+                CantJudgeCard(reason: cant, lang: lang)
+            } else {
+                VerdictCard(
+                    result: result,
+                    parties: parties,
+                    restoredNames: Names.restoredNames(session.nameMap, selfLang: selfLang, sides: result.sideCount),
+                    lang: lang,
+                    status: view.status
+                )
+                if !result.modelRefused {
+                    VerdictReasons(result: result, parties: parties, lang: lang, written: written) { showDetails = true }
+                }
             }
             if offered {
                 VerdictAppealButton(lang: lang) { openAppeal() }

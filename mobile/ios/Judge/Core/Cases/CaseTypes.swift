@@ -78,6 +78,8 @@ struct CaseAppeal: Decodable, Sendable, Equatable {
     var status: CaseAppealStatus
     /// "quota" | "unavailable" | "refused" when it failed.
     var error: String?
+    /// "support" when a refusal was a matter for support (the holder's side only).
+    var reason: String?
     var text: String
     var evidence: [CaseEvidence]
     var outcome: AppealOutcome?
@@ -85,7 +87,7 @@ struct CaseAppeal: Decodable, Sendable, Equatable {
     var createdAt: String
     var removed: Bool
 
-    private enum CodingKeys: String, CodingKey { case id, party, status, error, text, evidence, outcome, verdictId, createdAt, removed }
+    private enum CodingKeys: String, CodingKey { case id, party, status, error, reason, text, evidence, outcome, verdictId, createdAt, removed }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -93,6 +95,7 @@ struct CaseAppeal: Decodable, Sendable, Equatable {
         party = (try? c.decodeIfPresent(Party.self, forKey: .party)) ?? .unknown
         status = (try? c.decodeIfPresent(CaseAppealStatus.self, forKey: .status)) ?? .unknown
         error = try? c.decodeIfPresent(String.self, forKey: .error)
+        reason = try? c.decodeIfPresent(String.self, forKey: .reason)
         text = (try? c.decodeIfPresent(String.self, forKey: .text)) ?? ""
         evidence = (try? c.decodeIfPresent([CaseEvidence].self, forKey: .evidence)) ?? []
         outcome = try? c.decodeIfPresent(AppealOutcome.self, forKey: .outcome)
@@ -138,17 +141,20 @@ struct VerdictAppealRound: Decodable, Sendable, Equatable {
     var status: CaseAppealStatus
     /// "quota" | "unavailable" | "refused" when it failed.
     var error: String?
+    /// "support" when a refusal was a matter for support.
+    var reason: String?
     var outcome: AppealOutcome?
     /// The verdict it answered: the first one, or the previous round's.
     var baseId: String
 
-    private enum CodingKeys: String, CodingKey { case id, status, error, outcome, baseId }
+    private enum CodingKeys: String, CodingKey { case id, status, error, reason, outcome, baseId }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
         status = (try? c.decodeIfPresent(CaseAppealStatus.self, forKey: .status)) ?? .unknown
         error = try? c.decodeIfPresent(String.self, forKey: .error)
+        reason = try? c.decodeIfPresent(String.self, forKey: .reason)
         outcome = try? c.decodeIfPresent(AppealOutcome.self, forKey: .outcome)
         baseId = (try? c.decodeIfPresent(String.self, forKey: .baseId)) ?? ""
     }

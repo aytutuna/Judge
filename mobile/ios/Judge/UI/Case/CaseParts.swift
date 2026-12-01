@@ -244,12 +244,16 @@ struct AppealSection<Draft: AppealDraft>: View {
     private func form(failed: String?) -> some View {
         stack {
             if let failed {
-                Text(failed == "refused" ? L10n.appealRefused(lang) : L10n.appealFailed(lang))
-                    .brandText(.slotTitle)
-                    .foregroundStyle(Brand.ink)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .paperSurface(radius: 14, fill: Brand.strata.opacity(0.6), border: Brand.stone)
+                if let cant = CantJudge(rawValue: failed) {
+                    CantJudgeCard(reason: cant, lang: lang)
+                } else {
+                    Text(L10n.appealFailed(lang))
+                        .brandText(.slotTitle)
+                        .foregroundStyle(Brand.ink)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .paperSurface(radius: 14, fill: Brand.strata.opacity(0.6), border: Brand.stone)
+                }
             }
             if !cost.isEmpty {
                 Text(cost)

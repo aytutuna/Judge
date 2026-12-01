@@ -250,6 +250,8 @@ struct VerdictResult: Sendable, Equatable {
     var sides: [SideSummary]? = nil
     var others: [OtherLine]? = nil
     var disputes: [Dispute]? = nil
+    /// Why the judges could not rule, when the ruling is a can't-judge card.
+    var cantJudge: CantJudge? = nil
 
     var isPremium: Bool { tier == "premium" }
     var isMany: Bool { parties != nil }
@@ -525,6 +527,7 @@ extension VerdictResult: Decodable {
         case factsReliedOn = "facts_relied_on"
         case losingSideBestPoint = "losing_side_best_point"
         case modelRefused = "model_refused"
+        case cantJudge = "cant_judge"
         case cruxTrial = "crux_trial"
         case factCheck = "fact_check"
     }
@@ -551,6 +554,8 @@ extension VerdictResult: Decodable {
         runs = (try? c.decodeIfPresent([JudgeVerdict].self, forKey: .runs)) ?? []
         demo = (try? c.decodeIfPresent(Bool.self, forKey: .demo)) ?? false
         modelRefused = (try? c.decodeIfPresent(Bool.self, forKey: .modelRefused)) ?? false
+        let cantJudgeRaw: String? = try? c.decodeIfPresent(String.self, forKey: .cantJudge)
+        cantJudge = cantJudgeRaw.flatMap(CantJudge.init(rawValue:))
         cruxTrial = try? c.decodeIfPresent(CruxTrial.self, forKey: .cruxTrial)
         if !c.contains(.lean) {
             lean = .absent
