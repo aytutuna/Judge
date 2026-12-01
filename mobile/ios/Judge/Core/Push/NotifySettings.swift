@@ -171,7 +171,6 @@ final class NotifyModel {
         inflight -= 1
         confirmed = fresh
         if inflight == 0 { settings = fresh }
-        saveFailed = false
     }
 
     private func cancelled() {
