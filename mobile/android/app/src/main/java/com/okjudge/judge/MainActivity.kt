@@ -57,7 +57,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as JudgeApp).container.analytics.becameActive()
+        val container = (application as JudgeApp).container
+        container.analytics.becameActive()
+        container.account.loadProviders()
+        lifecycleScope.launch { container.account.pushSeen() }
     }
 
     override fun onStop() {

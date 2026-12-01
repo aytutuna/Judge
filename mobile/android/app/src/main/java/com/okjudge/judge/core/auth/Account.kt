@@ -247,6 +247,14 @@ class Account(
         }
     }
 
+    /** The app was opened: when the server has push on, the badge count starts again. */
+    suspend fun pushSeen() {
+        _state.first { it !is State.Loading }
+        if (_state.value !is State.SignedIn) return
+        val config = (_providers.first { it !is Providers.Loading } as? Providers.Ready)?.config ?: return
+        if (config.features.push) api.markPushSeen()
+    }
+
     /** Re-reads the account. A token the server no longer knows ends the session. */
     suspend fun refresh() {
         _state.first { it !is State.Loading }
@@ -626,6 +634,7 @@ class Account(
         if (!_working.compareAndSet(expect = false, update = true)) return
         val asked = tokens.get()
         try {
+            api.removePushDevice()
             api.signOut()
         } finally {
             // A session that began while the call was out is a newer one; leave it. An expiry in between
@@ -647,6 +656,7 @@ class Account(
         _deleteFailed.value = false
         _deleteProblem.value = null
         try {
+            api.removePushDevice()
             val res = api.deleteAccount(password)
             val deleted = when {
                 res is ApiResult.Ok -> true
