@@ -149,6 +149,15 @@ describe("friend emails", () => {
     expect(sent()).toEqual([expect.objectContaining({ to: `${a.id}@judge.local`, kind: "friendAccepted", lang: "tr", displayName: "Bo", username: b.name, url: "https://judge.test/friends" })]);
   });
 
+  it("without a device it falls back to the language of the account's latest case", async () => {
+    const [a, b] = [await member(), await member()];
+    await run("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, owner_id TEXT, lang TEXT, created_at TEXT)");
+    await run("INSERT INTO cases (id, owner_id, lang, created_at) VALUES (?, ?, ?, ?)", [`case-${b.id}`, b.id, "tr", NOW]);
+    await send(a.id, { username: b.name });
+    await flush();
+    expect(sent()).toEqual([expect.objectContaining({ to: `${b.id}@judge.local`, lang: "tr" })]);
+  });
+
   it("the email switch of the event turns it off, and the others stay on", async () => {
     const [a, b] = [await member(), await member()];
     await setPreferences(b.id, { events: { friend_request: { email: false } } });
