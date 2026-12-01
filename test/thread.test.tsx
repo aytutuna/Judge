@@ -153,12 +153,12 @@ describe("Balance", () => {
     expect(html({ credits: 4, subscription: { ...sub, used: 5, cap: 35 } })).toBe("30 of 35 left this month");
   });
 
-  it("links to pricing with nothing left", () => {
+  it("links to Upgrade, or Usage on a plan, with nothing left", () => {
     const out = html({ canUsePremium: false, blockedReason: "no_credits" });
     expect(out).toContain(t("en", "home.out"));
-    expect(out).toContain('href="/pricing"');
+    expect(out).toContain('href="/upgrade"');
     expect(html({ canUsePremium: false, blockedReason: "fair_use", subscription: { ...sub, used: 35, cap: 35 } })).toContain(
-      'href="/pricing"',
+      'href="/usage"',
     );
   });
 });
