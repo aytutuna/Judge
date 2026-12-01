@@ -1,5 +1,6 @@
 package com.okjudge.judge.ui.friends
 
+import androidx.lifecycle.viewModelScope
 import com.okjudge.judge.core.api.JudgeApi
 import com.okjudge.judge.core.auth.Routes
 import com.okjudge.judge.core.display.UiError
@@ -7,6 +8,7 @@ import com.okjudge.judge.i18n.AppLang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -292,6 +294,18 @@ class FriendsViewModelTest {
         val s = vm.state.until { it.notice != null }
         assertEquals(FriendNotice.Kind.SENT_CASE, s.notice!!.kind)
         assertEquals("sam", s.notice!!.arg)
+    }
+
+    @Test
+    fun aWriteStillReachesTheServerAfterTheViewModelIsCleared() = runBlocking {
+        joinedPage()
+        routes.on("POST /api/v1/friends/requests/r1/decline", Routes.json(200, """{"ok":true}"""))
+        val vm = FriendsViewModel(api()) { AppLang.EN }
+        vm.load()
+        vm.state.until { it.load == FriendsLoad.READY }
+        vm.decline("r1")
+        vm.viewModelScope.cancel()
+        withTimeout(5_000) { while (routes.requestsTo("POST /api/v1/friends/requests/r1/decline").isEmpty()) delay(20) }
     }
 
     @Test

@@ -36,6 +36,7 @@ import com.okjudge.judge.core.session.hasText
 import com.okjudge.judge.core.session.PrefsDraft
 import com.okjudge.judge.core.session.PrefsPending
 import com.okjudge.judge.core.session.VerdictFlow
+import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.i18n.LocalizedStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,9 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     private val appContext = context.applicationContext
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** The language in use, set by the root composable; view models read it at call time. */
+    @Volatile var appLang: AppLang = AppLang.EN
 
     val strings: LocalizedStrings by lazy { LocalizedStrings(appContext) }
 

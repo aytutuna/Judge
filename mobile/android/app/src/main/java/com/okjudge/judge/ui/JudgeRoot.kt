@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -239,7 +240,7 @@ fun JudgeRoot(
     val appContext = LocalContext.current
     val deviceTags = remember(configuration) { deviceLanguageTags(appContext) }
     val lang = langPref.resolve(deviceTags)
-    val langNow by rememberUpdatedState(lang)
+    SideEffect { container.appLang = lang }
     val strings = remember(lang) { container.strings.of(lang) }
     val scope = rememberCoroutineScope()
 
@@ -1082,7 +1083,7 @@ fun JudgeRoot(
                                     )
                                 }
                                 entry<FriendsKey> {
-                                    val vm = viewModel { FriendsViewModel(container.api) { langNow } }
+                                    val vm = viewModel { FriendsViewModel(container.api) { container.appLang } }
                                     val st by vm.state.collectAsStateWithLifecycle()
                                     var adding by rememberSaveable { mutableStateOf(false) }
                                     val addVm = viewModel(key = "add-friend") { AddFriendViewModel(container.api, st.home?.profile?.username) }
@@ -1361,7 +1362,7 @@ fun JudgeRoot(
                             BlockDialog(form, onDismiss = { blockAsk = null })
                         }
                         sendCaseTo?.let { caseId ->
-                            val vm = viewModel(key = "send-friend-$caseId") { SendToFriendViewModel(container.api, caseId) { langNow } }
+                            val vm = viewModel(key = "send-friend-$caseId") { SendToFriendViewModel(container.api, caseId) { container.appLang } }
                             val st by vm.state.collectAsStateWithLifecycle()
                             // What the dialog read goes when it closes, so a reopened one reads again.
                             LaunchedEffect(vm) { vm.ensureLoaded() }

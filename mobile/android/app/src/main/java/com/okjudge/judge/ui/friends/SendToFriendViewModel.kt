@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SendToFriendUiState(
     val loading: Boolean = true,
@@ -79,7 +81,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
         _state.update { it.copy(busy = true, error = null, notice = null) }
         val gen = generation
         viewModelScope.launch {
-            when (val r = api.sendCaseToFriend(caseId, friend.id)) {
+            when (val r = withContext(NonCancellable) { api.sendCaseToFriend(caseId, friend.id) }) {
                 is ApiResult.Err -> if (gen == generation) _state.update { it.copy(busy = false, error = r.error) }
                 is ApiResult.Ok -> {
                     val sent = (api.sentToFriends(caseId) as? ApiResult.Ok)?.value?.sent
@@ -100,7 +102,7 @@ class SendToFriendViewModel(private val api: JudgeApi, private val caseId: Strin
         _state.update { it.copy(busy = true, error = null, notice = null) }
         val gen = generation
         viewModelScope.launch {
-            when (val r = api.withdrawFromFriend(caseId, delivery.id)) {
+            when (val r = withContext(NonCancellable) { api.withdrawFromFriend(caseId, delivery.id) }) {
                 is ApiResult.Err -> if (gen == generation) _state.update { it.copy(busy = false, error = r.error) }
                 is ApiResult.Ok -> if (gen == generation) _state.update {
                     it.copy(busy = false, sent = it.sent - delivery.friend, notice = SendToFriendUiState.Notice.Withdrawn)

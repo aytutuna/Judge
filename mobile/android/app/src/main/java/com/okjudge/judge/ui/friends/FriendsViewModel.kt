@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class FriendsLoad { LOADING, READY, NEED_DOB, HELD, FAILED }
 
@@ -103,7 +105,7 @@ class FriendsViewModel(private val api: JudgeApi, private val lang: () -> AppLan
             val current = _state.value.home?.profile
             // Sending the unchanged username would count as a change and start the wait.
             val sendName = name.takeIf { current == null || current.username != name }
-            when (val r = api.saveFriendProfile(sendName, shown, lang())) {
+            when (val r = withContext(NonCancellable) { api.saveFriendProfile(sendName, shown, lang()) }) {
                 is ApiResult.Err -> _state.update { it.copy(busy = false, profileError = r.error) }
                 is ApiResult.Ok -> {
                     _state.update { it.copy(busy = false, profileSaved = true, notice = FriendNotice(FriendNotice.Kind.SAVED)) }
@@ -131,7 +133,7 @@ class FriendsViewModel(private val api: JudgeApi, private val lang: () -> AppLan
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, leaveError = false) }
         viewModelScope.launch {
-            when (api.leaveFriends()) {
+            when (withContext(NonCancellable) { api.leaveFriends() }) {
                 is ApiResult.Err -> _state.update { it.copy(busy = false, leaveError = true) }
                 is ApiResult.Ok -> {
                     _state.update { FriendsUiState(load = FriendsLoad.READY, home = FriendsHome()) }
@@ -147,7 +149,7 @@ class FriendsViewModel(private val api: JudgeApi, private val lang: () -> AppLan
         val had = _state.value.codeActive == true || _state.value.code != null
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            when (val r = api.makeFriendCode()) {
+            when (val r = withContext(NonCancellable) { api.makeFriendCode() }) {
                 is ApiResult.Err -> fail(FriendCall.CODE, r.error)
                 is ApiResult.Ok -> _state.update {
                     it.copy(busy = false, code = r.value, codeActive = true, notice = if (had) FriendNotice(FriendNotice.Kind.CODE_RESET) else null)
@@ -167,7 +169,7 @@ class FriendsViewModel(private val api: JudgeApi, private val lang: () -> AppLan
         if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            when (val r = run()) {
+            when (val r = withContext(NonCancellable) { run() }) {
                 is ApiResult.Err -> {
                     fail(call, r.error)
                     if ((r.error as? UiError.Api)?.code == "not_found") load(quiet = true)
@@ -191,7 +193,7 @@ class FriendsViewModel(private val api: JudgeApi, private val lang: () -> AppLan
         if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            when (val r = api.sendCaseToFriend(caseId, friendshipId)) {
+            when (val r = withContext(NonCancellable) { api.sendCaseToFriend(caseId, friendshipId) }) {
                 is ApiResult.Err -> fail(FriendCall.SEND, r.error)
                 is ApiResult.Ok -> _state.update { it.copy(busy = false, notice = FriendNotice(FriendNotice.Kind.SENT_CASE, username)) }
             }
@@ -203,7 +205,7 @@ class FriendsViewModel(private val api: JudgeApi, private val lang: () -> AppLan
         if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            when (val r = api.openFriendCase(deliveryId)) {
+            when (val r = withContext(NonCancellable) { api.openFriendCase(deliveryId) }) {
                 is ApiResult.Err -> {
                     fail(FriendCall.OPEN_CASE, r.error)
                     load(quiet = true)
@@ -288,7 +290,9 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         _state.update { it.copy(sending = true, error = null) }
         val gen = generation
         viewModelScope.launch {
-            val r = if (s.viaCode != null) api.sendFriendRequest(code = s.viaCode) else api.sendFriendRequest(username = found.username)
+            val r = withContext(NonCancellable) {
+                if (s.viaCode != null) api.sendFriendRequest(code = s.viaCode) else api.sendFriendRequest(username = found.username)
+            }
             if (gen != generation) return@launch
             when (r) {
                 is ApiResult.Err -> _state.update { it.copy(sending = false, error = r.error, errorCall = if (s.viaCode != null) FriendCall.REQUEST_CODE else FriendCall.REQUEST) }
@@ -309,8 +313,10 @@ class AddFriendViewModel(private val api: JudgeApi, private val self: String?) :
         _state.update { it.copy(sending = true, error = null) }
         val gen = generation
         viewModelScope.launch {
-            val id = (api.friendRequests() as? ApiResult.Ok)?.value?.incoming?.firstOrNull { it.username == name }?.id
-            val r = if (id == null) null else api.acceptFriendRequest(id)
+            val r = withContext(NonCancellable) {
+                val id = (api.friendRequests() as? ApiResult.Ok)?.value?.incoming?.firstOrNull { it.username == name }?.id
+                if (id == null) null else api.acceptFriendRequest(id)
+            }
             if (gen != generation) return@launch
             when (r) {
                 null -> _state.update { it.copy(sending = false, error = UiError.Api("not_found", 404), errorCall = FriendCall.REQUEST_ACTION) }
