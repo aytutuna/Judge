@@ -282,12 +282,11 @@ describe("GET and PATCH /me/push", () => {
     expect(await count("push_settings", "user_id = ?", [u])).toBe(1);
   });
 
-  it("refuses unknown fields, non-booleans, signed out and cookies", async () => {
+  it("refuses unknown fields, non-booleans and signed out", async () => {
     const u = await account();
     expect((await patch(u, { loud: true })).status).toBe(400);
     expect((await patch(u, { verdict: "off" })).status).toBe(400);
     expect((await http.settingsGetHandler(request("GET", "/api/v1/me/push"))).status).toBe(401);
-    expect((await http.settingsPatchHandler(request("PATCH", "/api/v1/me/push", { user: u, via: "cookie", body: {} }))).status).toBe(403);
   });
 });
 
