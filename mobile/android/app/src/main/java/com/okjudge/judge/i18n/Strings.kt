@@ -648,6 +648,212 @@ class Strings(private val res: Resources) {
     val errorAgeSet: String get() = res.getString(R.string.error_age_set)
     val errorNotForTeens: String get() = res.getString(R.string.error_not_for_teens)
     val errorAgreementRequired: String get() = res.getString(R.string.error_agreement_required)
+    val reportAction: String get() = res.getString(R.string.report_action)
+    val reportTitle: String get() = res.getString(R.string.report_title)
+    fun reportTitlePerson(name: String): String = res.getString(R.string.report_title_person, name)
+    val reportLead: String get() = res.getString(R.string.report_lead)
+    val reportReasonHarassment: String get() = res.getString(R.string.report_reason_harassment)
+    val reportReasonHate: String get() = res.getString(R.string.report_reason_hate)
+    val reportReasonSexual: String get() = res.getString(R.string.report_reason_sexual)
+    val reportReasonIntimateImage: String get() = res.getString(R.string.report_reason_intimate_image)
+    val reportReasonSelfHarm: String get() = res.getString(R.string.report_reason_self_harm)
+    val reportReasonViolence: String get() = res.getString(R.string.report_reason_violence)
+    val reportReasonSpam: String get() = res.getString(R.string.report_reason_spam)
+    val reportReasonUsername: String get() = res.getString(R.string.report_reason_username)
+    val reportReasonOther: String get() = res.getString(R.string.report_reason_other)
+    val reportNoteLabel: String get() = res.getString(R.string.report_note_label)
+    val reportNotePlaceholder: String get() = res.getString(R.string.report_note_placeholder)
+    fun reportNoteCount(n: String): String = res.getString(R.string.report_note_count, n)
+    val reportSubmit: String get() = res.getString(R.string.report_submit)
+    val reportSending: String get() = res.getString(R.string.report_sending)
+    val reportSent: String get() = res.getString(R.string.report_sent)
+    val reportSentHelp: String get() = res.getString(R.string.report_sent_help)
+    val reportFailed: String get() = res.getString(R.string.report_failed)
+    val reportLimit: String get() = res.getString(R.string.report_limit)
+    val reportUnavailable: String get() = res.getString(R.string.report_unavailable)
+    val reportSelfHarmHelp: String get() = res.getString(R.string.report_self_harm_help)
+    val reportIntimateHelp: String get() = res.getString(R.string.report_intimate_help)
+    val blockAction: String get() = res.getString(R.string.block_action)
+    fun blockConfirmTitle(name: String): String = res.getString(R.string.block_confirm_title, name)
+    fun blockConfirmTitleSide(label: String): String = res.getString(R.string.block_confirm_title_side, label)
+    val blockConfirmBody: String get() = res.getString(R.string.block_confirm_body)
+    val blockConfirmBodySide: String get() = res.getString(R.string.block_confirm_body_side)
+    val blockYes: String get() = res.getString(R.string.block_yes)
+    val blockDone: String get() = res.getString(R.string.block_done)
+    val blockFailed: String get() = res.getString(R.string.block_failed)
+    val blockListTitle: String get() = res.getString(R.string.block_list_title)
+    val blockListEmpty: String get() = res.getString(R.string.block_list_empty)
+    val blockListFrom: String get() = res.getString(R.string.block_list_from)
+    fun blockSince(date: String): String = res.getString(R.string.block_since, date)
+    val blockUnblock: String get() = res.getString(R.string.block_unblock)
+    fun blockUnblockConfirm(name: String): String = res.getString(R.string.block_unblock_confirm, name)
+    val blockUnblockBody: String get() = res.getString(R.string.block_unblock_body)
+    val blockUnblocked: String get() = res.getString(R.string.block_unblocked)
+    val blockUnblockFailed: String get() = res.getString(R.string.block_unblock_failed)
+    val friendsTitle: String get() = res.getString(R.string.friends_title)
+    val friendsIntro: String get() = res.getString(R.string.friends_intro)
+    val friendsJoin: String get() = res.getString(R.string.friends_join)
+    val friendsUsernameLabel: String get() = res.getString(R.string.friends_username_label)
+    val friendsUsernameHint: String get() = res.getString(R.string.friends_username_hint)
+    val friendsNameLabel: String get() = res.getString(R.string.friends_name_label)
+    val friendsNameHint: String get() = res.getString(R.string.friends_name_hint)
+    val friendsNameNote: String get() = res.getString(R.string.friends_name_note)
+    val friendsSave: String get() = res.getString(R.string.friends_save)
+    fun friendsAvailable(username: String): String = res.getString(R.string.friends_available, username)
+    val friendsUsernameTaken: String get() = res.getString(R.string.friends_username_taken)
+    val friendsUsernameUnavailable: String get() = res.getString(R.string.friends_username_unavailable)
+    val friendsUsernameInvalid: String get() = res.getString(R.string.friends_username_invalid)
+    val friendsNameUnavailable: String get() = res.getString(R.string.friends_name_unavailable)
+    fun friendsNameTooLong(n: String): String = res.getString(R.string.friends_name_too_long, n)
+    fun friendsWait(time: String): String = res.getString(R.string.friends_wait, time)
+    val friendsProfileSaved: String get() = res.getString(R.string.friends_profile_saved)
+    val friendsProfileEdit: String get() = res.getString(R.string.friends_profile_edit)
+    val friendsLeave: String get() = res.getString(R.string.friends_leave)
+    val friendsLeaveConfirm: String get() = res.getString(R.string.friends_leave_confirm)
+    val friendsLeaveYes: String get() = res.getString(R.string.friends_leave_yes)
+    val friendsLeaveFailed: String get() = res.getString(R.string.friends_leave_failed)
+    val friendsNeedDob: String get() = res.getString(R.string.friends_need_dob)
+    val friendsGateHeld: String get() = res.getString(R.string.friends_gate_held)
+    val friendsLoadFailed: String get() = res.getString(R.string.friends_load_failed)
+    val friendsAdd: String get() = res.getString(R.string.friends_add)
+    val friendsSearchLabel: String get() = res.getString(R.string.friends_search_label)
+    val friendsSearchPlaceholder: String get() = res.getString(R.string.friends_search_placeholder)
+    val friendsSearch: String get() = res.getString(R.string.friends_search)
+    val friendsNotFound: String get() = res.getString(R.string.friends_not_found)
+    val friendsAddButton: String get() = res.getString(R.string.friends_add_button)
+    val friendsAddSent: String get() = res.getString(R.string.friends_add_sent)
+    val friendsAddFriends: String get() = res.getString(R.string.friends_add_friends)
+    val friendsAddReceived: String get() = res.getString(R.string.friends_add_received)
+    val friendsAddSelf: String get() = res.getString(R.string.friends_add_self)
+    val friendsSentToast: String get() = res.getString(R.string.friends_sent_toast)
+    fun friendsNowFriends(username: String): String = res.getString(R.string.friends_now_friends, username)
+    val friendsRequestFailed: String get() = res.getString(R.string.friends_request_failed)
+    val friendsNeedProfile: String get() = res.getString(R.string.friends_need_profile)
+    val friendsCodeTitle: String get() = res.getString(R.string.friends_code_title)
+    val friendsCodeLead: String get() = res.getString(R.string.friends_code_lead)
+    val friendsCodeCopy: String get() = res.getString(R.string.friends_code_copy)
+    val friendsCodeShare: String get() = res.getString(R.string.friends_code_share)
+    val friendsCodeCopied: String get() = res.getString(R.string.friends_code_copied)
+    val friendsCodeShareText: String get() = res.getString(R.string.friends_code_share_text)
+    val friendsCodeReset: String get() = res.getString(R.string.friends_code_reset)
+    val friendsCodeResetConfirm: String get() = res.getString(R.string.friends_code_reset_confirm)
+    val friendsCodeResetYes: String get() = res.getString(R.string.friends_code_reset_yes)
+    val friendsCodeResetDone: String get() = res.getString(R.string.friends_code_reset_done)
+    val friendsCodeEnter: String get() = res.getString(R.string.friends_code_enter)
+    val friendsCodeEntryLabel: String get() = res.getString(R.string.friends_code_entry_label)
+    val friendsCodeEntrySubmit: String get() = res.getString(R.string.friends_code_entry_submit)
+    val friendsCodeInvalid: String get() = res.getString(R.string.friends_code_invalid)
+    val friendsCodeOwn: String get() = res.getString(R.string.friends_code_own)
+    fun friendsCodePreview(name: String, username: String): String = res.getString(R.string.friends_code_preview, name, username)
+    fun friendsLinkSignInFirst(username: String): String = res.getString(R.string.friends_link_sign_in_first, username)
+    val friendsRequestsTitle: String get() = res.getString(R.string.friends_requests_title)
+    val friendsRequestsEmpty: String get() = res.getString(R.string.friends_requests_empty)
+    val friendsRequestsAccept: String get() = res.getString(R.string.friends_requests_accept)
+    val friendsRequestsDecline: String get() = res.getString(R.string.friends_requests_decline)
+    val friendsRequestsCancel: String get() = res.getString(R.string.friends_requests_cancel)
+    val friendsRequestsSentTitle: String get() = res.getString(R.string.friends_requests_sent_title)
+    val friendsRequestsViaCode: String get() = res.getString(R.string.friends_requests_via_code)
+    val friendsRequestsAccepted: String get() = res.getString(R.string.friends_requests_accepted)
+    val friendsRequestsDeclined: String get() = res.getString(R.string.friends_requests_declined)
+    val friendsRequestsCancelled: String get() = res.getString(R.string.friends_requests_cancelled)
+    val friendsRequestsGone: String get() = res.getString(R.string.friends_requests_gone)
+    val friendsRequestsFailed: String get() = res.getString(R.string.friends_requests_failed)
+    val friendsListTitle: String get() = res.getString(R.string.friends_list_title)
+    val friendsListEmpty: String get() = res.getString(R.string.friends_list_empty)
+    fun friendsListCount(n: String): String = res.getString(R.string.friends_list_count, n)
+    fun friendsListSince(date: String): String = res.getString(R.string.friends_list_since, date)
+    val friendsListSendCase: String get() = res.getString(R.string.friends_list_send_case)
+    val friendsListUnfriend: String get() = res.getString(R.string.friends_list_unfriend)
+    fun friendsListUnfriendConfirm(username: String): String = res.getString(R.string.friends_list_unfriend_confirm, username)
+    val friendsListUnfriendBody: String get() = res.getString(R.string.friends_list_unfriend_body)
+    val friendsListUnfriendYes: String get() = res.getString(R.string.friends_list_unfriend_yes)
+    val friendsListRemoved: String get() = res.getString(R.string.friends_list_removed)
+    val friendsListManage: String get() = res.getString(R.string.friends_list_manage)
+    val friendsSendAction: String get() = res.getString(R.string.friends_send_action)
+    val friendsSendTitle: String get() = res.getString(R.string.friends_send_title)
+    val friendsSendLead: String get() = res.getString(R.string.friends_send_lead)
+    val friendsSendEmpty: String get() = res.getString(R.string.friends_send_empty)
+    fun friendsSendSent(username: String): String = res.getString(R.string.friends_send_sent, username)
+    fun friendsSendAlreadySent(username: String): String = res.getString(R.string.friends_send_already_sent, username)
+    val friendsSendWithdraw: String get() = res.getString(R.string.friends_send_withdraw)
+    val friendsSendWithdrawn: String get() = res.getString(R.string.friends_send_withdrawn)
+    val friendsSendNoRoom: String get() = res.getString(R.string.friends_send_no_room)
+    val friendsSendClosed: String get() = res.getString(R.string.friends_send_closed)
+    val friendsSendLimit: String get() = res.getString(R.string.friends_send_limit)
+    val friendsSendFailed: String get() = res.getString(R.string.friends_send_failed)
+    val friendsCasesTitle: String get() = res.getString(R.string.friends_cases_title)
+    val friendsCasesEmpty: String get() = res.getString(R.string.friends_cases_empty)
+    fun friendsCasesFrom(username: String): String = res.getString(R.string.friends_cases_from, username)
+    fun friendsCasesSides(n: Int): String = res.getQuantityString(R.plurals.friends_cases_sides, n, n.toString())
+    fun friendsCasesExpires(date: String): String = res.getString(R.string.friends_cases_expires, date)
+    val friendsCasesOpen: String get() = res.getString(R.string.friends_cases_open)
+    val friendsCasesDecline: String get() = res.getString(R.string.friends_cases_decline)
+    val friendsCasesDeclined: String get() = res.getString(R.string.friends_cases_declined)
+    val friendsCasesClosed: String get() = res.getString(R.string.friends_cases_closed)
+    val friendsLimitFriends: String get() = res.getString(R.string.friends_limit_friends)
+    val friendsLimitTheirs: String get() = res.getString(R.string.friends_limit_theirs)
+    val friendsLimitRequests: String get() = res.getString(R.string.friends_limit_requests)
+    val friendsLimitPending: String get() = res.getString(R.string.friends_limit_pending)
+    val friendsLimitSearch: String get() = res.getString(R.string.friends_limit_search)
+    val friendsLimitCode: String get() = res.getString(R.string.friends_limit_code)
+    val friendsLimitProfile: String get() = res.getString(R.string.friends_limit_profile)
+    val upgradeAction: String get() = res.getString(R.string.upgrade_action)
+    val upgradeTitle: String get() = res.getString(R.string.upgrade_title)
+    val upgradePlanTitle: String get() = res.getString(R.string.upgrade_plan_title)
+    fun upgradePlanPrice(price: String): String = res.getString(R.string.upgrade_plan_price, price)
+    fun upgradePlanCap(n: String): String = res.getString(R.string.upgrade_plan_cap, n)
+    val upgradePlanCta: String get() = res.getString(R.string.upgrade_plan_cta)
+    val upgradePacksTitle: String get() = res.getString(R.string.upgrade_packs_title)
+    val upgradePacksLead: String get() = res.getString(R.string.upgrade_packs_lead)
+    val upgradePackBuy: String get() = res.getString(R.string.upgrade_pack_buy)
+    val upgradeFailed: String get() = res.getString(R.string.upgrade_failed)
+    val upgradeUnavailable: String get() = res.getString(R.string.upgrade_unavailable)
+    val billingTitle: String get() = res.getString(R.string.billing_title)
+    val billingPlan: String get() = res.getString(R.string.billing_plan)
+    val billingStatusActive: String get() = res.getString(R.string.billing_status_active)
+    fun billingStatusCancelling(date: String): String = res.getString(R.string.billing_status_cancelling, date)
+    val billingStatusPast: String get() = res.getString(R.string.billing_status_past)
+    fun billingRenews(date: String): String = res.getString(R.string.billing_renews, date)
+    val billingManageWeb: String get() = res.getString(R.string.billing_manage_web)
+    val billingManageApple: String get() = res.getString(R.string.billing_manage_apple)
+    val billingManageGoogle: String get() = res.getString(R.string.billing_manage_google)
+    val billingSourceStripe: String get() = res.getString(R.string.billing_source_stripe)
+    val billingSourceApple: String get() = res.getString(R.string.billing_source_apple)
+    val billingSourceGoogle: String get() = res.getString(R.string.billing_source_google)
+    val billingOtherPlatform: String get() = res.getString(R.string.billing_other_platform)
+    val billingOpenFailed: String get() = res.getString(R.string.billing_open_failed)
+    val billingLoadFailed: String get() = res.getString(R.string.billing_load_failed)
+    val usageTitle: String get() = res.getString(R.string.usage_title)
+    val usagePeriod: String get() = res.getString(R.string.usage_period)
+    fun usageUsed(used: String, cap: String): String = res.getString(R.string.usage_used, used, cap)
+    fun usageLeft(n: Int): String = res.getQuantityString(R.plurals.usage_left, n, n.toString())
+    val usageExtra: String get() = res.getString(R.string.usage_extra)
+    fun usageExtraValue(n: String): String = res.getString(R.string.usage_extra_value, n)
+    fun usageRenews(date: String): String = res.getString(R.string.usage_renews, date)
+    fun usageResets(date: String): String = res.getString(R.string.usage_resets, date)
+    fun usageFull(date: String): String = res.getString(R.string.usage_full, date)
+    val usageFullExtra: String get() = res.getString(R.string.usage_full_extra)
+    val usageLoadFailed: String get() = res.getString(R.string.usage_load_failed)
+    val settingsNotifications: String get() = res.getString(R.string.settings_notifications)
+    val notifyAnswered: String get() = res.getString(R.string.notify_answered)
+    val notifyVerdict: String get() = res.getString(R.string.notify_verdict)
+    val notifyFriendRequest: String get() = res.getString(R.string.notify_friend_request)
+    val notifyFriendCase: String get() = res.getString(R.string.notify_friend_case)
+    val notifyFailed: String get() = res.getString(R.string.notify_failed)
+    val notifyBadge: String get() = res.getString(R.string.notify_badge)
+    val notifyFooter: String get() = res.getString(R.string.notify_footer)
+    val notifyPermissionTitle: String get() = res.getString(R.string.notify_permission_title)
+    val notifyPermissionBody: String get() = res.getString(R.string.notify_permission_body)
+    val notifyPermissionOn: String get() = res.getString(R.string.notify_permission_on)
+    val notifyPermissionLater: String get() = res.getString(R.string.notify_permission_later)
+    val notifyDenied: String get() = res.getString(R.string.notify_denied)
+    val notifyOpenSettings: String get() = res.getString(R.string.notify_open_settings)
+    val notifyUnavailable: String get() = res.getString(R.string.notify_unavailable)
+    val notifyChannel: String get() = res.getString(R.string.notify_channel)
+    val notifyFailedSave: String get() = res.getString(R.string.notify_failed_save)
+    val notifyBadgeNote: String get() = res.getString(R.string.notify_badge_note)
+    val notifyColumnPush: String get() = res.getString(R.string.notify_column_push)
+    val notifyColumnEmail: String get() = res.getString(R.string.notify_column_email)
     val appName: String get() = res.getString(R.string.app_name)
     val appTabNew: String get() = res.getString(R.string.app_tab_new)
     val appTabSettings: String get() = res.getString(R.string.app_tab_settings)
@@ -1307,6 +1513,182 @@ class Strings(private val res: Resources) {
             "error.age_set" -> R.string.error_age_set
             "error.not_for_teens" -> R.string.error_not_for_teens
             "error.agreement_required" -> R.string.error_agreement_required
+            "report.action" -> R.string.report_action
+            "report.title" -> R.string.report_title
+            "report.lead" -> R.string.report_lead
+            "report.reason.harassment" -> R.string.report_reason_harassment
+            "report.reason.hate" -> R.string.report_reason_hate
+            "report.reason.sexual" -> R.string.report_reason_sexual
+            "report.reason.intimate_image" -> R.string.report_reason_intimate_image
+            "report.reason.self_harm" -> R.string.report_reason_self_harm
+            "report.reason.violence" -> R.string.report_reason_violence
+            "report.reason.spam" -> R.string.report_reason_spam
+            "report.reason.username" -> R.string.report_reason_username
+            "report.reason.other" -> R.string.report_reason_other
+            "report.noteLabel" -> R.string.report_note_label
+            "report.notePlaceholder" -> R.string.report_note_placeholder
+            "report.submit" -> R.string.report_submit
+            "report.sending" -> R.string.report_sending
+            "report.sent" -> R.string.report_sent
+            "report.sentHelp" -> R.string.report_sent_help
+            "report.failed" -> R.string.report_failed
+            "report.limit" -> R.string.report_limit
+            "report.unavailable" -> R.string.report_unavailable
+            "report.selfHarmHelp" -> R.string.report_self_harm_help
+            "report.intimateHelp" -> R.string.report_intimate_help
+            "block.action" -> R.string.block_action
+            "block.confirmBody" -> R.string.block_confirm_body
+            "block.confirmBodySide" -> R.string.block_confirm_body_side
+            "block.yes" -> R.string.block_yes
+            "block.done" -> R.string.block_done
+            "block.failed" -> R.string.block_failed
+            "block.listTitle" -> R.string.block_list_title
+            "block.listEmpty" -> R.string.block_list_empty
+            "block.listFrom" -> R.string.block_list_from
+            "block.unblock" -> R.string.block_unblock
+            "block.unblockBody" -> R.string.block_unblock_body
+            "block.unblocked" -> R.string.block_unblocked
+            "block.unblockFailed" -> R.string.block_unblock_failed
+            "friends.title" -> R.string.friends_title
+            "friends.intro" -> R.string.friends_intro
+            "friends.join" -> R.string.friends_join
+            "friends.usernameLabel" -> R.string.friends_username_label
+            "friends.usernameHint" -> R.string.friends_username_hint
+            "friends.nameLabel" -> R.string.friends_name_label
+            "friends.nameHint" -> R.string.friends_name_hint
+            "friends.nameNote" -> R.string.friends_name_note
+            "friends.save" -> R.string.friends_save
+            "friends.username.taken" -> R.string.friends_username_taken
+            "friends.username.unavailable" -> R.string.friends_username_unavailable
+            "friends.username.invalid" -> R.string.friends_username_invalid
+            "friends.name.unavailable" -> R.string.friends_name_unavailable
+            "friends.profileSaved" -> R.string.friends_profile_saved
+            "friends.profileEdit" -> R.string.friends_profile_edit
+            "friends.leave" -> R.string.friends_leave
+            "friends.leaveConfirm" -> R.string.friends_leave_confirm
+            "friends.leaveYes" -> R.string.friends_leave_yes
+            "friends.leaveFailed" -> R.string.friends_leave_failed
+            "friends.needDob" -> R.string.friends_need_dob
+            "friends.gateHeld" -> R.string.friends_gate_held
+            "friends.loadFailed" -> R.string.friends_load_failed
+            "friends.add" -> R.string.friends_add
+            "friends.searchLabel" -> R.string.friends_search_label
+            "friends.searchPlaceholder" -> R.string.friends_search_placeholder
+            "friends.search" -> R.string.friends_search
+            "friends.notFound" -> R.string.friends_not_found
+            "friends.add.button" -> R.string.friends_add_button
+            "friends.add.sent" -> R.string.friends_add_sent
+            "friends.add.friends" -> R.string.friends_add_friends
+            "friends.add.received" -> R.string.friends_add_received
+            "friends.add.self" -> R.string.friends_add_self
+            "friends.sentToast" -> R.string.friends_sent_toast
+            "friends.requestFailed" -> R.string.friends_request_failed
+            "friends.needProfile" -> R.string.friends_need_profile
+            "friends.code.title" -> R.string.friends_code_title
+            "friends.code.lead" -> R.string.friends_code_lead
+            "friends.code.copy" -> R.string.friends_code_copy
+            "friends.code.share" -> R.string.friends_code_share
+            "friends.code.copied" -> R.string.friends_code_copied
+            "friends.code.shareText" -> R.string.friends_code_share_text
+            "friends.code.reset" -> R.string.friends_code_reset
+            "friends.code.resetConfirm" -> R.string.friends_code_reset_confirm
+            "friends.code.resetYes" -> R.string.friends_code_reset_yes
+            "friends.code.resetDone" -> R.string.friends_code_reset_done
+            "friends.code.enter" -> R.string.friends_code_enter
+            "friends.code.entryLabel" -> R.string.friends_code_entry_label
+            "friends.code.entrySubmit" -> R.string.friends_code_entry_submit
+            "friends.code.invalid" -> R.string.friends_code_invalid
+            "friends.code.own" -> R.string.friends_code_own
+            "friends.requests.title" -> R.string.friends_requests_title
+            "friends.requests.empty" -> R.string.friends_requests_empty
+            "friends.requests.accept" -> R.string.friends_requests_accept
+            "friends.requests.decline" -> R.string.friends_requests_decline
+            "friends.requests.cancel" -> R.string.friends_requests_cancel
+            "friends.requests.sentTitle" -> R.string.friends_requests_sent_title
+            "friends.requests.via.code" -> R.string.friends_requests_via_code
+            "friends.requests.accepted" -> R.string.friends_requests_accepted
+            "friends.requests.declined" -> R.string.friends_requests_declined
+            "friends.requests.cancelled" -> R.string.friends_requests_cancelled
+            "friends.requests.gone" -> R.string.friends_requests_gone
+            "friends.requests.failed" -> R.string.friends_requests_failed
+            "friends.list.title" -> R.string.friends_list_title
+            "friends.list.empty" -> R.string.friends_list_empty
+            "friends.list.sendCase" -> R.string.friends_list_send_case
+            "friends.list.unfriend" -> R.string.friends_list_unfriend
+            "friends.list.unfriendBody" -> R.string.friends_list_unfriend_body
+            "friends.list.unfriendYes" -> R.string.friends_list_unfriend_yes
+            "friends.list.removed" -> R.string.friends_list_removed
+            "friends.list.manage" -> R.string.friends_list_manage
+            "friends.send.action" -> R.string.friends_send_action
+            "friends.send.title" -> R.string.friends_send_title
+            "friends.send.lead" -> R.string.friends_send_lead
+            "friends.send.empty" -> R.string.friends_send_empty
+            "friends.send.withdraw" -> R.string.friends_send_withdraw
+            "friends.send.withdrawn" -> R.string.friends_send_withdrawn
+            "friends.send.noRoom" -> R.string.friends_send_no_room
+            "friends.send.closed" -> R.string.friends_send_closed
+            "friends.send.limit" -> R.string.friends_send_limit
+            "friends.send.failed" -> R.string.friends_send_failed
+            "friends.cases.title" -> R.string.friends_cases_title
+            "friends.cases.empty" -> R.string.friends_cases_empty
+            "friends.cases.open" -> R.string.friends_cases_open
+            "friends.cases.decline" -> R.string.friends_cases_decline
+            "friends.cases.declined" -> R.string.friends_cases_declined
+            "friends.cases.closed" -> R.string.friends_cases_closed
+            "friends.limit.friends" -> R.string.friends_limit_friends
+            "friends.limit.theirs" -> R.string.friends_limit_theirs
+            "friends.limit.requests" -> R.string.friends_limit_requests
+            "friends.limit.pending" -> R.string.friends_limit_pending
+            "friends.limit.search" -> R.string.friends_limit_search
+            "friends.limit.code" -> R.string.friends_limit_code
+            "friends.limit.profile" -> R.string.friends_limit_profile
+            "upgrade.action" -> R.string.upgrade_action
+            "upgrade.title" -> R.string.upgrade_title
+            "upgrade.plan.title" -> R.string.upgrade_plan_title
+            "upgrade.plan.cta" -> R.string.upgrade_plan_cta
+            "upgrade.packs.title" -> R.string.upgrade_packs_title
+            "upgrade.packs.lead" -> R.string.upgrade_packs_lead
+            "upgrade.pack.buy" -> R.string.upgrade_pack_buy
+            "upgrade.failed" -> R.string.upgrade_failed
+            "upgrade.unavailable" -> R.string.upgrade_unavailable
+            "billing.title" -> R.string.billing_title
+            "billing.plan" -> R.string.billing_plan
+            "billing.status.active" -> R.string.billing_status_active
+            "billing.status.past" -> R.string.billing_status_past
+            "billing.manage.web" -> R.string.billing_manage_web
+            "billing.manage.apple" -> R.string.billing_manage_apple
+            "billing.manage.google" -> R.string.billing_manage_google
+            "billing.source.stripe" -> R.string.billing_source_stripe
+            "billing.source.apple" -> R.string.billing_source_apple
+            "billing.source.google" -> R.string.billing_source_google
+            "billing.otherPlatform" -> R.string.billing_other_platform
+            "billing.openFailed" -> R.string.billing_open_failed
+            "billing.loadFailed" -> R.string.billing_load_failed
+            "usage.title" -> R.string.usage_title
+            "usage.period" -> R.string.usage_period
+            "usage.extra" -> R.string.usage_extra
+            "usage.fullExtra" -> R.string.usage_full_extra
+            "usage.loadFailed" -> R.string.usage_load_failed
+            "settings.notifications" -> R.string.settings_notifications
+            "notify.answered" -> R.string.notify_answered
+            "notify.verdict" -> R.string.notify_verdict
+            "notify.friendRequest" -> R.string.notify_friend_request
+            "notify.friendCase" -> R.string.notify_friend_case
+            "notify.failed" -> R.string.notify_failed
+            "notify.badge" -> R.string.notify_badge
+            "notify.footer" -> R.string.notify_footer
+            "notify.permission.title" -> R.string.notify_permission_title
+            "notify.permission.body" -> R.string.notify_permission_body
+            "notify.permission.on" -> R.string.notify_permission_on
+            "notify.permission.later" -> R.string.notify_permission_later
+            "notify.denied" -> R.string.notify_denied
+            "notify.openSettings" -> R.string.notify_open_settings
+            "notify.unavailable" -> R.string.notify_unavailable
+            "notify.channel" -> R.string.notify_channel
+            "notify.failedSave" -> R.string.notify_failed_save
+            "notify.badgeNote" -> R.string.notify_badge_note
+            "notify.column.push" -> R.string.notify_column_push
+            "notify.column.email" -> R.string.notify_column_email
             "app.name" -> R.string.app_name
             "app.tab.new" -> R.string.app_tab_new
             "app.tab.settings" -> R.string.app_tab_settings
