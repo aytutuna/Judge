@@ -133,9 +133,11 @@ enum ReportLimits {
 
     /// The most the server takes, counted the way it counts (UTF-16 units).
     static func clamp(_ text: String) -> String {
-        var out = text
-        while out.utf16.count > noteMax { out.removeLast() }
-        return out
+        let ns = text as NSString
+        guard ns.length > noteMax else { return text }
+        // One cut; a character that straddles it is dropped whole.
+        let straddling = ns.rangeOfComposedCharacterSequence(at: noteMax)
+        return ns.substring(to: min(noteMax, straddling.location))
     }
 }
 
