@@ -1,6 +1,7 @@
 package com.okjudge.judge.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -34,8 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
-/** Side inset of the grouped lists on the iPhone: header, rows and separators all start here. */
-val ListInset: Dp = 35.dp
+/** Page inset of the grouped lists on the iPhone; text inside a card sits CardInset further in. */
+val ListInset: Dp = 16.dp
+val CardInset: Dp = 20.dp
 
 class ListScope {
     internal val rows = mutableListOf<@Composable ColumnScope.() -> Unit>()
@@ -61,14 +64,16 @@ fun ListSection(
     val rows = ListScope().apply(content).rows
     Column(modifier.fillMaxWidth()) {
         if (header != null) {
-            Kicker(header, headerModifier.padding(bottom = if (lead != null) 6.dp else 4.dp).semantics { heading() })
+            Kicker(header, headerModifier.padding(start = CardInset, end = CardInset, bottom = if (lead != null) 6.dp else 4.dp).semantics { heading() })
         }
-        if (lead != null) Text(lead, style = JudgeType.footnote, modifier = Modifier.padding(bottom = 4.dp))
-        rows.forEachIndexed { i, row ->
-            if (i > 0) HorizontalDivider(color = Palette.line)
-            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { row() }
+        if (lead != null) Text(lead, style = JudgeType.footnote, modifier = Modifier.padding(start = CardInset, end = CardInset, bottom = 4.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.paper).padding(horizontal = CardInset)) {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(color = Palette.line)
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { row() }
+            }
         }
-        if (footer != null) Text(footer, style = JudgeType.footnote, modifier = footerModifier.padding(top = 8.dp))
+        if (footer != null) Text(footer, style = JudgeType.footnote, modifier = footerModifier.padding(start = CardInset, end = CardInset, top = 8.dp))
     }
 }
 

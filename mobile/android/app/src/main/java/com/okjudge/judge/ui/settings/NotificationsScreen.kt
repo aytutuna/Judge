@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Spacer
 import com.okjudge.judge.ui.components.ActionRow
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.Kicker
+import com.okjudge.judge.ui.components.CardInset
 import com.okjudge.judge.ui.components.ListInset
 import com.okjudge.judge.ui.components.ListSection
 import com.okjudge.judge.ui.components.TopBar
@@ -91,7 +92,7 @@ fun NotificationsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 8.dp, end = ListInset, bottom = 24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 24.dp, end = ListInset, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 when {
@@ -108,7 +109,7 @@ fun NotificationsScreen(
                             }
                         }
                         Column {
-                            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().padding(start = CardInset, end = CardInset, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(Modifier.weight(1f))
                                 if (pushColumn) Kicker(s.notifyColumnPush, Modifier.width(COLUMN).testTag(NotifyTags.HEAD_PUSH), textAlign = TextAlign.Center)
                                 Kicker(s.notifyColumnEmail, Modifier.width(COLUMN).testTag(NotifyTags.HEAD_EMAIL), textAlign = TextAlign.Center)
@@ -132,7 +133,7 @@ fun NotificationsScreen(
                                 }
                             }
                         }
-                        ListSection(footer = s.notifyBadgeNote) {
+                        if (pushColumn) ListSection(footer = s.notifyBadgeNote) {
                             row {
                                 Row(
                                     Modifier
