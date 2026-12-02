@@ -1,9 +1,11 @@
 #!/bin/bash
 # Archives the app and uploads it to TestFlight from the Mac.
 #   ASC_KEY_PATH=... ASC_KEY_ID=... ASC_ISSUER_ID=... \
-#     mobile/ios/scripts/testflight.sh [--dry-run] BUILD_NUMBER
+#     mobile/ios/scripts/testflight.sh [--dry-run] [--skip-checks] BUILD_NUMBER
 # Run it from a clean checkout whose HEAD is origin/main. BUILD_NUMBER must be
 # higher than the last build on TestFlight. --dry-run archives and stops.
+# Before archiving it runs check.sh --no-shots and requires successful Web and
+# Mobile runs on GitHub for HEAD; --skip-checks skips both.
 # Optional: SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT_IOS upload the dSYMs.
 set -euo pipefail
 
@@ -11,16 +13,18 @@ SENTRY_CLI_VERSION=3.8.2
 SENTRY_CLI_SHA256=2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db
 
 dry_run=0
+skip_checks=0
 build=
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
+    --skip-checks) skip_checks=1 ;;
     -*) echo "unknown flag: $arg" >&2; exit 2 ;;
     *) build=$arg ;;
   esac
 done
 case "$build" in
-  ''|*[!0-9]*) echo "usage: testflight.sh [--dry-run] BUILD_NUMBER" >&2; exit 2 ;;
+  ''|*[!0-9]*) echo "usage: testflight.sh [--dry-run] [--skip-checks] BUILD_NUMBER" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
@@ -33,6 +37,20 @@ if [ -n "$(git -C "$repo" status --porcelain)" ]; then
 fi
 if [ "$(git -C "$repo" rev-parse HEAD)" != "$(git -C "$repo" rev-parse origin/main)" ]; then
   echo "HEAD is not origin/main" >&2; exit 1
+fi
+
+if [ "$skip_checks" -eq 0 ]; then
+  sha=$(git -C "$repo" rev-parse HEAD)
+  for wf in web.yml mobile.yml; do
+    url="https://api.github.com/repos/aytutuna/Judge/actions/workflows/$wf/runs?head_sha=$sha&status=success&per_page=1"
+    response=$(curl -fsS --max-time 20 -H "Accept: application/vnd.github+json" "$url") ||
+      { echo "could not ask GitHub about $wf for ${sha:0:7}" >&2; exit 1; }
+    count=$(printf '%s' "$response" | grep -o '"total_count": *[0-9]*' | grep -o '[0-9]*$' || true)
+    if [ -z "$count" ] || [ "$count" -eq 0 ]; then
+      echo "no successful $wf run for ${sha:0:7} on GitHub" >&2; exit 1
+    fi
+  done
+  "$ios_dir/scripts/check.sh" --no-shots || { echo "check.sh failed, not archiving" >&2; exit 1; }
 fi
 
 if [ "$dry_run" -eq 0 ]; then
