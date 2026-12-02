@@ -167,18 +167,19 @@ export async function caseHasTeen(caseId: string): Promise<boolean> {
   return Number(rs.rows[0]?.teen) === 1;
 }
 
+/** SQL: the verdict's writer, or someone on its case, is a teen. `id` is the
+ * SQL for the verdict id and appears twice. */
+export const verdictTeenExists = (id: string) => `(EXISTS (SELECT 1 FROM verdict_meta m JOIN "user" u ON u.id = m.owner_user_id
+                         WHERE m.verdict_id = ${id} AND (${teenSql("u")} OR u.age_blocked_at IS NOT NULL))
+               OR EXISTS (SELECT 1 FROM verdict_meta m WHERE m.verdict_id = ${id} AND m.case_id IS NOT NULL
+                          AND ${caseTeenExists("m.case_id")}))`;
+
 /** A verdict its writer, or someone on its case, is a teen for. */
 export async function verdictHasTeen(verdictId: string): Promise<boolean> {
   const { ensureOriginalsTables } = await import("./originals/db");
   await ensureOriginalsTables();
   const db = await getDb();
-  const rs = await db.execute({
-    sql: `SELECT EXISTS (SELECT 1 FROM verdict_meta m JOIN "user" u ON u.id = m.owner_user_id
-                         WHERE m.verdict_id = ? AND (${teenSql("u")} OR u.age_blocked_at IS NOT NULL))
-               OR EXISTS (SELECT 1 FROM verdict_meta m WHERE m.verdict_id = ? AND m.case_id IS NOT NULL
-                          AND ${caseTeenExists("m.case_id")}) AS teen`,
-    args: [verdictId, verdictId],
-  });
+  const rs = await db.execute({ sql: `SELECT ${verdictTeenExists("?")} AS teen`, args: [verdictId, verdictId] });
   return Number(rs.rows[0]?.teen) === 1;
 }
 

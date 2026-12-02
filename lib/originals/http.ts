@@ -20,7 +20,7 @@ import { NextResponse } from "next/server";
 import { API_ERROR_STATUS, apiErrorBody, type ApiErrorCode } from "@/lib/api-errors";
 import { isSameOrigin, type ViewerSession } from "@/lib/auth";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
-import { verdictHasTeen } from "@/lib/age";
+import { teenSql, verdictHasTeen, verdictTeenExists } from "@/lib/age";
 import { getCase, getInvites, loadCaseBundle, type CaseRow } from "@/lib/cases/db";
 import { acceptsManySides, hidesFrom, VERDICT_UPDATE } from "@/lib/cases/capability";
 import { partyOfViewer } from "@/lib/cases/party";
@@ -242,9 +242,6 @@ export function displayHandler(req: Request, id: string): Promise<NextResponse> 
     const { meta } = o;
     if (meta.removedAt) return fail("removed");
     const p = parsed.data;
-    if (p.namesVisible === true && (await verdictHasTeen(id))) {
-      return fail("not_for_teens", "Names stay off while anyone on the case is under 18.");
-    }
     const touchesNames = p.a !== undefined || p.b !== undefined || p.others !== undefined;
     let sealed: { sealed: string; kid: string } | null = null;
     const current = displayState(meta);
@@ -263,20 +260,29 @@ export function displayHandler(req: Request, id: string): Promise<NextResponse> 
     }
     await originalsDb();
     const nowIso = new Date().toISOString();
+    const namesOn = p.namesVisible === true;
+    const teenGuard = namesOn ? ` AND NOT ${verdictTeenExists("?")}` : "";
     const rs = await entitlementWriteBatch([
       {
         sql: touchesNames
           ? `UPDATE verdict_meta SET display_sealed = ?, display_key_id = ?, names_visible = ?,
                names_confirmed_at = COALESCE(names_confirmed_at, ?), updated_at = ?
-             WHERE verdict_id = ? AND removed_at IS NULL`
+             WHERE verdict_id = ? AND removed_at IS NULL${teenGuard}`
           : `UPDATE verdict_meta SET names_visible = ?, names_confirmed_at = COALESCE(names_confirmed_at, ?), updated_at = ?
-             WHERE verdict_id = ? AND removed_at IS NULL`,
-        args: touchesNames
-          ? [sealed!.sealed, sealed!.kid, next.namesVisible ? 1 : 0, nowIso, nowIso, meta.verdictId]
-          : [next.namesVisible ? 1 : 0, nowIso, nowIso, meta.verdictId],
+             WHERE verdict_id = ? AND removed_at IS NULL${teenGuard}`,
+        args: [
+          ...(touchesNames ? [sealed!.sealed, sealed!.kid] : []),
+          next.namesVisible ? 1 : 0,
+          nowIso,
+          nowIso,
+          meta.verdictId,
+          ...(namesOn ? [meta.verdictId, meta.verdictId] : []),
+        ],
       },
     ]);
-    if (rs[0].rowsAffected !== 1) return fail("removed");
+    if (rs[0].rowsAffected !== 1) {
+      return namesOn && (await verdictHasTeen(meta.verdictId)) ? fail("not_for_teens", "Names can't be shown for people under 18.") : fail("removed");
+    }
     const body: DisplayResponse = { display: next, namesConfirmed: true };
     return json(body);
   });
@@ -314,9 +320,10 @@ export function claimHandler(req: Request, id: string): Promise<NextResponse> {
     await originalsDb();
     const rs = await entitlementWriteBatch([
       {
-        sql: `UPDATE verdict_meta SET owner_user_id = ?, updated_at = ?
+        sql: `UPDATE verdict_meta SET owner_user_id = ?, updated_at = ?,
+                names_visible = CASE WHEN EXISTS (SELECT 1 FROM "user" tu WHERE tu.id = ? AND (${teenSql("tu")} OR tu.age_blocked_at IS NOT NULL)) THEN 0 ELSE names_visible END
               WHERE verdict_id = ? AND owner_user_id IS NULL AND removed_at IS NULL`,
-        args: [viewer.user.id, new Date().toISOString(), o.meta.verdictId],
+        args: [viewer.user.id, new Date().toISOString(), viewer.user.id, o.meta.verdictId],
       },
     ]);
     if (rs[0].rowsAffected !== 1) {

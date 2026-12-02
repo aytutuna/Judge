@@ -274,6 +274,23 @@ describe("PATCH /api/v1/verdicts/{id}/display", () => {
     expect((await patchDisplay(saved.id, { namesVisible: false }, { user: teen })).status).toBe(200);
   });
 
+  it("a teen claiming a signed-out verdict switches its names off, and a stale switch never shows", async () => {
+    const db = await getDb();
+    const teen = `teen${vid()}`;
+    const dob = new Date(Date.now() - 15 * 365.25 * 86400000).toISOString().slice(0, 10);
+    await db.execute({ sql: 'INSERT INTO "user" (id, age_dob) VALUES (?, ?)', args: [teen, dob] });
+    const saved = await save(null);
+    await patchDisplay(saved.id, { b: "Harry" }, { token: saved.ownerToken! });
+    expect((await json(await publicGet(saved.id))).display).not.toBeNull();
+    const res = await ohttp.claimHandler(req("POST", `/api/v1/verdicts/${saved.id}/claim`, { user: teen, token: saved.ownerToken!, body: {} }), saved.id);
+    expect(res.status).toBe(200);
+    const meta = (await db.execute({ sql: "SELECT names_visible FROM verdict_meta WHERE verdict_id = ?", args: [saved.id] })).rows[0];
+    expect(Number(meta.names_visible)).toBe(0);
+    // A stale 1 on a teen's verdict still shows nothing.
+    await db.execute({ sql: "UPDATE verdict_meta SET names_visible = 1 WHERE verdict_id = ?", args: [saved.id] });
+    expect((await json(await publicGet(saved.id))).display).toBeNull();
+  });
+
   it("refuses labels, bad keys, control characters and unknown fields", async () => {
     const saved = await save(null);
     const t = saved.ownerToken!;
