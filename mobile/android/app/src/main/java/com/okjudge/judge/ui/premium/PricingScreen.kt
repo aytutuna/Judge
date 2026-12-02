@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -108,7 +108,7 @@ fun PricingScreen(
     fun canBuy(offer: StoreOffer?) = store.buying == null && (offer != null || (storeOn && !signedIn))
     fun buy(id: String) = if (signedIn) onBuy(id) else onSignIn()
     Column(modifier.fillMaxSize()) {
-        TopBar(onBack = onBack, backLabel = s.appClose)
+        TopBar(onBack = onBack, backLabel = s.appClose, title = "")
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -229,15 +229,15 @@ fun PricingScreen(
                 // "Prices in USD, payments not open yet" is wrong once the store sells in the buyer's currency.
                 val storeSelling = storeOn && signedIn && store.offers.isNotEmpty()
                 if (!storeSelling) {
-                    Text(s.pricingNote, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(s.pricingNote, style = JudgeType.footnote, modifier = Modifier.fillMaxWidth())
                 }
-                Text(s.appPricingAutoRenew, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                ) {
-                    TextAction(s.appLegalTerms, onClick = onOpenTerms, modifier = Modifier.testTag(PricingTags.TERMS))
-                    TextAction(s.appLegalPrivacy, onClick = onOpenPrivacy, modifier = Modifier.testTag(PricingTags.PRIVACY))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(s.appPricingAutoRenew, style = JudgeType.footnote, modifier = Modifier.fillMaxWidth())
+                    // TextAction pads 10dp on each side; the offset puts the first link flush with the note.
+                    Row(Modifier.fillMaxWidth().offset(x = (-10).dp)) {
+                        TextAction(s.appLegalTerms, onClick = onOpenTerms, modifier = Modifier.testTag(PricingTags.TERMS))
+                        TextAction(s.appLegalPrivacy, onClick = onOpenPrivacy, modifier = Modifier.testTag(PricingTags.PRIVACY))
+                    }
                 }
             }
         }

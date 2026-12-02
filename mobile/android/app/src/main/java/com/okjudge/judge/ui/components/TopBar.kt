@@ -117,11 +117,13 @@ private fun TitledBar(onBack: () -> Unit, title: String, modifier: Modifier, bac
         ) {
             TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.back(it) }, 20)
         }
-        Text(
-            title,
-            style = JudgeType.bodyStrong,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp).semantics { heading() },
-        )
+        if (title.isNotEmpty()) {
+            Text(
+                title,
+                style = JudgeType.bodyStrong,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp).semantics { heading() },
+            )
+        }
         if (trailing != null) Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
 }
