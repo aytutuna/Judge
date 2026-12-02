@@ -229,7 +229,7 @@ const specs: Spec[] = [
   { name: "upgrade", path: "/upgrade", me: "free", config: PURCHASES },
   { name: "billing", path: "/billing", me: "subscriber", api: [billing("active")] },
   { name: "billing-cancelling", path: "/billing", me: "subscriber", api: [billing("cancelling")] },
-  { name: "usage", path: "/usage", me: "subscriber", api: [billing("active")] },
+  { name: "usage", path: "/usage", me: "subscriber", config: PURCHASES, api: [billing("active")] },
   { name: "friends", path: "/friends", me: "credits7", api: friendsApi(), dark: true, fullPage: true },
   { name: "friends-join", path: "/friends", me: "credits7", api: friendsApi(false) },
   {
@@ -343,6 +343,7 @@ specs.push(
     dark: true,
     drive: (page, job) => press(page, job, "account.delete"),
   },
+  { name: "account-password", path: "/settings/account", me: ageMe({ confirmed: true }, { hasPassword: true }), dark: true },
   { name: "settings-teen", path: "/settings", me: { ...SAM_ONE_CREDIT, age: { confirmed: true, blocked: false, teen: true, needsDob: false } }, dark: true },
   {
     name: "friends-add",
