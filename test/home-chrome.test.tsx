@@ -40,22 +40,29 @@ describe("Faq", () => {
 });
 
 describe("SiteChrome", () => {
-  it("adds a spacer under the fixed nav and the toggle only when asked", () => {
-    const html = renderToStaticMarkup(<SiteHeader lang="tr" toggle />);
+  it("adds a spacer under the fixed bar and no brand", () => {
+    const html = renderToStaticMarkup(<SiteHeader lang="en" />);
     expect(count(html, 'aria-hidden="true" class=')).toBe(1);
-    expect(html).toContain(`aria-label="${t("tr", "footer.language")}"`);
-    expect(renderToStaticMarkup(<SiteHeader lang="en" />)).not.toContain(t("en", "footer.language"));
+    expect(html).not.toContain("Judge");
+    expect(html).not.toContain("<h1");
   });
 
-  it("keeps the avatar in the header at every width, except under a menu button that carries the profile", () => {
-    expect(renderToStaticMarkup(<SiteHeader lang="en" />)).not.toContain("accountWide");
-    expect(renderToStaticMarkup(<SiteHeader lang="en" lead={<i />} />)).toContain("accountWide");
+  it("shows the title as the page heading and the back plate only when asked", () => {
+    const html = renderToStaticMarkup(<SiteHeader lang="en" title="Usage" back="/settings" />);
+    expect(html).toMatch(/<h1[^>]*>Usage<\/h1>/);
+    expect(html).toContain('href="/settings"');
+    expect(html).toContain(`aria-label="${t("en", "nav.settings")}"`);
+    expect(renderToStaticMarkup(<SiteHeader lang="en" title="Usage" />)).not.toContain("href=");
   });
 
-  it("links home, about and privacy in the footer", () => {
+  it("keeps the footer to Terms, Privacy and the picker when asked", () => {
     const html = renderToStaticMarkup(<SiteFooter lang="en" />);
-    for (const href of ['href="/"', 'href="/about"', 'href="/privacy"']) expect(html).toContain(href);
+    expect(html).toContain('href="/terms"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).not.toContain('href="/about"');
+    expect(html).not.toContain("<select");
     expect(html).toContain(`aria-label="${t("en", "footer.nav")}"`);
+    expect(renderToStaticMarkup(<SiteFooter lang="tr" toggle />)).toContain(`aria-label="${t("tr", "footer.language")}"`);
   });
 });
 

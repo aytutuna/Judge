@@ -496,10 +496,10 @@ describe("account entry in the nav", () => {
     expect(html).not.toContain(STRINGS.en["nav.signIn"]);
   });
 
-  it("links Pricing in the footer", () => {
+  it("keeps the footer to Terms and Privacy", () => {
     const html = renderToStaticMarkup(<SiteFooter lang="tr" />);
-    expect(html).toContain('href="/pricing"');
-    expect(html).toContain(STRINGS.tr["footer.pricing"]);
+    expect(html).toContain(STRINGS.tr["footer.terms"]);
+    expect(html).not.toContain('href="/pricing"');
   });
 });
 

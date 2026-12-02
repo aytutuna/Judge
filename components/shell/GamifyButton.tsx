@@ -11,7 +11,7 @@ export function GamifyButton({ lang }: { lang: Lang }) {
   return (
     <button
       type="button"
-      className={styles.gamify}
+      className={`plate ${styles.gamify}`}
       aria-pressed={on}
       aria-label={label}
       title={label}

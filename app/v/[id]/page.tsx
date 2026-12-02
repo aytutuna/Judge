@@ -89,7 +89,7 @@ export default async function SharedVerdictPage({ params }: PageProps<"/v/[id]">
     // Normally answered by proxy.ts with a 410; this is the fallback.
     return (
       <LocaleStrings lang={lang} dict={loadedDict(lang)}>
-        <AppShell lang={lang}>
+        <AppShell lang={lang} back="/" footer>
           <main id="main" tabIndex={-1} className={styles.main}>
             <div className={`wrap ${styles.inner}`}>
               <div className={styles.card}>
@@ -109,7 +109,7 @@ export default async function SharedVerdictPage({ params }: PageProps<"/v/[id]">
 
   return (
     <LocaleStrings lang={lang} dict={loadedDict(lang)}>
-      <AppShell lang={lang}>
+      <AppShell lang={lang} back="/" footer>
         <main id="main" tabIndex={-1} className={styles.main}>
           <div className={`wrap ${styles.inner}`}>
             {/* SharedVerdict renders the h1 kicker and the CTA: once the writer

@@ -88,7 +88,7 @@ describe("age error codes", () => {
 describe("terms links", () => {
   it("sits next to Privacy in the footer", () => {
     const html = renderToStaticMarkup(<SiteFooter lang="en" />);
-    expect(html.indexOf('href="/privacy"')).toBeLessThan(html.indexOf('href="/terms"'));
+    expect(html.indexOf('href="/terms"')).toBeLessThan(html.indexOf('href="/privacy"'));
   });
 
   it("follows the plans on the pricing page", () => {

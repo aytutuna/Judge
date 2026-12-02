@@ -29,7 +29,7 @@ import { AgeGate } from "../AgeGate";
 import { SendToFriend } from "../social/SendToFriend";
 import { AgreementGate } from "../AgreementGate";
 import { JudgingOverlay } from "../JudgingOverlay";
-import { SiteFooter, SiteHeader, SkipLink } from "../SiteChrome";
+import { SiteHeader, SkipLink } from "../SiteChrome";
 import { Toast, useToast } from "../Toast";
 import { AppShell, useBlurOnTapOutside } from "../shell/AppShell";
 import { updateHistoryCase } from "../shell/useHistory";
@@ -127,7 +127,7 @@ export function CaseShell({
   );
   if (!bare) {
     return (
-      <AppShell lang={lang} toggle>
+      <AppShell lang={lang} back="/">
         {main}
       </AppShell>
     );
@@ -135,9 +135,8 @@ export function CaseShell({
   return (
     <div lang={lang} dir={langDir(lang)} className="contents">
       <SkipLink lang={lang} />
-      <SiteHeader lang={lang} toggle />
+      <SiteHeader lang={lang} back="/" />
       {main}
-      <SiteFooter lang={lang} toggle />
       <AgeGate lang={lang} />
       <AgreementGate lang={lang} />
     </div>

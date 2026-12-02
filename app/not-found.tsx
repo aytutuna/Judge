@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import JudgingScene from "@/components/scene/JudgingScene";
-import { SiteFooter, SiteHeader, SkipLink } from "@/components/SiteChrome";
+import { SiteHeader, SkipLink } from "@/components/SiteChrome";
 import { t } from "@/lib/i18n";
 import { langDir } from "@/lib/langs";
 import { useLang } from "@/lib/lang";
@@ -19,7 +19,7 @@ export default function NotFound() {
   return (
     <div lang={lang} dir={langDir(lang)} className="contents">
       <SkipLink lang={lang} />
-      <SiteHeader lang={lang} toggle />
+      <SiteHeader lang={lang} back="/" />
       <main id="main" tabIndex={-1} className={styles.main}>
         <div className={`wrap ${styles.inner}`}>
           <JudgingScene play className={styles.art} />
@@ -29,7 +29,6 @@ export default function NotFound() {
           </Link>
         </div>
       </main>
-      <SiteFooter lang={lang} toggle />
     </div>
   );
 }

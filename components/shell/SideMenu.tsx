@@ -38,7 +38,7 @@ export function SideMenu(props: Props) {
     <>
       <button
         type="button"
-        className={styles.menuButton}
+        className="plate"
         aria-label={t(props.lang, "nav.tabs")}
         aria-haspopup="dialog"
         aria-expanded={open}
