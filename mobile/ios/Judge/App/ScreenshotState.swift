@@ -432,7 +432,7 @@ struct ScreenshotState {
     /// An App Store plan with 21 of 35 verdicts used and 4 extra credits.
     private static func billingInfo(cancelling: Bool) -> BillingInfo {
         BillingInfo(
-            plan: BillingPlan(source: "apple", status: cancelling ? "cancelling" : "active", periodEnd: "2026-12-18T00:00:00.000Z", used: 21, cap: 35),
+            plan: BillingPlan(source: "apple", status: cancelling ? "cancelling" : "active", periodEnd: "2026-12-18T12:00:00.000Z", used: 21, cap: 35),
             credits: 4
         )
     }
@@ -465,7 +465,7 @@ struct ScreenshotState {
                 ],
             ]
             cases = [
-                ["id": "fcs000001", "from": "riley_t", "fromDisplayName": "Riley", "sides": 2, "expiresAt": later, "createdAt": "2026-11-30T20:00:00.000Z"],
+                ["id": "fcs000001", "from": "riley_t", "fromDisplayName": "Riley", "sides": 2, "expiresAt": later, "createdAt": "2026-11-30T20:00:00.000Z"] as [String: Any],
             ]
             code = FriendCodeMade(code: "SAM-7KQ4-M2XD", url: "https://okjudge.com/f/SAM7KQ4M2XD")
         }

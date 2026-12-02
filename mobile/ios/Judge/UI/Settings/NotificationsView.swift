@@ -61,7 +61,7 @@ private struct NotificationsContent: View {
         }
         .onChange(of: scenePhase) { _, phase in
             // Back from the system's settings.
-            if phase == .active { Task { await app.pushPrompt.refreshPermission() } }
+            if phase == .active, app.usesNetwork { Task { await app.pushPrompt.refreshPermission() } }
         }
     }
 

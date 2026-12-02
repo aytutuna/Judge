@@ -112,8 +112,9 @@ jobs:
           samples=$(python3 -c 'import json; d = json.load(open("../shared/fixtures/verdicts.json")); print(" ".join([*d["verdictResponses"], *d["manySidedResponses"]]))')
           premium="balance/welcome balance/none pricing pricing-store pricing-buy clarify evidence"
           cases="mode-both case-write case-write-answered menu case/awaiting case/judging case/judged case/one-sided case/appeal case/failed case/expired case/removed"
+          social="friends friends-join friends-add friends-send notifications blocked upgrade billing billing-cancelling usage report"
           for lang in en tr; do
-            for state in home home-example home-error judging judging-plain verdict-thread settings signin signin-code account $premium $cases $(for s in $samples; do echo "verdict/$s"; done); do
+            for state in home home-example home-error judging judging-plain verdict-thread settings signin signin-code account $premium $cases $social $(for s in $samples; do echo "verdict/$s"; done); do
               xcrun simctl terminate "$UDID" com.okjudge.judge 2>/dev/null || true
               xcrun simctl launch "$UDID" com.okjudge.judge -JudgeScreenshotState "$state:$lang" > /dev/null
               sleep 4
@@ -131,7 +132,7 @@ jobs:
           done
           # Age and delete screens, English, light and dark.
           for mode in light dark; do
-            for state in age-date age-confirm age-blocked delete-alert delete-alert-reauth settings-teen; do
+            for state in age-date age-confirm age-blocked delete-alert delete-alert-reauth settings-teen friends notifications; do
               arg="${state}:en"
               [ "$mode" = dark ] && arg="$arg:dark"
               xcrun simctl terminate "$UDID" com.okjudge.judge 2>/dev/null || true
