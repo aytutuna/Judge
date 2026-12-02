@@ -6,4 +6,5 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.sentry) apply false
+    alias(libs.plugins.google.services) apply false
 }

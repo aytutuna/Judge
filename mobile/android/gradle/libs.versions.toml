@@ -27,6 +27,8 @@ revenuecat = "10.30.5"
 sentry = "8.65.0"
 sentryGradle = "6.27.0"
 ageSignals = "0.0.6"
+googleServices = "4.4.4"
+firebaseBom = "34.7.0"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -58,6 +60,8 @@ credentials-play-services = { module = "androidx.credentials:credentials-play-se
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
 revenuecat-purchases = { module = "com.revenuecat.purchases:purchases", version.ref = "revenuecat" }
 sentry-android = { module = "io.sentry:sentry-android-core", version.ref = "sentry" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 age-signals = { module = "com.google.android.play:age-signals", version.ref = "ageSignals" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-coroutines = { module = "com.squareup.okhttp3:okhttp-coroutines", version.ref = "okhttp" }
@@ -82,3 +86,4 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 sentry = { id = "io.sentry.android.gradle", version.ref = "sentryGradle" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

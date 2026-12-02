@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "514202942006",
+    "project_id": "judge-512301",
+    "storage_bucket": "judge-512301.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:514202942006:android:954ba6602eac3cea60b697",
+        "android_client_info": {
+          "package_name": "com.okjudge.judge"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAmnnfimzFVvI2wAMDpn2RqQTw2f0K6JTY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:514202942006:android:32903859fcad5f2f60b697",
+        "android_client_info": {
+          "package_name": "com.okjudge.judge.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAmnnfimzFVvI2wAMDpn2RqQTw2f0K6JTY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
