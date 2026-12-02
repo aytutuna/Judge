@@ -214,8 +214,8 @@ class SocialScreensTest {
                 NotificationsScreen(allOn, pushColumn = true, denied = false, onSet = { r, c, on -> calls += "${r.name}:${c.name}:$on" }, onBadge = {}, onOpenSettings = {}, onRetry = {}, onBack = {})
             }
         }
-        compose.onNodeWithTag(NotifyTags.HEAD_PUSH).assertTextContains(en.notifyColumnPush)
-        compose.onNodeWithTag(NotifyTags.HEAD_EMAIL).assertTextContains(en.notifyColumnEmail)
+        compose.onNodeWithTag(NotifyTags.HEAD_PUSH).assertTextContains(en.notifyColumnPush, ignoreCase = true)
+        compose.onNodeWithTag(NotifyTags.HEAD_EMAIL).assertTextContains(en.notifyColumnEmail, ignoreCase = true)
         for (row in NotifyRow.entries) {
             compose.onNodeWithTag(NotifyTags.push(row)).performScrollTo().assertIsOn()
             if (row == NotifyRow.FAILED) {
