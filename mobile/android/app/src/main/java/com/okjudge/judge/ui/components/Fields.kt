@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -81,5 +82,73 @@ fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         Surface(shape = RoundedCornerShape(28.dp), color = Palette.paper) {
             Box(Modifier.padding(24.dp)) { content() }
         }
+    }
+}
+
+/** The iPhone form field: a micro caps label over a filled, borderless box, the hint under it. */
+@Composable
+fun FormField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    hint: String? = null,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    tag: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Kicker(label)
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(JudgeShapes.field)
+                    .background(Palette.well)
+                    .padding(12.dp),
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    readOnly = !enabled,
+                    singleLine = true,
+                    textStyle = JudgeType.body,
+                    cursorBrush = SolidColor(Palette.terraInk),
+                    keyboardOptions = keyboardOptions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = label }
+                        .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+                    decorationBox = { inner ->
+                        if (value.isEmpty() && placeholder != null) Text(placeholder, style = JudgeType.body.copy(color = Palette.placeholder))
+                        inner()
+                    },
+                )
+            }
+            trailing?.invoke()
+        }
+        if (hint != null) Text(hint, style = JudgeType.footnote)
+    }
+}
+
+/** A sheet's navigation bar: the title centred, Close at the end. */
+@Composable
+fun SheetHeader(title: String, closeText: String, onClose: () -> Unit, closeTag: String? = null) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+        Text(
+            title,
+            style = JudgeType.bodyStrong,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.Center).padding(horizontal = 64.dp).semantics { heading() },
+        )
+        TextAction(
+            closeText, onClose,
+            Modifier.align(androidx.compose.ui.Alignment.CenterEnd).then(if (closeTag != null) Modifier.testTag(closeTag) else Modifier),
+            color = Palette.terraInk,
+        )
     }
 }

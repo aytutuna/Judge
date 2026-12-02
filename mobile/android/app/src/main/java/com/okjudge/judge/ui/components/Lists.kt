@@ -53,13 +53,14 @@ fun ListSection(
     modifier: Modifier = Modifier,
     header: String? = null,
     lead: String? = null,
+    headerModifier: Modifier = Modifier,
     footer: String? = null,
     content: ListScope.() -> Unit,
 ) {
     val rows = ListScope().apply(content).rows
     Column(modifier.fillMaxWidth()) {
         if (header != null) {
-            Kicker(header, Modifier.padding(bottom = if (lead != null) 6.dp else 4.dp).semantics { heading() })
+            Kicker(header, headerModifier.padding(bottom = if (lead != null) 6.dp else 4.dp).semantics { heading() })
         }
         if (lead != null) Text(lead, style = JudgeType.footnote, modifier = Modifier.padding(bottom = 4.dp))
         rows.forEachIndexed { i, row ->
