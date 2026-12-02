@@ -117,7 +117,7 @@ fun EvidencePicker(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.paperclip(it) }, 14)
+            TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.paperclip(it) }, 16)
             Text(s.appHomeAddContext, style = JudgeType.small.copy(color = Palette.ink))
         }
     }
@@ -137,7 +137,7 @@ fun AddContextButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier =
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.paperclip(it) }, 14)
+        TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.paperclip(it) }, 16)
         Text(LocalStrings.current.appHomeAddContext, style = JudgeType.small)
     }
 }
