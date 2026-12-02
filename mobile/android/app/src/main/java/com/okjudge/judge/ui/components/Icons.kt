@@ -77,6 +77,11 @@ object JudgeIcons {
 
     fun search(color: Color) = icon("search", 16f, P("M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.4 10.4 13.5 13.5", stroke = color, width = 1.6f))
 
+    fun compose(color: Color) = icon(
+        "compose", 16f,
+        P("M7 3.5H3.5A1.5 1.5 0 0 0 2 5v7.5A1.5 1.5 0 0 0 3.5 14H11a1.5 1.5 0 0 0 1.5-1.5V9M13.4 2.1a1.3 1.3 0 0 1 1.8 1.8L8.5 10.6 6 11l.4-2.5Z", stroke = color, width = 1.4f),
+    )
+
     fun plus(color: Color) = icon("plus", 16f, P("M8 3v10M3 8h10", stroke = color, width = 1.6f))
 
     fun shuffle(color: Color) = icon(

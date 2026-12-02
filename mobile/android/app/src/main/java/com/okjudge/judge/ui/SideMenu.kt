@@ -216,19 +216,19 @@ internal fun PageBar(
             Spacer(Modifier.weight(1f))
         }
         if (showGamify) GamifyButton(gamify, onGamify)
-        BarButton(s.shellNew, JudgeIcons.plus(Palette.ink), onNew)
+        BarButton(s.shellNew, JudgeIcons.compose(Palette.ink), onNew)
     }
 }
 
-/** Bar buttons are round plates 48dp across with 22dp icons. */
+/** Bar buttons are round plates 44dp across in a 48dp target, as on the iPhone. */
 private val BarTarget = 48.dp
-private val BarPlate = 48.dp
+private val BarPlate = 44.dp
 
 @Composable
 private fun GamifyButton(on: Boolean, onChange: (Boolean) -> Unit) {
     val s = LocalStrings.current
     val spec = if (rememberReducedMotion()) snap<Color>() else tween(150)
-    val tint by animateColorAsState(if (on) Palette.ruby.copy(alpha = 0.22f) else Palette.ink.copy(alpha = 0.08f), spec, label = "tint")
+    val tint by animateColorAsState(if (on) Palette.ruby.copy(alpha = 0.22f) else Color.Transparent, spec, label = "tint")
     val glow by animateDpAsState(if (on && Build.VERSION.SDK_INT >= 28) 8.dp else 0.dp, if (rememberReducedMotion()) snap() else tween(150), label = "glow")
     Box(
         Modifier
@@ -242,11 +242,11 @@ private fun GamifyButton(on: Boolean, onChange: (Boolean) -> Unit) {
             Modifier
                 .size(BarPlate)
                 .shadow(glow, CircleShape, ambientColor = Palette.ruby.copy(alpha = 0.4f), spotColor = Palette.ruby.copy(alpha = 0.4f))
-                .clip(CircleShape)
-                .background(tint),
+                .floating()
+                .background(tint, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            TintedIcon(JudgeIcons.gamepad(if (on) Palette.rubyInk else Palette.muted), 22)
+            TintedIcon(JudgeIcons.gamepad(if (on) Palette.rubyInk else Palette.muted), 26)
         }
     }
 }
@@ -265,8 +265,8 @@ private fun BarButton(label: String, icon: ImageVector, onClick: () -> Unit, mod
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(BarPlate).background(Palette.ink.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) {
-            TintedIcon(icon, 22)
+        Box(Modifier.size(BarPlate).floating(), contentAlignment = Alignment.Center) {
+            TintedIcon(icon, 24)
         }
     }
 }
