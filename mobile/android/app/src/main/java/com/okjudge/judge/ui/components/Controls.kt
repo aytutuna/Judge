@@ -73,7 +73,7 @@ fun GhostButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier:
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(15.dp))
         Text(text, style = JudgeType.chip.copy(color = Palette.ink))
@@ -82,14 +82,14 @@ fun GhostButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier:
 
 /** A terracotta text action ("Judge another"). */
 @Composable
-fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.terraInk, enabled: Boolean = true) {
+fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.terraInk, enabled: Boolean = true, flush: Boolean = false) {
     Box(
         modifier
             .defaultMinSize(minHeight = 44.dp)
             .clip(JudgeShapes.chip)
             .semantics { role = Role.Button }
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = if (flush) 0.dp else 10.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = JudgeType.chip.copy(color = if (enabled) color else color.copy(alpha = 0.4f)))
