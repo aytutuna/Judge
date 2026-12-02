@@ -107,7 +107,7 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 36.dp, end = ListInset, bottom = 24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 46.dp, end = ListInset, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 if (state.unblocked) Text(s.blockUnblocked, style = JudgeType.footnote.copy(color = Palette.sageInk), modifier = Modifier.testTag(BlockedTags.NOTICE))

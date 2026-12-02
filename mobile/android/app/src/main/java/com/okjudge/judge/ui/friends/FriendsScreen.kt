@@ -167,7 +167,7 @@ fun FriendsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 36.dp, bottom = 40.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = if (state.load == FriendsLoad.READY && !state.joined) 22.dp else 36.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 val notice = state.notice
@@ -191,8 +191,10 @@ fun FriendsScreen(
                         GhostButton(s.appRetry, null, actions.onRetry, Modifier.testTag(FriendsTags.RETRY))
                     }
                     FriendsLoad.READY -> if (!state.joined) {
-                        Text(s.friendsIntro, style = JudgeType.lead)
-                        ProfileForm(state, "", "", join = true, actions)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(s.friendsIntro, style = JudgeType.lead)
+                            ProfileForm(state, "", "", join = true, actions)
+                        }
                     } else {
                         val profile = state.home!!.profile!!
                         ListSection {
