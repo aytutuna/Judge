@@ -463,13 +463,13 @@ class ScreenshotsTest {
 
     @Test
     fun settings_tr() = capture("settings_tr") {
-        Themed(AppLang.TR) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com") }
+        Themed(AppLang.TR) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com", onOpenPricing = {}) }
     }
 
     @Test
     fun settings_en_dark() = capture("settings_en_dark") {
         Themed(AppLang.EN, dark = true) {
-            SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com")
+            SettingsScreen(LangPref(AppLang.EN), "0.1.0", {}, {}, "https://okjudge.com", onOpenPricing = {})
         }
     }
 
@@ -559,14 +559,18 @@ class ScreenshotsTest {
     @Test
     fun age_parent_declined_en() = capture("age_parent_declined_en", content = parentScreen("declined", sent = true))
 
+    private val teenAccount = Account.State.SignedIn(
+        MeResponse(user = Viewer(id = "u2", email = "sam@example.com", name = "Sam"), entitlement = Entitlement(canUsePremium = false, credits = 1)),
+    )
+
     @Test
     fun settings_teen_en() = capture("settings_teen_en") {
-        Themed(AppLang.EN) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com", teen = true) }
+        Themed(AppLang.EN) { SettingsScreen(LangPref(AppLang.EN), "0.1.0", {}, {}, "https://okjudge.com", account = teenAccount, onOpenUpgrade = {}, teen = true) }
     }
 
     @Test
     fun settings_teen_en_dark() = capture("settings_teen_en_dark") {
-        Themed(AppLang.EN, dark = true) { SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com", teen = true) }
+        Themed(AppLang.EN, dark = true) { SettingsScreen(LangPref(AppLang.EN), "0.1.0", {}, {}, "https://okjudge.com", account = teenAccount, onOpenUpgrade = {}, teen = true) }
     }
 
     @Test
@@ -580,7 +584,7 @@ class ScreenshotsTest {
             ),
         )
         Themed(AppLang.EN) {
-            SettingsScreen(LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com", account = Account.State.SignedIn(me))
+            SettingsScreen(LangPref(AppLang.EN), "0.1.0", {}, {}, "https://okjudge.com", account = Account.State.SignedIn(me), onOpenBilling = {}, onOpenUsage = {})
         }
     }
 

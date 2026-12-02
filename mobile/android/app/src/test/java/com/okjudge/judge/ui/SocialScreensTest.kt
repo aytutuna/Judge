@@ -512,6 +512,7 @@ class SocialScreensTest {
             Themed(AppLang.EN) {
                 SettingsScreen(
                     LangPref.SYSTEM, "0.1.0", {}, {}, "https://okjudge.com", account = account,
+                    onSignIn = { calls += "signIn" },
                     onOpenPricing = { calls += "pricing" },
                     onOpenUpgrade = { calls += "upgrade" },
                     onOpenBilling = { calls += "billing" },
@@ -544,13 +545,13 @@ class SocialScreensTest {
     }
 
     @Test
-    fun settings_signedOutKeepsPricingAndHasNoNotificationsOrBlocked() {
+    fun settings_signedOutKeepsPricingAndAsksForSignInOnNotificationsAndBlocked() {
         val calls = mutableListOf<String>()
         settings(Account.State.SignedOut, calls)
         compose.onNodeWithTag(SettingsTags.PRICING).performClick()
-        assertEquals(listOf("pricing"), calls)
-        compose.onNodeWithTag(SettingsTags.NOTIFICATIONS).assertDoesNotExist()
-        compose.onNodeWithTag(SettingsTags.BLOCKED).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsTags.NOTIFICATIONS).performClick()
+        compose.onNodeWithTag(SettingsTags.BLOCKED).performClick()
+        assertEquals(listOf("pricing", "signIn", "signIn"), calls)
         compose.onNodeWithTag(SettingsTags.UPGRADE).assertDoesNotExist()
     }
 
