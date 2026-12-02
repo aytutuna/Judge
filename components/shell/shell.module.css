@@ -76,7 +76,7 @@ html[data-game="off"] .gamify {
 .menuList {
   position: absolute;
   inset: 0;
-  padding: calc(env(safe-area-inset-top) + 88px) 12px calc(env(safe-area-inset-bottom) + 96px);
+  padding: calc(env(safe-area-inset-top) + 88px) 12px calc(env(safe-area-inset-bottom) + 150px);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -202,6 +202,7 @@ html[data-game="off"] .gamify {
 .trash:focus-visible {
   opacity: 1;
 }
+/* Touch screens have no hover, so the trash stays visible there. */
 @media (hover: none) {
   .trash {
     opacity: 0.7;
@@ -251,7 +252,8 @@ html[data-game="off"] .gamify {
 }
 .endRow {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
 }
 /* Frosted pills: the page shows through, blurred. */
@@ -270,6 +272,9 @@ html[data-game="off"] .gamify {
 .confirm {
   border-color: var(--danger);
 }
+.floatTop .menuRow {
+  border: 2px solid var(--terra);
+}
 .floatTop .menuRow,
 .endRow > .menuRow {
   width: auto;
@@ -279,8 +284,39 @@ html[data-game="off"] .gamify {
   border-radius: var(--radius-chip);
 }
 .endRow > .menuRow {
-  flex: 0 1 auto;
+  flex: none;
+  width: 100%;
   min-width: 0;
+}
+.profileChevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--ink-2);
+  transition: transform var(--dur-1) ease-out;
+}
+.profileChevron[data-open] {
+  transform: rotate(180deg);
+}
+.searchWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.searchWrap .search {
+  width: 100%;
+  padding-inline-start: 44px;
+}
+.searchIcon {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  z-index: 1;
+  margin-top: -10px;
+  color: var(--ink-2);
+  pointer-events: none;
 }
 .settingsLabel {
   min-width: 0;
@@ -350,6 +386,7 @@ html[data-game="off"] .gamify {
   margin-top: 4px;
 }
 .profileName {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
