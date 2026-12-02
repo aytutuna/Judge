@@ -19,7 +19,7 @@ import { AppShell } from "./shell/AppShell";
 /** Prose pages (/about, /privacy, /terms). Client-rendered chrome so the
  * language picker works the same as on the homepage. */
 
-export const TERMS_UPDATED = "2026-10-30";
+export const TERMS_UPDATED = "2026-12-02";
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (

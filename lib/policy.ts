@@ -1,6 +1,6 @@
 /** The privacy policy in force, as its last-updated date. Stored with every
  * consent choice and every new verdict. */
-export const POLICY_VERSION = "2026-11-17";
+export const POLICY_VERSION = "2026-12-02";
 
 /** The wording of the one-time agreement before a person's first verdict, in
  * English. The ledger keeps the text the person saw; this is what it falls
