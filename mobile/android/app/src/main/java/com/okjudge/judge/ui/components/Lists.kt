@@ -41,16 +41,18 @@ val ListInset: Dp = 16.dp
 val CardInset: Dp = 20.dp
 
 class ListScope {
-    internal class Entry(val modifier: Modifier, val onClick: (() -> Unit)?, val enabled: Boolean, val content: @Composable ColumnScope.() -> Unit)
+    internal class Entry(val modifier: Modifier, val onClick: (() -> Unit)?, val enabled: Boolean, val pad: Dp, val content: @Composable ColumnScope.() -> Unit)
 
     internal val rows = mutableListOf<Entry>()
-    fun row(content: @Composable ColumnScope.() -> Unit) {
-        rows += Entry(Modifier, null, true, content)
+
+    /** [pad] is smaller for rows of switches, whose 48dp touch box already gives them height. */
+    fun row(pad: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
+        rows += Entry(Modifier, null, true, pad, content)
     }
 
     /** A text action that is the whole row's touch target, as the iPhone's row buttons. */
     fun action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, enabled: Boolean = true) {
-        rows += Entry(modifier, onClick, enabled) {
+        rows += Entry(modifier, onClick, enabled, 14.dp) {
             val color = if (danger) Palette.danger else Palette.terraInk
             Text(text, style = JudgeType.body.copy(color = if (enabled) color else color.copy(alpha = 0.4f)))
         }
@@ -86,7 +88,7 @@ fun ListSection(
                         .fillMaxWidth()
                         .heightIn(min = 52.dp)
                         .then(if (click != null) Modifier.semantics { role = Role.Button }.clickable(enabled = row.enabled, onClick = click) else Modifier)
-                        .padding(vertical = 11.dp),
+                        .padding(vertical = row.pad),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Column(Modifier.fillMaxWidth()) { row.content(this) }

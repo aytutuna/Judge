@@ -91,7 +91,7 @@ fun NotificationsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 24.dp, end = ListInset, bottom = 24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 13.dp, end = ListInset, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 when {
@@ -117,7 +117,7 @@ fun NotificationsScreen(
                                 NotifyRow.entries.forEach { row ->
                                     // With push off this row would have no control at all.
                                     if (row == NotifyRow.FAILED && !pushColumn) return@forEach
-                                    row {
+                                    row(pad = 5.dp) {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text(row.label(s), style = JudgeType.body.copy(color = Palette.ink), modifier = Modifier.weight(1f).padding(end = 8.dp))
                                             if (pushColumn) Cell(state.on(row, Channel.PUSH), NotifyTags.push(row), "${row.label(s)}, ${s.notifyColumnPush}") { onSet(row, Channel.PUSH, it) }
