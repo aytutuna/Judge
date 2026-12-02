@@ -47,6 +47,17 @@ function idempotencyKey(): string {
 /** Account-side failures: the viewer's entitlement is stale, refetch it. */
 const ACCOUNT_STATUSES = new Set([401, 402]);
 
+function errorCodeOf(body: unknown, status: number): string | null {
+  const code = typeof body === "object" && body !== null ? (body as { code?: unknown }).code : undefined;
+  if (typeof code === "string") return code;
+  return status === 429 ? "rate_limited" : null;
+}
+
+/** The phone's rule: only a failure that may pass on its own offers Try again. */
+function offersRetry(code: string | null): boolean {
+  return code === null || code === "unavailable" || code === "quota";
+}
+
 /** While the server answers 409 in_progress (the same request is still being
  * judged, e.g. after a dropped connection), ask again every few seconds
  * until it replays the finished verdict, for at most the route's 300s. */
@@ -121,6 +132,7 @@ export default function Home() {
   const [more, setMore] = useState<SideInput[]>([]);
   const [phase, setPhase] = useState<Phase>("form");
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [response, setResponse] = useState<VerdictResponse | null>(null);
   const judgingResult = useMemo(
     () => (response ? personalizeResult(response.result, response.name_map, verdictLang(response.result)) : null),
@@ -278,8 +290,9 @@ export default function Home() {
   }
 
   /** Back to the form, with why if the request failed. */
-  function fail(message: string | null) {
+  function fail(message: string | null, code: string | null = null) {
     setError(message);
+    setErrorCode(message ? code : null);
     setPhase("form");
   }
 
@@ -326,6 +339,7 @@ export default function Home() {
       outcome.kind === "failed"
         ? apiErrorMessage(lang, { code: outcome.code }, outcome.status === 200 ? 502 : outcome.status)
         : t(lang, "errorFallback"),
+      outcome.kind === "failed" ? errorCodeOf({ code: outcome.code }, outcome.status === 200 ? 502 : outcome.status) : null,
     );
     return null;
   }
@@ -366,7 +380,7 @@ export default function Home() {
         found = ((json as ClarifyResponse | null)?.questions ?? []).slice(0, 2);
       } else if (ACCOUNT_STATUSES.has(res.status) || res.status === 400 || res.status === 403) {
         trackApiError(json, res.status);
-        fail(apiErrorMessage(lang, json, res.status));
+        fail(apiErrorMessage(lang, json, res.status), errorCodeOf(json, res.status));
         setChecking(false);
         if (ACCOUNT_STATUSES.has(res.status)) void refreshViewer();
         return;
@@ -433,7 +447,7 @@ export default function Home() {
           if (ACCOUNT_STATUSES.has(res.status)) void refreshViewer();
           if (signal.aborted) return;
           trackApiError(json, res.status);
-          fail(apiErrorMessage(lang, json, res.status));
+          fail(apiErrorMessage(lang, json, res.status), errorCodeOf(json, res.status));
           return;
         }
         if (res.status === 202) {
@@ -496,7 +510,7 @@ export default function Home() {
         if (ACCOUNT_STATUSES.has(res.status)) void refreshViewer();
         if (signal.aborted) return;
         trackApiError(json, res.status);
-        fail(apiErrorMessage(lang, json, res.status));
+        fail(apiErrorMessage(lang, json, res.status), errorCodeOf(json, res.status));
         setCreating(false);
         return;
       }
@@ -706,7 +720,8 @@ export default function Home() {
               canSubmit={canSubmit}
               onSubmit={onSubmit}
               onInvite={casesOn ? onInvite : undefined}
-              canInvite={canInvite}
+              canInvite={canInvite && errorCode !== "rate_limited"}
+              canRetry={offersRetry(errorCode)}
               holding={holding}
               error={error}
               status={progress ?? (entitlement ? <Balance lang={lang} entitlement={entitlement} /> : null)}
