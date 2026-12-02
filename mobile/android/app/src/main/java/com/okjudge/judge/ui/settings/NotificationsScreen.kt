@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
 import androidx.compose.foundation.layout.Spacer
-import com.okjudge.judge.ui.components.ActionRow
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.Kicker
 import com.okjudge.judge.ui.components.CardInset
@@ -105,7 +104,7 @@ fun NotificationsScreen(
                         if (pushColumn && denied) {
                             ListSection {
                                 row { Text(s.notifyDenied, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(NotifyTags.DENIED)) }
-                                row { ActionRow(s.notifyOpenSettings, onOpenSettings, Modifier.testTag(NotifyTags.OPEN_SETTINGS)) }
+                                action(s.notifyOpenSettings, onOpenSettings, Modifier.testTag(NotifyTags.OPEN_SETTINGS))
                             }
                         }
                         Column {

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -41,9 +41,19 @@ val ListInset: Dp = 16.dp
 val CardInset: Dp = 20.dp
 
 class ListScope {
-    internal val rows = mutableListOf<@Composable ColumnScope.() -> Unit>()
+    internal class Entry(val modifier: Modifier, val onClick: (() -> Unit)?, val enabled: Boolean, val content: @Composable ColumnScope.() -> Unit)
+
+    internal val rows = mutableListOf<Entry>()
     fun row(content: @Composable ColumnScope.() -> Unit) {
-        rows += content
+        rows += Entry(Modifier, null, true, content)
+    }
+
+    /** A text action that is the whole row's touch target, as the iPhone's row buttons. */
+    fun action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, enabled: Boolean = true) {
+        rows += Entry(modifier, onClick, enabled) {
+            val color = if (danger) Palette.danger else Palette.terraInk
+            Text(text, style = JudgeType.body.copy(color = if (enabled) color else color.copy(alpha = 0.4f)))
+        }
     }
 }
 
@@ -64,31 +74,26 @@ fun ListSection(
     val rows = ListScope().apply(content).rows
     Column(modifier.fillMaxWidth()) {
         if (header != null) {
-            Kicker(header, headerModifier.padding(start = CardInset, end = CardInset, bottom = if (lead != null) 6.dp else 4.dp).semantics { heading() })
+            Kicker(header, headerModifier.padding(start = CardInset, end = CardInset, bottom = if (lead != null) 6.dp else 10.dp).semantics { heading() })
         }
-        if (lead != null) Text(lead, style = JudgeType.footnote, modifier = Modifier.padding(start = CardInset, end = CardInset, bottom = 4.dp))
+        if (lead != null) Text(lead, style = JudgeType.footnote, modifier = Modifier.padding(start = CardInset, end = CardInset, bottom = 10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.paper).padding(horizontal = CardInset)) {
             rows.forEachIndexed { i, row ->
                 if (i > 0) HorizontalDivider(color = Palette.line)
-                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { row() }
+                val click = row.onClick
+                Box(
+                    row.modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .then(if (click != null) Modifier.semantics { role = Role.Button }.clickable(enabled = row.enabled, onClick = click) else Modifier)
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Column(Modifier.fillMaxWidth()) { row.content(this) }
+                }
             }
         }
         if (footer != null) Text(footer, style = JudgeType.footnote, modifier = footerModifier.padding(start = CardInset, end = CardInset, top = 8.dp))
-    }
-}
-
-/** A full-width text action row ("Add a friend", "Leave Friends"). */
-@Composable
-fun ActionRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.terraInk, enabled: Boolean = true) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp)
-            .semantics { role = Role.Button }
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(text, style = JudgeType.body.copy(color = if (enabled) color else color.copy(alpha = 0.4f)))
     }
 }
 
