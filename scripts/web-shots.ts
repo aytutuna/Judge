@@ -130,10 +130,17 @@ async function run(browser: Browser, base: string, jobs: Job[]): Promise<string[
     const page = await ctx.newPage();
     const unmocked: string[] = [];
     await installMocks(page, job, unmocked);
+    if (process.env.WEB_SHOTS_DEBUG) {
+      page.on("console", (m) => console.log(`  console ${m.type()}: ${m.text().slice(0, 200)}`));
+      page.on("request", (r) => r.url().includes("/api/") && console.log(`  ${r.method()} ${new URL(r.url()).pathname}`));
+    }
     page.on("pageerror", (e) => problems.push(`${job.file}: page error: ${e.message}`));
     try {
       await page.goto(base + job.path, { waitUntil: "load", timeout: 90_000 });
-      await job.drive?.(page);
+      if (job.drive) {
+        await page.waitForTimeout(2000);
+        await job.drive(page, job);
+      }
       await page.waitForTimeout(job.settleMs ?? 700);
       await page.screenshot({ path: file, fullPage: job.fullPage ?? false });
       console.log(`saved ${job.file}.png`);
@@ -158,7 +165,7 @@ async function main(): Promise<void> {
       base = server.base;
       stop = server.stop;
     }
-    let jobs = jobsFor();
+    let jobs = await jobsFor();
     if (only.length) jobs = jobs.filter((j) => only.some((o) => j.file.startsWith(o)));
     if (langFilter.length) jobs = jobs.filter((j) => langFilter.includes(j.lang));
     const browser = await chromium.launch({ channel: "chrome", headless: true });

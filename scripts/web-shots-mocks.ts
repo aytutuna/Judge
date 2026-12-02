@@ -69,6 +69,9 @@ function defaults(method: string, path: string, job: Job): Reply | undefined {
   if (method === "GET" && path === "/api/v1/config") return { body: job.config };
   if (method === "GET" && path === "/api/v1/me") return { body: job.me };
   if (path === "/api/v1/events") return { body: { ok: true } };
+  if (method === "POST" && path === "/api/v1/clarify") return { body: fixtures.clarifyResponse.none };
+  if (method === "GET" && path === "/api/v1/me/consent") return { body: { state: "off", ask: false } };
+  if (method === "GET" && path === "/api/v1/me/billing") return { body: { plan: null, credits: 0 } };
   if (method === "GET" && path === "/api/v1/me/history") return job.me.user ? { body: fixtures.history } : { status: 401, body: { error: "Sign in first.", code: "signin_required" } };
   if (method === "GET" && path === "/api/v1/cases/live") return { body: { cases: [] } };
   if (method === "GET" && /^\/api\/v1\/verdicts\/[^/]+\/mine$/.test(path)) return NOT_FOUND;
