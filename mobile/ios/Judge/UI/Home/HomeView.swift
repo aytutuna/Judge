@@ -135,7 +135,13 @@ struct HomeView: View {
             MainActor.assumeIsolated { frames.values = value }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            if active != nil, !thrown, !app.sheetOpen { dismiss() }
+            guard active != nil, !thrown, !app.sheetOpen else { return }
+            // With a hardware keyboard the on-screen one hides while the editor
+            // keeps the focus; only a keyboard the person put away closes the box.
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                if active != nil, !thrown, !app.sheetOpen, focused == nil { dismiss() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
             if active == nil { pinned = false }
