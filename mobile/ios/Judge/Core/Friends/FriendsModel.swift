@@ -415,3 +415,17 @@ final class FriendsModel {
         return true
     }
 }
+
+#if DEBUG
+extension FriendsModel {
+    /// Screenshot fixtures: a loaded Friends area without a request.
+    func showForScreenshot(overview: FriendsOverview, requests: FriendRequests, cases: [FriendCase], code: FriendCodeMade?) {
+        self.overview = overview
+        self.requests = requests
+        self.cases = cases
+        self.code = code
+        codeActive = overview.profile == nil ? nil : true
+        load = .loaded
+    }
+}
+#endif

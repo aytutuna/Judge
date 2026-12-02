@@ -53,6 +53,9 @@ struct RootView: View {
     @State private var showLaunchMark = true
     @State private var cameFromBackground = true
     @State private var ageWindow = AgeGateWindow()
+    #if DEBUG
+    @State private var showReport = ScreenshotState.reportTarget != nil
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -117,6 +120,14 @@ struct RootView: View {
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
         }
+        #if DEBUG
+        .sheet(isPresented: $showReport) {
+            if let target = ScreenshotState.reportTarget {
+                ReportSheet(target: target, api: app.api)
+                    .environment(app)
+            }
+        }
+        #endif
         // Outside the sheets, so they follow the app's language too.
         .environment(\.locale, lang.locale)
         .environment(\.layoutDirection, lang.isRTL ? .rightToLeft : .leftToRight)

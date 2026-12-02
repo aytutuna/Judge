@@ -237,3 +237,21 @@ final class BlocksModel {
         }
     }
 }
+
+#if DEBUG
+extension BlocksModel {
+    /// Screenshot fixtures: a loaded list without a request.
+    func showForScreenshot(_ shown: [BlockEntry]) {
+        entries = shown
+        load = .loaded
+    }
+}
+
+extension ReportModel {
+    /// Screenshot fixtures: a reason picked and a note typed.
+    func showForScreenshot(reason picked: ReportReason, note typed: String) {
+        reason = picked
+        note = typed
+    }
+}
+#endif

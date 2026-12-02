@@ -79,7 +79,11 @@ struct ReportSheet: View {
 
     @MainActor
     init(target: ReportTarget, api: JudgeAPI) {
-        _model = State(initialValue: ReportModel(target: target, api: api))
+        let model = ReportModel(target: target, api: api)
+        #if DEBUG
+        if let shown = ScreenshotState.reportPicked { model.showForScreenshot(reason: shown.reason, note: shown.note) }
+        #endif
+        _model = State(initialValue: model)
     }
 
     var body: some View {

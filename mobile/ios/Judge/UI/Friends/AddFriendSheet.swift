@@ -12,10 +12,15 @@ struct AddFriendSheet: View {
         case problem(String)
     }
 
+    #if DEBUG
+    @State private var query = ScreenshotState.addFriendFound?.username ?? ""
+    @State private var found: Found? = ScreenshotState.addFriendFound.map { .hit($0, code: nil) }
+    #else
     @State private var query = ""
+    @State private var found: Found?
+    #endif
     @State private var codeText = ""
     @State private var showCode = false
-    @State private var found: Found?
     @State private var busy = false
 
     var body: some View {

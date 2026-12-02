@@ -106,3 +106,13 @@ final class BillingModel {
         }
     }
 }
+
+#if DEBUG
+extension BillingModel {
+    /// Screenshot fixtures: a loaded plan without a request.
+    func showForScreenshot(_ shown: BillingInfo) {
+        info = shown
+        load = .loaded
+    }
+}
+#endif

@@ -187,3 +187,14 @@ final class NotifyModel {
         await refresh()
     }
 }
+
+#if DEBUG
+extension NotifyModel {
+    /// Screenshot fixtures: loaded settings without a request.
+    func showForScreenshot(_ shown: NotifySettings) {
+        settings = shown
+        confirmed = shown
+        load = .loaded
+    }
+}
+#endif

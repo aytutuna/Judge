@@ -10,7 +10,11 @@ struct SendCaseSheet: View {
     private let caseId: String?
     private let friend: FriendEntry?
 
+    #if DEBUG
+    @State private var sent: [SentDelivery] = ScreenshotState.sentDeliveries
+    #else
     @State private var sent: [SentDelivery] = []
+    #endif
     @State private var waiting: [CaseSummary]?
     @State private var loadFailed = false
 

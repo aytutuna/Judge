@@ -140,7 +140,11 @@ private struct BillingContent: View {
     @MainActor
     init(app: AppModel) {
         self.app = app
-        _model = State(initialValue: BillingModel(api: app.api))
+        let model = BillingModel(api: app.api)
+        #if DEBUG
+        if let shown = ScreenshotState.billing { model.showForScreenshot(shown) }
+        #endif
+        _model = State(initialValue: model)
     }
 
     var body: some View {
@@ -256,7 +260,11 @@ private struct UsageContent: View {
     @MainActor
     init(app: AppModel) {
         self.app = app
-        _model = State(initialValue: BillingModel(api: app.api))
+        let model = BillingModel(api: app.api)
+        #if DEBUG
+        if let shown = ScreenshotState.billing { model.showForScreenshot(shown) }
+        #endif
+        _model = State(initialValue: model)
     }
 
     var body: some View {

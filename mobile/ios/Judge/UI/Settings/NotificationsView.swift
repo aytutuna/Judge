@@ -22,7 +22,11 @@ private struct NotificationsContent: View {
     @MainActor
     init(app: AppModel) {
         self.app = app
-        _model = State(initialValue: NotifyModel(api: app.api))
+        let model = NotifyModel(api: app.api)
+        #if DEBUG
+        if let shown = ScreenshotState.notifySettings { model.showForScreenshot(shown) }
+        #endif
+        _model = State(initialValue: model)
     }
 
     var body: some View {

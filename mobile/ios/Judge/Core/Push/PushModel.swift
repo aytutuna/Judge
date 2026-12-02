@@ -198,3 +198,12 @@ final class PushPromptModel {
         await accept()
     }
 }
+
+#if DEBUG
+extension PushPromptModel {
+    /// Screenshot fixtures: the system's answer already read.
+    func showForScreenshot(permission shown: PushPermission) {
+        permission = shown
+    }
+}
+#endif

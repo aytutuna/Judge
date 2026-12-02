@@ -6,7 +6,12 @@ import UIKit
 /// every rule; this shows what it answers.
 struct FriendsView: View {
     @Environment(AppModel.self) private var app
+    #if DEBUG
+    @State private var showAdd = ScreenshotState.friendsSheet == .add
+    @State private var showSendCase = ScreenshotState.friendsSheet == .send
+    #else
     @State private var showAdd = false
+    #endif
     @State private var showProfile = false
     @State private var confirmNewCode = false
     @State private var confirmLeave = false
@@ -48,6 +53,12 @@ struct FriendsView: View {
                 SendCaseSheet(friend: friend)
                     .environment(app)
             }
+            #if DEBUG
+            .sheet(isPresented: $showSendCase) {
+                SendCaseSheet(caseId: ScreenshotState.sendCaseId)
+                    .environment(app)
+            }
+            #endif
             .alert(L10n.friendsCodeResetConfirm(lang), isPresented: $confirmNewCode) {
                 Button(L10n.friendsCodeResetYes(lang), role: .destructive) { Task { await model.makeCode(reset: true) } }
                 Button(L10n.appCancel(lang), role: .cancel) {}

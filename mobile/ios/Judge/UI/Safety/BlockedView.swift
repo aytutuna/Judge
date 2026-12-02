@@ -18,7 +18,11 @@ private struct BlockedContent: View {
     @MainActor
     init(app: AppModel) {
         self.app = app
-        _model = State(initialValue: BlocksModel(api: app.api))
+        let model = BlocksModel(api: app.api)
+        #if DEBUG
+        if let shown = ScreenshotState.blocks { model.showForScreenshot(shown) }
+        #endif
+        _model = State(initialValue: model)
     }
 
     var body: some View {
