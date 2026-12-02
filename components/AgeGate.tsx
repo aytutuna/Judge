@@ -84,7 +84,7 @@ export function AgeDialogBody({
   onSignOut,
 }: AgeDialogProps) {
   const signOut = (
-    <button type="button" className={`${styles.btn} ${styles.secondary}`} onClick={onSignOut}>
+    <button type="button" className={`${styles.btn} ${styles.secondary} ${styles.pill}`} onClick={onSignOut}>
       {t(lang, "nav.signOut")}
     </button>
   );
@@ -136,7 +136,7 @@ export function AgeDialogBody({
           <button type="button" className={`${styles.btn} ${styles.primary}`} disabled={saving} onClick={onSubmit}>
             {t(lang, "age.confirmYes")}
           </button>
-          <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={saving} onClick={onChange}>
+          <button type="button" className={`${styles.btn} ${styles.secondary} ${styles.pill}`} disabled={saving} onClick={onChange}>
             {t(lang, "age.change")}
           </button>
         </div>
