@@ -240,9 +240,10 @@ fun CaseScreen(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
     otherName: String? = null,
+    teen: Boolean = false,
 ) {
     CompositionLocalProvider(LocalSides provides Sides.forViewer(state.view?.yourParty, Palette)) {
-        CaseScreenBody(state, evidenceOn, actions, reducedMotion, modifier, otherName)
+        CaseScreenBody(state, evidenceOn, actions, reducedMotion, modifier, otherName, teen)
     }
 }
 
@@ -254,6 +255,7 @@ private fun CaseScreenBody(
     reducedMotion: Boolean,
     modifier: Modifier,
     otherName: String?,
+    teen: Boolean,
 ) {
     val s = LocalStrings.current
     val view = state.view
@@ -374,7 +376,7 @@ private fun CaseScreenBody(
                     Banner(if (state.removedNow) s.caseRemoved else s.caseRemovedBanner)
                 }
                 Body(state, view, waitingFor, evidenceOn, actions, addContext, onDetails = { details = true }, reducedMotion) { confirm = it }
-                if (view.verdicts.isNotEmpty() && view.removed == null) NamesTools(state, view, actions)
+                if (view.verdicts.isNotEmpty() && view.removed == null) NamesTools(state, view, actions, teen)
                 val bothRead = view.sides.size > 1
                 AccountsRead(
                     title = if (bothRead) s.caseAccounts else s.caseYourSide,
@@ -1102,12 +1104,12 @@ internal val AppealText: TextStyle
 
 /** The owner's name on the share pages and the names switch (CaseNames). */
 @Composable
-private fun NamesTools(state: CaseUiState, view: CaseView, actions: CaseActions) {
+private fun NamesTools(state: CaseUiState, view: CaseView, actions: CaseActions, teen: Boolean) {
     val s = LocalStrings.current
     val lang = LocalLang.current
     Card(shape = JudgeShapes.card, pad = 18.dp) {
         Text(s.namesTitle, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.semantics { heading() })
-        if (view.role == "owner") {
+        if (view.role == "owner" && !teen) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.namesShow, style = JudgeType.body, modifier = Modifier.weight(1f))
                 Switch(

@@ -29,6 +29,7 @@ import { getProfile, type Profile } from "@/lib/friends/db";
 import { extraLimits, friendsGate } from "@/lib/friends/gate";
 import { personByFriend, personByRequest, personByUsername } from "@/lib/friends/people";
 import { checkUserLimits } from "@/lib/ratelimit";
+import { alertUrgentReport } from "./alert";
 import { deliverReport } from "./mail";
 import {
   addReport,
@@ -164,7 +165,10 @@ export async function reportPostHandler(req: Request): Promise<NextResponse> {
     }
     const note = parsed.data.note?.trim() || null;
     const report = await addReport(userId, found.target, parsed.data.reason, note, new Date(), found.reportedUserId ?? null);
-    if (report) await deliverReport(report);
+    if (report) {
+      if (report.reason === "intimate_image") alertUrgentReport();
+      await deliverReport(report);
+    }
     // Nothing stored and no earlier report: the day's cap was reached.
     else if (!(await findReport(userId, found.target))) return fail("rate_limited", "Too many reports today.", 3600);
     return NextResponse.json({ reported: true }, { headers: NO_STORE });

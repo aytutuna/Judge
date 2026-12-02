@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { apiFetch } from "@/lib/api-fetch";
 import type { CaseResponse, CaseView } from "@/lib/case-types";
 import { apiErrorMessage, t, type Lang } from "@/lib/i18n";
+import { useViewer } from "@/lib/use-viewer";
 import type { CaseOriginalsResponse } from "@/lib/originals-types";
 import { OriginalDisclosure } from "../OwnerTools";
 import account from "../account/AccountPages.module.css";
@@ -80,6 +81,7 @@ export function CaseNames({
   onView: (view: CaseView) => void;
 }) {
   const inputId = useId();
+  const teen = useViewer().me?.age?.teen === true;
   const mine = view.display[view.yourParty] ?? null;
   const [name, setName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,7 +125,7 @@ export function CaseNames({
         void send({ displayName: value.trim() ? value.trim() : null });
       }}
     >
-      {view.role === "owner" ? (
+      {view.role === "owner" && !teen ? (
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
