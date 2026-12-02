@@ -65,7 +65,6 @@ describe("EvidencePicker", () => {
     ]);
     expect(html).toContain('aria-label="Remove image 1"');
     expect(html).toContain('aria-label="Remove image 3"');
-    expect(html).toContain('alt="Image 1"');
     expect(html).toContain(t("en", "evidence.ok"));
     expect(html).toContain(t("en", "evidence.reading"));
     expect(html).toContain(t("en", "evidence.status.refused"));

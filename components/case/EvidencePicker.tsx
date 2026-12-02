@@ -216,6 +216,22 @@ function ImageGlyph() {
   );
 }
 
+function StatusGlyph({ ok }: { ok: boolean }) {
+  return (
+    <svg className={styles.evStatusIcon} viewBox="0 0 16 16" aria-hidden>
+      <circle cx="8" cy="8" r="7" fill="currentColor" />
+      {ok ? (
+        <path d="m4.8 8.2 2.2 2.2 4.2-4.4" fill="none" stroke="var(--paper)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <>
+          <path d="M8 4.4v4" stroke="var(--paper)" strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="8" cy="11.2" r="1" fill="var(--paper)" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 /** The thumbnails with their status, and the polite live region that reads
  * them out. */
 export function EvidenceRows({
@@ -238,18 +254,18 @@ export function EvidenceRows({
             const tone = it.status === "ok" ? "ok" : it.status === "reading" ? undefined : "bad";
             return (
               <li key={it.id} className={styles.evItem} data-status={it.status}>
-                {it.thumb ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimizable
-                  <img className={styles.evThumb} src={it.thumb} alt={t(lang, "evidence.thumb", { n: it.n })} />
-                ) : (
-                  <span className={`${styles.evThumb} ${styles.evThumbEmpty}`} aria-hidden>
+                <span className={styles.evThumb} aria-hidden>
+                  {it.thumb ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimizable
+                    <img src={it.thumb} alt="" />
+                  ) : (
                     <ImageGlyph />
-                  </span>
-                )}
+                  )}
+                </span>
                 <span className={styles.evMeta}>
                   <span className={styles.evName}>{t(lang, "evidence.thumb", { n: it.n })}</span>
                   <span className={styles.evStatus} data-tone={tone}>
-                    {it.status === "reading" ? <span className={styles.spinner} aria-hidden /> : null}
+                    {it.status === "reading" ? <span className={styles.spinner} aria-hidden /> : <StatusGlyph ok={it.status === "ok"} />}
                     {evidenceStatusText(lang, it.status)}
                   </span>
                 </span>
