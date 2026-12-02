@@ -14,14 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +35,7 @@ import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.Kicker
+import com.okjudge.judge.ui.components.PrimaryButton
 import com.okjudge.judge.ui.components.TopBar
 import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
@@ -107,21 +106,15 @@ fun BillingScreen(state: BillingUiState, onManage: () -> Unit, onRetry: () -> Un
                         "cancelling" -> s.billingStatusCancelling(date)
                         "payment_failed" -> s.billingStatusPast
                         else -> s.billingStatusActive
-                    }, BillingTags.STATUS)
-                    if (plan.status == "active") {
-                        HorizontalDivider(color = Palette.line)
-                        Fact(s.billingRenews(date), null, BillingTags.RENEWS)
-                    }
-                    sourceLabel(plan)?.let {
-                        HorizontalDivider(color = Palette.line)
-                        Fact(it, null, BillingTags.SOURCE)
-                    }
+                    }, BillingTags.STATUS, problem = plan.status == "payment_failed")
+                    if (plan.status == "active") Fact(s.billingRenews(date), null, BillingTags.RENEWS)
+                    sourceLabel(plan)?.let { Fact(it, null, BillingTags.SOURCE) }
                 }
                 if (canManageHere(plan)) {
-                    GhostButton(s.billingManageGoogle, null, onManage, Modifier.testTag(BillingTags.MANAGE))
+                    PrimaryButton(s.billingManageGoogle, true, onManage, Modifier.fillMaxWidth().testTag(BillingTags.MANAGE))
                 } else if (plan.source != "other") {
                     // A plan we granted has nothing to manage anywhere; a store or web plan is managed where it was bought.
-                    Text(s.billingOtherPlatform, style = JudgeType.footnote, modifier = Modifier.testTag(BillingTags.OTHER_PLATFORM))
+                    Text(s.billingOtherPlatform, style = JudgeType.slotText, modifier = Modifier.testTag(BillingTags.OTHER_PLATFORM))
                 }
             }
         }
@@ -167,29 +160,19 @@ fun UsageScreen(
                 val date = Errors.formatDate(lang, plan.periodEnd) ?: plan.periodEnd
                 val used = plan.used.coerceAtLeast(0)
                 val left = (plan.cap - used).coerceAtLeast(0)
-                Kicker(s.usagePeriod)
                 Card {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(s.usageUsed(used.toString(), plan.cap.toString()), style = JudgeType.bodyStrong, modifier = Modifier.testTag(BillingTags.USED))
-                        Bar(if (plan.cap > 0) (used.toFloat() / plan.cap).coerceIn(0f, 1f) else 0f)
-                        Text(s.usageLeft(left), style = JudgeType.footnote, modifier = Modifier.testTag(BillingTags.LEFT))
-                        if (plan.status == "active") Text(s.usageResets(date), style = JudgeType.footnote, modifier = Modifier.testTag(BillingTags.RESETS))
-                        if (plan.cap > 0 && used >= plan.cap) {
-                            Text(s.usageFull(date), style = JudgeType.body, modifier = Modifier.testTag(BillingTags.FULL))
-                            if (view.credits > 0) Text(s.usageFullExtra, style = JudgeType.footnote, modifier = Modifier.testTag(BillingTags.FULL_EXTRA))
-                        }
+                    Kicker(s.usagePeriod)
+                    Text(s.usageUsed(used.toString(), plan.cap.toString()), style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.testTag(BillingTags.USED))
+                    Bar(if (plan.cap > 0) (used.toFloat() / plan.cap).coerceIn(0f, 1f) else 0f, full = plan.cap > 0 && used >= plan.cap)
+                    Text(s.usageLeft(left), style = JudgeType.slotText.copy(color = Palette.ink2), modifier = Modifier.testTag(BillingTags.LEFT))
+                    if (plan.cap > 0 && used >= plan.cap) {
+                        Text(s.usageFull(date), style = JudgeType.slotText.copy(color = Palette.ink), modifier = Modifier.testTag(BillingTags.FULL))
+                        if (view.credits > 0) Text(s.usageFullExtra, style = JudgeType.slotText.copy(color = Palette.ink2), modifier = Modifier.testTag(BillingTags.FULL_EXTRA))
+                    } else if (plan.status == "active") {
+                        Text(s.usageResets(date), style = JudgeType.footnote, modifier = Modifier.testTag(BillingTags.RESETS))
                     }
-                    HorizontalDivider(color = Palette.line)
-                    Fact(s.usageExtra, s.usageExtraValue(view.credits.toString()), BillingTags.EXTRA)
-                    HorizontalDivider(color = Palette.line)
-                    Fact(
-                        when (plan.status) {
-                            "cancelling" -> s.billingStatusCancelling(date)
-                            "payment_failed" -> s.billingStatusPast
-                            else -> s.usageRenews(date)
-                        },
-                        null, BillingTags.RENEWS_ROW,
-                    )
+                    if (view.credits > 0) Fact(s.usageExtra, s.usageExtraValue(view.credits.toString()), BillingTags.EXTRA)
+                    if (plan.status == "active") Fact(s.usageRenews(date), null, BillingTags.RENEWS_ROW)
                 }
                 PackOffers(pricing, store, onBuy)
                 StoreNotice(store)
@@ -202,16 +185,15 @@ fun UsageScreen(
 private fun Page(title: String, onBack: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
     val s = LocalStrings.current
     Column(modifier.fillMaxSize()) {
-        TopBar(onBack = onBack, backLabel = s.appTabSettings)
+        TopBar(onBack = onBack, backLabel = s.appTabSettings, title = title)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 8.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(title, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
                 content()
             }
         }
@@ -230,26 +212,30 @@ private fun Card(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(JudgeShapes.block)
+            .clip(JudgeShapes.field)
             .background(Palette.paper)
-            .border(1.dp, Palette.line, JudgeShapes.block),
+            .border(1.dp, Palette.line2, JudgeShapes.field)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { content() }
 }
 
 @Composable
-private fun Fact(label: String, value: String?, tag: String) {
+private fun Fact(label: String, value: String?, tag: String, problem: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().testTag(tag).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().testTag(tag).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.Top,
     ) {
-        Text(label, style = JudgeType.body.copy(color = if (value == null) Palette.ink else Palette.ink2), modifier = Modifier.weight(1f))
-        if (value != null) Text(value, style = JudgeType.bodyMedium.copy(color = Palette.ink), textAlign = TextAlign.End)
+        Text(label, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.weight(1f))
+        if (value != null) {
+            Text(value, style = JudgeType.bodyMedium.copy(color = if (problem) Palette.danger else Palette.ink), textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp))
+        }
     }
 }
 
 @Composable
-private fun Bar(fraction: Float) {
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(JudgeShapes.field).background(Palette.well).testTag(BillingTags.BAR)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Palette.terraInk))
+private fun Bar(fraction: Float, full: Boolean) {
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(JudgeShapes.chip).background(Palette.well).testTag(BillingTags.BAR)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(if (full) Palette.danger else Palette.terraInk))
     }
 }
