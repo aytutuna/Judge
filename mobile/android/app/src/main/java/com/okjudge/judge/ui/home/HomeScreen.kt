@@ -872,7 +872,8 @@ private fun SendRow(count: Int, showClear: Boolean, clearEnabled: Boolean, onCle
         val gap = 12.dp.roundToPx()
         val sendP = subcompose("send", send).first().measure(Constraints())
         val counterP = subcompose("counter") { Counter(count, lang) }.first().measure(Constraints())
-        val room = constraints.maxWidth - sendP.width - counterP.width - 2 * gap
+        val inset = 16.dp.roundToPx()
+        val room = constraints.maxWidth - sendP.width - counterP.width - 2 * gap - inset
         val clearP = if (showClear) {
             val label = measurer.measure(s.appHomeClear, style, maxLines = 1).size.width
             val full = (CLEAR_PAD * 2 + CLEAR_GAP).roundToPx() + (CLEAR_ICON.toPx() * fontScale).toInt() + label
@@ -886,7 +887,7 @@ private fun SendRow(count: Int, showClear: Boolean, clearEnabled: Boolean, onCle
             sendP.placeRelative(x, (y - sendP.height) / 2)
             x -= gap + counterP.width
             counterP.placeRelative(x, (y - counterP.height) / 2)
-            clearP?.placeRelative(0, (y - clearP.height) / 2)
+            clearP?.placeRelative(inset, (y - clearP.height) / 2)
         }
     }
 }
