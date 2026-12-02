@@ -92,8 +92,8 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** Uppercase micro kicker ("THE CRUX"). */
 @Composable
-fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Palette.muted) {
-    Text(text.uppercaseForUi(), style = JudgeType.micro.copy(color = color), modifier = modifier)
+fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Palette.muted, textAlign: TextAlign? = null) {
+    Text(text.uppercaseForUi(), style = JudgeType.micro.copy(color = color), modifier = modifier, textAlign = textAlign)
 }
 
 @Composable

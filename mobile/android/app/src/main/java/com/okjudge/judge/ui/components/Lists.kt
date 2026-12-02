@@ -55,6 +55,7 @@ fun ListSection(
     lead: String? = null,
     headerModifier: Modifier = Modifier,
     footer: String? = null,
+    footerModifier: Modifier = Modifier,
     content: ListScope.() -> Unit,
 ) {
     val rows = ListScope().apply(content).rows
@@ -67,7 +68,7 @@ fun ListSection(
             if (i > 0) HorizontalDivider(color = Palette.line)
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { row() }
         }
-        if (footer != null) Text(footer, style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp))
+        if (footer != null) Text(footer, style = JudgeType.footnote, modifier = footerModifier.padding(top = 8.dp))
     }
 }
 
