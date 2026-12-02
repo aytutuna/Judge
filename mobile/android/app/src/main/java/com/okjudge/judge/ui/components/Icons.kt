@@ -82,6 +82,19 @@ object JudgeIcons {
         P("M7 3.5H3.5A1.5 1.5 0 0 0 2 5v7.5A1.5 1.5 0 0 0 3.5 14H11a1.5 1.5 0 0 0 1.5-1.5V9M13.4 2.1a1.3 1.3 0 0 1 1.8 1.8L8.5 10.6 6 11l.4-2.5Z", stroke = color, width = 1.4f),
     )
 
+    fun checkCircle(color: Color, mark: Color) = icon(
+        "checkCircle", 16f,
+        P("M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Z", fill = color),
+        P("M4.9 8.3 7.1 10.4 11.2 5.9", stroke = mark, width = 1.6f),
+    )
+
+    fun alertCircle(color: Color, mark: Color) = icon(
+        "alertCircle", 16f,
+        P("M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Z", fill = color),
+        P("M8 4.6v4", stroke = mark, width = 1.7f),
+        P("M7.1 11.1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0", fill = mark),
+    )
+
     fun plus(color: Color) = icon("plus", 16f, P("M8 3v10M3 8h10", stroke = color, width = 1.6f))
 
     fun shuffle(color: Color) = icon(
