@@ -302,7 +302,7 @@ class HistoryViewModel(
     }
 
     /** An account verdict: opens from the phone when kept there, else it is read from the account first. */
-    fun openVerdict(item: HistoryItem, onReady: (String) -> Unit) {
+    fun openVerdict(item: HistoryItem, onFailed: () -> Unit = {}, onReady: (String) -> Unit) {
         val id = user.value ?: return
         viewModelScope.launch {
             _notice.value = null
@@ -313,6 +313,7 @@ class HistoryViewModel(
                 onReady(item.id)
             } else {
                 _notice.value = HistoryNotice.OpenFailed
+                onFailed()
             }
         }
     }

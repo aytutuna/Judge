@@ -271,10 +271,10 @@ export default function Home() {
     signInFirst();
   }
 
-  /** Nothing left to spend: pricing, with the text kept for afterwards. */
+  /** Nothing left to spend: upgrade, with the text kept for afterwards. */
   function pricingFirst() {
     saveDraftForSignIn();
-    router.push("/pricing");
+    router.push("/upgrade");
   }
 
   /** Back to the form, with why if the request failed. */
@@ -636,8 +636,17 @@ export default function Home() {
   }, [phase]);
 
   return (
-    // The menu button gives way to the judging screen, as the apps' full-screen cover does.
-    <AppShell lang={lang} toggle footer={false} tabs={phase !== "judging"} gamify={phase !== "clarify"} onHome={phase !== "form" ? reset : undefined}>
+    // The bar gives way to the judging screen, as the apps' full-screen cover does.
+    <AppShell
+      lang={lang}
+      toggle
+      footer={phase !== "judging"}
+      bar={phase !== "judging"}
+      menu
+      compose
+      gamify={phase !== "clarify"}
+      onHome={phase !== "form" ? reset : undefined}
+    >
       <main id="main" tabIndex={-1} className={phase === "form" ? `${styles.main} ${styles.chat}` : styles.main}>
         <div className={`wrap ${styles.column}`}>
           <h1 className="sr-only">{t(lang, "hero.title")}</h1>

@@ -225,12 +225,14 @@ export type UserBucket =
   | "friend_search"
   | "friend_username"
   | "friend_profile"
+  | "friend_display_name"
   | "friend_code"
   | "friend_code_redeem"
   | "friend_request"
   | "friend_send"
   | "push_device"
-  | "push_settings";
+  | "push_settings"
+  | "push_seen";
 
 type UserWindow = { limit: number; windowMs: number; redisWindow: `${number} ${"m" | "h" | "d"}`; prefix: string };
 
@@ -356,6 +358,8 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
   ],
   /** Choosing, changing or leaving a Friends profile. */
   friend_profile: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fp1h" }],
+  /** Changing the display name. */
+  friend_display_name: [{ limit: 5, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:u:fdnday" }],
   /** Making and revoking a friend code. */
   friend_code: [{ limit: 10, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:u:fc1h" }],
   /** Looking up or redeeming someone else's friend code. */
@@ -380,6 +384,8 @@ export const USER_LIMITS: Record<UserBucket, readonly UserWindow[]> = {
   ],
   /** Reading and changing the notification switches. */
   push_settings: [{ limit: 30, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:ps10m" }],
+  /** The app opened or came to the front: resets the badge count. */
+  push_seen: [{ limit: 60, windowMs: 10 * MINUTE_MS, redisWindow: "10 m", prefix: "verdict:u:pn10m" }],
 };
 
 /** Per-IP buckets for the no-account endpoints (keyed by visitorKey):
@@ -404,6 +410,7 @@ export type IpBucket =
   | "apple_web_exchange"
   | "friend_search_ip"
   | "friend_code_ip"
+  | "friend_preview_ip"
   | "friend_request_ip";
 
 export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
@@ -475,6 +482,11 @@ export const IP_LIMITS: Record<IpBucket, readonly UserWindow[]> = {
   friend_code_ip: [
     { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fc1h" },
     { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fcday" },
+  ],
+  /** Who a friend link belongs to, asked by people who are not signed in. */
+  friend_preview_ip: [
+    { limit: 30, windowMs: 60 * MINUTE_MS, redisWindow: "1 h", prefix: "verdict:ip:fp1h" },
+    { limit: 90, windowMs: DAY_MS, redisWindow: "1 d", prefix: "verdict:ip:fpday" },
   ],
   /** Friend requests from one address, whichever accounts send them. */
   friend_request_ip: [

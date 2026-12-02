@@ -68,7 +68,7 @@ fun SceneView(mode: SceneMode, reducedMotion: Boolean, modifier: Modifier = Modi
     Box(modifier.clip(SceneShape).background(Palette.paper).clearAndSetSemantics { }) {
         if (shown < 1f) {
             val angle = if (mode is SceneMode.Verdict) VerdictDisplay.svgRotateDeg(mode.tugA).toFloat() else 0f
-            Balance(angle, Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp).alpha(1f - shown))
+            Balance(angle, Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 32.dp).alpha(1f - shown))
         }
         if (live && !gone) {
             SceneWebView(mode, reducedMotion, play, onGone = { gone = true }, onReady = { ready = it }, Modifier.fillMaxSize().alpha(shown))

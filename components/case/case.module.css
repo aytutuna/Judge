@@ -24,10 +24,10 @@
   margin: 0;
   padding-top: 0.08em;
   font-family: var(--font-display);
-  font-size: var(--text-display-2);
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.035em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   overflow-wrap: break-word;
 }
 .h1:focus {
@@ -116,10 +116,10 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--terra-tint);
-  color: var(--terra-ink);
+  background: var(--field-bg);
+  color: var(--ink);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.5;
 }
 .calm {
@@ -156,15 +156,14 @@
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--ink-2);
-  font-size: 14.5px;
+  color: var(--terra-ink);
+  font-size: 15px;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   cursor: pointer;
 }
 .textBtn:hover {
-  color: var(--ink);
+  opacity: 0.7;
 }
 .textBtn:disabled {
   color: var(--muted);
@@ -201,9 +200,9 @@
   width: 100%;
   min-height: 160px;
   padding: 14px 16px;
-  border: 1px solid var(--line-2);
+  border: 1px solid transparent;
   border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  background: var(--field-bg);
   color: var(--ink);
   font-size: 16px;
   line-height: 1.5;
@@ -211,11 +210,9 @@
 }
 .textarea:focus {
   outline: none;
-  border-color: var(--terra-ink);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--terra) 14%, transparent);
 }
 .textarea:focus-visible {
-  outline: 3px solid var(--terra-ink);
+  outline: 2px solid color-mix(in srgb, var(--ink) 60%, transparent);
   outline-offset: 0;
 }
 .tall {
@@ -274,20 +271,6 @@
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 500;
-}
-.privacy {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.privacy svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 2px;
 }
 
 /* ---------- Accounts as the judges read them ---------- */
@@ -935,4 +918,11 @@
   .inviteState[data-state="typing"] {
     animation: none;
   }
+}
+
+.sideActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
 }

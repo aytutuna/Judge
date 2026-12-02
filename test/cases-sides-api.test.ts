@@ -357,6 +357,39 @@ describe("a side the case went on without", () => {
     }
   });
 
+  it("shows a seat holder who never wrote what a bystander sees of the judged case", async () => {
+    const o = await owner(2);
+    const { data, shared } = await createMany(o, 3);
+    await respondAs(shared, uid("bob"), "Side B answered with enough words to count as an account.");
+    const carol = uid("carol");
+    const seat = await openLink(shared, carol);
+    expect(seat.party).toBe("c");
+    expect((await judgeSides(o, data.case.id, { mode: "answered" })).status).toBe(202);
+    await drain();
+    expect((await getCase(data.case.id))?.sides).toBe(2);
+
+    const held = (await view(shared, carol)).view!;
+    const stranger = (await view(shared, uid("dave"))).view!;
+    expect(stranger.verdicts).toHaveLength(1);
+    expect(stranger.sides.map((s) => s.party)).toEqual(["a", "b"]);
+    expect(held).toEqual(stranger);
+    expect(held.respondentAnswered).toBe(false);
+  });
+
+  it("keeps a case the owner settled alone shut to a seat holder", async () => {
+    const o = await owner(2);
+    const { data, shared } = await createMany(o, 3);
+    await respondAs(shared, uid("bob"), "Side B answered with enough words to count as an account.");
+    const carol = uid("carol");
+    await openLink(shared, carol);
+    expect((await judgeSides(o, data.case.id, { mode: "only_mine" })).status).toBe(202);
+    await drain();
+
+    const held = (await view(shared, carol)).view;
+    expect(held?.verdicts ?? []).toEqual([]);
+    expect(held?.sides ?? []).toEqual([]);
+  });
+
   it("leaves a case judged on side A alone out of the history of the sides that had answered", async () => {
     const o = await owner(2);
     const { data, links } = await createMany(o, 3);

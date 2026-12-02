@@ -29,6 +29,10 @@ import com.okjudge.judge.core.data.SettingsStore
 import com.okjudge.judge.core.display.ExampleBook
 import com.okjudge.judge.core.display.VenueBook
 import com.okjudge.judge.core.purchases.PurchaseController
+import com.okjudge.judge.core.push.FirebaseTokens
+import com.okjudge.judge.core.push.PushClient
+import com.okjudge.judge.core.push.PushPermission
+import com.okjudge.judge.core.push.ReleasePending
 import com.okjudge.judge.core.purchases.PurchaseGateway
 import com.okjudge.judge.core.purchases.RevenueCatGateway
 import com.okjudge.judge.core.session.Draft
@@ -36,6 +40,7 @@ import com.okjudge.judge.core.session.hasText
 import com.okjudge.judge.core.session.PrefsDraft
 import com.okjudge.judge.core.session.PrefsPending
 import com.okjudge.judge.core.session.VerdictFlow
+import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.i18n.LocalizedStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +92,9 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
     private val appContext = context.applicationContext
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** The language in use, set by the root composable; view models read it at call time. */
+    @Volatile var appLang: AppLang = AppLang.EN
 
     val strings: LocalizedStrings by lazy { LocalizedStrings(appContext) }
 
@@ -141,6 +149,18 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             storeCountry = { purchaseGateway?.storeCountry() }, apple = CustomTabApple(appleReturns),
             applePending = ApplePendingStore.Prefs(appContext.getSharedPreferences(ApplePendingStore.FILE, Context.MODE_PRIVATE)),
             ageHold = AgeHoldStore.Prefs(appContext.getSharedPreferences(AgeHoldStore.FILE, Context.MODE_PRIVATE)))
+    }
+
+    val push: PushClient by lazy {
+        PushClient(
+            tokens = FirebaseTokens(),
+            active = { account.pushActive },
+            allowed = { PushPermission.enabled(appContext) },
+            register = { token, locale -> api.registerPushDevice(token, config.versionName, locale) },
+            locale = { appLang.tag },
+            prepare = { PushPermission.ensureChannel(appContext, strings.of(appLang).notifyChannel) },
+            pending = ReleasePending.Prefs(appContext.getSharedPreferences("push", Context.MODE_PRIVATE)),
+        )
     }
 
     val parentConsent: ParentConsent by lazy { ParentConsent(api) { account.refresh() } }
@@ -226,6 +246,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
         }
         account.onDeleted = { lastSignIn.clear() }
         account.onLeaving = {
+            push.reset()
             analytics.dropHeld()
             parentConsent.clear()
             dataExport.clear()
@@ -241,6 +262,16 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             // A verdict accepted before the app was killed shows up on the judging screen.
             account.state.first { it is Account.State.SignedIn }
             verdictFlow.resume()
+        }
+        appScope.launch {
+            // A token is made only while signed in; leaving the account drops it from this phone.
+            combine(account.state, account.providers) { state, _ -> state }.collect { state ->
+                when (state) {
+                    is Account.State.SignedIn -> push.accountChanged(true)
+                    Account.State.SignedOut -> push.accountChanged(false)
+                    Account.State.Loading -> Unit
+                }
+            }
         }
         appScope.launch {
             account.providers.collect { (it as? Account.Providers.Ready)?.let { ready -> analytics.setServerOn(ready.config.features.analytics) } }

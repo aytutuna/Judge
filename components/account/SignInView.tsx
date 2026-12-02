@@ -420,7 +420,7 @@ export function SignInPanel({
       {captcha}
       {waiting ? <p className={styles.small}>{t(lang, "turnstile.label")}</p> : null}
       {formError}
-      <button type="submit" className={`${styles.btn} ${styles.secondary}`} disabled={!canSendEmail || pending}>
+      <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={!canSendEmail || pending}>
         {t(lang, "signin.continue")}
       </button>
     </form>
@@ -845,7 +845,6 @@ export function SignInView({ next: rawNext, failed }: { next?: string | string[]
   return (
     <PageShell
       lang={lang}
-      kicker={t(lang, "nav.account")}
       title={t(lang, "signin.title")}
       lead={t(lang, "signin.lead")}
       bare

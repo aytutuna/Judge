@@ -2,7 +2,6 @@ package com.okjudge.judge.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +16,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -45,9 +42,14 @@ import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.i18n.LangPref
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
-import com.okjudge.judge.ui.components.Kicker
+import com.okjudge.judge.ui.components.CardInset
+import com.okjudge.judge.ui.components.JudgeIcons
+import com.okjudge.judge.ui.components.ListInset
+import com.okjudge.judge.ui.components.ListScope
+import com.okjudge.judge.ui.components.ListSection
+import com.okjudge.judge.ui.components.NavLabel
+import com.okjudge.judge.ui.components.rememberIcon
 import com.okjudge.judge.ui.components.TopBar
-import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
@@ -62,6 +64,11 @@ object SettingsTags {
     const val EXPORT_NOTE = "settings.exportNote"
     const val ACCOUNT = "settings.account"
     const val PRICING = "settings.pricing"
+    const val UPGRADE = "settings.upgrade"
+    const val BILLING = "settings.billing"
+    const val USAGE = "settings.usage"
+    const val NOTIFICATIONS = "settings.notifications"
+    const val BLOCKED = "settings.blocked"
     const val RESTORE = "settings.restore"
     const val RESTORE_NOTE = "settings.restoreNote"
     const val LANGUAGE = "settings.language"
@@ -94,6 +101,12 @@ fun SettingsScreen(
     onSignOut: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onOpenPricing: (() -> Unit)? = null,
+    /** Signed in without a plan: Upgrade; with one: Billing and Usage. Signed out keeps Pricing. */
+    onOpenUpgrade: (() -> Unit)? = null,
+    onOpenBilling: (() -> Unit)? = null,
+    onOpenUsage: (() -> Unit)? = null,
+    onOpenNotifications: (() -> Unit)? = null,
+    onOpenBlocked: (() -> Unit)? = null,
     restore: RestoreUi? = null,
     onRestore: () -> Unit = {},
     /** Gets the stored choice: dark for the switch on, light for off. */
@@ -110,6 +123,9 @@ fun SettingsScreen(
     var pickingLang by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val signedIn = account is Account.State.SignedIn
+    val loading = account is Account.State.Loading
+    val ink = Palette.ink
+    val dark = Palette.dark
     // A session that ends while the dialog is open must not bring it back after the next sign-in.
     LaunchedEffect(signedIn) { if (!signedIn) confirmSignOut = false }
     if (pickingLang) {
@@ -128,56 +144,47 @@ fun SettingsScreen(
     }
     Column(modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = ListInset, top = 13.dp, end = ListInset, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            AccountGroup(account, accountBusy, onSignIn, onOpenAccount, onOpenPricing, restore, onRestore)
+            AccountGroup(account, accountBusy, onSignIn, onOpenAccount, onOpenPricing, onOpenUpgrade, onOpenBilling, onOpenUsage, restore, onRestore)
 
-            Group(s.appSettingsLanguage) {
-                ActionRow(
-                    langPref.fixed?.nativeName ?: s.appSettingsLanguageDevice,
-                    Modifier.testTag(SettingsTags.LANGUAGE),
-                    trailing = "›",
-                ) { pickingLang = true }
+            ListSection(header = s.appSettingsLanguage) {
+                tap({ pickingLang = true }, Modifier.testTag(SettingsTags.LANGUAGE)) {
+                    NavLabel(langPref.fixed?.nativeName ?: s.appSettingsLanguageDevice)
+                }
             }
 
-            Group(s.appSettingsAppearance) {
+            // Signed out, a tap asks for sign-in first, as on the iPhone.
+            ListSection {
+                tap(if (signedIn) (onOpenNotifications ?: {}) else if (loading) ({}) else onSignIn, Modifier.testTag(SettingsTags.NOTIFICATIONS)) { NavLabel(s.settingsNotifications) }
+                tap(if (signedIn) (onOpenBlocked ?: {}) else if (loading) ({}) else onSignIn, Modifier.testTag(SettingsTags.BLOCKED)) { NavLabel(s.blockListTitle) }
+            }
+
+            ListSection(header = s.appSettingsAppearance) {
                 // The switch shows the scheme in use, which is the phone's until the person picks one.
-                SwitchRow(s.settingsDarkMode, Palette.dark, SettingsTags.DARK_MODE) { on ->
+                switchRow(s.settingsDarkMode, dark, SettingsTags.DARK_MODE) { on ->
                     onAppearance(if (on) Appearance.DARK else Appearance.LIGHT)
                 }
             }
 
-            Column {
-                Group(s.footerPrivacy) {
-                    if (!teen) {
-                        SwitchRow(s.consentSwitchTitle, helpImprove, SettingsTags.HELP_IMPROVE, onChange = onHelpImprove)
-                        HorizontalDivider(color = Palette.line)
-                    }
-                    SwitchRow(s.appSettingsUsageStats, usageStats && !teen, SettingsTags.USAGE_STATS, enabled = !teen, onChange = onUsageStats)
-                    if (teen) {
-                        Text(s.settingsUsageStatsTeen, style = JudgeType.footnote, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
-                    }
-                    HorizontalDivider(color = Palette.line)
-                    LinkRow(s.appSettingsAbout) { onOpenLink("$base/about") }
-                    HorizontalDivider(color = Palette.line)
-                    LinkRow(s.howTitle) { onOpenLink("$base/about#how") }
-                    HorizontalDivider(color = Palette.line)
-                    LinkRow(s.footerPrivacy) { onOpenLink("$base/privacy") }
-                    HorizontalDivider(color = Palette.line)
-                    LinkRow(s.appLegalTerms) { onOpenLink("$base/terms") }
-                }
-                if (!teen) Text(s.consentSwitchDetail, style = JudgeType.footnote, modifier = Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp))
-                if (!teen) Text(s.appSettingsUsageStatsHint, style = JudgeType.footnote, modifier = Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp))
+            ListSection(header = s.footerPrivacy, footer = if (teen) null else s.appSettingsUsageStatsHint) {
+                switchRow(s.appSettingsUsageStats, usageStats && !teen, SettingsTags.USAGE_STATS, enabled = !teen, onChange = onUsageStats)
+                if (teen) row { Text(s.settingsUsageStatsTeen, style = JudgeType.footnote) }
+                if (!teen) switchRow(s.consentSwitchTitle, helpImprove, SettingsTags.HELP_IMPROVE, detail = s.consentSwitchDetail, onChange = onHelpImprove)
+                tap({ onOpenLink("$base/about") }) { NavLabel(s.appSettingsAbout, external = true) }
+                tap({ onOpenLink("$base/about#how") }) { NavLabel(s.howTitle, external = true) }
+                tap({ onOpenLink("$base/privacy") }) { NavLabel(s.footerPrivacy, external = true) }
+                tap({ onOpenLink("$base/terms") }) { NavLabel(s.appLegalTerms, external = true) }
             }
 
             if (signedIn) {
-                Group(null) {
-                    ActionRow(s.accountSignOut, Modifier.testTag(SettingsTags.SIGN_OUT), enabled = !accountBusy) { confirmSignOut = true }
+                ListSection {
+                    action(s.accountSignOut, { confirmSignOut = true }, Modifier.testTag(SettingsTags.SIGN_OUT), enabled = !accountBusy, color = ink)
                 }
             }
 
-            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth().padding(start = CardInset, end = CardInset, bottom = 24.dp)) {
                 Text(s.footerNote, style = JudgeType.footnote, textAlign = TextAlign.Start)
                 Text(s.appSettingsVersion(versionName), style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp))
                 Text(PUBLISHER_LINE, style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp).testTag(SettingsTags.PUBLISHER))
@@ -186,23 +193,26 @@ fun SettingsScreen(
     }
 }
 
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .testTag(tag)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = JudgeType.body, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = Palette.terraInk, checkedThumbColor = Palette.paper),
-        )
+private fun ListScope.switchRow(label: String, checked: Boolean, tag: String, enabled: Boolean = true, detail: String? = null, onChange: (Boolean) -> Unit) {
+    row(pad = if (detail != null) 10.dp else 4.dp) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .testTag(tag)
+                .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(label, style = JudgeType.body)
+                if (detail != null) Text(detail, style = JudgeType.footnote)
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+                colors = SwitchDefaults.colors(checkedTrackColor = Palette.terraInk, checkedThumbColor = Palette.paper),
+            )
+        }
     }
 }
 
@@ -213,49 +223,93 @@ private fun AccountGroup(
     onSignIn: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenPricing: (() -> Unit)?,
+    onOpenUpgrade: (() -> Unit)?,
+    onOpenBilling: (() -> Unit)?,
+    onOpenUsage: (() -> Unit)?,
     restore: RestoreUi?,
     onRestore: () -> Unit,
 ) {
     val s = LocalStrings.current
     val lang = LocalLang.current
-    Group(s.accountTitle) {
-        when (account) {
-            Account.State.Loading, Account.State.SignedOut -> {
-                ActionRow(s.signinTitle, Modifier.testTag(SettingsTags.SIGN_IN), trailing = "›", onClick = onSignIn)
-            }
-            is Account.State.SignedIn -> {
-                val user = account.me?.user
-                val e = account.me?.entitlement
-                if (user != null) {
-                    ActionRow(s.accountSignedInAs(user.email), Modifier.testTag(SettingsTags.ACCOUNT), trailing = "›", onClick = onOpenAccount)
-                    HorizontalDivider(color = Palette.line)
-                    FactRow(s.accountCredits, (e?.credits ?: 0).toString())
-                    e?.subscription?.let { sub ->
+    val signedIn = account as? Account.State.SignedIn
+    val ink = Palette.ink
+    val loadFailed = signedIn?.loadFailed == true && signedIn.me?.user == null
+    val restoreNote = if (signedIn != null && restore != null) {
+        when (restore.notice) {
+            PurchaseController.RestoreNotice.DONE -> s.appPurchaseRestoreDone
+            PurchaseController.RestoreNotice.NONE -> s.appPurchaseRestoreNone
+            PurchaseController.RestoreNotice.FAILED -> s.appPurchaseFailed
+            null -> null
+        }
+    } else {
+        null
+    }
+    val failedRestore = restore?.notice == PurchaseController.RestoreNotice.FAILED
+    val footer = if (loadFailed) s.accountLoadFailed else restoreNote
+    val subscribed = signedIn?.me?.entitlement?.subscription != null
+    ListSection(
+        header = s.accountTitle,
+        footer = footer,
+        footerColor = if (loadFailed || failedRestore) Palette.danger else Color.Unspecified,
+        footerModifier = Modifier.testTag(SettingsTags.RESTORE_NOTE),
+    ) {
+        if (signedIn == null) {
+            action(s.signinTitle, onSignIn, Modifier.testTag(SettingsTags.SIGN_IN))
+        } else {
+            val user = signedIn.me?.user
+            val e = signedIn.me?.entitlement
+            if (user != null) {
+                tap(onOpenAccount, Modifier.testTag(SettingsTags.ACCOUNT)) { NavLabel(s.accountSignedInAs(user.email)) }
+                if (e != null) {
+                    row { Fact(s.accountCredits, e.credits.toString()) }
+                    e.subscription?.let { sub ->
                         val date = Errors.formatDate(lang, sub.periodEnd) ?: sub.periodEnd
-                        HorizontalDivider(color = Palette.line)
-                        FactRow(
-                            s.accountSubscription,
-                            if (sub.willRenew) s.accountSubscriptionRenews(date) else s.accountSubscriptionUntil(date),
-                            note = s.accountFairUse(sub.used.toString(), sub.cap.toString()),
-                        )
+                        val period = if (sub.willRenew) s.accountSubscriptionRenews(date) else s.accountSubscriptionUntil(date)
+                        row { Fact(s.accountSubscription, period + "\n" + s.accountFairUse(sub.used.toString(), sub.cap.toString())) }
                     }
-                } else {
-                    Text(
-                        if (account.loadFailed) s.accountLoadFailed else s.accountLoading,
-                        style = JudgeType.body.copy(color = Palette.ink2),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
                 }
+            } else if (!loadFailed) {
+                row { Text(s.accountLoading, style = JudgeType.body.copy(color = Palette.muted)) }
             }
         }
         if (restore != null) {
-            HorizontalDivider(color = Palette.line)
-            RestoreRow(restore, enabled = !busy, if (account is Account.State.SignedIn) onRestore else onSignIn)
+            action(
+                s.appPurchaseRestore,
+                if (signedIn != null) onRestore else onSignIn,
+                Modifier.testTag(SettingsTags.RESTORE),
+                enabled = !busy && !restore.working,
+                color = ink,
+                busy = restore.working,
+            )
         }
-        if (onOpenPricing != null) {
-            HorizontalDivider(color = Palette.line)
-            ActionRow(s.navPricing, Modifier.testTag(SettingsTags.PRICING), trailing = "›", onClick = onOpenPricing)
+        if (signedIn == null) {
+            if (onOpenPricing != null) tap(onOpenPricing, Modifier.testTag(SettingsTags.PRICING)) { PlanLink(s.navPricing, spark = true) }
+        } else if (subscribed) {
+            if (onOpenBilling != null) tap(onOpenBilling, Modifier.testTag(SettingsTags.BILLING)) { PlanLink(s.billingTitle, card = true) }
+            if (onOpenUsage != null) tap(onOpenUsage, Modifier.testTag(SettingsTags.USAGE)) { PlanLink(s.usageTitle, bars = true) }
+        } else if (onOpenUpgrade != null) {
+            tap(onOpenUpgrade, Modifier.testTag(SettingsTags.UPGRADE)) { PlanLink(s.upgradeAction, spark = true) }
         }
+    }
+}
+
+@Composable
+private fun PlanLink(text: String, spark: Boolean = false, card: Boolean = false, bars: Boolean = false) {
+    val icon = rememberIcon(Palette.terraInk) {
+        when {
+            spark -> JudgeIcons.spark(it)
+            card -> JudgeIcons.card(it)
+            else -> JudgeIcons.bars(it)
+        }
+    }
+    NavLabel(text, icon = icon)
+}
+
+@Composable
+private fun Fact(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Text(label, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.padding(end = 12.dp))
+        Text(value, style = JudgeType.bodyMedium.copy(color = Palette.ink), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
@@ -272,40 +326,37 @@ fun AccountScreen(
     delete: DeleteUi = DeleteUi(),
 ) {
     val s = LocalStrings.current
+    val ink = Palette.ink
     // A subscription that still renews keeps billing after the account is gone.
     val billing = (account as? Account.State.SignedIn)?.me?.entitlement?.subscription?.willRenew == true
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val signedIn = account is Account.State.SignedIn
     LaunchedEffect(signedIn) { if (!signedIn) confirmDelete = false }
     Column(modifier.fillMaxSize()) {
-        TopBar(onBack = onBack, backLabel = s.appTabSettings)
+        TopBar(onBack = onBack, backLabel = s.appTabSettings, title = s.accountTitle)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = ListInset, top = 13.dp, end = ListInset, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            Text(s.accountTitle, style = JudgeType.sectionTitle)
-            Group(null) {
+            ListSection {
                 (account as? Account.State.SignedIn)?.me?.user?.let {
-                    Text(
-                        s.accountSignedInAs(it.email),
-                        style = JudgeType.body.copy(color = Palette.ink2),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    row { Text(s.accountSignedInAs(it.email), style = JudgeType.body) }
+                }
+                action(s.accountDelete, { confirmDelete = true }, Modifier.testTag(SettingsTags.DELETE), danger = true, enabled = !busy)
+            }
+            if (export != null) {
+                ListSection(
+                    footer = if (export.failed && !export.busy) s.accountExportFailed else null,
+                    footerColor = Palette.danger,
+                    footerModifier = Modifier.testTag(SettingsTags.EXPORT_NOTE),
+                ) {
+                    action(
+                        if (export.busy) s.accountExportBusy else s.accountExport,
+                        export.onExport,
+                        Modifier.testTag(SettingsTags.EXPORT),
+                        enabled = !export.busy,
+                        color = ink,
                     )
-                    HorizontalDivider(color = Palette.line)
-                }
-                if (export != null) {
-                    ActionRow(s.accountExport, Modifier.testTag(SettingsTags.EXPORT), enabled = !export.busy, onClick = export.onExport)
-                    if (export.busy || export.failed) {
-                        Text(
-                            if (export.busy) s.accountExportBusy else s.accountExportFailed,
-                            style = JudgeType.footnote.copy(color = if (export.failed && !export.busy) Palette.danger else Palette.ink2),
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag(SettingsTags.EXPORT_NOTE),
-                        )
-                    }
-                    HorizontalDivider(color = Palette.line)
-                }
-                ActionRow(s.accountDelete, Modifier.testTag(SettingsTags.DELETE), color = Palette.danger, enabled = !busy) {
-                    confirmDelete = true
                 }
             }
         }
@@ -319,93 +370,6 @@ fun AccountScreen(
             onManageSubscription = if (billing) onManageSubscription else null,
             onDismiss = { confirmDelete = false },
         )
-    }
-}
-
-@Composable
-private fun RestoreRow(restore: RestoreUi, enabled: Boolean, onRestore: () -> Unit) {
-    val s = LocalStrings.current
-    Column {
-        ActionRow(s.appPurchaseRestore, Modifier.testTag(SettingsTags.RESTORE), enabled = enabled && !restore.working, onClick = onRestore)
-        val note = when (restore.notice) {
-            PurchaseController.RestoreNotice.DONE -> s.appPurchaseRestoreDone
-            PurchaseController.RestoreNotice.NONE -> s.appPurchaseRestoreNone
-            PurchaseController.RestoreNotice.FAILED -> s.appPurchaseFailed
-            null -> null
-        }
-        if (restore.working) {
-            CircularProgressIndicator(
-                Modifier.padding(start = 16.dp, bottom = 12.dp).size(12.dp),
-                color = Palette.ink2,
-                strokeWidth = 1.5.dp,
-            )
-        } else if (note != null) {
-            Text(
-                note,
-                style = JudgeType.footnote.copy(
-                    color = if (restore.notice == PurchaseController.RestoreNotice.FAILED) Palette.danger else Palette.ink2,
-                ),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag(SettingsTags.RESTORE_NOTE),
-            )
-        }
-    }
-}
-
-@Composable
-private fun FactRow(label: String, value: String, note: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
-        // The label keeps its width; a long value wraps instead of the label.
-        Text(label, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.padding(end = 12.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(value, style = JudgeType.bodyMedium.copy(color = Palette.ink), textAlign = TextAlign.End)
-            if (note != null) Text(note, style = JudgeType.footnote, textAlign = TextAlign.End)
-        }
-    }
-}
-
-@Composable
-private fun ActionRow(
-    label: String,
-    modifier: Modifier = Modifier,
-    color: Color = Palette.ink,
-    trailing: String? = null,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = JudgeType.body.copy(color = if (enabled) color else Palette.muted), modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = JudgeType.body.copy(color = Palette.muted))
-    }
-}
-
-@Composable
-private fun Group(title: String?, content: @Composable () -> Unit) {
-    Column {
-        if (title != null) Kicker(title, Modifier.padding(start = 4.dp, bottom = 8.dp))
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(JudgeShapes.block)
-                .background(Palette.paper)
-                .border(1.dp, Palette.line, JudgeShapes.block),
-        ) { content() }
-    }
-}
-
-@Composable
-private fun LinkRow(label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = JudgeType.body, modifier = Modifier.weight(1f))
-        Text("↗", style = JudgeType.body.copy(color = Palette.muted))
     }
 }
 

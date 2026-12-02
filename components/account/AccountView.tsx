@@ -117,8 +117,8 @@ export function AccountPanel({ lang, viewer }: { lang: Lang; viewer: ViewerState
           <p className={styles.small}>{tWithDate(lang, "error.fair_use", e.resetsAt)}</p>
         ) : null}
         <div className={styles.row}>
-          <Link href="/pricing" className={`${styles.btn} ${styles.primary}`}>
-            {t(lang, e?.canUsePremium ? "nav.pricing" : "account.getPremium")}
+          <Link href={sub ? "/billing" : "/upgrade"} className={`${styles.btn} ${styles.primary}`}>
+            {t(lang, sub ? "billing.title" : "upgrade.action")}
           </Link>
         </div>
       </section>
@@ -171,12 +171,12 @@ export function AccountDetailPanel({
 
   return (
     <>
-      <section className={styles.card}>
+      <section className={`${styles.card} ${styles.flat}`}>
         <p className={styles.muted}>{t(lang, "account.signedInAs", { email: user.email })}</p>
       </section>
 
       {onExport ? (
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.flat}`}>
           {exportError ? (
             <p className={styles.error} role="alert">
               {t(lang, "account.exportFailed")}
@@ -188,7 +188,7 @@ export function AccountDetailPanel({
         </section>
       ) : null}
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${styles.flat}`}>
         {deleteError ? (
           <p className={styles.error} role="alert">
             {deleteError}
@@ -281,7 +281,7 @@ export function SignOutRow() {
   }
 
   return (
-    <section className={styles.card}>
+    <section className={`${styles.card} ${styles.flat}`}>
       <button type="button" className={`${styles.btn} ${styles.secondary}`} onClick={() => void signOut()}>
         {t(lang, "account.signOut")}
       </button>

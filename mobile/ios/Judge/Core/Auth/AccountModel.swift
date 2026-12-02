@@ -229,6 +229,12 @@ final class AccountModel {
     /// Told each time GET /api/v1/config answers (usage events follow its switch).
     @ObservationIgnored var onConfig: (@MainActor (ServerConfig) -> Void)?
 
+    /// Runs before a sign-out or an account deletion drops the session (push removes this phone).
+    @ObservationIgnored var beforeSessionEnds: (@MainActor () async -> Void)?
+
+    /// Runs once the server has deleted the account (push drops this phone's token).
+    @ObservationIgnored var onAccountDeleted: (@MainActor () -> Void)?
+
     /// Refetches /me in the background (after a premium outcome or a 402).
     func refreshSoon() {
         guard isSignedIn, usesNetwork else { return }
@@ -1023,6 +1029,7 @@ final class AccountModel {
         guard isSignedIn, busy == nil else { return }
         busy = .signOut
         defer { busy = nil }
+        await beforeSessionEnds?()
         try? await api.signOut()
         clearSession(byUser: true)
         notice = .signedOut
@@ -1051,6 +1058,7 @@ final class AccountModel {
     func signInAgainToDelete() async {
         guard isSignedIn, busy == nil else { return }
         busy = .signOut
+        await beforeSessionEnds?()
         try? await api.signOut()
         busy = nil
         endedForReauth = true
@@ -1074,6 +1082,7 @@ final class AccountModel {
         deletePassword = ""
         do {
             try await api.deleteAccount(password: typed)
+            onAccountDeleted?()
             guard isSameSession(asked) else { return }
             clearSession(byUser: true)
             forgetLastSignIn()

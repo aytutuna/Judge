@@ -35,6 +35,7 @@ describe("scrubPath", () => {
     expect(scrubPath("/api/v1/friends/cases/DELIV1/open")).toBe("/api/v1/friends/cases/:id/open");
     expect(scrubPath("/api/v1/friends/requests/REQ1")).toBe("/api/v1/friends/requests/:id");
     expect(scrubPath("/api/v1/friends/F1")).toBe("/api/v1/friends/:id");
+    expect(scrubPath("/f/ABCD-EFGH")).toBe("/f/:code");
   });
 
   it("leaves route templates readable", () => {

@@ -1641,6 +1641,20 @@ npm run eval -- 5   # just the first 5 cases
 `test/arguments.json` holds 30 hand-labeled arguments across all dispute types —
 tune the judge prompt against it before trusting changes.
 
+### Website screenshots
+
+```bash
+npx tsx scripts/web-shots.ts <out dir> [--only home,case_] [--lang en,tr] [--base http://localhost:3000]
+```
+
+Captures the iPhone's screenshot states (mobile/ios/Judge/App/ScreenshotState.swift) on the
+website at 402x874, 3x, in the installed Chrome, for comparing the two side by side. It starts
+`next dev` on a free port with a throwaway database holding the sample verdicts, and answers
+every /api call from mobile/shared/fixtures/verdicts.json, so it needs no keys, accounts or network.
+Files are named like the iPhone's (home_en.png, verdict_win_a_self_tr.png, friends_en_dark.png).
+`--only` takes name prefixes. `WEB_SHOTS_DEBUG=1` prints browser logs, API calls and the server's
+stderr. Calls the harness has no answer for, and pages wider than the screen, are listed at the end.
+
 ## Roadmap (v2)
 
 - Two-party mode: each side states their case separately; a link invites the

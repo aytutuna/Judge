@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { AppConfig, MeResponse } from "@/lib/account-types";
 import { saveDraftForSignIn } from "@/lib/draft";
 import { t, type Lang } from "@/lib/i18n";
+import { accountLinks } from "@/lib/menu-links";
 import { markSignedOut, signInOffered, useViewer } from "@/lib/use-viewer";
 import styles from "./AccountMenu.module.css";
 
@@ -174,11 +175,13 @@ export function AccountMenu({ lang }: { lang: Lang }) {
               {t(lang, "nav.settings")}
             </Link>
           </li>
-          <li role="none">
-            <Link href="/pricing" role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
-              {t(lang, "nav.pricing")}
-            </Link>
-          </li>
+          {accountLinks(me).map((l) => (
+            <li key={l.href} role="none">
+              <Link href={l.href} role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
+                {t(lang, l.label)}
+              </Link>
+            </li>
+          ))}
           {user ? (
             <li role="none">
               <button type="button" role="menuitem" className={styles.item} onClick={() => void signOut()}>

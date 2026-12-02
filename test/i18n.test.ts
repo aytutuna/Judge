@@ -26,6 +26,11 @@ const TR_KEYS = Object.keys(STRINGS.tr).sort();
 const IDENTICAL_ALLOWLIST = new Set<Key>([
   "langToggle.toTr",
   "langToggle.toEn",
+  "friends.code.preview",
+  "friends.code.previewNoName",
+  "report.reason.spam",
+  "report.noteCount",
+  "usage.extra.value",
 ]);
 
 describe("STRINGS table", () => {

@@ -37,7 +37,7 @@ enum CaseLogic {
         case none
         /// The viewer's own context is being judged.
         case judging
-        /// `failed`: the last try failed ("refused" or "failed").
+        /// `failed`: the last try failed ("refused", "support" or "failed").
         case form(failed: String?)
         case upsell(signIn: Bool)
         /// premium_required, no_credits or fair_use (the owner has an
@@ -62,7 +62,7 @@ enum CaseLogic {
         guard view.status == .judged else { return .none }
         let mine = view.appeals.last { $0.party == view.yourParty }
         return appealArea(
-            judging: view.appealJudging, mine: mine?.status, error: mine?.error,
+            judging: view.appealJudging, mine: mine?.status, error: mine?.error, reason: mine?.reason,
             gate: view.appeal, respondent: view.role == .respondent
         )
     }
@@ -73,17 +73,17 @@ enum CaseLogic {
         guard let gate = rounds.gate else { return .none }
         let latest = rounds.appeals.last
         return appealArea(
-            judging: rounds.appeals.contains { $0.status == .judging }, mine: latest?.status, error: latest?.error,
+            judging: rounds.appeals.contains { $0.status == .judging }, mine: latest?.status, error: latest?.error, reason: latest?.reason,
             gate: gate, respondent: false
         )
     }
 
-    private static func appealArea(judging: Bool, mine: CaseAppealStatus?, error: String?, gate: CaseAppealGate, respondent: Bool) -> AppealArea {
+    private static func appealArea(judging: Bool, mine: CaseAppealStatus?, error: String?, reason: String?, gate: CaseAppealGate, respondent: Bool) -> AppealArea {
         if judging {
             return mine == .judging ? .judging : .busy
         }
         if gate.allowed {
-            let failed: String? = mine == .failed ? (error == "refused" ? "refused" : "failed") : nil
+            let failed: String? = mine == .failed ? (CantJudge.ofFailedRound(error: error, reason: reason) ?? "failed") : nil
             return .form(failed: failed)
         }
         switch gate.blockedBy {

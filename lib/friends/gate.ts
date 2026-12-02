@@ -76,9 +76,9 @@ function limited(decision: LimitDecision): NextResponse | null {
 }
 
 /** A second pair of buckets for a route whose body decides which limits apply. */
-export async function extraLimits(req: Request, userId: string, user: UserBucket, ip: IpBucket): Promise<NextResponse | null> {
+export async function extraLimits(req: Request, userId: string, user: UserBucket, ip?: IpBucket): Promise<NextResponse | null> {
   const byUser = limited(await checkUserLimits(userId, user).catch((): LimitDecision => ({ ok: false, code: "unavailable", error: "limit" })));
-  if (byUser) return byUser;
+  if (byUser || !ip) return byUser;
   return limited(await checkIpLimits(clientIp(req.headers), ip).catch((): LimitDecision => ({ ok: false, code: "unavailable", error: "limit" })));
 }
 

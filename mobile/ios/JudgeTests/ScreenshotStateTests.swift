@@ -293,5 +293,63 @@ final class ScreenshotStateTests: XCTestCase {
             XCTAssertTrue(home.evidenceOffered)
         }
     }
+
+    func testParsesTheFriendsAndPlanScreens() {
+        XCTAssertEqual(ScreenshotState.parse("friends:en")?.screen, .friends)
+        XCTAssertEqual(ScreenshotState.parse("friends-join:tr")?.screen, .friendsJoin)
+        XCTAssertEqual(ScreenshotState.parse("friends-add:en")?.screen, .friendsAdd)
+        XCTAssertEqual(ScreenshotState.parse("friends-send:en")?.screen, .friendsSend)
+        XCTAssertEqual(ScreenshotState.parse("notifications:en:dark")?.screen, .notifications)
+        XCTAssertEqual(ScreenshotState.parse("notifications:en:dark")?.dark, true)
+        XCTAssertEqual(ScreenshotState.parse("blocked:tr")?.screen, .blocked)
+        XCTAssertEqual(ScreenshotState.parse("upgrade:en")?.screen, .upgrade)
+        XCTAssertEqual(ScreenshotState.parse("billing:en")?.screen, .billing(cancelling: false))
+        XCTAssertEqual(ScreenshotState.parse("billing-cancelling:en")?.screen, .billing(cancelling: true))
+        XCTAssertEqual(ScreenshotState.parse("usage:tr")?.screen, .usage)
+        XCTAssertEqual(ScreenshotState.parse("report:en")?.screen, .report)
+        XCTAssertEqual(ScreenshotState.parse("friends:en")?.tab, .settings)
+        XCTAssertEqual(ScreenshotState.parse("report:en")?.tab, .new)
+    }
+
+    @MainActor
+    func testFriendsStatesNeedNoNetwork() throws {
+        let container = HistoryContainer.inMemory()
+        try withExtendedLifetime(container) {
+            let friends = try XCTUnwrap(ScreenshotState.parse("friends:en")).makeModel(container: container)
+            XCTAssertEqual(friends.settingsPath, [.friends])
+            XCTAssertEqual(friends.friends.friends.count, 3)
+            XCTAssertEqual(friends.friends.requests.incoming.count, 2)
+            XCTAssertEqual(friends.friends.requests.outgoing.count, 1)
+            XCTAssertEqual(friends.friends.cases.count, 1)
+            XCTAssertNotNil(friends.friends.code)
+
+            let join = try XCTUnwrap(ScreenshotState.parse("friends-join:tr")).makeModel(container: container)
+            XCTAssertNil(join.friends.profile)
+            XCTAssertNotNil(join.friends.overview)
+
+            let notifications = try XCTUnwrap(ScreenshotState.parse("notifications:en")).makeModel(container: container)
+            XCTAssertTrue(notifications.account.features.push)
+            XCTAssertEqual(ScreenshotState.notifySettings?.isOn(.failed, .push), true)
+            XCTAssertEqual(ScreenshotState.notifySettings?.isOn(.friendCase, .push), false)
+
+            _ = try XCTUnwrap(ScreenshotState.parse("billing-cancelling:en")).makeModel(container: container)
+            XCTAssertEqual(ScreenshotState.billing?.plan?.isCancelling, true)
+            let usage = try XCTUnwrap(ScreenshotState.parse("usage:en")).makeModel(container: container)
+            XCTAssertEqual(ScreenshotState.billing?.plan?.used, 21)
+            XCTAssertEqual(ScreenshotState.billing?.credits, 4)
+            XCTAssertTrue(usage.hasPlan)
+
+            let upgrade = try XCTUnwrap(ScreenshotState.parse("upgrade:en")).makeModel(container: container)
+            XCTAssertFalse(upgrade.hasPlan)
+            XCTAssertEqual(upgrade.settingsPath, [.upgrade])
+
+            _ = try XCTUnwrap(ScreenshotState.parse("blocked:en")).makeModel(container: container)
+            XCTAssertEqual(ScreenshotState.blocks?.count, 2)
+
+            let report = try XCTUnwrap(ScreenshotState.parse("report:en")).makeModel(container: container)
+            XCTAssertEqual(report.home.path, [.saved(id: "abc123DEF0")])
+            XCTAssertEqual(ScreenshotState.reportTarget, .verdict(id: "abc123DEF0"))
+        }
+    }
 }
 #endif

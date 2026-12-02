@@ -21,12 +21,11 @@ SENTRY_DSN = https:/$()/0fb27e7566896b59be0b9db3c3276143@o4512342896345088.inges
 
 APP_DISPLAY_NAME = Judge
 
-// Declared Age Range (the phone's 18+ signal, iOS 26) needs its capability
-// on the App ID and in the provisioning profile, or signing fails. NO signs
-// with Judge/JudgeBase.entitlements, never imports or links the framework,
-// and the app relies on the 18+ checkbox; set YES once the profile includes
-// com.apple.developer.declared-age-range.
-DECLARED_AGE_RANGE = NO
+// Declared Age Range (the phone's age signal, iOS 26) needs its capability
+// on the App ID and in the provisioning profile, or signing fails; the App ID
+// has it since 2026-12-02. NO signs with Judge/JudgeBase.entitlements and never
+// imports or links the framework.
+DECLARED_AGE_RANGE = YES
 JUDGE_ENTITLEMENTS_NO = Judge/JudgeBase.entitlements
 JUDGE_ENTITLEMENTS_YES = Judge/Judge.entitlements
 JUDGE_ENTITLEMENTS = $(JUDGE_ENTITLEMENTS_$(DECLARED_AGE_RANGE))

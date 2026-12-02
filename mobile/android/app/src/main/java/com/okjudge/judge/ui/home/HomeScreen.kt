@@ -97,6 +97,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -123,6 +124,7 @@ import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.JudgeIcons
 import com.okjudge.judge.ui.components.LocalGamify
 import com.okjudge.judge.ui.components.SceneView
+import com.okjudge.judge.ui.components.TextAction
 import com.okjudge.judge.ui.components.TintedIcon
 import com.okjudge.judge.ui.components.clearFocusOnTap
 import com.okjudge.judge.ui.components.dragDismissesKeyboard
@@ -162,6 +164,7 @@ object HomeTags {
     const val OTHER_NAME = "home.otherName"
     const val SEND_LINK = "home.sendLink"
     const val EXAMPLE = "home.example"
+    const val UPGRADE = "home.upgrade"
     const val ADD_THEIRS = "home.addTheirs"
     const val ADD_SIDE = "home.addSide"
     const val REMOVE_THEIRS = "home.removeTheirs"
@@ -209,6 +212,8 @@ fun HomeScreen(
     onRemoveEvidence: (Side, String) -> Unit = { _, _ -> },
     onDisplayName: (String) -> Unit = {},
     onAddContextSignIn: () -> Unit = {},
+    /** Signed in without a plan: the Upgrade entry under the balance. */
+    onUpgrade: (() -> Unit)? = null,
 ) {
     val s = LocalStrings.current
     val reduced = rememberReducedMotion()
@@ -537,6 +542,7 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth().testTag(HomeTags.BALANCE),
                         )
                     }
+                    onUpgrade?.let { TextAction(s.upgradeAction, it, Modifier.align(Alignment.CenterHorizontally).testTag(HomeTags.UPGRADE)) }
                 }
             }
         }
@@ -813,7 +819,7 @@ private fun Counter(count: Int, lang: AppLang, modifier: Modifier = Modifier) {
     val warn = count > ArgumentRules.WARN_AT
     Text(
         s.appInputCounter(nf.format(count), nf.format(ArgumentRules.MAX)),
-        style = JudgeType.footnote.copy(color = if (warn) Palette.terraInk else Palette.muted),
+        style = JudgeType.footnote.copy(color = if (warn) Palette.terraInk else Palette.muted, textDirection = TextDirection.Ltr),
         maxLines = 1,
         modifier = modifier.testTag(HomeTags.COUNTER),
     )
@@ -866,7 +872,8 @@ private fun SendRow(count: Int, showClear: Boolean, clearEnabled: Boolean, onCle
         val gap = 12.dp.roundToPx()
         val sendP = subcompose("send", send).first().measure(Constraints())
         val counterP = subcompose("counter") { Counter(count, lang) }.first().measure(Constraints())
-        val room = constraints.maxWidth - sendP.width - counterP.width - 2 * gap
+        val inset = 16.dp.roundToPx()
+        val room = constraints.maxWidth - sendP.width - counterP.width - 2 * gap - inset
         val clearP = if (showClear) {
             val label = measurer.measure(s.appHomeClear, style, maxLines = 1).size.width
             val full = (CLEAR_PAD * 2 + CLEAR_GAP).roundToPx() + (CLEAR_ICON.toPx() * fontScale).toInt() + label
@@ -880,7 +887,7 @@ private fun SendRow(count: Int, showClear: Boolean, clearEnabled: Boolean, onCle
             sendP.placeRelative(x, (y - sendP.height) / 2)
             x -= gap + counterP.width
             counterP.placeRelative(x, (y - counterP.height) / 2)
-            clearP?.placeRelative(0, (y - clearP.height) / 2)
+            clearP?.placeRelative(inset, (y - clearP.height) / 2)
         }
     }
 }

@@ -76,15 +76,18 @@ struct PremiumFeatures: Decodable, Sendable, Equatable {
     var evidence = false
     var history = false
     var analytics = false
+    /// Push notifications (the server's PUSH_ENABLED).
+    var push = false
 
-    init(cases: Bool = false, evidence: Bool = false, history: Bool = false, analytics: Bool = false) {
+    init(cases: Bool = false, evidence: Bool = false, history: Bool = false, analytics: Bool = false, push: Bool = false) {
         self.cases = cases
         self.evidence = evidence
         self.history = history
         self.analytics = analytics
+        self.push = push
     }
 
-    private enum CodingKeys: String, CodingKey { case cases, evidence, history, analytics }
+    private enum CodingKeys: String, CodingKey { case cases, evidence, history, analytics, push }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -92,6 +95,7 @@ struct PremiumFeatures: Decodable, Sendable, Equatable {
         evidence = (try? c.decodeIfPresent(Bool.self, forKey: .evidence)) == true
         history = (try? c.decodeIfPresent(Bool.self, forKey: .history)) == true
         analytics = (try? c.decodeIfPresent(Bool.self, forKey: .analytics)) == true
+        push = (try? c.decodeIfPresent(Bool.self, forKey: .push)) == true
     }
 }
 

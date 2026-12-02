@@ -19,9 +19,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +38,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.okjudge.judge.core.cases.RespondStage
 import com.okjudge.judge.core.display.ArgumentRules
+import com.okjudge.judge.core.display.ContentLang
+import com.okjudge.judge.core.display.PartyNames
 import com.okjudge.judge.core.evidence.ImageSource
 import com.okjudge.judge.core.model.CaseView
 import com.okjudge.judge.i18n.LocalLang
@@ -54,13 +60,21 @@ import com.okjudge.judge.ui.components.TopBar
 import com.okjudge.judge.ui.components.clearFocusOnTap
 import com.okjudge.judge.ui.components.dragDismissesKeyboard
 import com.okjudge.judge.ui.components.neonEdge
+import com.okjudge.judge.ui.judging.rememberReducedMotion
 import com.okjudge.judge.ui.premium.AddContextButton
+import com.okjudge.judge.ui.report.ReportLink
 import com.okjudge.judge.ui.premium.EvidenceRows
 import com.okjudge.judge.ui.premium.rememberEvidencePicker
 import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.LocalSides
 import com.okjudge.judge.ui.theme.Palette
+import com.okjudge.judge.ui.theme.Sides
+import com.okjudge.judge.ui.verdict.CardActions
+import com.okjudge.judge.ui.verdict.RulingSummary
+import com.okjudge.judge.ui.verdict.TranslationStatus
+import com.okjudge.judge.ui.verdict.TranslationView
+import com.okjudge.judge.ui.verdict.VerdictDetails
 import java.text.NumberFormat
 
 object AnswerTags {
@@ -89,6 +103,11 @@ data class AnswerActions(
     val onRemoveEvidence: (String) -> Unit = {},
     val onSubmit: () -> Unit = {},
     val onStartOwn: () -> Unit = {},
+    val onTranslate: (String, AppLang) -> Unit = { _, _ -> },
+    val onShareVerdict: (String, String) -> Unit = { _, _ -> },
+    val onCopyVerdict: (String) -> Unit = {},
+    /** Report the ruling a bystander reads; null leaves the link out. */
+    val onReportVerdict: ((String) -> Unit)? = null,
 )
 
 /**
@@ -112,6 +131,7 @@ fun AnswerScreen(
     val stage = state.stage
     val closed = state.full || state.load == InviteLoad.CLOSED
     val shut = closed || stage?.shut == true
+    val bystander = stage == RespondStage.VERDICT && view?.inAccount != true
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = actions.onBack, backLabel = s.navVerdicts)
         val scroll = rememberScrollState()
@@ -130,7 +150,7 @@ fun AnswerScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    if (shut || stage == RespondStage.OWN_INVITE) s.respondInviteTitle else s.respondTitle,
+                    if (shut || bystander || stage == RespondStage.OWN_INVITE) s.respondInviteTitle else s.respondTitle,
                     style = JudgeType.sectionTitle.copy(fontSize = JudgeType.sectionTitle.fontSize * 1.3f),
                     modifier = Modifier.semantics { heading() },
                 )
@@ -147,11 +167,45 @@ fun AnswerScreen(
                             else -> Form(state, suggestedName, evidenceOn, actions)
                         }
                     }
+                    // Someone who took no part reads the ruling from the neutral side.
+                    stage == RespondStage.VERDICT && view.inAccount != true -> Bystander(view, state, actions)
                     // Taking part: the case screen is drawn instead.
                     else -> Unit
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Bystander(view: CaseView, state: AnswerUiState, answer: AnswerActions) {
+    val current = view.current ?: return
+    val s = LocalStrings.current
+    var details by rememberSaveable { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    val source = ContentLang.verdictLang(current.result)
+    val uiLang = LocalLang.current
+    LaunchedEffect(current.id, uiLang) { if (source != uiLang) answer.onTranslate(current.id, uiLang) }
+    val translated = state.translated.takeIf { state.translatedKey == "${current.id}/${uiLang.tag}" }
+    val lang = if (source == uiLang || translated != null) uiLang else source
+    val shown = remember(current.result, translated) {
+        if (translated != null) TranslationView(translated, TranslationStatus.TRANSLATED, source)
+        else TranslationView(current.result, TranslationStatus.ORIGINAL, source)
+    }
+    val parties = PartyNames.partyNames(emptyList(), lang, s, current.result.sideCount)
+    val shareable = view.removed == null
+    val actions = CardActions(
+        onShare = if (shareable) ({ answer.onShareVerdict(current.id, current.result.headline) }) else null,
+        onCopy = if (shareable) ({ answer.onCopyVerdict(current.id); copied = true }) else null,
+        copied = copied,
+    )
+    CompositionLocalProvider(LocalSides provides Sides.forViewer(null, Palette)) {
+        if (details) {
+            VerdictDetails(shown, parties, emptyList(), actions, showShare = shareable)
+        } else {
+            RulingSummary(shown, parties, actions, onDetails = { details = true }, reducedMotion = rememberReducedMotion(), showShare = shareable)
+        }
+        answer.onReportVerdict?.let { report -> ReportLink({ report(current.id) }) }
     }
 }
 
@@ -233,7 +287,7 @@ private fun Form(state: AnswerUiState, suggestedName: String, evidenceOn: Boolea
                     AddContextButton(!state.sending, rememberEvidencePicker(state.evidence.room, actions.onAddEvidence))
                 }
                 Spacer(Modifier.weight(1f))
-                Text(s.appInputCounter(nf.format(state.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote)
+                Text(s.appInputCounter(nf.format(state.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote.copy(textDirection = TextDirection.Ltr))
             }
         }
         if (evidenceOn && state.evidence.hasRows) {

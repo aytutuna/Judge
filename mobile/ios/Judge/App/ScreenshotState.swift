@@ -28,10 +28,16 @@ import SwiftData
 /// case page for a key of `cases.views` or one of the short names `awaiting`,
 /// `judging`, `judged`, `one-sided`, `appeal`, `appeal-judging`, `failed`,
 /// `expired`, `removed` (Turkish takes the `_tr` view when there is one);
+/// `friends` (Settings > Friends with a profile, requests, a case and friends),
+/// `friends-join` (no profile yet), `friends-add` (the Add a friend sheet with a
+/// person found), `friends-send` (the Send to a friend sheet), `notifications`,
+/// `blocked`, `upgrade` (no plan, store prices), `billing`, `billing-cancelling`,
+/// `usage` (a subscriber, 21 of 35 used) and `report` (the report sheet over a
+/// saved verdict, a reason picked and a note typed);
 /// lang is `en` or `tr`. A trailing `:dark` draws the state in the dark
 /// appearance.
 /// Examples: `home:tr`, `verdict/win_a_self:tr`, `balance/none:en`, `case/judged:en`,
-/// `verdict-thread:en:dark`.
+/// `verdict-thread:en:dark`, `friends:tr`, `notifications:en:dark`.
 ///
 /// The state runs on an in-memory history store and a separate defaults
 /// suite, so it never touches the real data, and the API points at a closed
@@ -67,7 +73,31 @@ struct ScreenshotState {
         case ageBlocked
         case deleteAlert(reauth: Bool)
         case settingsTeen
+        case friends
+        case friendsJoin
+        case friendsAdd
+        case friendsSend
+        case notifications
+        case blocked
+        case upgrade
+        case billing(cancelling: Bool)
+        case usage
+        case report
     }
+
+    /// The sheet FriendsView opens at once (screenshots only).
+    enum FriendsSheet { case add, send }
+
+    /// Seeds for pages that build their own model (screenshots only).
+    nonisolated(unsafe) static var friendsSheet: FriendsSheet?
+    nonisolated(unsafe) static var addFriendFound: FriendHit?
+    nonisolated(unsafe) static var sentDeliveries: [SentDelivery] = []
+    nonisolated(unsafe) static var notifySettings: NotifySettings?
+    nonisolated(unsafe) static var blocks: [BlockEntry]?
+    nonisolated(unsafe) static var billing: BillingInfo?
+    nonisolated(unsafe) static var reportTarget: ReportTarget?
+    nonisolated(unsafe) static var reportPicked: (reason: ReportReason, note: String)?
+    static let sendCaseId = "case000001"
 
     /// AccountView opens its delete alert at once (screenshots only).
     nonisolated(unsafe) static var deleteAlertOpen = false
@@ -83,7 +113,10 @@ struct ScreenshotState {
         case .home, .homeExample, .homeError, .judging, .judgingPlain, .verdict, .verdictThread, .verdictContext, .signIn, .signInCode,
              .balanceWelcome, .balanceNone, .pricing, .pricingStore, .pricingBuy, .clarify, .evidence, .modeBoth, .caseWrite, .caseDetail, .menu, .ageDate, .ageConfirm, .ageBlocked:
             return .new
-        case .settings, .account, .deleteAlert, .settingsTeen: return .settings
+        case .settings, .account, .deleteAlert, .settingsTeen, .friends, .friendsJoin, .friendsAdd, .friendsSend,
+             .notifications, .blocked, .upgrade, .billing, .usage:
+            return .settings
+        case .report: return .new
         }
     }
 
@@ -129,6 +162,17 @@ struct ScreenshotState {
         case "delete-alert": screen = .deleteAlert(reauth: false)
         case "delete-alert-reauth": screen = .deleteAlert(reauth: true)
         case "settings-teen": screen = .settingsTeen
+        case "friends": screen = .friends
+        case "friends-join": screen = .friendsJoin
+        case "friends-add": screen = .friendsAdd
+        case "friends-send": screen = .friendsSend
+        case "notifications": screen = .notifications
+        case "blocked": screen = .blocked
+        case "upgrade": screen = .upgrade
+        case "billing": screen = .billing(cancelling: false)
+        case "billing-cancelling": screen = .billing(cancelling: true)
+        case "usage": screen = .usage
+        case "report": screen = .report
         default:
             if name.hasPrefix("case/") {
                 let view = String(name.dropFirst("case/".count))
@@ -159,7 +203,7 @@ struct ScreenshotState {
             build: base.build
         )
         var gateway: (any PurchaseGateway)?
-        if screen == .pricingStore || screen == .pricingBuy { gateway = FixedPurchaseGateway(Self.storeOffers(lang)) }
+        if showsStorePrices { gateway = FixedPurchaseGateway(Self.storeOffers(lang)) }
         let app = AppModel(
             config: config,
             container: container,
@@ -176,6 +220,14 @@ struct ScreenshotState {
         app.setAppearance(dark ? .dark : .light)
         apply(to: app)
         return app
+    }
+
+    /// The pages with buy buttons show the store's prices.
+    private var showsStorePrices: Bool {
+        switch screen {
+        case .pricingStore, .pricingBuy, .upgrade, .usage: return true
+        default: return false
+        }
     }
 
     @MainActor
@@ -310,12 +362,128 @@ struct ScreenshotState {
                 ),
                 config: ScreenshotFixtures.config("full")
             )
+        case .friends, .friendsJoin, .friendsAdd, .friendsSend:
+            premium(app, me: "credits7")
+            Self.friendsShot(app, screen: screen)
+        case .notifications:
+            var config = ScreenshotFixtures.config("full")
+            config?.features.push = true
+            app.account.showForScreenshot(providers: Self.allProviders, info: ScreenshotFixtures.me("credits7"), config: config)
+            app.pushPrompt.showForScreenshot(permission: .allowed)
+            let on = EventChannels(push: true, email: true)
+            let pushOnly = EventChannels(push: true, email: false)
+            let emailOnly = EventChannels(push: false, email: true)
+            Self.notifySettings = NotifySettings(
+                events: [
+                    "answered": pushOnly,
+                    "verdict": on,
+                    "failed": pushOnly,
+                    "friend_request": pushOnly,
+                    "accepted": pushOnly,
+                    "friend_case": emailOnly,
+                ],
+                badge: true,
+                devices: 1
+            )
+            app.settingsPath = [.notifications]
+        case .blocked:
+            premium(app, me: "credits7")
+            Self.blocks = [
+                BlockEntry(id: "blk000001", label: "mira_c", createdAt: "2026-11-20T09:30:00.000Z"),
+                BlockEntry(id: "blk000002", label: nil, createdAt: "2026-11-27T18:05:00.000Z"),
+            ]
+            app.settingsPath = [.blocked]
+        case .upgrade:
+            storePrices(app, me: "credits7")
+            app.settingsPath = [.upgrade]
+        case .billing(let cancelling):
+            premium(app, me: "subscriber")
+            Self.billing = Self.billingInfo(cancelling: cancelling)
+            app.settingsPath = [.billing]
+        case .usage:
+            storePrices(app, me: "subscriber")
+            Self.billing = Self.billingInfo(cancelling: false)
+            app.settingsPath = [.usage]
+        case .report:
+            premium(app, me: "credits7")
+            guard let session = ScreenshotFixtures.session("win_a_self") else { return }
+            try? app.history.save(session, now: Self.newest)
+            app.home.path = [.saved(id: session.id)]
+            Self.reportTarget = .verdict(id: session.id)
+            Self.reportPicked = (.other, lang == .tr ? "Durmasını söyledikten sonra da aynı mesajı göndermeye devam ediyor." : "Keeps sending the same message after being asked to stop.")
         case .caseDetail(let name):
             premium(app, me: "credits7")
             let localized = lang == .tr ? ScreenshotFixtures.caseView(name + "_tr") : nil
             guard let view = localized ?? ScreenshotFixtures.caseView(name) else { return }
             app.seedCase(view)
             app.home.path = [.caseDetail(id: view.id)]
+        }
+    }
+
+    /// Signed in on a server with purchases on, and the store's prices loaded.
+    @MainActor
+    private func storePrices(_ app: AppModel, me: String) {
+        var config = ScreenshotFixtures.config("full")
+        config?.pricing?.purchasesEnabled = true
+        app.account.showForScreenshot(providers: Self.allProviders, info: ScreenshotFixtures.me(me), config: config)
+        app.purchases.showForScreenshot(offers: Self.storeOffers(lang))
+    }
+
+    /// An App Store plan with 21 of 35 verdicts used and 4 extra credits.
+    private static func billingInfo(cancelling: Bool) -> BillingInfo {
+        BillingInfo(
+            plan: BillingPlan(source: "apple", status: cancelling ? "cancelling" : "active", periodEnd: "2026-12-18T12:00:00.000Z", used: 21, cap: 35),
+            credits: 4
+        )
+    }
+
+    /// The Friends area: two requests in, one out, three friends, one case waiting and a code.
+    @MainActor
+    private static func friendsShot(_ app: AppModel, screen: Screen) {
+        let later = "2026-12-20T10:00:00.000Z"
+        var overview: [String: Any] = ["friends": [] as [Any], "counts": ["incoming": 0, "casesWaiting": 0]]
+        var requests: [String: Any] = ["incoming": [] as [Any], "outgoing": [] as [Any]]
+        var cases: [Any] = []
+        var code: FriendCodeMade?
+        if screen != .friendsJoin {
+            overview = [
+                "profile": ["username": "sam_w", "displayName": "Sam"],
+                "friends": [
+                    ["id": "frd000001", "username": "riley_t", "displayName": "Riley", "since": "2026-09-12T10:00:00.000Z"],
+                    ["id": "frd000002", "username": "mika_s", "displayName": "Mika", "since": "2026-10-03T14:20:00.000Z"],
+                    ["id": "frd000003", "username": "ece_y", "since": "2026-11-09T08:45:00.000Z"],
+                ],
+                "counts": ["incoming": 2, "casesWaiting": 1],
+            ]
+            requests = [
+                "incoming": [
+                    ["id": "req000001", "username": "deniz_k", "displayName": "Deniz", "createdAt": "2026-11-28T09:00:00.000Z", "expiresAt": later],
+                    ["id": "req000002", "username": "alex_p", "displayName": "Alex", "via": "code", "createdAt": "2026-11-29T16:10:00.000Z", "expiresAt": later],
+                ],
+                "outgoing": [
+                    ["id": "req000003", "username": "jo_m", "displayName": "Jo", "createdAt": "2026-11-30T11:00:00.000Z", "expiresAt": later],
+                ],
+            ]
+            cases = [
+                ["id": "fcs000001", "from": "riley_t", "fromDisplayName": "Riley", "sides": 2, "expiresAt": later, "createdAt": "2026-11-30T20:00:00.000Z"] as [String: Any],
+            ]
+            code = FriendCodeMade(code: "SAM-7KQ4-M2XD", url: "https://okjudge.com/f/SAM7KQ4M2XD")
+        }
+        guard let overview = ScreenshotFixtures.decode(FriendsOverview.self, overview),
+              let requests = ScreenshotFixtures.decode(FriendRequests.self, requests)
+        else { return }
+        let waiting = ScreenshotFixtures.decode([FriendCase].self, cases) ?? []
+        app.friends.showForScreenshot(overview: overview, requests: requests, cases: waiting, code: code)
+        app.settingsPath = [.friends]
+        switch screen {
+        case .friendsAdd:
+            friendsSheet = .add
+            addFriendFound = FriendHit(username: "mira_c", displayName: "Mira", relation: .none)
+        case .friendsSend:
+            friendsSheet = .send
+            sentDeliveries = [SentDelivery(id: "dlv000001", friend: "riley_t", friendDisplayName: "Riley")]
+        default:
+            break
         }
     }
 

@@ -36,6 +36,7 @@ describe("locale check", () => {
       "plurals.shell.removeConfirm.one: missing",
       "plurals.shell.removeLinksConfirm.one: missing",
       "plurals.shell.removeFailed.one: missing",
+      "plurals.usage.left.one: missing",
     ]);
   });
 

@@ -61,8 +61,8 @@ object JudgeIcons {
     fun link(color: Color) = icon(
         "link", 16f,
         P(
-            "M6.5 9.5 9.5 6.5M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8",
-            stroke = color, width = 1.5f,
+            "M5.85 10.45 10.15 5.55M6.7 3.45l1.56-1.56a3.25 3.25 0 0 1 4.55 4.55L11.25 8M9.3 12.55l-1.56 1.56a3.25 3.25 0 0 1-4.55-4.55L4.75 8",
+            stroke = color, width = 1.6f,
         ),
     )
 
@@ -73,6 +73,26 @@ object JudgeIcons {
     fun paperclip(color: Color) = icon(
         "paperclip", 16f,
         P("M12.5 7.5 7.8 12.2a2.8 2.8 0 0 1-4-4l5-5a1.9 1.9 0 0 1 2.7 2.7l-5 5a.9.9 0 0 1-1.3-1.3L9.3 5.5", stroke = color, width = 1.4f),
+    )
+
+    fun search(color: Color) = icon("search", 16f, P("M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.4 10.4 13.5 13.5", stroke = color, width = 1.6f))
+
+    fun compose(color: Color) = icon(
+        "compose", 16f,
+        P("M7 3.5H3.5A1.5 1.5 0 0 0 2 5v7.5A1.5 1.5 0 0 0 3.5 14H11a1.5 1.5 0 0 0 1.5-1.5V9M13.4 2.1a1.3 1.3 0 0 1 1.8 1.8L8.5 10.6 6 11l.4-2.5Z", stroke = color, width = 1.4f),
+    )
+
+    fun checkCircle(color: Color, mark: Color) = icon(
+        "checkCircle", 16f,
+        P("M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Z", fill = color),
+        P("M4.9 8.3 7.1 10.4 11.2 5.9", stroke = mark, width = 1.6f),
+    )
+
+    fun alertCircle(color: Color, mark: Color) = icon(
+        "alertCircle", 16f,
+        P("M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Z", fill = color),
+        P("M8 4.6v4", stroke = mark, width = 1.7f),
+        P("M7.1 11.1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0", fill = mark),
     )
 
     fun plus(color: Color) = icon("plus", 16f, P("M8 3v10M3 8h10", stroke = color, width = 1.6f))
@@ -161,6 +181,12 @@ object JudgeIcons {
             fill = if (filled) color else null, stroke = color, width = 1.4f,
         ),
     )
+
+    fun card(color: Color) = icon("card", 16f, P("M2.5 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM1.5 7h13", stroke = color, width = 1.4f))
+
+    fun bars(color: Color) = icon("bars", 16f, P("M3.5 13V8.5M8 13V3.5M12.5 13V6.5", stroke = color, width = 1.8f))
+
+    fun calendar(color: Color) = icon("calendar", 16f, P("M2.5 4h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM1.5 7.5h13M5 2v3M11 2v3", stroke = color, width = 1.4f))
 
     fun external(color: Color) = icon("external", 10f, P("M4 2h4v4M8 2 3 7", stroke = color, width = 1.4f))
 }

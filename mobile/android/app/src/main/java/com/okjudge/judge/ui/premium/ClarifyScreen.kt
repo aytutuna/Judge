@@ -41,15 +41,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.okjudge.judge.core.model.ClarifyQuestion
 import com.okjudge.judge.core.session.VerdictFlow
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.ui.components.dragDismissesKeyboard
+import com.okjudge.judge.ui.components.GhostButton
+import com.okjudge.judge.ui.components.PaperCard
 import com.okjudge.judge.ui.components.PrimaryButton
 import com.okjudge.judge.ui.components.TextAction
-import com.okjudge.judge.ui.components.TopBar
 import com.okjudge.judge.ui.components.clearFocusOnTap
 import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
@@ -83,22 +87,22 @@ fun ClarifyScreen(
     val s = LocalStrings.current
     val rtl = LocalLang.current.rtl
     BackHandler(onBack = onBack)
-    Column(modifier.fillMaxSize()) {
-        TopBar(onBack = onBack, backLabel = s.clarifyBack)
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
         val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxSize().clearFocusOnTap().dragDismissesKeyboard().verticalScroll(scroll).imePadding().padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().clearFocusOnTap().dragDismissesKeyboard().verticalScroll(scroll).imePadding().padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 12.dp, bottom = 40.dp)) {
+            PaperCard(Modifier.widthIn(max = 640.dp).padding(top = 12.dp, bottom = 40.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Text(
                     s.clarifyTitle,
-                    style = JudgeType.sectionTitle.copy(fontSize = JudgeType.sectionTitle.fontSize * 1.3f),
-                    modifier = Modifier.padding(top = 10.dp).semantics { heading() },
+                    style = JudgeType.sectionTitle.copy(fontSize = JudgeType.sectionTitle.fontSize * 1.3f, lineBreak = LineBreak.Heading),
+                    modifier = Modifier.semantics { heading() },
                 )
-                Text(s.clarifyLead, style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp))
+                Text(s.clarifyLead, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.padding(top = 16.dp, bottom = 16.dp))
                 questions.take(VerdictFlow.MAX_QUESTIONS).forEachIndexed { i, q ->
-                    Text(q.text, style = JudgeType.bodyStrong, modifier = Modifier.padding(top = if (i > 0) 18.dp else 0.dp, bottom = 8.dp))
+                    Text(q.text, style = JudgeType.slotTitle, modifier = Modifier.padding(top = if (i > 0) 16.dp else 0.dp, bottom = 8.dp))
                     if (q.options.isEmpty()) {
                         AnswerField(
                             value = answers[q.id] ?: "",
@@ -115,14 +119,15 @@ fun ClarifyScreen(
                     text = s.clarifySubmit + if (rtl) "  ←" else "  →",
                     enabled = true,
                     onClick = onSubmit,
-                    modifier = Modifier.fillMaxWidth().padding(top = 28.dp).testTag(ClarifyTags.SUBMIT),
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).testTag(ClarifyTags.SUBMIT),
                 )
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                    TextAction(s.clarifySkip, onSkip, Modifier.testTag(ClarifyTags.SKIP), color = Palette.ink)
+                    GhostButton(s.clarifySkip, null, onSkip, Modifier.testTag(ClarifyTags.SKIP))
                 }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextAction((if (rtl) "→ " else "← ") + s.clarifyBack, onBack, Modifier.testTag(ClarifyTags.BACK), color = Palette.ink2)
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                    TextAction((if (rtl) "→ " else "← ") + s.clarifyBack, onBack, Modifier.testTag(ClarifyTags.BACK))
                 }
+            }
             }
         }
     }
@@ -187,10 +192,10 @@ private fun Choice(text: String, selected: Boolean, modifier: Modifier, onClick:
             .background(if (selected) Palette.ink else Palette.paper)
             .border(1.dp, if (selected) Palette.ink else Palette.line2, JudgeShapes.chip)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = JudgeType.bodyStrong.copy(color = if (selected) Palette.ivory else Palette.ink))
+        Text(text, style = JudgeType.chip.copy(color = if (selected) Palette.ivory else Palette.ink))
     }
 }
 

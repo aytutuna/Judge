@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct JudgeApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     private let container: ModelContainer
     @State private var app: AppModel
     private let sceneLive: Bool
@@ -26,7 +27,9 @@ struct JudgeApp: App {
         if !testing { CrashReporting.start(config) }
         let container = HistoryContainer.make()
         self.container = container
-        _app = State(initialValue: AppModel(config: config, container: container, analyticsFile: Analytics.defaultFile, sendsUsageEvents: !testing, storeCountry: testing ? nil : StoreCountry.current))
+        let model = AppModel(config: config, container: container, analyticsFile: Analytics.defaultFile, sendsUsageEvents: !testing, storeCountry: testing ? nil : StoreCountry.current)
+        _app = State(initialValue: model)
+        PushDelegate.app = model
         sceneLive = true
     }
 
@@ -48,7 +51,11 @@ enum RootTab: Hashable {
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @State private var showLaunchMark = true
+    @State private var cameFromBackground = true
     @State private var ageWindow = AgeGateWindow()
+    #if DEBUG
+    @State private var showReport = ScreenshotState.reportTarget != nil
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -61,6 +68,7 @@ struct RootView: View {
         }
         .accessibilityHidden(app.menuOpen)
         .overlay { SideMenu() }
+        .toast(app.toastText, problem: app.toastIsProblem) { app.toastText = nil }
         .background(Brand.ivory.ignoresSafeArea())
         .accessibilityHidden(ageCovered)
         .dismissesKeyboard(closeLabel: L10n.appClose(lang))
@@ -84,8 +92,15 @@ struct RootView: View {
             if phase == .active {
                 app.analytics.becameActive()
                 Task { await app.account.retryAppleCode() }
+                if cameFromBackground {
+                    cameFromBackground = false
+                    Task { await app.push.becameActive() }
+                }
             }
-            if phase == .background { app.analytics.enteredBackground() }
+            if phase == .background {
+                cameFromBackground = true
+                app.analytics.enteredBackground()
+            }
         }
         .onChange(of: app.account.isSignedIn) { _, signedIn in
             if signedIn { app.analytics.track("sign_in_completed") }
@@ -99,6 +114,20 @@ struct RootView: View {
                 .environment(app)
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: Binding(get: { app.pushPrompt.isPresented }, set: { if !$0 { app.pushPrompt.later() } })) {
+            PushPromptView()
+                .environment(app)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+        #if DEBUG
+        .sheet(isPresented: $showReport) {
+            if let target = ScreenshotState.reportTarget {
+                ReportSheet(target: target, api: app.api)
+                    .environment(app)
+            }
+        }
+        #endif
         // Outside the sheets, so they follow the app's language too.
         .environment(\.locale, lang.locale)
         .environment(\.layoutDirection, lang.isRTL ? .rightToLeft : .leftToRight)
@@ -244,7 +273,7 @@ private struct HomeTab: View {
                     case .saved(let id):
                         HistoryDetailView(id: id)
                     case .pricing:
-                        PricingView()
+                        PlanRouteView()
                     case .caseDetail(let id):
                         CaseScreen(id: id)
                     case .invite(let token):

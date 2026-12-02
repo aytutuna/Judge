@@ -9,7 +9,7 @@ import { PageShell } from "./PageShell";
 export function AccountDetailView() {
   const lang = useLang();
   return (
-    <PageShell lang={lang} title={t(lang, "account.title")}>
+    <PageShell lang={lang} title={t(lang, "account.title")} back="/settings">
       <AccountDetailSection />
     </PageShell>
   );

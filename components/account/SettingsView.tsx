@@ -21,6 +21,11 @@ const LINKS: { href: string; label: Key }[] = [
   { href: "/terms", label: "footer.terms" },
 ];
 
+const ACCOUNT_LINKS: { href: string; label: Key }[] = [
+  { href: "/settings/notifications", label: "settings.notifications" },
+  { href: "/settings/blocked", label: "block.listTitle" },
+];
+
 const OUT = "M7 17 17 7M8 7h9v9";
 
 /** /settings: the account, language, appearance, the legal links and sign
@@ -64,7 +69,7 @@ export function SettingsView() {
   const nothingToShow = viewer.status === "ready" && !viewer.me?.user && !signInOffered(viewer.config);
 
   return (
-    <PageShell lang={lang} title={t(lang, "nav.settings")}>
+    <PageShell lang={lang} title={t(lang, "nav.settings")} top>
       {nothingToShow ? null : (
         <div className={styles.group}>
           <p className={styles.groupTitle}>{t(lang, "account.title")}</p>
@@ -73,22 +78,46 @@ export function SettingsView() {
         </div>
       )}
 
+      {signedIn ? (
+        <nav aria-label={t(lang, "account.title")} className={`${styles.card} ${styles.inset}`}>
+          <ul className={styles.options}>
+            {ACCOUNT_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className={styles.option}>
+                  <span>{t(lang, l.label)}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
+                    <path
+                      d="M9 6l6 6-6 6"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+
       <div className={styles.group}>
         <p className={styles.groupTitle}>{t(lang, "footer.language")}</p>
-        <section className={`${styles.card} ${styles.langCard}`}>
+        <section className={`${styles.card} ${styles.inset} ${styles.langCard}`}>
           <LangPicker lang={lang} />
         </section>
       </div>
 
       <div className={styles.group}>
         <p className={styles.groupTitle}>{t(lang, "settings.appearance")}</p>
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.inset}`}>
           <label className={`${styles.option} ${styles.switchRow}`}>
             <span>{t(lang, "settings.darkMode")}</span>
             <input
               type="checkbox"
               role="switch"
-              className={styles.switch}
+              className="switch"
               checked={dark}
               onChange={(e) => {
                 setTheme(e.target.checked ? "dark" : "light");
@@ -100,7 +129,7 @@ export function SettingsView() {
       </div>
 
       <div className={styles.group}>
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.inset}`}>
           {teen ? null : (
             <>
               <label className={`${styles.option} ${styles.switchRow}`}>
@@ -108,7 +137,7 @@ export function SettingsView() {
                 <input
                   type="checkbox"
                   role="switch"
-                  className={styles.switch}
+                  className="switch"
                   checked={training}
                   onChange={(e) => changeTraining(e.target.checked)}
                 />
@@ -121,7 +150,7 @@ export function SettingsView() {
             <input
               type="checkbox"
               role="switch"
-              className={styles.switch}
+              className="switch"
               checked={stats && !teen && !browserOff}
               disabled={teen || browserOff}
               onChange={(e) => changeStats(e.target.checked)}
@@ -133,7 +162,7 @@ export function SettingsView() {
         </section>
       </div>
 
-      <nav aria-label={t(lang, "nav.settings")} className={styles.card}>
+      <nav aria-label={t(lang, "nav.settings")} className={`${styles.card} ${styles.inset}`}>
         <ul className={styles.options}>
           {LINKS.map((l) => (
             <li key={l.href}>

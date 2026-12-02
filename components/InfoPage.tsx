@@ -285,7 +285,7 @@ export function InfoPage({
     </Link>
   );
   return (
-    <AppShell lang={lang} toggle>
+    <AppShell lang={lang} back="/">
       <main id="main" tabIndex={-1} className={styles.main}>
         <div
           className={`wrap ${styles.column}`}

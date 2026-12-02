@@ -135,7 +135,13 @@ struct HomeView: View {
             MainActor.assumeIsolated { frames.values = value }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            if active != nil, !thrown, !app.sheetOpen { dismiss() }
+            guard active != nil, !thrown, !app.sheetOpen else { return }
+            // With a hardware keyboard the on-screen one hides while the editor
+            // keeps the focus; only a keyboard the person put away closes the box.
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                if active != nil, !thrown, !app.sheetOpen, focused == nil { dismiss() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
             if active == nil { pinned = false }
@@ -173,6 +179,8 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $home.isJudging) {
             JudgingCover(home: home, lang: lang, gamify: app.gamify)
                 .environment(\.sceneLive, sceneLive)
+                // A cover is its own hosting controller and doesn't take the root's direction.
+                .environment(\.layoutDirection, lang.isRTL ? .rightToLeft : .leftToRight)
                 // The root sheet cannot open over this cover.
                 .sheet(isPresented: Binding(get: { app.agreement.asking }, set: { if !$0 { app.agreement.cancel() } })) {
                     AgreementSheet()
@@ -184,6 +192,11 @@ struct HomeView: View {
             ActivityView(items: [L10n.caseInviteShareText(lang), link.url]) {
                 home.shareLink = nil
                 app.sheetOpen = false
+                // The first case is out: a good moment to offer notifications, once the share sheet is gone.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    await app.pushPrompt.offer()
+                }
             }
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
@@ -554,9 +567,17 @@ struct HomeView: View {
 
     /// Clear at the leading edge, the counter and the send button at the trailing one.
     private func bottomRow(_ lang: AppLang, home: HomeModel) -> some View {
+        // Decided on the whole row, so Clear keeps its word whenever the row holds it.
+        ViewThatFits(in: .horizontal) {
+            sendRow(lang, home: home, compact: false)
+            sendRow(lang, home: home, compact: true)
+        }
+    }
+
+    private func sendRow(_ lang: AppLang, home: HomeModel, compact: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
             if !home.isBlank {
-                clearButton(lang, home: home)
+                clearButton(lang, home: home, compact: compact)
             }
             Spacer(minLength: 0).layoutPriority(-1)
             counter(lang, home: home)
@@ -764,18 +785,20 @@ struct HomeView: View {
     }
 
     /// At the leading edge of the send row: icon and word when they fit, the icon alone when they don't.
-    private func clearButton(_ lang: AppLang, home: HomeModel) -> some View {
+    private func clearButton(_ lang: AppLang, home: HomeModel, compact: Bool) -> some View {
         let title = L10n.appHomeClear(lang)
         return Button {
             focused = nil
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { home.judgeAnother() }
         } label: {
-            ViewThatFits(in: .horizontal) {
-                Label(title, systemImage: "trash")
-                    .lineLimit(1)
-                    .frame(minHeight: 40)
+            if compact {
                 Image(systemName: "trash")
                     .frame(width: 24, height: 40)
+            } else {
+                Label(title, systemImage: "trash")
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minHeight: 40)
             }
         }
         .buttonStyle(DangerButtonStyle())

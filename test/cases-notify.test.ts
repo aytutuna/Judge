@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   sendWriteYoursEmail: vi.fn(),
   findUserById: vi.fn(),
   entitlementWriteBatch: vi.fn(),
+  emailOn: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/email", async (importOriginal) => ({
   sendWriteYoursEmail: m.sendWriteYoursEmail,
 }));
 vi.mock("@/lib/entitlements", () => ({ entitlementWriteBatch: m.entitlementWriteBatch }));
+vi.mock("@/lib/push/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/push/db")>()), emailOn: m.emailOn }));
 
 import { caseReadyEmailContent, writeYoursEmailContent } from "../lib/email";
 import { notifyOwnerCaseReady, notifyOwnerSideWaiting } from "../lib/cases/notify";
@@ -31,6 +33,7 @@ beforeEach(() => {
   m.entitlementWriteBatch.mockResolvedValue([{ rowsAffected: 1 }]);
   m.sendCaseReadyEmail.mockResolvedValue(undefined);
   m.sendWriteYoursEmail.mockResolvedValue(undefined);
+  m.emailOn.mockResolvedValue(true);
 });
 
 describe("notifyOwnerCaseReady", () => {
@@ -63,6 +66,43 @@ describe("notifyOwnerCaseReady", () => {
     await expect(notifyOwnerCaseReady(ROW, "https://settle.example")).resolves.toBeUndefined();
     expect(JSON.stringify(err.mock.calls)).not.toContain("owner@example.org");
     err.mockRestore();
+  });
+});
+
+describe("the owner's email switches", () => {
+  it("a verdict email switched off is not claimed or sent", async () => {
+    m.emailConfigured.mockReturnValue(true);
+    m.emailOn.mockResolvedValue(false);
+    await notifyOwnerCaseReady(ROW, "https://settle.example");
+    expect(m.emailOn).toHaveBeenCalledWith("owner-1", "verdict");
+    expect(m.entitlementWriteBatch).not.toHaveBeenCalled();
+    expect(m.sendCaseReadyEmail).not.toHaveBeenCalled();
+  });
+
+  it("a write-yours email switched off is not sent, and the push is not its business", async () => {
+    m.emailConfigured.mockReturnValue(true);
+    m.emailOn.mockResolvedValue(false);
+    await notifyOwnerSideWaiting(ROW, "https://settle.example");
+    expect(m.emailOn).toHaveBeenCalledWith("owner-1", "answered");
+    expect(m.sendWriteYoursEmail).not.toHaveBeenCalled();
+  });
+
+  it("both emails still go when the switch cannot be read", async () => {
+    m.emailConfigured.mockReturnValue(true);
+    m.emailOn.mockRejectedValue(new Error("no such column: email_verdict"));
+    await notifyOwnerSideWaiting(ROW, "https://settle.example");
+    await notifyOwnerCaseReady(ROW, "https://settle.example");
+    expect(m.sendWriteYoursEmail).toHaveBeenCalledTimes(1);
+    expect(m.sendCaseReadyEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("each email reads its own event only", async () => {
+    m.emailConfigured.mockReturnValue(true);
+    m.emailOn.mockImplementation(async (_user: string, event: string) => event !== "answered");
+    await notifyOwnerSideWaiting(ROW, "https://settle.example");
+    await notifyOwnerCaseReady(ROW, "https://settle.example");
+    expect(m.sendWriteYoursEmail).not.toHaveBeenCalled();
+    expect(m.sendCaseReadyEmail).toHaveBeenCalledTimes(1);
   });
 });
 

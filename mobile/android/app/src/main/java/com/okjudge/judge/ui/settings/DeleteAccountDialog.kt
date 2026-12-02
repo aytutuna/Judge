@@ -1,9 +1,6 @@
 package com.okjudge.judge.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialogDefaults
@@ -17,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.testTag
@@ -30,6 +28,7 @@ import com.okjudge.judge.ui.theme.Palette
 object DeleteTags {
     const val PASSWORD = "delete.password"
     const val ERROR = "delete.error"
+    const val BODY = "delete.body"
     const val CONFIRM = "delete.confirm"
     const val SIGN_IN_AGAIN = "delete.signInAgain"
 }
@@ -68,7 +67,6 @@ fun DeleteAccountDialog(
  * What the delete dialog says, with a password box for an account that has one. A session too old to delete
  * without a password gets the "sign out" step in place of Delete.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeleteAccountForm(
     ui: DeleteUi,
@@ -82,7 +80,6 @@ fun DeleteAccountForm(
     val s = LocalStrings.current
     var password by remember { mutableStateOf("") }
     val message = when {
-        ui.problem == DeleteProblem.REAUTH_REQUIRED -> s.errorReauthRequired
         ui.problem == DeleteProblem.PASSWORD_WRONG -> s.errorPasswordWrong
         ui.problem == DeleteProblem.RATE_LIMITED -> s.accountDeleteLimited
         ui.failed -> s.accountDeleteFailed
@@ -91,18 +88,22 @@ fun DeleteAccountForm(
     Column(modifier) {
         Text(s.appAccountDeleteTitle, style = JudgeType.sectionTitle)
         Text(
-            if (billing) s.appAccountDeleteBody + "\n\n" + s.appAccountDeleteSubscription else s.appAccountDeleteBody,
+            when {
+                ui.problem == DeleteProblem.REAUTH_REQUIRED -> s.errorReauthRequired
+                billing -> s.appAccountDeleteBody + "\n\n" + s.appAccountDeleteSubscription
+                else -> s.appAccountDeleteBody
+            },
             style = JudgeType.body,
-            modifier = Modifier.padding(top = 16.dp),
+            modifier = Modifier.padding(top = 16.dp).testTag(DeleteTags.BODY),
         )
         if (ui.hasPassword) {
-            Text(s.signinPassword, style = JudgeType.slotTitle, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
             PasswordField(
                 value = password,
                 onChange = { password = it },
                 autofill = ContentType.Password,
                 onDone = {},
-                modifier = Modifier.testTag(DeleteTags.PASSWORD),
+                placeholder = s.signinPassword,
+                modifier = Modifier.padding(top = 20.dp).testTag(DeleteTags.PASSWORD),
             )
         }
         if (message != null) {
@@ -112,18 +113,9 @@ fun DeleteAccountForm(
                 modifier = Modifier.padding(top = 12.dp).testTag(DeleteTags.ERROR),
             )
         }
-        // Up to four buttons: they wrap instead of squeezing in longer languages.
-        FlowRow(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
-            if (onManageSubscription != null) {
-                TextButton(onClick = onManageSubscription) { Text(s.appAccountManageSubscription, color = Palette.ink) }
-            }
-            TextButton(onClick = { ui.onClearProblem(); onDismiss() }) { Text(s.appCancel, color = Palette.ink) }
+        // The iPhone's alert stacks up to four buttons, the destructive one first.
+        Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val reauth = ui.problem == DeleteProblem.REAUTH_REQUIRED
-            if (reauth || ui.problem == DeleteProblem.PASSWORD_WRONG) {
-                TextButton(onClick = ui.onSignInAgain, enabled = !busy, modifier = Modifier.testTag(DeleteTags.SIGN_IN_AGAIN)) {
-                    Text(s.accountSignOut, color = Palette.danger)
-                }
-            }
             // An empty box sends no password: a fresh sign-in may delete without one, and the server says when it may not.
             if (!reauth || ui.hasPassword) {
                 TextButton(
@@ -132,6 +124,15 @@ fun DeleteAccountForm(
                     modifier = Modifier.testTag(DeleteTags.CONFIRM),
                 ) { Text(s.appAccountDeleteConfirm, color = Palette.danger) }
             }
+            if (reauth || ui.problem == DeleteProblem.PASSWORD_WRONG) {
+                TextButton(onClick = ui.onSignInAgain, enabled = !busy, modifier = Modifier.testTag(DeleteTags.SIGN_IN_AGAIN)) {
+                    Text(s.signinTitle, color = Palette.terraInk)
+                }
+            }
+            if (onManageSubscription != null) {
+                TextButton(onClick = onManageSubscription) { Text(s.appAccountManageSubscription, color = Palette.terraInk) }
+            }
+            TextButton(onClick = { ui.onClearProblem(); onDismiss() }) { Text(s.accountDeleteCancel, color = Palette.terraInk) }
         }
     }
 }

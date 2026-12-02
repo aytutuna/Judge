@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.okjudge.judge.core.cases.AppealArea
+import com.okjudge.judge.core.display.CantJudge
 import com.okjudge.judge.core.display.PartyNames
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
@@ -81,6 +82,8 @@ fun VerdictRoute(
     askConsent: Boolean = false,
     onConsent: (Boolean) -> Unit = {},
     onConsentInfo: () -> Unit = {},
+    /** Opens the report sheet for this verdict; null leaves the link out. */
+    onReport: (() -> Unit)? = null,
 ) {
     val lang = LocalLang.current
     LaunchedEffect(lang) { viewModel.onUiLang(lang) }
@@ -139,6 +142,7 @@ fun VerdictRoute(
         val parties = PartyNames.partyNames(saved.nameMap, selfLang, s, view.result.sideCount)
         val shown = remember(view, saved.nameMap, selfLang) { view.personalized(saved.nameMap, selfLang) }
         val area = appealState?.area ?: AppealArea.None
+        val cant = CantJudge.of(view.result) != null
         val actions = CardActions(
             onShare = {
                 onShared()
@@ -150,16 +154,17 @@ fun VerdictRoute(
             },
             copied = copied,
             onAddContext = when {
+                cant -> null
                 appeal != null && appealState?.offered == true -> appeal::open
                 signedOut -> ({ signInSheet = true })
                 else -> null
             },
         )
-        val trailing: @Composable () -> Unit = { ShareActions(actions) }
+        val trailing: @Composable () -> Unit = { if (!cant) VerdictBarActions(actions, onReport) }
         if (details) {
             TopBar(onBack = { showDetails(false) }, backLabel = s.appVerdictBack, backText = s.appVerdictBack, trailing = trailing)
         } else {
-            TopBar(onBack = onBack, backLabel = backLabel, trailing = trailing)
+            TopBar(onBack = onBack, backLabel = backLabel, trailing = trailing, title = "")
         }
         val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
         Column(
@@ -183,7 +188,7 @@ fun VerdictRoute(
                 if (appealState?.panel == true) AppealNote(area, width.padding(top = 16.dp))
                 Spacer(Modifier.height(32.dp))
             }
-            if (feedback) {
+            if (feedback && !cant) {
                 AnimatedVisibility(
                     visible = askConsent,
                     exit = fadeOut(tween(280, easing = FastOutSlowInEasing)) + shrinkVertically(tween(280, easing = FastOutSlowInEasing)),

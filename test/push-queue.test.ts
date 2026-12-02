@@ -11,7 +11,11 @@ import { enablePush } from "./push-on";
  * rule table has a case here, once for the queue and once for the send check.
  */
 
-const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn() }));
+const m = vi.hoisted(() => ({ getViewer: vi.fn(), track: vi.fn(), pending: [] as Promise<void>[] }));
+
+vi.mock("@/lib/background", () => ({
+  runInBackground: (_label: string, fn: () => Promise<void>) => void m.pending.push(fn().catch(() => {})),
+}));
 
 vi.mock("@/lib/auth", async () => {
   const { getDb } = await import("../lib/db");
@@ -47,8 +51,9 @@ const blockHttp = await import("../lib/blocks/http");
 const { ensureCaseTables } = await import("../lib/cases/db");
 const { ensureVerdictJobTables } = await import("../lib/verdict-jobs");
 const { inviteHash, inviteToken } = await import("../lib/cases/invite");
-const { registerDevice, setSwitches } = await import("../lib/push/db");
-const { queuePush, queueCaseVerdict, queueJobVerdict, sendCheck, dropReason } = await import("../lib/push/queue");
+const { registerDevice, setSwitches, setPreferences } = await import("../lib/push/db");
+const { queuePush, queueCaseVerdict, queueJobVerdict, queueJobFailed, queueCaseFailed, sendCheck, dropReason } = await import("../lib/push/queue");
+const { sweepCases } = await import("../lib/cases/sweep");
 const { caseVerdictRef, jobVerdictRef } = await import("../lib/push/payload");
 const jobs = await import("../lib/verdict-jobs");
 const route = await import("../lib/push/job");
@@ -93,7 +98,13 @@ function uname(prefix: string): string {
 
 const rows = async (sql: string, args: (string | number | null)[] = []) => (await (await getDb()).execute({ sql, args })).rows.map((r) => ({ ...r }));
 const run = async (sql: string, args: (string | number | null)[] = []) => void (await (await getDb()).execute({ sql, args }));
-const outbox = (userId: string, kind = "%") => rows("SELECT id, kind, ref, status FROM push_outbox WHERE user_id = ? AND kind LIKE ? ORDER BY created_at, id", [userId, kind]);
+const flush = async () => {
+  while (m.pending.length) await Promise.all(m.pending.splice(0));
+};
+const outbox = async (userId: string, kind = "%") => {
+  await flush();
+  return rows("SELECT id, kind, ref, status FROM push_outbox WHERE user_id = ? AND kind LIKE ? ORDER BY created_at, id", [userId, kind]);
+};
 
 function request(method: string, url: string, user: string, body?: unknown): Request {
   return new Request(`http://localhost:3700${url}`, {
@@ -179,7 +190,7 @@ describe("friend requests", () => {
     await device(b.id);
     const id = await idOf(await send(a.id, { username: b.name }));
     expect(await outbox(b.id)).toEqual([expect.objectContaining({ kind: "friend_request", ref: id, status: "pending" })]);
-    await emitFriendEvent({ event: "friend_request_received", toUserId: b.id, fromUserId: a.id, ref: id });
+    emitFriendEvent({ event: "friend_request_received", toUserId: b.id, fromUserId: a.id, ref: id });
     expect(await outbox(b.id)).toHaveLength(1);
   });
 
@@ -271,6 +282,7 @@ describe("friend requests", () => {
     expect(m.track).not.toHaveBeenCalled();
     const adult = await member();
     await send(a.id, { username: adult.name });
+    await flush();
     expect(m.track).toHaveBeenCalledTimes(1);
   });
 
@@ -306,6 +318,181 @@ describe("friend requests", () => {
     expect(await outbox(b.id)).toEqual([]);
     expect(await sendCheck(row)).toEqual({ ok: false, reason: "no_device" });
     expect(await queuePush({ kind: "friend_request", userId: b.id, ref: id })).toBe(0);
+  });
+});
+
+describe("friend request accepted", () => {
+  async function accepted() {
+    const [a, b] = [await member(), await member()];
+    await device(a.id);
+    await device(b.id);
+    const id = await idOf(await send(a.id, { username: b.name }));
+    const res = await rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, b.id), id);
+    expect(res.status).toBe(200);
+    const friendship = ((await res.json()) as { friend: { id: string } }).friend.id;
+    const row = String((await outbox(a.id, "accepted"))[0].id);
+    return { a, b, friendship, row };
+  }
+
+  it("tells the requester once, never the person who accepted", async () => {
+    const { a, b, friendship, row } = await accepted();
+    expect(await outbox(a.id, "accepted")).toEqual([expect.objectContaining({ kind: "accepted", ref: friendship, status: "pending" })]);
+    expect(await outbox(b.id, "accepted")).toEqual([]);
+    expect(await queuePush({ kind: "accepted", userId: a.id, ref: friendship, actorId: b.id })).toBe(0);
+    expect((await sendCheck(row)).ok).toBe(true);
+  });
+
+  it("tells the first requester when their own request is met by one back", async () => {
+    const [a, b] = [await member(), await member()];
+    await device(a.id);
+    await send(a.id, { username: b.name });
+    const back = await send(b.id, { username: a.name });
+    expect(((await back.json()) as { state: string }).state).toBe("friends");
+    expect(await outbox(a.id, "accepted")).toHaveLength(1);
+    expect(await outbox(b.id, "accepted")).toEqual([]);
+  });
+
+  it("drops at send time when they are no longer friends, or one blocked the other", async () => {
+    const one = await accepted();
+    await run("DELETE FROM friendships WHERE id = ?", [one.friendship]);
+    expect(await sendCheck(one.row)).toEqual({ ok: false, reason: "stale" });
+    const two = await accepted();
+    await run("INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'case', ?)", [`blk-${++n}`, two.a.id, two.b.id, NOW]);
+    expect(await sendCheck(two.row)).toEqual({ ok: false, reason: "blocked" });
+    const three = await accepted();
+    await run("INSERT INTO user_blocks (id, blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, 'case', ?)", [`blk-${++n}`, three.b.id, three.a.id, NOW]);
+    expect(await sendCheck(three.row)).toEqual({ ok: false, reason: "blocked" });
+  });
+
+  it("drops when the other account is gone or held, and when the switch is off", async () => {
+    const one = await accepted();
+    await run('UPDATE "user" SET age_blocked_at = ? WHERE id = ?', [NOW, one.b.id]);
+    expect(await sendCheck(one.row)).toEqual({ ok: false, reason: "stale" });
+    const two = await accepted();
+    await run('DELETE FROM "user" WHERE id = ?', [two.b.id]);
+    expect(await sendCheck(two.row)).toEqual({ ok: false, reason: "stale" });
+    const three = await accepted();
+    expect((await sendCheck(three.row)).ok).toBe(true);
+    await setPreferences(three.a.id, { events: { accepted: { push: false } } });
+    expect(await sendCheck(three.row)).toEqual({ ok: false, reason: "switch_off" });
+    expect(await queuePush({ kind: "accepted", userId: three.a.id, ref: three.friendship, actorId: three.b.id })).toBe(0);
+  });
+
+  it("an email switch does not stop the push, and a teen gets it too", async () => {
+    const { a, row } = await accepted();
+    await setPreferences(a.id, { events: { accepted: { email: false } } });
+    expect((await sendCheck(row)).ok).toBe(true);
+    const teen = await member({ age_dob: yearsAgo(15) });
+    await device(teen.id);
+    const other = await member();
+    const id = await idOf(await send(teen.id, { username: other.name }));
+    await rq.requestAcceptHandler(request("POST", `/api/v1/friends/requests/${id}/accept`, other.id), id);
+    expect(await outbox(teen.id, "accepted")).toHaveLength(1);
+  });
+});
+
+describe("judging failed or could not judge", () => {
+  const newJob = async (owner: string | null, status = "failed") => {
+    await ensureVerdictJobTables();
+    const id = `job-${++n}`;
+    await run("INSERT INTO verdict_jobs (id, kind, status, owner_user_id, created_at, updated_at) VALUES (?, 'premium', ?, ?, ?, ?)", [id, status, owner, NOW, NOW]);
+    return id;
+  };
+
+  it("failing a one-sided job tells its owner once, under the private id, and nobody else", async () => {
+    const [a, x] = await Promise.all([member(), member()]);
+    await device(a.id);
+    await device(x.id);
+    await ensureVerdictJobTables();
+    const id = `job-${++n}`;
+    await jobs.createVerdictJob({ id, kind: "premium", ownerUserId: a.id });
+    expect(await jobs.failVerdictJob(id, "unavailable", null)).toBe(true);
+    const key = await keyOf(id);
+    expect(await outbox(a.id, "failed")).toEqual([expect.objectContaining({ kind: "failed", ref: jobVerdictRef(key), status: "pending" })]);
+    expect(await outbox(x.id)).toEqual([]);
+    expect(await jobs.failVerdictJob(id, "unavailable", null)).toBe(false);
+    expect(await outbox(a.id, "failed")).toHaveLength(1);
+    expect(JSON.stringify(await rows("SELECT * FROM push_outbox"))).not.toContain(id);
+  });
+
+  it("the stale-job sweep tells the owner too, and a job with no owner tells nobody", async () => {
+    const a = await member();
+    await device(a.id);
+    const stale = await newJob(a.id, "judging");
+    const anon = await newJob(null, "judging");
+    await run("UPDATE verdict_jobs SET created_at = ? WHERE id IN (?, ?)", [ago(1), stale, anon]);
+    await jobs.sweepVerdictJobs();
+    expect(await outbox(a.id, "failed")).toHaveLength(1);
+  });
+
+  it("a one-sided job is for its owner while failed or after a can't-judge verdict, not while judging", async () => {
+    const [a, x] = await Promise.all([member(), member()]);
+    await device(a.id);
+    const failed = await keyOf(await newJob(a.id, "failed"));
+    const ready = await keyOf(await newJob(a.id, "ready"));
+    const judging = await keyOf(await newJob(a.id, "judging"));
+    const now = new Date();
+    expect(await dropReason({ kind: "failed", userId: a.id, ref: jobVerdictRef(failed) }, now)).toBeNull();
+    expect(await dropReason({ kind: "failed", userId: a.id, ref: jobVerdictRef(ready) }, now)).toBeNull();
+    expect(await dropReason({ kind: "failed", userId: a.id, ref: jobVerdictRef(judging) }, now)).toBe("stale");
+    expect(await dropReason({ kind: "failed", userId: x.id, ref: jobVerdictRef(failed) }, now)).toBe("not_party");
+    expect(await queueJobFailed(await newJob(a.id, "ready"))).toBe(1);
+    expect(await queueJobFailed(await newJob(null, "failed"))).toBe(0);
+    expect(await queueJobFailed("no-such-job")).toBe(0);
+  });
+
+  it("a case goes to the one whose credit came back, once per run, and not to the other sides", async () => {
+    const [a, b, x] = await Promise.all([member(), member(), member()]);
+    for (const u of [a, b, x]) await device(u.id);
+    const id = await answeredCase(a.id, b.id);
+    await run("UPDATE cases SET status = 'failed', judging_token = 'run-1' WHERE id = ?", [id]);
+    expect(await queueCaseFailed(id, a.id, "run-1")).toBe(1);
+    expect(await queueCaseFailed(id, a.id, "run-1")).toBe(0);
+    await run("UPDATE cases SET judging_token = 'run-2' WHERE id = ?", [id]);
+    expect(await queueCaseFailed(id, a.id, "run-2")).toBe(1);
+    expect(await outbox(b.id)).toEqual([]);
+    expect(await queueCaseFailed(id, x.id, "run-2")).toBe(0);
+    expect(await dropReason({ kind: "failed", userId: x.id, ref: caseVerdictRef(id, "run-2") }, new Date())).toBe("not_party");
+    await run("UPDATE cases SET removed_at = ? WHERE id = ?", [NOW, id]);
+    expect(await dropReason({ kind: "failed", userId: a.id, ref: caseVerdictRef(id, "run-2") }, new Date())).toBe("removed");
+  });
+
+  it("is dropped at send time once a later run has taken over, or an appeal attempt is no longer the failed one", async () => {
+    const [a, b] = await Promise.all([member(), member()]);
+    const id = await answeredCase(a.id, b.id);
+    const ref = (run: string) => ({ kind: "failed" as const, userId: a.id, ref: caseVerdictRef(id, run) });
+    await run("UPDATE cases SET status = 'failed', judging_token = 'run-1' WHERE id = ?", [id]);
+    expect(await dropReason(ref("run-1"), new Date())).toBeNull();
+    await run("UPDATE cases SET status = 'judging', judging_token = 'run-2' WHERE id = ?", [id]);
+    expect(await dropReason(ref("run-1"), new Date())).toBe("stale");
+    await run("UPDATE cases SET status = 'judged' WHERE id = ?", [id]);
+    expect(await dropReason(ref("run-1"), new Date())).toBe("stale");
+    await run(
+      `INSERT INTO case_appeals (id, case_id, party, user_id, text, status, reservation_id, attempt_token, base_seq, created_at, updated_at)
+       VALUES ('ap-f${n}', ?, 'a', ?, 'x', 'failed', 'res-a', 'att-1', 1, ?, ?)`,
+      [id, a.id, NOW, NOW],
+    );
+    expect(await dropReason(ref(`ap-f${n}:att-1`), new Date())).toBeNull();
+    await run("UPDATE case_appeals SET status = 'judged' WHERE id = ?", [`ap-f${n}`]);
+    expect(await dropReason(ref(`ap-f${n}:att-1`), new Date())).toBe("stale");
+  });
+
+  it("the case sweep tells the owner of a stale run and the person whose appeal went stale", async () => {
+    const [a, b] = await Promise.all([member(), member()]);
+    await device(a.id);
+    await device(b.id);
+    const id = await answeredCase(a.id, b.id);
+    await run("UPDATE cases SET status = 'judging', judging_token = 'tok-1', judging_started_at = ?, reservation_id = 'res-a' WHERE id = ?", [ago(1), id]);
+    const other = await answeredCase(a.id, b.id);
+    await run("UPDATE cases SET status = 'judged' WHERE id = ?", [other]);
+    await run(
+      `INSERT INTO case_appeals (id, case_id, party, user_id, text, status, reservation_id, attempt_token, base_seq, created_at, updated_at)
+       VALUES ('ap-${n}', ?, 'b', ?, 'x', 'judging', 'res-b', 'att-1', 1, ?, ?)`,
+      [other, b.id, ago(1), ago(1)],
+    );
+    await sweepCases();
+    expect(await outbox(a.id, "failed")).toEqual([expect.objectContaining({ ref: caseVerdictRef(id, "tok-1") })]);
+    expect(await outbox(b.id, "failed")).toEqual([expect.objectContaining({ ref: caseVerdictRef(other, `ap-${n}:att-1`) })]);
   });
 });
 

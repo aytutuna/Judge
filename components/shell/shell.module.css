@@ -8,71 +8,15 @@
   min-width: 0;
 }
 
-.gamify {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--muted);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--dur-1),
-    box-shadow var(--dur-1),
-    color var(--dur-1);
-}
-@media (hover: hover) {
-  .gamify:hover {
-    background: color-mix(in srgb, var(--ink) 14%, transparent);
-    color: var(--ink);
-  }
-}
-.gamify:focus-visible {
-  outline: 2px solid var(--terra-ink);
-  outline-offset: 2px;
-}
+/* The Gamify plate lights up when the court art is on. */
 html:not([data-game="off"]) .gamify {
-  background: color-mix(in srgb, var(--ruby) 22%, transparent);
+  border-color: color-mix(in srgb, var(--ruby) 30%, transparent);
+  background: color-mix(in srgb, var(--ruby) 22%, var(--paper));
   color: var(--ruby-ink);
   box-shadow: 0 0 12px color-mix(in srgb, var(--ruby) 40%, transparent);
 }
-.gamify svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
-.menuButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+html[data-game="off"] .gamify {
   color: var(--ink);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.menuButton:hover {
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
-}
-.menuButton:focus-visible {
-  outline: 2px solid var(--terra-ink);
-  outline-offset: 2px;
-}
-.menuButton svg {
-  width: 18px;
-  height: 18px;
 }
 
 /* A full-screen modal dialog: the scrim fills it, the panel sits at the
@@ -500,9 +444,6 @@ html:not([data-game="off"]) .gamify {
   .scrim,
   .panel {
     animation: none;
-  }
-  .gamify {
-    transition: none;
   }
 }
 @media (forced-colors: active) {

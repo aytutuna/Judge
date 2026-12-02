@@ -114,24 +114,19 @@
   width: 100%;
   min-height: 64px;
   padding: 11px 14px;
-  border: 1px solid var(--line-2);
+  border: 1px solid transparent;
   border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  background: var(--field-bg);
   color: var(--ink);
   font-size: 16px;
   line-height: 1.45;
   resize: vertical;
-  transition:
-    border-color var(--dur-1),
-    box-shadow 0.25s;
 }
 .answer:focus {
   outline: none;
-  border-color: var(--terra-ink);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--terra) 14%, transparent);
 }
 .answer:focus-visible {
-  outline: 3px solid var(--terra-ink);
+  outline: 2px solid color-mix(in srgb, var(--ink) 60%, transparent);
   outline-offset: 0;
 }
 
@@ -178,7 +173,11 @@
 }
 
 .secondary {
-  min-height: 40px;
+  flex: 0 1 auto;
+  min-height: 44px;
+  margin-inline: auto;
+  padding-inline: 18px;
+  font-size: 15px;
   border: 1px solid var(--line-2);
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   color: var(--ink);
@@ -189,7 +188,7 @@
 }
 
 .back {
-  align-self: flex-start;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -199,15 +198,13 @@
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--ink-2);
-  font-size: 14px;
+  color: var(--terra-ink);
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
 }
 .back:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  opacity: 0.7;
 }
 
 @media (min-width: 960px) {

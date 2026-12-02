@@ -20,7 +20,7 @@ export function DeleteAccountPage({ contactEmail }: { contactEmail: string | nul
   const lang = useLang();
   const [before, after = ""] = t(lang, "deletePage.mail").split("{email}");
   return (
-    <AppShell lang={lang} toggle>
+    <AppShell lang={lang} back="/">
       <main id="main" tabIndex={-1} className={styles.main}>
         <div className={`wrap ${styles.column}`}>
           <header className={styles.intro}>

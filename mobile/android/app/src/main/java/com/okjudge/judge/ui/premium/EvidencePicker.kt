@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -117,7 +118,7 @@ fun EvidencePicker(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.paperclip(it) }, 14)
+            TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.paperclip(it) }, 16)
             Text(s.appHomeAddContext, style = JudgeType.small.copy(color = Palette.ink))
         }
     }
@@ -137,7 +138,7 @@ fun AddContextButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier =
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.paperclip(it) }, 14)
+        TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.paperclip(it) }, 16)
         Text(LocalStrings.current.appHomeAddContext, style = JudgeType.small)
     }
 }
@@ -171,9 +172,9 @@ private fun ItemRow(item: EvidenceItem, disabled: Boolean, onRemove: (String) ->
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(Palette.paper)
-            .border(1.dp, Palette.line, RoundedCornerShape(16.dp))
+            .border(1.dp, Palette.line, RoundedCornerShape(14.dp))
             .testTag(EvidenceTags.item(item.n))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -181,7 +182,7 @@ private fun ItemRow(item: EvidenceItem, disabled: Boolean, onRemove: (String) ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val thumb = item.thumb
             Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(Palette.ivory2),
+                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(Palette.ivory2).border(1.dp, Palette.line, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (thumb != null) {
@@ -202,7 +203,7 @@ private fun ItemRow(item: EvidenceItem, disabled: Boolean, onRemove: (String) ->
             Box(
                 Modifier
                     .size(44.dp)
-                    .clip(JudgeShapes.chip)
+                    .clip(CircleShape)
                     .semantics {
                         role = Role.Button
                         contentDescription = s.evidenceRemove(item.n.toString())
@@ -210,7 +211,11 @@ private fun ItemRow(item: EvidenceItem, disabled: Boolean, onRemove: (String) ->
                     .clickable(enabled = !disabled) { onRemove(item.id) }
                     .testTag(EvidenceTags.remove(item.n)),
                 contentAlignment = Alignment.Center,
-            ) { TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.close(it) }, 14) }
+            ) {
+                Box(Modifier.size(36.dp).background(Palette.ivory2, CircleShape), contentAlignment = Alignment.Center) {
+                    TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.close(it) }, 14)
+                }
+            }
         }
     }
 }
@@ -220,10 +225,15 @@ private fun StatusLine(status: EvidenceStatus, modifier: Modifier) {
     val color = when (status) {
         EvidenceStatus.OK -> Palette.sageInk
         EvidenceStatus.READING -> Palette.muted
-        else -> Palette.terraInk
+        else -> Palette.danger
     }
+    val mark = Palette.paper
     Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (status == EvidenceStatus.READING) CircularProgressIndicator(Modifier.size(11.dp), color = Palette.muted, strokeWidth = 1.5.dp)
+        when (status) {
+            EvidenceStatus.READING -> CircularProgressIndicator(Modifier.size(12.dp), color = Palette.muted, strokeWidth = 1.5.dp)
+            EvidenceStatus.OK -> TintedIcon(rememberIcon(color) { JudgeIcons.checkCircle(it, mark) }, 14)
+            else -> TintedIcon(rememberIcon(color) { JudgeIcons.alertCircle(it, mark) }, 14)
+        }
         Text(statusText(status), style = JudgeType.slotText.copy(color = color, fontWeight = FontWeight.Medium))
     }
 }

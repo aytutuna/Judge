@@ -1,9 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CONTACT_EMAIL } from "@/app/site";
 import { t, type Lang } from "@/lib/i18n";
-import { AccountMenu } from "./AccountMenu";
-import { BrandLogo } from "./BrandLogo";
 import { LangPicker } from "./LangPicker";
 import styles from "./SiteChrome.module.css";
 
@@ -20,39 +17,43 @@ export function SkipLink({ lang }: { lang: Lang }) {
   );
 }
 
-/** Fixed, blurred 56px nav, with a spacer of the same height so the page
- * starts below it. `lead` goes before the brand (the app shell's menu button,
- * whose panel carries the profile below 960px, so the avatar waits for the
- * wide header); `children` go before the avatar menu (the "Verdicts" link). */
+/** The top bar, as on the iPhone: no brand, round plates at the sides and a
+ * small centred title. `back` is the round back plate's address (named after
+ * where it goes, as the app has no text of its own for it), `lead` goes
+ * before the title (the menu plate) and `children` after it (the other plates).
+ * The title is the page's h1. The fixed bar has a spacer of its own height so
+ * the page starts below it. */
 export function SiteHeader({
   lang,
-  toggle = false,
+  title,
+  back,
   lead,
+  wide = false,
   children,
 }: {
   lang: Lang;
-  toggle?: boolean;
+  title?: ReactNode;
+  back?: string;
   lead?: ReactNode;
+  wide?: boolean;
   children?: ReactNode;
 }) {
   return (
     <>
       <header className={styles.nav}>
-        <div className={`wrap ${styles.navInner}`}>
-          <div className={styles.navStart}>
+        <div className={wide ? `${styles.bar} ${styles.barWide}` : styles.bar}>
+          <div className={styles.start}>
+            {back ? (
+              <Link href={back} className="plate" data-flip aria-label={t(lang, back === "/settings" ? "nav.settings" : "nav.home")}>
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Link>
+            ) : null}
             {lead}
-            <Link href="/" aria-label={t(lang, "nav.home")} className={styles.brand}>
-              <BrandLogo size={30} />
-              <span className={styles.wordmark}>Judge</span>
-            </Link>
           </div>
-          <div className={styles.navRight}>
-            {toggle ? <LangPicker lang={lang} compact /> : null}
-            {children}
-            <span className={lead ? styles.accountWide : styles.account}>
-              <AccountMenu lang={lang} />
-            </span>
-          </div>
+          {title ? <h1 className={styles.title}>{title}</h1> : <span />}
+          <div className={styles.end}>{children}</div>
         </div>
       </header>
       <div aria-hidden className={styles.spacer} />
@@ -60,48 +61,22 @@ export function SiteHeader({
   );
 }
 
+/** One slim line: Terms, Privacy and the language picker. Only the home page
+ * and the shared verdict pages carry it. */
 export function SiteFooter({ lang, toggle = false }: { lang: Lang; toggle?: boolean }) {
   return (
     <footer className={styles.footer}>
-      <div className={`wrap ${styles.foot}`}>
-        <div className={styles.footBrand}>
-          <Link href="/" className={styles.brand}>
-            <BrandLogo size={30} />
-            Judge
-          </Link>
-          <p className={styles.note}>{t(lang, "footer.note")}</p>
-        </div>
-        <div className={styles.footRight}>
-          <nav aria-label={t(lang, "footer.nav")}>
-            <ul className={styles.links}>
-              <li>
-                <Link href="/">{t(lang, "footer.home")}</Link>
-              </li>
-              <li>
-                <Link href="/about">{t(lang, "footer.about")}</Link>
-              </li>
-              <li>
-                <Link href="/pricing">{t(lang, "footer.pricing")}</Link>
-              </li>
-              <li>
-                <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
-              </li>
-              <li>
-                <Link href="/terms">{t(lang, "footer.terms")}</Link>
-              </li>
-              <li>
-                <Link href="/delete-account">{t(lang, "deletePage.title")}</Link>
-              </li>
-              {CONTACT_EMAIL ? (
-                <li>
-                  <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-                </li>
-              ) : null}
-            </ul>
-          </nav>
-          {toggle ? <LangPicker lang={lang} /> : null}
-        </div>
-      </div>
+      <nav aria-label={t(lang, "footer.nav")}>
+        <ul className={styles.links}>
+          <li>
+            <Link href="/terms">{t(lang, "footer.terms")}</Link>
+          </li>
+          <li>
+            <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
+          </li>
+        </ul>
+      </nav>
+      {toggle ? <LangPicker lang={lang} /> : null}
     </footer>
   );
 }

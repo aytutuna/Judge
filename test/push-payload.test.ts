@@ -5,7 +5,7 @@ import { inviteHash, inviteToken } from "../lib/cases/invite";
 import { apnsBody, buildPush, caseVerdictRef, fcmMessage, jobVerdictRef, parseVerdictRef, type PushKind } from "../lib/push/payload";
 import { PUSH_TEXT_KEYS, PUSH_TEXTS, pushText, pushTextsComplete, type PushTexts } from "../lib/push/texts";
 
-const KINDS: PushKind[] = ["answered", "verdict", "friend_request", "friend_case"];
+const KINDS: PushKind[] = ["answered", "verdict", "failed", "friend_request", "accepted", "friend_case"];
 
 /** Stand-in words for every key in every shipped language. */
 function fullTexts(): PushTexts {
@@ -18,15 +18,17 @@ const JOB_ID = "0123456789abcdef0123456789abcdef";
 const REFS: Record<PushKind, string[]> = {
   answered: [CASE_ID],
   verdict: [caseVerdictRef(CASE_ID, "round-1"), jobVerdictRef(JOB_ID)],
+  failed: [caseVerdictRef(CASE_ID, "round-1"), jobVerdictRef(JOB_ID)],
+  accepted: ["Fs1234567890"],
   friend_request: ["Rq1234567890"],
   friend_case: ["Dl1234567890"],
 };
 
 describe("the texts", () => {
-  it("start empty: no key has a text in any language", () => {
-    expect(Object.keys(PUSH_TEXTS)).toEqual([]);
-    for (const key of PUSH_TEXT_KEYS) for (const lang of ENABLED) expect(pushText(key, lang)).toBeUndefined();
-    expect(pushTextsComplete()).toBe(false);
+  it("every key has a text in every shipped language", () => {
+    expect(Object.keys(PUSH_TEXTS).sort()).toEqual([...PUSH_TEXT_KEYS].sort());
+    for (const key of PUSH_TEXT_KEYS) for (const lang of ENABLED) expect(pushText(key, lang)).toBeDefined();
+    expect(pushTextsComplete()).toBe(true);
   });
 
   it("a missing text drops the push instead of sending a blank or an English stand-in", () => {
@@ -41,9 +43,10 @@ describe("the texts", () => {
 });
 
 describe("features.push", () => {
-  it("is false while the map is empty, even with PUSH_ENABLED=1", () => {
+  it("is off unless PUSH_ENABLED is 1, whatever the texts", () => {
     expect(pushEnabled({})).toBe(false);
-    expect(pushEnabled({ PUSH_ENABLED: "1" })).toBe(false);
+    expect(pushEnabled({ PUSH_ENABLED: "0" })).toBe(false);
+    expect(pushEnabled({ PUSH_ENABLED: "1" })).toBe(true);
   });
 
   it("needs the switch and every shipped language", () => {
@@ -62,7 +65,7 @@ describe("the payload", () => {
   const messages = KINDS.flatMap((kind) => REFS[kind].map((ref) => ({ kind, ref, msg: buildPush(kind, ref, "en", texts)! })));
 
   it("builds for every kind and ref", () => {
-    expect(messages).toHaveLength(5);
+    expect(messages).toHaveLength(8);
     for (const { msg } of messages) expect(msg).toBeTruthy();
   });
 
@@ -77,7 +80,7 @@ describe("the payload", () => {
   });
 
   it("opens only a path from the short fixed list, within about 80 bytes", () => {
-    const allowed = [/^\/c\/[A-Za-z0-9_-]{12}$/, /^\/j\/[0-9a-f]{32}$/, /^\/friends\/requests$/, /^\/friends\/cases\/[A-Za-z0-9_-]+$/];
+    const allowed = [/^\/c\/[A-Za-z0-9_-]{12}$/, /^\/j\/[0-9a-f]{32}$/, /^\/friends$/, /^\/friends\/requests$/, /^\/friends\/cases\/[A-Za-z0-9_-]+$/];
     for (const { msg } of messages) {
       expect(allowed.some((re) => re.test(msg.path)), msg.path).toBe(true);
       expect(Buffer.byteLength(JSON.stringify({ k: msg.kind, p: msg.path }))).toBeLessThanOrEqual(80);
@@ -88,6 +91,15 @@ describe("the payload", () => {
     expect(buildPush("answered", CASE_ID, "en", texts)?.path).toBe(`/c/${CASE_ID}`);
     expect(buildPush("verdict", caseVerdictRef(CASE_ID, "r2"), "en", texts)?.path).toBe(`/c/${CASE_ID}`);
     expect(buildPush("verdict", jobVerdictRef(JOB_ID), "en", texts)?.path).toBe(`/j/${JOB_ID}`);
+  });
+
+  it("a failed push opens what the verdict push would, and an accepted one the friends list", () => {
+    expect(buildPush("failed", jobVerdictRef(JOB_ID), "en", texts)?.path).toBe(`/j/${JOB_ID}`);
+    expect(buildPush("failed", caseVerdictRef(CASE_ID, "r2"), "en", texts)?.path).toBe(`/c/${CASE_ID}`);
+    expect(buildPush("failed", "garbage", "en", texts)).toBeNull();
+    const accepted = buildPush("accepted", "Fs1234567890", "en", texts)!;
+    expect(accepted.path).toBe("/friends");
+    expect(accepted.collapseId).toBe("fa:Fs1234567890");
   });
 
   it("collapses by case, so a later round replaces an unread earlier one", () => {
@@ -107,12 +119,23 @@ describe("the payload", () => {
     expect(buildPush("verdict", jobVerdictRef("f".repeat(32)), "en", texts)!.collapseId).not.toBe(msg.collapseId);
   });
 
-  it("expires answered and verdict in a day and the friend kinds in three", () => {
+  it("expires answered, verdict and failed in a day and the friend kinds in three", () => {
     const ttl = (kind: PushKind) => messages.find((x) => x.kind === kind)!.msg.ttlSec;
     expect(ttl("answered")).toBe(86400);
     expect(ttl("verdict")).toBe(86400);
+    expect(ttl("failed")).toBe(86400);
+    expect(ttl("accepted")).toBe(259200);
     expect(ttl("friend_request")).toBe(259200);
     expect(ttl("friend_case")).toBe(259200);
+  });
+
+  it("a badge count goes into the APNs body and the FCM notification, and only when there is one", () => {
+    const msg = { ...buildPush("verdict", caseVerdictRef(CASE_ID, "r1"), "en", texts)!, badge: 3 };
+    expect(apnsBody(msg).aps).toMatchObject({ badge: 3 });
+    expect(fcmMessage(msg, "T".repeat(40)).message.android.notification).toMatchObject({ notification_count: 3 });
+    const zero = { ...msg, badge: 0 };
+    expect(apnsBody(zero).aps).toMatchObject({ badge: 0 });
+    expect(fcmMessage(zero, "T".repeat(40)).message.android.notification).toMatchObject({ notification_count: 0 });
   });
 
   it("the APNs body has no badge or mutable-content and the FCM message is a notification message", () => {

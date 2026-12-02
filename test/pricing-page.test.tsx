@@ -7,6 +7,8 @@ vi.mock("../lib/use-viewer", async (orig) => ({
   useViewer: () => ({ config: null, me: viewer.me, status: "ready" }),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/pricing" }));
+
 import { PricingTable, PricingView, type PricingTableProps } from "../components/account/PricingView";
 import type { PricingInfo } from "../lib/account-types";
 import { t } from "../lib/i18n";

@@ -171,14 +171,26 @@ describe("sending", () => {
     const res = await send(a.id, c.id, friend);
     expect(res.status).toBe(200);
     const id = await sentId(res);
-    expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, state: "sent" }]);
+    expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, friendDisplayName: null, state: "sent" }]);
     const got = await received(b.id);
-    expect(got).toEqual([{ id, from: a.name, sides: 3, expiresAt: expect.any(String), createdAt: expect.any(String) }]);
+    expect(got).toEqual([{ id, from: a.name, fromDisplayName: null, sides: 3, expiresAt: expect.any(String), createdAt: expect.any(String) }]);
     expect(JSON.stringify(got)).not.toContain(c.id);
     expect(m.track).toHaveBeenCalledWith("case_from_friend", { userId: null });
     expect(m.track).toHaveBeenCalledTimes(1);
     const home = (await (await http.friendsGetHandler(request("GET", "/api/v1/friends", b.id))).json()) as { counts: { casesWaiting: number } };
     expect(home.counts.casesWaiting).toBe(1);
+  });
+
+  it("shows each side's display name next to the username", async () => {
+    const [a, b] = [await member("own"), await member("fri")];
+    for (const [who, displayName] of [[a, "Owen O"], [b, "Fri F"]] as const) {
+      expect((await http.profilePutHandler(request("PUT", "/api/v1/friends/profile", who.id, { displayName }))).status).toBe(200);
+    }
+    const friend = await befriend(a, b);
+    const c = await waitingCase(a, { sides: 3 });
+    const id = await sentId(await send(a.id, c.id, friend));
+    expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, friendDisplayName: "Fri F", state: "sent" }]);
+    expect(await received(b.id)).toMatchObject([{ id, from: a.name, fromDisplayName: "Owen O" }]);
   });
 
   it("answers a repeat to the same friend with the same row", async () => {
@@ -276,7 +288,7 @@ describe("hidden recipients", () => {
       expect(res.status).toBe(200);
       const id = await sentId(res);
       expect(await rows("SELECT hidden FROM case_deliveries WHERE id = ?", [id])).toEqual([{ hidden: 1 }]);
-      expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, state: "sent" }]);
+      expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, friendDisplayName: null, state: "sent" }]);
       // An age-held recipient is refused at the gate, so the list is read from the table.
       expect(await rows("SELECT 1 FROM case_deliveries WHERE to_id = ? AND hidden = 0", [b.id])).toEqual([]);
       expect((await open(b.id, id)).status).toBeGreaterThanOrEqual(400);
@@ -391,7 +403,7 @@ describe("opening, declining and withdrawing", () => {
     expect(await received(b.id)).toEqual([]);
     expect((await open(b.id, id)).status).toBe(404);
     expect((await decline(b.id, id)).status).toBe(404);
-    expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, state: "sent" }]);
+    expect(await sentList(a.id, c.id)).toEqual([{ id, friend: b.name, friendDisplayName: null, state: "sent" }]);
     // A repeat is the same row, and the declined row keeps counting.
     expect(await sentId(await send(a.id, c.id, friend))).toBe(id);
     expect(await received(b.id)).toEqual([]);
@@ -469,7 +481,7 @@ describe("opening, declining and withdrawing", () => {
       const c = await waitingCase(a, { sides: 2 });
       const id = await path(a, b, c, friend);
       const list = await sentList(a.id, c.id);
-      expect(list, label).toEqual([{ id, friend: b.name, state: "sent" }]);
+      expect(list, label).toEqual([{ id, friend: b.name, friendDisplayName: null, state: "sent" }]);
       expect(await rows("SELECT COUNT(*) AS n FROM case_deliveries WHERE case_id = ? AND status != 'withdrawn'", [c.id]), label).toEqual([{ n: 1 }]);
       // The cap holds the same way.
       expect(await errorCode(await send(a.id, c.id, await befriend(a, other))), label).toBe("friend_limit");
@@ -538,13 +550,13 @@ describe("export", () => {
     const three = await sentId(await send(b.id, inbound.id, fb));
     const mine = await friendsExport(a.id);
     expect(mine.deliveriesSent).toHaveLength(2);
-    expect(mine.deliveriesSent).toEqual(expect.arrayContaining([{ username: b.name, createdAt: expect.any(String) }, { username: c.name, createdAt: expect.any(String) }]));
-    expect(mine.deliveriesReceived).toEqual([{ username: b.name, status: "pending", createdAt: expect.any(String) }]);
+    expect(mine.deliveriesSent).toEqual(expect.arrayContaining([{ username: b.name, displayName: null, createdAt: expect.any(String) }, { username: c.name, displayName: null, createdAt: expect.any(String) }]));
+    expect(mine.deliveriesReceived).toEqual([{ username: b.name, displayName: null, status: "pending", createdAt: expect.any(String) }]);
     const text = JSON.stringify(mine);
     for (const secret of [k.id, inbound.id, one, two, three, k.token, inbound.token]) expect(text).not.toContain(secret);
     const theirs = await friendsExport(b.id);
-    expect(theirs.deliveriesReceived).toEqual([{ username: a.name, status: "pending", createdAt: expect.any(String) }]);
-    expect((await friendsExport(c.id)).deliveriesReceived).toEqual([{ username: a.name, status: "declined", createdAt: expect.any(String) }]);
+    expect(theirs.deliveriesReceived).toEqual([{ username: a.name, displayName: null, status: "pending", createdAt: expect.any(String) }]);
+    expect((await friendsExport(c.id)).deliveriesReceived).toEqual([{ username: a.name, displayName: null, status: "declined", createdAt: expect.any(String) }]);
     expect(JSON.stringify(theirs)).not.toContain(k.id);
   });
 

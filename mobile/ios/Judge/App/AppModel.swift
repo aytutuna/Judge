@@ -60,6 +60,12 @@ final class AppModel {
     let agreement: AgreementModel
     /// In-app purchases (off without a RevenueCat key).
     let purchases: PurchaseModel
+    /// This phone's push token on the server.
+    let push: PushModel
+    /// The one-time screen that offers notifications.
+    let pushPrompt: PushPromptModel
+    /// Friends: profile, list, requests, code and cases from friends.
+    let friends: FriendsModel
     /// Usage events for POST /api/v1/events.
     let analytics: Analytics
     /// Whether Home saves the unsent draft and brings it back next session
@@ -76,6 +82,9 @@ final class AppModel {
     var sheetOpen = false
     /// The Settings tab's pages.
     var settingsPath: [SettingsRoute] = []
+    /// A short line over every page ("Blocked."), which clears itself.
+    var toastText: String?
+    var toastIsProblem = false
     /// The account's Verdicts list (GET /api/v1/me/history and its cache).
     let historyList: HistoryListModel
     /// Whose list Verdicts shows: the signed-in account once known; at
@@ -181,25 +190,43 @@ final class AppModel {
             gateway = RevenueCatGateway(apiKey: config.revenueCatAPIKey)
         }
         purchases = PurchaseModel(gateway: gateway, account: account)
+        let pushSystem = SystemPush()
+        push = PushModel(
+            api: judgeAPI, account: account, system: pushSystem,
+            appVersion: DeviceIdentity.token("\(config.version)_\(config.build)", max: 32) ?? "0"
+        )
+        pushPrompt = PushPromptModel(push: push, system: pushSystem, defaults: defaults)
+        friends = FriendsModel(api: judgeAPI)
         let names = self.caseNames
         let list = historyList
         let store = history
         let purchases = self.purchases
         let consent = self.consent
         let analytics = self.analytics
+        let push = self.push
+        let friends = self.friends
+        let prompt = self.pushPrompt
+        friends.onFriendAdded = { [weak prompt] in
+            Task { await prompt?.offer() }
+        }
         try? FileManager.default.removeItem(at: JudgeAPI.exportRoot)
         account.listen(toAgeGates: ageGates)
         account.onUnderEighteen = { [weak self] _ in self?.syncUsageStats() }
-        account.onConfig = { [weak analytics] config in
+        account.onConfig = { [weak analytics, weak push] config in
             analytics?.setServerOn(config.features.analytics)
+            Task { await push?.syncAndSeen() }
         }
+        push.locale = { [weak self] in self?.lang.rawValue ?? "en" }
+        account.beforeSessionEnds = { [weak push] in await push?.removeDevice() }
+        account.onAccountDeleted = { [weak push] in push?.forgetDevice() }
         purchases.onPurchased = { [weak analytics] in
             analytics?.track("purchase_completed")
         }
         // Weak: the list holds the account, and a strong capture would keep
         // both alive after the app model is gone.
-        account.onSessionEnded = { [weak self, weak purchases, weak list, weak consent, weak agreement] byUser in
+        account.onSessionEnded = { [weak self, weak purchases, weak list, weak consent, weak agreement, weak friends] byUser in
             consent?.reset()
+            friends?.reset()
             agreement?.cancel()
             list?.reset()
             let left = self?.historyUser
@@ -225,8 +252,10 @@ final class AppModel {
             }
         }
         account.language = { [weak self] in self?.lang ?? .en }
-        account.onUserKnown = { [weak self, weak purchases] id in
+        friends.language = { [weak self] in self?.lang ?? .en }
+        account.onUserKnown = { [weak self, weak purchases, weak push] id in
             purchases?.userSignedIn(id)
+            Task { await push?.syncAndSeen() }
             try? store.setAccount(id)
             self?.historyUser = id
             if let self, self.home.accountKnown(id) { self.home.resumeSaved(app: self) }
@@ -271,6 +300,7 @@ final class AppModel {
     func setLangPreference(_ preference: LangPreference) {
         langPreference = preference
         defaults.set(preference.stored, forKey: Self.langKey)
+        Task { await push.sync() }
     }
 
     func setAppearance(_ value: Appearance) {
@@ -474,7 +504,37 @@ final class AppModel {
             if home.path.last != .invite(token: token) { home.path.append(.invite(token: token)) }
         case .caseDetail(let id):
             home.path = [.caseDetail(id: id)]
+        case .job(let privateId):
+            Task { await openJob(privateId) }
+        case .friends:
+            openFriends()
         }
+    }
+
+    func showToast(_ text: String, problem: Bool = false) {
+        toastText = text
+        toastIsProblem = problem
+    }
+
+    /// The account has a plan (a subscription), so the menu offers Billing and Usage, not Upgrade.
+    var hasPlan: Bool { account.entitlement?.subscription != nil }
+
+    /// A tapped notification. Only a signed-in person is taken anywhere.
+    func openFromPush(_ link: AppLink) {
+        guard account.isSignedIn else { return }
+        open(link)
+    }
+
+    /// A one-sided verdict named by its private job id, opened when it is the signed-in account's own.
+    func openJob(_ privateId: String) async {
+        guard account.isSignedIn, usesNetwork, let job = try? await api.pushJob(privateId: privateId) else { return }
+        let item = HistoryItem(kind: "verdict", id: job.verdictId, at: ISO8601DateFormatter().string(from: .now), state: job.status)
+        guard await historyList.openVerdict(item, user: historyUser) else {
+            // The list's notice says it; the menu is where the list is.
+            menuOpen = true
+            return
+        }
+        home.path = [.saved(id: job.verdictId)]
     }
 }
 
@@ -493,6 +553,14 @@ enum AppLink: Equatable {
     case invite(token: String)
     /// /c/{id}: the owner's case page.
     case caseDetail(id: String)
+    /// /j/{id}: a one-sided verdict, by its private job id.
+    case job(privateId: String)
+    /// A notification for the friends area.
+    case friends
+
+    static func isJobId(_ id: String) -> Bool {
+        id.wholeMatch(of: /[0-9a-f]{32}/) != nil
+    }
 
     static func parse(_ url: URL, site: URL) -> AppLink? {
         guard let host = url.host?.lowercased(), let siteHost = site.host?.lowercased(),
@@ -503,6 +571,7 @@ enum AppLink: Equatable {
         switch parts[0] {
         case "r": return parts[1].wholeMatch(of: /[A-Za-z0-9_-]{1,64}/) == nil ? nil : .invite(token: parts[1])
         case "c": return .caseDetail(id: parts[1])
+        case "j": return isJobId(parts[1]) ? .job(privateId: parts[1]) : nil
         default: return nil
         }
     }

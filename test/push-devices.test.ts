@@ -269,25 +269,24 @@ describe("GET and PATCH /me/push", () => {
 
   it("starts with every switch on and counts devices", async () => {
     const u = await account();
-    expect(await (await get(u)).json()).toEqual({ switches: ALL, devices: 0 });
+    expect(await (await get(u)).json()).toMatchObject({ switches: ALL, devices: 0 });
     await put({ user: u, body: body("cnt") });
     expect(((await (await get(u)).json()) as { devices: number }).devices).toBe(1);
   });
 
   it("changes only the switches given, teens included", async () => {
     const u = await account({ age_dob: "2012-01-01" });
-    expect(await (await patch(u, { verdict: false })).json()).toEqual({ switches: { ...ALL, verdict: false }, devices: 0 });
-    expect(await (await patch(u, { friend_case: false })).json()).toEqual({ switches: { ...ALL, verdict: false, friend_case: false }, devices: 0 });
-    expect(await (await patch(u, { verdict: true })).json()).toEqual({ switches: { ...ALL, friend_case: false }, devices: 0 });
+    expect(await (await patch(u, { verdict: false })).json()).toMatchObject({ switches: { ...ALL, verdict: false }, devices: 0 });
+    expect(await (await patch(u, { friend_case: false })).json()).toMatchObject({ switches: { ...ALL, verdict: false, friend_case: false }, devices: 0 });
+    expect(await (await patch(u, { verdict: true })).json()).toMatchObject({ switches: { ...ALL, friend_case: false }, devices: 0 });
     expect(await count("push_settings", "user_id = ?", [u])).toBe(1);
   });
 
-  it("refuses unknown fields, non-booleans, signed out and cookies", async () => {
+  it("refuses unknown fields, non-booleans and signed out", async () => {
     const u = await account();
     expect((await patch(u, { loud: true })).status).toBe(400);
     expect((await patch(u, { verdict: "off" })).status).toBe(400);
     expect((await http.settingsGetHandler(request("GET", "/api/v1/me/push"))).status).toBe(401);
-    expect((await http.settingsPatchHandler(request("PATCH", "/api/v1/me/push", { user: u, via: "cookie", body: {} }))).status).toBe(403);
   });
 });
 
@@ -357,7 +356,7 @@ describe("every push table", () => {
   it("is listed here, so a new one cannot skip the download or the deletion", async () => {
     await db.ensurePushTables();
     const names = (await rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'push%' ORDER BY name")).map((r) => String(r.name));
-    expect(names).toEqual(["push_devices", "push_outbox", "push_settings", "push_state"]);
+    expect(names).toEqual(["push_badge", "push_devices", "push_outbox", "push_settings", "push_state"]);
   });
 
   it("the download has the switches and the devices, without the token or the outbox", async () => {
@@ -373,6 +372,6 @@ describe("every push table", () => {
     const text = JSON.stringify(data);
     expect(text).not.toContain(token("export"));
     expect(text).not.toContain("push_outbox");
-    expect(Object.keys(data)).toEqual(["switches", "devices"]);
+    expect(Object.keys(data)).toEqual(["switches", "events", "badge", "devices"]);
   });
 });

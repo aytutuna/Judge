@@ -58,6 +58,7 @@ export const WEB_KEYS: readonly string[] = [
   "translate.*",
   "vote.*",
   "refusedNote",
+  "cantJudge.*",
   "demoNote",
   "trial.*",
   "confidence",
@@ -136,6 +137,15 @@ export const WEB_KEYS: readonly string[] = [
   "names.*",
   "removed.*",
   "pricing.*",
+  // Report, Block, Friends, Upgrade, Billing, Usage, Notifications
+  "report.*",
+  "block.*",
+  "friends.*",
+  "upgrade.*",
+  "billing.*",
+  "usage.*",
+  "notify.*",
+  "settings.notifications",
   "langToggle.toTr",
   "langToggle.toEn",
 ];

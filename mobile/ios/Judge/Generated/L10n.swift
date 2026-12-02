@@ -398,6 +398,13 @@ enum L10n {
     static func errorNotFound(_ lang: AppLang) -> String { string("error.not_found", lang) }
     static func errorCaseClosed(_ lang: AppLang) -> String { string("error.case_closed", lang) }
     static func errorSeatMoved(_ lang: AppLang) -> String { string("error.seat_moved", lang) }
+    static func cantJudgeNotArgumentHeadline(_ lang: AppLang) -> String { string("cantJudge.notArgument.headline", lang) }
+    static func cantJudgeNotArgumentBody(_ lang: AppLang) -> String { string("cantJudge.notArgument.body", lang) }
+    static func cantJudgeRefusedHeadline(_ lang: AppLang) -> String { string("cantJudge.refused.headline", lang) }
+    static func cantJudgeRefusedBody(_ lang: AppLang) -> String { string("cantJudge.refused.body", lang) }
+    static func cantJudgeSupportHeadline(_ lang: AppLang) -> String { string("cantJudge.support.headline", lang) }
+    static func cantJudgeSupportBody(_ lang: AppLang) -> String { string("cantJudge.support.body", lang) }
+    static func cantJudgeSupportAction(_ lang: AppLang) -> String { string("cantJudge.support.action", lang) }
     static func errorCaseExpired(_ lang: AppLang) -> String { string("error.case_expired", lang) }
     static func errorAppealUsed(_ lang: AppLang) -> String { string("error.appeal_used", lang) }
     static func errorAppealLimit(_ lang: AppLang) -> String { string("error.appeal_limit", lang) }
@@ -470,7 +477,6 @@ enum L10n {
     static func caseListUntitled(_ lang: AppLang, date: String) -> String { format("case.list.untitled", lang, date) }
     static func caseListUntitledSoon(_ lang: AppLang) -> String { string("case.list.untitledSoon", lang) }
     static func respondTitle(_ lang: AppLang) -> String { string("respond.title", lang) }
-    static func respondPrivacy(_ lang: AppLang) -> String { string("respond.privacy", lang) }
     static func respondLang(_ lang: AppLang, language: String) -> String { format("respond.lang", lang, language) }
     static func respondLangEn(_ lang: AppLang) -> String { string("respond.lang.en", lang) }
     static func respondLangTr(_ lang: AppLang) -> String { string("respond.lang.tr", lang) }
@@ -709,6 +715,214 @@ enum L10n {
     static func errorAgeSet(_ lang: AppLang) -> String { string("error.age_set", lang) }
     static func errorNotForTeens(_ lang: AppLang) -> String { string("error.not_for_teens", lang) }
     static func errorAgreementRequired(_ lang: AppLang) -> String { string("error.agreement_required", lang) }
+    static func reportAction(_ lang: AppLang) -> String { string("report.action", lang) }
+    static func reportTitle(_ lang: AppLang) -> String { string("report.title", lang) }
+    static func reportTitlePerson(_ lang: AppLang, name: String) -> String { format("report.titlePerson", lang, name) }
+    static func reportLead(_ lang: AppLang) -> String { string("report.lead", lang) }
+    static func reportReasonHarassment(_ lang: AppLang) -> String { string("report.reason.harassment", lang) }
+    static func reportReasonHate(_ lang: AppLang) -> String { string("report.reason.hate", lang) }
+    static func reportReasonSexual(_ lang: AppLang) -> String { string("report.reason.sexual", lang) }
+    static func reportReasonIntimateImage(_ lang: AppLang) -> String { string("report.reason.intimate_image", lang) }
+    static func reportReasonSelfHarm(_ lang: AppLang) -> String { string("report.reason.self_harm", lang) }
+    static func reportReasonViolence(_ lang: AppLang) -> String { string("report.reason.violence", lang) }
+    static func reportReasonSpam(_ lang: AppLang) -> String { string("report.reason.spam", lang) }
+    static func reportReasonUsername(_ lang: AppLang) -> String { string("report.reason.username", lang) }
+    static func reportReasonOther(_ lang: AppLang) -> String { string("report.reason.other", lang) }
+    static func reportNoteLabel(_ lang: AppLang) -> String { string("report.noteLabel", lang) }
+    static func reportNotePlaceholder(_ lang: AppLang) -> String { string("report.notePlaceholder", lang) }
+    static func reportNoteCount(_ lang: AppLang, n: String) -> String { format("report.noteCount", lang, n) }
+    static func reportSubmit(_ lang: AppLang) -> String { string("report.submit", lang) }
+    static func reportSending(_ lang: AppLang) -> String { string("report.sending", lang) }
+    static func reportSent(_ lang: AppLang) -> String { string("report.sent", lang) }
+    static func reportSentHelp(_ lang: AppLang) -> String { string("report.sentHelp", lang) }
+    static func reportFailed(_ lang: AppLang) -> String { string("report.failed", lang) }
+    static func reportLimit(_ lang: AppLang) -> String { string("report.limit", lang) }
+    static func reportUnavailable(_ lang: AppLang) -> String { string("report.unavailable", lang) }
+    static func reportSelfHarmHelp(_ lang: AppLang) -> String { string("report.selfHarmHelp", lang) }
+    static func reportIntimateHelp(_ lang: AppLang) -> String { string("report.intimateHelp", lang) }
+    static func blockAction(_ lang: AppLang) -> String { string("block.action", lang) }
+    static func blockConfirmTitle(_ lang: AppLang, name: String) -> String { format("block.confirmTitle", lang, name) }
+    static func blockConfirmTitleSide(_ lang: AppLang, label: String) -> String { format("block.confirmTitleSide", lang, label) }
+    static func blockConfirmBody(_ lang: AppLang) -> String { string("block.confirmBody", lang) }
+    static func blockConfirmBodySide(_ lang: AppLang) -> String { string("block.confirmBodySide", lang) }
+    static func blockYes(_ lang: AppLang) -> String { string("block.yes", lang) }
+    static func blockDone(_ lang: AppLang) -> String { string("block.done", lang) }
+    static func blockFailed(_ lang: AppLang) -> String { string("block.failed", lang) }
+    static func blockListTitle(_ lang: AppLang) -> String { string("block.listTitle", lang) }
+    static func blockListEmpty(_ lang: AppLang) -> String { string("block.listEmpty", lang) }
+    static func blockListFrom(_ lang: AppLang) -> String { string("block.listFrom", lang) }
+    static func blockSince(_ lang: AppLang, date: String) -> String { format("block.since", lang, date) }
+    static func blockUnblock(_ lang: AppLang) -> String { string("block.unblock", lang) }
+    static func blockUnblockConfirm(_ lang: AppLang, name: String) -> String { format("block.unblockConfirm", lang, name) }
+    static func blockUnblockBody(_ lang: AppLang) -> String { string("block.unblockBody", lang) }
+    static func blockUnblocked(_ lang: AppLang) -> String { string("block.unblocked", lang) }
+    static func blockUnblockFailed(_ lang: AppLang) -> String { string("block.unblockFailed", lang) }
+    static func friendsTitle(_ lang: AppLang) -> String { string("friends.title", lang) }
+    static func friendsIntro(_ lang: AppLang) -> String { string("friends.intro", lang) }
+    static func friendsJoin(_ lang: AppLang) -> String { string("friends.join", lang) }
+    static func friendsUsernameLabel(_ lang: AppLang) -> String { string("friends.usernameLabel", lang) }
+    static func friendsUsernameHint(_ lang: AppLang) -> String { string("friends.usernameHint", lang) }
+    static func friendsNameLabel(_ lang: AppLang) -> String { string("friends.nameLabel", lang) }
+    static func friendsNameHint(_ lang: AppLang) -> String { string("friends.nameHint", lang) }
+    static func friendsNameNote(_ lang: AppLang) -> String { string("friends.nameNote", lang) }
+    static func friendsSave(_ lang: AppLang) -> String { string("friends.save", lang) }
+    static func friendsAvailable(_ lang: AppLang, username: String) -> String { format("friends.available", lang, username) }
+    static func friendsUsernameTaken(_ lang: AppLang) -> String { string("friends.username.taken", lang) }
+    static func friendsUsernameUnavailable(_ lang: AppLang) -> String { string("friends.username.unavailable", lang) }
+    static func friendsUsernameInvalid(_ lang: AppLang) -> String { string("friends.username.invalid", lang) }
+    static func friendsNameUnavailable(_ lang: AppLang) -> String { string("friends.name.unavailable", lang) }
+    static func friendsNameTooLong(_ lang: AppLang, n: String) -> String { format("friends.name.tooLong", lang, n) }
+    static func friendsWait(_ lang: AppLang, time: String) -> String { format("friends.wait", lang, time) }
+    static func friendsProfileSaved(_ lang: AppLang) -> String { string("friends.profileSaved", lang) }
+    static func friendsProfileEdit(_ lang: AppLang) -> String { string("friends.profileEdit", lang) }
+    static func friendsLeave(_ lang: AppLang) -> String { string("friends.leave", lang) }
+    static func friendsLeaveConfirm(_ lang: AppLang) -> String { string("friends.leaveConfirm", lang) }
+    static func friendsLeaveYes(_ lang: AppLang) -> String { string("friends.leaveYes", lang) }
+    static func friendsLeaveFailed(_ lang: AppLang) -> String { string("friends.leaveFailed", lang) }
+    static func friendsNeedDob(_ lang: AppLang) -> String { string("friends.needDob", lang) }
+    static func friendsGateHeld(_ lang: AppLang) -> String { string("friends.gateHeld", lang) }
+    static func friendsLoadFailed(_ lang: AppLang) -> String { string("friends.loadFailed", lang) }
+    static func friendsAdd(_ lang: AppLang) -> String { string("friends.add", lang) }
+    static func friendsSearchLabel(_ lang: AppLang) -> String { string("friends.searchLabel", lang) }
+    static func friendsSearchPlaceholder(_ lang: AppLang) -> String { string("friends.searchPlaceholder", lang) }
+    static func friendsSearch(_ lang: AppLang) -> String { string("friends.search", lang) }
+    static func friendsNotFound(_ lang: AppLang) -> String { string("friends.notFound", lang) }
+    static func friendsAddButton(_ lang: AppLang) -> String { string("friends.add.button", lang) }
+    static func friendsAddSent(_ lang: AppLang) -> String { string("friends.add.sent", lang) }
+    static func friendsAddFriends(_ lang: AppLang) -> String { string("friends.add.friends", lang) }
+    static func friendsAddReceived(_ lang: AppLang) -> String { string("friends.add.received", lang) }
+    static func friendsAddSelf(_ lang: AppLang) -> String { string("friends.add.self", lang) }
+    static func friendsSentToast(_ lang: AppLang) -> String { string("friends.sentToast", lang) }
+    static func friendsNowFriends(_ lang: AppLang, username: String) -> String { format("friends.nowFriends", lang, username) }
+    static func friendsRequestFailed(_ lang: AppLang) -> String { string("friends.requestFailed", lang) }
+    static func friendsNeedProfile(_ lang: AppLang) -> String { string("friends.needProfile", lang) }
+    static func friendsCodeTitle(_ lang: AppLang) -> String { string("friends.code.title", lang) }
+    static func friendsCodeLead(_ lang: AppLang) -> String { string("friends.code.lead", lang) }
+    static func friendsCodeCopy(_ lang: AppLang) -> String { string("friends.code.copy", lang) }
+    static func friendsCodeShare(_ lang: AppLang) -> String { string("friends.code.share", lang) }
+    static func friendsCodeCopied(_ lang: AppLang) -> String { string("friends.code.copied", lang) }
+    static func friendsCodeShareText(_ lang: AppLang) -> String { string("friends.code.shareText", lang) }
+    static func friendsCodeReset(_ lang: AppLang) -> String { string("friends.code.reset", lang) }
+    static func friendsCodeResetConfirm(_ lang: AppLang) -> String { string("friends.code.resetConfirm", lang) }
+    static func friendsCodeResetYes(_ lang: AppLang) -> String { string("friends.code.resetYes", lang) }
+    static func friendsCodeResetDone(_ lang: AppLang) -> String { string("friends.code.resetDone", lang) }
+    static func friendsCodeEnter(_ lang: AppLang) -> String { string("friends.code.enter", lang) }
+    static func friendsCodeEntryLabel(_ lang: AppLang) -> String { string("friends.code.entryLabel", lang) }
+    static func friendsCodeEntrySubmit(_ lang: AppLang) -> String { string("friends.code.entrySubmit", lang) }
+    static func friendsCodeInvalid(_ lang: AppLang) -> String { string("friends.code.invalid", lang) }
+    static func friendsCodeOwn(_ lang: AppLang) -> String { string("friends.code.own", lang) }
+    static func friendsCodePreview(_ lang: AppLang, name: String, username: String) -> String { format("friends.code.preview", lang, name, username) }
+    static func friendsCodePreviewNoName(_ lang: AppLang, username: String) -> String { format("friends.code.previewNoName", lang, username) }
+    static func friendsLinkSignInFirst(_ lang: AppLang, name: String, username: String) -> String { format("friends.link.signInFirst", lang, name, username) }
+    static func friendsLinkSignInFirstNoName(_ lang: AppLang, username: String) -> String { format("friends.link.signInFirstNoName", lang, username) }
+    static func friendsRequestsTitle(_ lang: AppLang) -> String { string("friends.requests.title", lang) }
+    static func friendsRequestsEmpty(_ lang: AppLang) -> String { string("friends.requests.empty", lang) }
+    static func friendsRequestsAccept(_ lang: AppLang) -> String { string("friends.requests.accept", lang) }
+    static func friendsRequestsDecline(_ lang: AppLang) -> String { string("friends.requests.decline", lang) }
+    static func friendsRequestsCancel(_ lang: AppLang) -> String { string("friends.requests.cancel", lang) }
+    static func friendsRequestsSentTitle(_ lang: AppLang) -> String { string("friends.requests.sentTitle", lang) }
+    static func friendsRequestsViaCode(_ lang: AppLang) -> String { string("friends.requests.via.code", lang) }
+    static func friendsRequestsAccepted(_ lang: AppLang) -> String { string("friends.requests.accepted", lang) }
+    static func friendsRequestsDeclined(_ lang: AppLang) -> String { string("friends.requests.declined", lang) }
+    static func friendsRequestsCancelled(_ lang: AppLang) -> String { string("friends.requests.cancelled", lang) }
+    static func friendsRequestsGone(_ lang: AppLang) -> String { string("friends.requests.gone", lang) }
+    static func friendsRequestsFailed(_ lang: AppLang) -> String { string("friends.requests.failed", lang) }
+    static func friendsListTitle(_ lang: AppLang) -> String { string("friends.list.title", lang) }
+    static func friendsListEmpty(_ lang: AppLang) -> String { string("friends.list.empty", lang) }
+    static func friendsListCount(_ lang: AppLang, n: String) -> String { format("friends.list.count", lang, n) }
+    static func friendsListSince(_ lang: AppLang, date: String) -> String { format("friends.list.since", lang, date) }
+    static func friendsListSendCase(_ lang: AppLang) -> String { string("friends.list.sendCase", lang) }
+    static func friendsListUnfriend(_ lang: AppLang) -> String { string("friends.list.unfriend", lang) }
+    static func friendsListUnfriendConfirm(_ lang: AppLang, username: String) -> String { format("friends.list.unfriendConfirm", lang, username) }
+    static func friendsListUnfriendBody(_ lang: AppLang) -> String { string("friends.list.unfriendBody", lang) }
+    static func friendsListUnfriendYes(_ lang: AppLang) -> String { string("friends.list.unfriendYes", lang) }
+    static func friendsListRemoved(_ lang: AppLang) -> String { string("friends.list.removed", lang) }
+    static func friendsListManage(_ lang: AppLang) -> String { string("friends.list.manage", lang) }
+    static func friendsSendAction(_ lang: AppLang) -> String { string("friends.send.action", lang) }
+    static func friendsSendTitle(_ lang: AppLang) -> String { string("friends.send.title", lang) }
+    static func friendsSendLead(_ lang: AppLang) -> String { string("friends.send.lead", lang) }
+    static func friendsSendEmpty(_ lang: AppLang) -> String { string("friends.send.empty", lang) }
+    static func friendsSendSent(_ lang: AppLang, username: String) -> String { format("friends.send.sent", lang, username) }
+    static func friendsSendAlreadySent(_ lang: AppLang, username: String) -> String { format("friends.send.alreadySent", lang, username) }
+    static func friendsSendWithdraw(_ lang: AppLang) -> String { string("friends.send.withdraw", lang) }
+    static func friendsSendWithdrawn(_ lang: AppLang) -> String { string("friends.send.withdrawn", lang) }
+    static func friendsSendNoRoom(_ lang: AppLang) -> String { string("friends.send.noRoom", lang) }
+    static func friendsSendClosed(_ lang: AppLang) -> String { string("friends.send.closed", lang) }
+    static func friendsSendLimit(_ lang: AppLang) -> String { string("friends.send.limit", lang) }
+    static func friendsSendFailed(_ lang: AppLang) -> String { string("friends.send.failed", lang) }
+    static func friendsCasesTitle(_ lang: AppLang) -> String { string("friends.cases.title", lang) }
+    static func friendsCasesEmpty(_ lang: AppLang) -> String { string("friends.cases.empty", lang) }
+    static func friendsCasesFrom(_ lang: AppLang, username: String) -> String { format("friends.cases.from", lang, username) }
+    static func friendsCasesSides(_ lang: AppLang, n: Int) -> String { plural("friends.cases.sides", lang, n) }
+    static func friendsCasesExpires(_ lang: AppLang, date: String) -> String { format("friends.cases.expires", lang, date) }
+    static func friendsCasesOpen(_ lang: AppLang) -> String { string("friends.cases.open", lang) }
+    static func friendsCasesDecline(_ lang: AppLang) -> String { string("friends.cases.decline", lang) }
+    static func friendsCasesDeclined(_ lang: AppLang) -> String { string("friends.cases.declined", lang) }
+    static func friendsCasesClosed(_ lang: AppLang) -> String { string("friends.cases.closed", lang) }
+    static func friendsLimitFriends(_ lang: AppLang) -> String { string("friends.limit.friends", lang) }
+    static func friendsLimitTheirs(_ lang: AppLang) -> String { string("friends.limit.theirs", lang) }
+    static func friendsLimitRequests(_ lang: AppLang) -> String { string("friends.limit.requests", lang) }
+    static func friendsLimitPending(_ lang: AppLang) -> String { string("friends.limit.pending", lang) }
+    static func friendsLimitSearch(_ lang: AppLang) -> String { string("friends.limit.search", lang) }
+    static func friendsLimitCode(_ lang: AppLang) -> String { string("friends.limit.code", lang) }
+    static func friendsLimitProfile(_ lang: AppLang) -> String { string("friends.limit.profile", lang) }
+    static func upgradeAction(_ lang: AppLang) -> String { string("upgrade.action", lang) }
+    static func upgradeTitle(_ lang: AppLang) -> String { string("upgrade.title", lang) }
+    static func upgradePlanTitle(_ lang: AppLang) -> String { string("upgrade.plan.title", lang) }
+    static func upgradePlanPrice(_ lang: AppLang, price: String) -> String { format("upgrade.plan.price", lang, price) }
+    static func upgradePlanCap(_ lang: AppLang, n: String) -> String { format("upgrade.plan.cap", lang, n) }
+    static func upgradePlanCta(_ lang: AppLang) -> String { string("upgrade.plan.cta", lang) }
+    static func upgradePacksTitle(_ lang: AppLang) -> String { string("upgrade.packs.title", lang) }
+    static func upgradePacksLead(_ lang: AppLang) -> String { string("upgrade.packs.lead", lang) }
+    static func upgradePackBuy(_ lang: AppLang) -> String { string("upgrade.pack.buy", lang) }
+    static func upgradeFailed(_ lang: AppLang) -> String { string("upgrade.failed", lang) }
+    static func upgradeUnavailable(_ lang: AppLang) -> String { string("upgrade.unavailable", lang) }
+    static func billingTitle(_ lang: AppLang) -> String { string("billing.title", lang) }
+    static func billingPlan(_ lang: AppLang) -> String { string("billing.plan", lang) }
+    static func billingStatusActive(_ lang: AppLang) -> String { string("billing.status.active", lang) }
+    static func billingStatusCancelling(_ lang: AppLang, date: String) -> String { format("billing.status.cancelling", lang, date) }
+    static func billingStatusPast(_ lang: AppLang) -> String { string("billing.status.past", lang) }
+    static func billingRenews(_ lang: AppLang, date: String) -> String { format("billing.renews", lang, date) }
+    static func billingManageWeb(_ lang: AppLang) -> String { string("billing.manage.web", lang) }
+    static func billingManageApple(_ lang: AppLang) -> String { string("billing.manage.apple", lang) }
+    static func billingManageGoogle(_ lang: AppLang) -> String { string("billing.manage.google", lang) }
+    static func billingSourceStripe(_ lang: AppLang) -> String { string("billing.source.stripe", lang) }
+    static func billingSourceApple(_ lang: AppLang) -> String { string("billing.source.apple", lang) }
+    static func billingSourceGoogle(_ lang: AppLang) -> String { string("billing.source.google", lang) }
+    static func billingOtherPlatform(_ lang: AppLang) -> String { string("billing.otherPlatform", lang) }
+    static func billingOpenFailed(_ lang: AppLang) -> String { string("billing.openFailed", lang) }
+    static func billingLoadFailed(_ lang: AppLang) -> String { string("billing.loadFailed", lang) }
+    static func usageTitle(_ lang: AppLang) -> String { string("usage.title", lang) }
+    static func usagePeriod(_ lang: AppLang) -> String { string("usage.period", lang) }
+    static func usageUsed(_ lang: AppLang, used: String, cap: String) -> String { format("usage.used", lang, used, cap) }
+    static func usageLeft(_ lang: AppLang, n: Int) -> String { plural("usage.left", lang, n) }
+    static func usageExtra(_ lang: AppLang) -> String { string("usage.extra", lang) }
+    static func usageExtraValue(_ lang: AppLang, n: String) -> String { format("usage.extra.value", lang, n) }
+    static func usageRenews(_ lang: AppLang, date: String) -> String { format("usage.renews", lang, date) }
+    static func usageResets(_ lang: AppLang, date: String) -> String { format("usage.resets", lang, date) }
+    static func usageFull(_ lang: AppLang, date: String) -> String { format("usage.full", lang, date) }
+    static func usageFullExtra(_ lang: AppLang) -> String { string("usage.fullExtra", lang) }
+    static func usageLoadFailed(_ lang: AppLang) -> String { string("usage.loadFailed", lang) }
+    static func settingsNotifications(_ lang: AppLang) -> String { string("settings.notifications", lang) }
+    static func notifyAnswered(_ lang: AppLang) -> String { string("notify.answered", lang) }
+    static func notifyVerdict(_ lang: AppLang) -> String { string("notify.verdict", lang) }
+    static func notifyFriendRequest(_ lang: AppLang) -> String { string("notify.friendRequest", lang) }
+    static func notifyFriendCase(_ lang: AppLang) -> String { string("notify.friendCase", lang) }
+    static func notifyFailed(_ lang: AppLang) -> String { string("notify.failed", lang) }
+    static func notifyBadge(_ lang: AppLang) -> String { string("notify.badge", lang) }
+    static func notifyFooter(_ lang: AppLang) -> String { string("notify.footer", lang) }
+    static func notifyPermissionTitle(_ lang: AppLang) -> String { string("notify.permission.title", lang) }
+    static func notifyPermissionBody(_ lang: AppLang) -> String { string("notify.permission.body", lang) }
+    static func notifyPermissionOn(_ lang: AppLang) -> String { string("notify.permission.on", lang) }
+    static func notifyPermissionLater(_ lang: AppLang) -> String { string("notify.permission.later", lang) }
+    static func notifyDenied(_ lang: AppLang) -> String { string("notify.denied", lang) }
+    static func notifyOpenSettings(_ lang: AppLang) -> String { string("notify.openSettings", lang) }
+    static func notifyUnavailable(_ lang: AppLang) -> String { string("notify.unavailable", lang) }
+    static func notifyChannel(_ lang: AppLang) -> String { string("notify.channel", lang) }
+    static func notifyFailedSave(_ lang: AppLang) -> String { string("notify.failedSave", lang) }
+    static func notifyBadgeNote(_ lang: AppLang) -> String { string("notify.badgeNote", lang) }
+    static func notifyColumnPush(_ lang: AppLang) -> String { string("notify.column.push", lang) }
+    static func notifyColumnEmail(_ lang: AppLang) -> String { string("notify.column.email", lang) }
     static func appName(_ lang: AppLang) -> String { string("app.name", lang) }
     static func appTabNew(_ lang: AppLang) -> String { string("app.tab.new", lang) }
     static func appTabSettings(_ lang: AppLang) -> String { string("app.tab.settings", lang) }
@@ -1081,6 +1295,13 @@ enum L10n {
         "error.not_found",
         "error.case_closed",
         "error.seat_moved",
+        "cantJudge.notArgument.headline",
+        "cantJudge.notArgument.body",
+        "cantJudge.refused.headline",
+        "cantJudge.refused.body",
+        "cantJudge.support.headline",
+        "cantJudge.support.body",
+        "cantJudge.support.action",
         "error.case_expired",
         "error.appeal_used",
         "error.appeal_limit",
@@ -1149,7 +1370,6 @@ enum L10n {
         "case.startOver",
         "case.list.untitledSoon",
         "respond.title",
-        "respond.privacy",
         "respond.lang.en",
         "respond.lang.tr",
         "respond.label",
@@ -1363,6 +1583,182 @@ enum L10n {
         "error.age_set",
         "error.not_for_teens",
         "error.agreement_required",
+        "report.action",
+        "report.title",
+        "report.lead",
+        "report.reason.harassment",
+        "report.reason.hate",
+        "report.reason.sexual",
+        "report.reason.intimate_image",
+        "report.reason.self_harm",
+        "report.reason.violence",
+        "report.reason.spam",
+        "report.reason.username",
+        "report.reason.other",
+        "report.noteLabel",
+        "report.notePlaceholder",
+        "report.submit",
+        "report.sending",
+        "report.sent",
+        "report.sentHelp",
+        "report.failed",
+        "report.limit",
+        "report.unavailable",
+        "report.selfHarmHelp",
+        "report.intimateHelp",
+        "block.action",
+        "block.confirmBody",
+        "block.confirmBodySide",
+        "block.yes",
+        "block.done",
+        "block.failed",
+        "block.listTitle",
+        "block.listEmpty",
+        "block.listFrom",
+        "block.unblock",
+        "block.unblockBody",
+        "block.unblocked",
+        "block.unblockFailed",
+        "friends.title",
+        "friends.intro",
+        "friends.join",
+        "friends.usernameLabel",
+        "friends.usernameHint",
+        "friends.nameLabel",
+        "friends.nameHint",
+        "friends.nameNote",
+        "friends.save",
+        "friends.username.taken",
+        "friends.username.unavailable",
+        "friends.username.invalid",
+        "friends.name.unavailable",
+        "friends.profileSaved",
+        "friends.profileEdit",
+        "friends.leave",
+        "friends.leaveConfirm",
+        "friends.leaveYes",
+        "friends.leaveFailed",
+        "friends.needDob",
+        "friends.gateHeld",
+        "friends.loadFailed",
+        "friends.add",
+        "friends.searchLabel",
+        "friends.searchPlaceholder",
+        "friends.search",
+        "friends.notFound",
+        "friends.add.button",
+        "friends.add.sent",
+        "friends.add.friends",
+        "friends.add.received",
+        "friends.add.self",
+        "friends.sentToast",
+        "friends.requestFailed",
+        "friends.needProfile",
+        "friends.code.title",
+        "friends.code.lead",
+        "friends.code.copy",
+        "friends.code.share",
+        "friends.code.copied",
+        "friends.code.shareText",
+        "friends.code.reset",
+        "friends.code.resetConfirm",
+        "friends.code.resetYes",
+        "friends.code.resetDone",
+        "friends.code.enter",
+        "friends.code.entryLabel",
+        "friends.code.entrySubmit",
+        "friends.code.invalid",
+        "friends.code.own",
+        "friends.requests.title",
+        "friends.requests.empty",
+        "friends.requests.accept",
+        "friends.requests.decline",
+        "friends.requests.cancel",
+        "friends.requests.sentTitle",
+        "friends.requests.via.code",
+        "friends.requests.accepted",
+        "friends.requests.declined",
+        "friends.requests.cancelled",
+        "friends.requests.gone",
+        "friends.requests.failed",
+        "friends.list.title",
+        "friends.list.empty",
+        "friends.list.sendCase",
+        "friends.list.unfriend",
+        "friends.list.unfriendBody",
+        "friends.list.unfriendYes",
+        "friends.list.removed",
+        "friends.list.manage",
+        "friends.send.action",
+        "friends.send.title",
+        "friends.send.lead",
+        "friends.send.empty",
+        "friends.send.withdraw",
+        "friends.send.withdrawn",
+        "friends.send.noRoom",
+        "friends.send.closed",
+        "friends.send.limit",
+        "friends.send.failed",
+        "friends.cases.title",
+        "friends.cases.empty",
+        "friends.cases.open",
+        "friends.cases.decline",
+        "friends.cases.declined",
+        "friends.cases.closed",
+        "friends.limit.friends",
+        "friends.limit.theirs",
+        "friends.limit.requests",
+        "friends.limit.pending",
+        "friends.limit.search",
+        "friends.limit.code",
+        "friends.limit.profile",
+        "upgrade.action",
+        "upgrade.title",
+        "upgrade.plan.title",
+        "upgrade.plan.cta",
+        "upgrade.packs.title",
+        "upgrade.packs.lead",
+        "upgrade.pack.buy",
+        "upgrade.failed",
+        "upgrade.unavailable",
+        "billing.title",
+        "billing.plan",
+        "billing.status.active",
+        "billing.status.past",
+        "billing.manage.web",
+        "billing.manage.apple",
+        "billing.manage.google",
+        "billing.source.stripe",
+        "billing.source.apple",
+        "billing.source.google",
+        "billing.otherPlatform",
+        "billing.openFailed",
+        "billing.loadFailed",
+        "usage.title",
+        "usage.period",
+        "usage.extra",
+        "usage.fullExtra",
+        "usage.loadFailed",
+        "settings.notifications",
+        "notify.answered",
+        "notify.verdict",
+        "notify.friendRequest",
+        "notify.friendCase",
+        "notify.failed",
+        "notify.badge",
+        "notify.footer",
+        "notify.permission.title",
+        "notify.permission.body",
+        "notify.permission.on",
+        "notify.permission.later",
+        "notify.denied",
+        "notify.openSettings",
+        "notify.unavailable",
+        "notify.channel",
+        "notify.failedSave",
+        "notify.badgeNote",
+        "notify.column.push",
+        "notify.column.email",
         "app.name",
         "app.tab.new",
         "app.tab.settings",

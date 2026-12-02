@@ -19,9 +19,11 @@ import { useVerdictTranslation, type TranslationView } from "@/lib/use-translati
 import { ShareButtons } from "./ShareButtons";
 import type { OwnerShare } from "./ShareDialog";
 import { FeedbackRow } from "./verdict/FeedbackRow";
+import { CantJudgeCard } from "./verdict/CantJudgeCard";
 import { VerdictCard } from "./verdict/VerdictCard";
 import { VerdictDetails, type WrittenSides } from "./verdict/VerdictDetails";
 import { AppealOutcomeBanner } from "./case/AppealOutcome";
+import { ReportButton } from "./social/ReportDialog";
 import styles from "./verdict/verdict.module.css";
 
 /** Verdicts already counted as viewed, so a remount does not count again. */
@@ -173,6 +175,8 @@ export function VerdictView({
   const parties = { nameA, nameB, aIsSelf, bIsSelf, sides: sideNames };
   const you = selfParty.toLowerCase() as PartyId;
 
+  if (result.cant_judge) return <CantJudgeCard reason={result.cant_judge} lang={lang} />;
+
   return (
     <div className="flex flex-col gap-3 min-w-0" data-you={you}>
       {shareId ? (
@@ -224,6 +228,11 @@ export function VerdictView({
         lang={lang}
         showConsent={Boolean(fresh && !publicNames)}
       />
+      {shareId && !loading ? (
+        <div className="flex justify-center">
+          <ReportButton lang={lang} target={{ type: "verdict", id: verdictId ?? shareId }} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -45,7 +45,12 @@ data class Features(
     val evidence: Boolean = false,
     val history: Boolean = false,
     val analytics: Boolean = false,
+    val push: Boolean = false,
 )
+
+/** GET /api/v1/me/jobs/{privateId}. */
+@Serializable
+data class PushJob(val verdictId: String, val status: String = "")
 
 /** GET /api/v1/config, the parts the app reads. */
 @Serializable

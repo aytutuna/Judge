@@ -74,6 +74,7 @@ import com.okjudge.judge.ui.settings.DeleteAccountForm
 import com.okjudge.judge.ui.settings.DeleteTags
 import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.i18n.LangPref
+import com.okjudge.judge.core.display.CantJudge
 import com.okjudge.judge.core.display.ContentLang
 import com.okjudge.judge.core.display.PartyNames
 import com.okjudge.judge.core.display.UiError
@@ -100,6 +101,7 @@ import com.okjudge.judge.ui.judging.SideCardTags
 import com.okjudge.judge.ui.settings.AccountScreen
 import com.okjudge.judge.ui.settings.SettingsScreen
 import com.okjudge.judge.ui.settings.SettingsTags
+import com.okjudge.judge.ui.verdict.CantJudgeTags
 import com.okjudge.judge.ui.verdict.CardActions
 import com.okjudge.judge.ui.verdict.RulingSummary
 import com.okjudge.judge.ui.verdict.TranslationStatus
@@ -321,6 +323,12 @@ class ScreensTest {
                 compose.setContentOnce { Themed(lang) { SampleVerdict(outcome, lang, modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) } }
                 val s = UiTestSupport.s(lang)
                 val r = outcome.result.result
+                if (r.refused) {
+                    // No ruling: the card takes the place of the verdict; an older refusal without a reason keeps its old card.
+                    if (CantJudge.of(r) != null) compose.onNodeWithTag(CantJudgeTags.CARD).assertExists()
+                    resetContent()
+                    continue
+                }
                 val parties = PartyNames.partyNames(outcome.nameMap, ContentLang.verdictLang(r), s)
                 compose.onNodeWithText(VerdictDisplay.verdictLabel(r, parties, s).uppercase(lang.locale)).assertExists()
                 // The fixture translation stands in for the original in the other language,
@@ -671,7 +679,7 @@ class ScreensTest {
         assertTrue(finished)
     }
 
-    private fun menu(user: Viewer?, calls: MutableList<String>, signedIn: Boolean = user != null) {
+    private fun menu(user: Viewer?, calls: MutableList<String>, signedIn: Boolean = user != null, subscriber: Boolean = false) {
         compose.setContent {
             Themed(AppLang.EN) {
                 MenuPanel(
@@ -682,6 +690,11 @@ class ScreensTest {
                         onPricing = { calls += "pricing" },
                         onSignIn = { calls += "signIn" },
                         onSignOut = { calls += "signOut" },
+                        subscriber = subscriber,
+                        onFriends = { calls += "friends" },
+                        onUpgrade = { calls += "upgrade" },
+                        onBilling = { calls += "billing" },
+                        onUsage = { calls += "usage" },
                     ),
                 )
             }
@@ -701,16 +714,39 @@ class ScreensTest {
     }
 
     @Test
-    fun menu_profileShowsTheNameAndOpensPricingAndSignOutWhenSignedIn() {
+    fun menu_profileShowsTheNameAndOpensUpgradeAndSignOutWhenSignedIn() {
         val calls = mutableListOf<String>()
         menu(Viewer(id = "u1", email = "sam@example.com", name = "Sam"), calls)
         compose.onNodeWithText("Sam").assertExists()
         compose.onNodeWithText("S").assertExists()
         compose.onNodeWithTag(PageBarTags.PROFILE).performClick()
         compose.onNodeWithTag(PageBarTags.SIGN_IN).assertDoesNotExist()
-        compose.onNodeWithTag(PageBarTags.PRICING).performClick()
+        // Signed in without a plan, Upgrade takes the place of Pricing.
+        compose.onNodeWithTag(PageBarTags.PRICING).assertDoesNotExist()
+        compose.onNodeWithTag(PageBarTags.UPGRADE).performClick()
         compose.onNodeWithTag(PageBarTags.SIGN_OUT).performClick()
-        assertEquals(listOf("close", "pricing", "close", "signOut"), calls)
+        assertEquals(listOf("close", "upgrade", "close", "signOut"), calls)
+    }
+
+    @Test
+    fun menu_aSubscriberGetsBillingAndUsageInsteadOfUpgrade() {
+        val calls = mutableListOf<String>()
+        menu(Viewer(id = "u1", email = "sam@example.com", name = "Sam"), calls, subscriber = true)
+        compose.onNodeWithTag(PageBarTags.PROFILE).performClick()
+        compose.onNodeWithTag(PageBarTags.UPGRADE).assertDoesNotExist()
+        compose.onNodeWithTag(PageBarTags.PRICING).assertDoesNotExist()
+        compose.onNodeWithTag(PageBarTags.BILLING).performClick()
+        compose.onNodeWithTag(PageBarTags.USAGE).performClick()
+        assertEquals(listOf("close", "billing", "close", "usage"), calls)
+    }
+
+    @Test
+    fun menu_friendsIsThereSignedInOrOut() {
+        val calls = mutableListOf<String>()
+        menu(null, calls)
+        compose.onNodeWithTag(PageBarTags.PROFILE).performClick()
+        compose.onNodeWithTag(PageBarTags.FRIENDS).performClick()
+        assertEquals(listOf("close", "friends"), calls)
     }
 
     @Test
@@ -937,7 +973,8 @@ class ScreensTest {
         val sent = mutableListOf<String?>()
         val s = UiTestSupport.s(AppLang.EN)
         form(DeleteUi(problem = DeleteProblem.REAUTH_REQUIRED, onSignInAgain = { again++ }), onDelete = { sent += it })
-        compose.onNodeWithTag(DeleteTags.ERROR).assertTextEquals(s.errorReauthRequired)
+        compose.onNodeWithTag(DeleteTags.BODY).assertTextEquals(s.errorReauthRequired)
+        compose.onNodeWithTag(DeleteTags.ERROR).assertDoesNotExist()
         compose.onNodeWithTag(DeleteTags.CONFIRM).assertDoesNotExist()
         compose.onNodeWithTag(DeleteTags.SIGN_IN_AGAIN).performClick()
         assertEquals(1, again)

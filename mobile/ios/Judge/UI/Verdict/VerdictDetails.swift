@@ -133,7 +133,8 @@ struct VerdictDetails<Appeal: View>: View {
                     shareURL: shareURL,
                     shareSubject: session.original.result.headline,
                     lang: lang,
-                    writer: onAddContext != nil
+                    writer: onAddContext != nil,
+                    reportID: session.id
                 )
             }
         }

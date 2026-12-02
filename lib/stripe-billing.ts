@@ -145,6 +145,17 @@ async function planStatus(customer: string): Promise<"live" | "past_due" | null>
   return statuses.includes("past_due") ? "past_due" : null;
 }
 
+/** Whether Stripe has the account's web plan as past due (the card was refused). False without a customer or when Stripe cannot be asked. */
+export async function webPlanPastDue(userId: string): Promise<boolean> {
+  try {
+    const customer = await customerIdOf(userId);
+    return customer !== null && (await planStatus(customer)) === "past_due";
+  } catch (e) {
+    console.error("[stripe] plan status failed:", e instanceof Error ? e.message : String(e));
+    return false;
+  }
+}
+
 /** A hosted Checkout page for one product: `{ url }`, `{ refused }` when the
  * account already has a monthly plan in Stripe, or null when the product's
  * price is not set up there. */
@@ -174,7 +185,7 @@ export async function createCheckoutUrl(g: {
       ...(tax
         ? { customer_update: { address: "auto", name: "auto" }, automatic_tax: { enabled: true }, billing_address_collection: "required" }
         : {}),
-      success_url: `${origin}/pricing?checkout=done`,
+      success_url: `${origin}/upgrade?checkout=done`,
       cancel_url: `${origin}/pricing`,
     });
   const done = (r: { url?: string }) => (r.url ? { url: r.url } : null);
@@ -187,7 +198,7 @@ export async function createCheckoutUrl(g: {
     });
     if (status === "live" || (status === null && g.webPlanInLedger)) return { refused: "plan_exists" };
     // A card that failed is fixed in the portal; a new plan would double up.
-    if (status === "past_due") return done(await stripeRequest("POST", "/v1/billing_portal/sessions", { customer, return_url: `${origin}/pricing` }));
+    if (status === "past_due") return done(await stripeRequest("POST", "/v1/billing_portal/sessions", { customer, return_url: `${origin}/billing` }));
   }
   try {
     return done(await open(customer));
@@ -206,7 +217,7 @@ export async function createPortalUrl(userId: string): Promise<string | null> {
   if (!customer) return null;
   const session = await stripeRequest<{ url?: string }>("POST", "/v1/billing_portal/sessions", {
     customer,
-    return_url: `${returnOrigin()}/pricing`,
+    return_url: `${returnOrigin()}/billing`,
   });
   return session.url ?? null;
 }

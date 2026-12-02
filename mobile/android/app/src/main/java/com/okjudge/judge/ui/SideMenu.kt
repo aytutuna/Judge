@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -86,6 +87,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -115,7 +117,6 @@ import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
-import com.okjudge.judge.ui.components.BrandLogo
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.JudgeIcons
 import com.okjudge.judge.ui.components.TintedIcon
@@ -140,6 +141,10 @@ object PageBarTags {
     const val PROFILE = "bar.menu.profile"
     const val SETTINGS = "bar.menu.settings"
     const val PRICING = "bar.menu.pricing"
+    const val FRIENDS = "bar.menu.friends"
+    const val UPGRADE = "bar.menu.upgrade"
+    const val BILLING = "bar.menu.billing"
+    const val USAGE = "bar.menu.usage"
     const val SIGN_IN = "bar.menu.signIn"
     const val SIGN_OUT = "bar.menu.signOut"
     const val VERDICTS = "bar.menu.verdicts"
@@ -165,6 +170,12 @@ internal class AccountActions(
     val onPricing: () -> Unit,
     val onSignIn: () -> Unit,
     val onSignOut: () -> Unit,
+    /** The account has a plan: Billing and Usage take the place of Upgrade. */
+    val subscriber: Boolean = false,
+    val onFriends: () -> Unit = {},
+    val onUpgrade: () -> Unit = {},
+    val onBilling: () -> Unit = {},
+    val onUsage: () -> Unit = {},
 )
 
 /** First letter of the name (or email) for the avatar circle. */
@@ -191,7 +202,7 @@ internal fun PageBar(
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(min = 56.dp)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarButton(s.navTabs, JudgeIcons.menu(Palette.ink), onMenu, Modifier.focusRequester(menuFocus))
@@ -207,19 +218,19 @@ internal fun PageBar(
             Spacer(Modifier.weight(1f))
         }
         if (showGamify) GamifyButton(gamify, onGamify)
-        BarButton(s.shellNew, JudgeIcons.plus(Palette.ink), onNew)
+        BarButton(s.shellNew, JudgeIcons.compose(Palette.ink), onNew)
     }
 }
 
-/** Bar buttons are round plates 48dp across with 22dp icons. */
+/** Bar buttons are round plates 44dp across in a 48dp target, as on the iPhone. */
 private val BarTarget = 48.dp
-private val BarPlate = 48.dp
+private val BarPlate = 44.dp
 
 @Composable
 private fun GamifyButton(on: Boolean, onChange: (Boolean) -> Unit) {
     val s = LocalStrings.current
     val spec = if (rememberReducedMotion()) snap<Color>() else tween(150)
-    val tint by animateColorAsState(if (on) Palette.ruby.copy(alpha = 0.22f) else Palette.ink.copy(alpha = 0.08f), spec, label = "tint")
+    val tint by animateColorAsState(if (on) Palette.ruby.copy(alpha = 0.22f) else Color.Transparent, spec, label = "tint")
     val glow by animateDpAsState(if (on && Build.VERSION.SDK_INT >= 28) 8.dp else 0.dp, if (rememberReducedMotion()) snap() else tween(150), label = "glow")
     Box(
         Modifier
@@ -233,17 +244,18 @@ private fun GamifyButton(on: Boolean, onChange: (Boolean) -> Unit) {
             Modifier
                 .size(BarPlate)
                 .shadow(glow, CircleShape, ambientColor = Palette.ruby.copy(alpha = 0.4f), spotColor = Palette.ruby.copy(alpha = 0.4f))
-                .clip(CircleShape)
-                .background(tint),
+                .floating()
+                .background(tint, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            TintedIcon(JudgeIcons.gamepad(if (on) Palette.rubyInk else Palette.muted), 22)
+            TintedIcon(JudgeIcons.gamepad(if (on) Palette.rubyInk else Palette.muted), 36)
         }
     }
 }
 
 @Composable
 private fun BarButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     Box(
         modifier
             .size(BarTarget)
@@ -252,12 +264,12 @@ private fun BarButton(label: String, icon: ImageVector, onClick: () -> Unit, mod
                 role = Role.Button
                 contentDescription = label
             }
-            .focusProperties { canFocus = true }
+            .focusProperties { canFocus = keyboard }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(BarPlate).background(Palette.ink.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) {
-            TintedIcon(icon, 22)
+        Box(Modifier.size(BarPlate).floating(), contentAlignment = Alignment.Center) {
+            TintedIcon(icon, 24)
         }
     }
 }
@@ -375,19 +387,11 @@ internal fun MenuPanel(
                 escape
             },
         drawerShape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
-        drawerContainerColor = Palette.paper,
+        drawerContainerColor = Palette.ivory2,
         drawerContentColor = Palette.ink,
         drawerTonalElevation = 0.dp,
     ) {
         Column(Modifier.fillMaxHeight().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
-            Row(
-                Modifier.padding(start = 22.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BrandLogo(32.dp)
-                Text(s.appName, style = JudgeType.sectionTitle)
-            }
             Box(Modifier.weight(1f)) {
                 Row(
                     Modifier
@@ -503,7 +507,15 @@ internal fun MenuPanel(
                 ) {
                     if (profileOpen) {
                         Column(Modifier.fillMaxWidth().floating(RoundedCornerShape(20.dp)).padding(vertical = 4.dp)) {
-                            ProfileItem(s.navPricing, PageBarTags.PRICING) { onClose(); account.onPricing() }
+                            ProfileItem(s.friendsTitle, PageBarTags.FRIENDS) { onClose(); account.onFriends() }
+                            when {
+                                !account.signedIn -> ProfileItem(s.navPricing, PageBarTags.PRICING) { onClose(); account.onPricing() }
+                                account.subscriber -> {
+                                    ProfileItem(s.billingTitle, PageBarTags.BILLING) { onClose(); account.onBilling() }
+                                    ProfileItem(s.usageTitle, PageBarTags.USAGE) { onClose(); account.onUsage() }
+                                }
+                                else -> ProfileItem(s.upgradeAction, PageBarTags.UPGRADE) { onClose(); account.onUpgrade() }
+                            }
                             if (account.signedIn) {
                                 ProfileItem(s.navSignOut, PageBarTags.SIGN_OUT, Palette.danger) { onClose(); account.onSignOut() }
                             } else {
@@ -616,7 +628,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
     val style = JudgeType.body.copy(color = Palette.ink)
     Row(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .floating()
             // The field takes horizontal drags itself; they must not slide the drawer shut.
             .pointerInput(Unit) {
@@ -628,9 +640,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
                     } while (event.changes.any { it.pressed })
                 }
             }
-            .padding(start = 18.dp, end = 4.dp),
+            .padding(start = 14.dp, end = if (query.isEmpty()) 14.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        TintedIcon(JudgeIcons.search(Palette.muted), 16)
         BasicTextField(
             value = query,
             onValueChange = onChange,
@@ -675,23 +689,25 @@ private fun MenuRow(
     floating: Boolean = false,
     fill: Boolean = true,
 ) {
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     Row(
         modifier
             .then(if (floating) Modifier.floating() else Modifier)
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
-            .background(if (on) Palette.sageTint else Color.Transparent)
+            .then(if (on && floating) Modifier.border(1.5.dp, Palette.terraInk, CircleShape) else Modifier)
+            .background(if (on && !floating) Palette.sageTint else Color.Transparent)
             .semantics { selected = on }
-            .focusProperties { canFocus = true }
+            .focusProperties { canFocus = keyboard }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = if (icon != null) 19.dp else 18.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = if (icon != null) 19.dp else 18.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         // The gear centres under the profile picture (36dp at 12dp) and the label lines up with the name.
         horizontalArrangement = Arrangement.spacedBy(if (icon != null) 19.dp else 12.dp),
     ) {
         if (icon != null) TintedIcon(icon, 22)
-        Text(label, style = JudgeType.slotTitle.copy(color = if (on) Palette.sageInk else Palette.ink))
+        Text(label, style = JudgeType.bodyMedium.copy(color = if (on && !floating) Palette.sageInk else Palette.ink, fontSize = 16.sp, lineHeight = 20.8.sp))
     }
 }
 
@@ -772,11 +788,11 @@ private fun RecentCard(entry: HistoryEntry, now: Long, live: LiveState?, interac
             .testTag(PageBarTags.recent(entry.key)),
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Text(title, style = JudgeType.body.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, style = JudgeType.body.copy(fontSize = 14.sp, lineHeight = 18.2.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (status != null) {
             Text(
                 status,
-                style = JudgeType.small.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = words),
+                style = JudgeType.small.copy(fontSize = 12.5.sp, lineHeight = 16.25.sp, fontWeight = FontWeight.SemiBold, color = words),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -852,20 +868,20 @@ private fun ProfileRow(account: AccountActions, open: Boolean, onClick: () -> Un
             }
             .focusProperties { canFocus = true }
             .clickable(onClick = onClick)
-            .padding(start = 8.dp, end = 18.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 6.dp, end = 18.dp, top = 4.dp, bottom = 4.dp)
             .testTag(PageBarTags.PROFILE),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(48.dp).background(if (user == null) Palette.line else Palette.sageTint, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(if (user == null) Palette.well else Palette.terraInk, CircleShape), contentAlignment = Alignment.Center) {
             if (user == null) {
-                TintedIcon(JudgeIcons.person(Palette.ink2), 22)
+                TintedIcon(JudgeIcons.person(Palette.muted), 20)
             } else {
-                Text(initialOf(user), style = JudgeType.slotTitle.copy(color = Palette.sageInk, fontSize = 15.sp))
+                Text(initialOf(user), style = JudgeType.slotTitle.copy(color = Palette.paper, fontSize = 16.sp))
                 AvatarImage(user.image)
             }
         }
-        Text(name, style = JudgeType.slotTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(name, style = JudgeType.bodyMedium.copy(fontSize = 16.sp, lineHeight = 20.8.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TintedIcon(JudgeIcons.caret(Palette.muted), 14, Modifier.rotate(if (open) 180f else 0f))
     }
 }
@@ -882,6 +898,6 @@ private fun ProfileItem(label: String, tag: String, color: Color = Palette.ink, 
             .testTag(tag),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(label, style = JudgeType.slotTitle.copy(color = color))
+        Text(label, style = JudgeType.bodyMedium.copy(color = color, fontSize = 16.sp, lineHeight = 20.8.sp))
     }
 }

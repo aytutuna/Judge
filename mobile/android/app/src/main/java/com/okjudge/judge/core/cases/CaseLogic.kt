@@ -97,7 +97,7 @@ class PrefsCaseNames(context: Context) : CaseNamesStore {
 sealed interface AppealArea {
     data object None : AppealArea
     data object Judging : AppealArea
-    /** [failed]: "failed" or "refused" when the viewer's last appeal did not go through. */
+    /** [failed]: "failed", "refused" or "support" when the viewer's last appeal did not go through. */
     data class Form(val failed: String?) : AppealArea
     data class Upsell(val signIn: Boolean) : AppealArea
     data class Blocked(val reason: String) : AppealArea
@@ -131,20 +131,24 @@ object CaseLogic {
     fun appealArea(view: CaseView): AppealArea {
         if (view.statusRaw != "judged") return AppealArea.None
         val mine = view.appeals.firstOrNull { it.party == view.yourParty }
-        return appealArea(view.appealJudging, mine?.status, mine?.error, view.appeal, respondent = view.role == "respondent")
+        return appealArea(view.appealJudging, mine?.status, mine?.error, mine?.reason, view.appeal, respondent = view.role == "respondent")
     }
 
     /** A one-sided verdict for its writer (useVerdictAppeal): the latest round stands for theirs. */
     fun appealArea(rounds: VerdictRounds): AppealArea {
         val gate = rounds.gate ?: return AppealArea.None
         val latest = rounds.appeals.lastOrNull()
-        return appealArea(rounds.appeals.any { it.status == "judging" }, latest?.status, latest?.error, gate, respondent = false)
+        return appealArea(rounds.appeals.any { it.status == "judging" }, latest?.status, latest?.error, latest?.reason, gate, respondent = false)
     }
 
-    private fun appealArea(judging: Boolean, mineStatus: String?, mineError: String?, gate: AppealGate, respondent: Boolean): AppealArea {
+    /** What a failed round shows: a support card, the refused card or the plain failure note. */
+    fun appealFailure(error: String?, reason: String?): String =
+        if (error != "refused") "failed" else if (reason == "support") "support" else "refused"
+
+    private fun appealArea(judging: Boolean, mineStatus: String?, mineError: String?, mineReason: String?, gate: AppealGate, respondent: Boolean): AppealArea {
         if (judging) return if (mineStatus == "judging") AppealArea.Judging else AppealArea.Busy
         if (gate.allowed) {
-            val failed = if (mineStatus == "failed") (if (mineError == "refused") "refused" else "failed") else null
+            val failed = if (mineStatus == "failed") appealFailure(mineError, mineReason) else null
             return AppealArea.Form(failed)
         }
         return when (val by = gate.blockedBy) {

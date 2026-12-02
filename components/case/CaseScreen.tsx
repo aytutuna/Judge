@@ -26,9 +26,10 @@ import { shareLink } from "@/lib/share-link";
 import { useCase } from "@/lib/use-case";
 import { refreshViewer, useViewer } from "@/lib/use-viewer";
 import { AgeGate } from "../AgeGate";
+import { SendToFriend } from "../social/SendToFriend";
 import { AgreementGate } from "../AgreementGate";
 import { JudgingOverlay } from "../JudgingOverlay";
-import { SiteFooter, SiteHeader, SkipLink } from "../SiteChrome";
+import { SiteHeader, SkipLink } from "../SiteChrome";
 import { Toast, useToast } from "../Toast";
 import { AppShell, useBlurOnTapOutside } from "../shell/AppShell";
 import { updateHistoryCase } from "../shell/useHistory";
@@ -126,7 +127,7 @@ export function CaseShell({
   );
   if (!bare) {
     return (
-      <AppShell lang={lang} toggle>
+      <AppShell lang={lang} back="/">
         {main}
       </AppShell>
     );
@@ -134,9 +135,8 @@ export function CaseShell({
   return (
     <div lang={lang} dir={langDir(lang)} className="contents">
       <SkipLink lang={lang} />
-      <SiteHeader lang={lang} toggle />
+      <SiteHeader lang={lang} back="/" />
       {main}
-      <SiteFooter lang={lang} toggle />
       <AgeGate lang={lang} />
       <AgreementGate lang={lang} />
     </div>
@@ -356,6 +356,7 @@ export function CasePanel({
             <button type="button" className={`${account.btn} ${account.primary}`} onClick={onShare}>
               {t(lang, "case.invite.share")}
             </button>
+            <SendToFriend lang={lang} caseId={view.id} />
             {view.canRotate === false ? null : (
               <button
                 type="button"
@@ -510,6 +511,7 @@ export function CasePanel({
         sides={bothRead ? view.sides : ownSide}
         appeals={bothRead || view.mode === "one_sided" ? view.appeals : []}
         yourParty={view.yourParty}
+        caseId={view.id}
       />
       {canRemove ? (
         <button

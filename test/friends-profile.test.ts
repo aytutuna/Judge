@@ -78,9 +78,9 @@ describe("choosing a username", () => {
     const user = await account();
     const res = await put(user, "Alice_01");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ profile: { username: "alice_01", canChangeAt: null } });
+    expect(await res.json()).toEqual({ profile: { username: "alice_01", displayName: null, canChangeAt: null } });
     const home = await http.friendsGetHandler(request("GET", "/api/v1/friends", user));
-    expect(((await home.json()) as { profile: unknown }).profile).toEqual({ username: "alice_01", canChangeAt: null });
+    expect(((await home.json()) as { profile: unknown }).profile).toEqual({ username: "alice_01", displayName: null, canChangeAt: null });
   });
 
   it("answers the same name again with the same profile", async () => {
@@ -270,13 +270,14 @@ describe("leaving and deleting", () => {
     expect(JSON.stringify(data)).not.toMatch(/export_me\b(?!_two)/);
     expect(await friendsExport(await account())).toEqual({
       username: null,
+      displayName: null,
       usernameChangedAt: null,
       friends: [],
       requestsReceived: [],
       deliveriesSent: [],
       deliveriesReceived: [],
       requestsSent: [],
-      code: null,
+      hasCode: false,
       leftAt: null,
       heldUntil: [],
     });

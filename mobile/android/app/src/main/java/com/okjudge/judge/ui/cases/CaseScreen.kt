@@ -1,6 +1,12 @@
 package com.okjudge.judge.ui.cases
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +34,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -47,6 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -54,15 +68,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,7 +108,9 @@ import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.ui.components.dragDismissesKeyboard
+import com.okjudge.judge.ui.components.Balance
 import com.okjudge.judge.ui.components.GhostButton
+import com.okjudge.judge.ui.components.OverflowMenu
 import com.okjudge.judge.ui.components.JudgeIcons
 import com.okjudge.judge.ui.components.Kicker
 import com.okjudge.judge.ui.components.PrimaryButton
@@ -111,7 +131,10 @@ import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.LocalSides
 import com.okjudge.judge.ui.theme.Palette
 import com.okjudge.judge.ui.theme.Sides
+import com.okjudge.judge.core.display.CantJudge
+import com.okjudge.judge.ui.verdict.CantJudgeCard
 import com.okjudge.judge.ui.verdict.CardActions
+import com.okjudge.judge.ui.verdict.VerdictBarActions
 import com.okjudge.judge.ui.verdict.RatingRow
 import com.okjudge.judge.ui.verdict.RulingSummary
 import com.okjudge.judge.ui.verdict.showsRating
@@ -154,6 +177,10 @@ object CaseTags {
     const val NAMES_NOTE = "case.namesNote"
     const val VERDICT = "case.verdict"
     const val HISTORY = "case.history"
+    const val SEND_FRIEND = "case.sendFriend"
+    fun sideMenu(party: String) = "case.sideMenu.$party"
+    fun reportSide(party: String) = "case.reportSide.$party"
+    fun blockSide(party: String) = "case.blockSide.$party"
 }
 
 /** Everything the case screen can ask for; the route wires these to [CaseViewModel] and the app shell. */
@@ -185,6 +212,13 @@ data class CaseActions(
     val onCopyVerdict: ((id: String) -> Unit)? = null,
     val onLoadRating: (verdictId: String) -> Unit = {},
     val onRate: (Rating) -> Unit = {},
+    /** Report the case's current verdict; null leaves the link out. */
+    val onReportVerdict: ((verdictId: String) -> Unit)? = null,
+    /** Report or block another side by its letter. */
+    val onReportSide: ((party: String) -> Unit)? = null,
+    val onBlockSide: ((party: String) -> Unit)? = null,
+    /** Opens "Send to a friend" for this case while it waits for answers. */
+    val onSendToFriend: (() -> Unit)? = null,
 )
 
 private enum class Confirm { JUDGE_NOW, JUDGE_ANSWERED, RESET, REMOVE }
@@ -244,7 +278,7 @@ private fun CaseScreenBody(
             val shareActions = caseCardActions(current, view.removed == null, actions, addContext)
             TopBar(
                 onBack = { details = false }, backLabel = s.appVerdictBack, backText = s.appVerdictBack,
-                trailing = { ShareActions(shareActions) },
+                trailing = { VerdictBarActions(shareActions, actions.onReportVerdict?.let { report -> { report(current.id) } }) },
             )
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -261,7 +295,11 @@ private fun CaseScreenBody(
             }
             return@Column
         }
-        TopBar(onBack = actions.onBack, backLabel = s.navVerdicts)
+        val shown = view?.current?.takeIf { view.removed == null }
+        TopBar(
+            onBack = actions.onBack, backLabel = s.navVerdicts, title = "",
+            trailing = shown?.let { v -> { VerdictBarActions(CardActions(null, null, false), actions.onReportVerdict?.let { report -> { report(v.id) } }) } },
+        )
         if (view == null) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Header(null)
@@ -302,7 +340,6 @@ private fun CaseScreenBody(
                     reducedMotion = reducedMotion,
                     onFinished = actions.onOverlayFinished,
                     onCancel = { actions.onBack?.invoke() },
-                    premium = view.premium,
                     showCancel = false,
                     sideCount = view.sideCount,
                     venue = view.venue ?: Venues.COURT,
@@ -320,11 +357,14 @@ private fun CaseScreenBody(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 4.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 11.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 val theyWrote = view.status == CaseStatus.AWAITING && view.ownerSideMissing && view.respondentAnswered
-                if (view.status == CaseStatus.AWAITING && !theyWrote) {
+                val writing = view.status == CaseStatus.AWAITING && view.ownerSideMissing && view.role == "owner"
+                if (writing) {
+                    WriteHead(view.respondentAnswered)
+                } else if (view.status == CaseStatus.AWAITING && !theyWrote) {
                     WaitingHeader(waitingFor, view.isMany)
                 } else {
                     // The owner is who everyone waits for now, not the other side.
@@ -342,10 +382,12 @@ private fun CaseScreenBody(
                     appeals = if (bothRead || view.oneSided) view.appeals else emptyList(),
                     yourParty = view.yourParty,
                     sideCount = view.sideCount,
+                    onReport = actions.onReportSide,
+                    onBlock = actions.onBlockSide,
                 )
                 val canRemove = view.status != CaseStatus.JUDGING && !view.appealJudging && view.removed == null
                 if (canRemove) {
-                    TextAction(if (view.role == "respondent") s.respondRemove else s.caseRemove, { confirm = Confirm.REMOVE }, Modifier.testTag(CaseTags.REMOVE), color = Palette.danger)
+                    TextAction(if (view.role == "respondent") s.respondRemove else s.caseRemove, { confirm = Confirm.REMOVE }, Modifier.testTag(CaseTags.REMOVE), color = Palette.danger, flush = true)
                 }
             }
         }
@@ -410,11 +452,60 @@ private fun CaseScreenBody(
     }
 }
 
+/** The invite link's Share: filled ink, as the iPhone draws it. */
+@Composable
+private fun InviteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier
+            .heightIn(min = 46.dp)
+            .clip(shape)
+            .background(Palette.ink)
+            .semantics { role = Role.Button }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TintedIcon(rememberIcon(Palette.paper) { JudgeIcons.share(it) }, 16)
+        Text(text, style = JudgeType.slotTitle.copy(color = Palette.paper), textAlign = TextAlign.Center)
+    }
+}
+
+/** While the judges work: the rocking balance and the helper line for the case tier. */
+@Composable
+private fun CaseJudgingCard(premium: Boolean, reducedMotion: Boolean) {
+    val s = LocalStrings.current
+    val angle = if (reducedMotion) 0f else {
+        rememberInfiniteTransition(label = "rock").animateFloat(
+            -4f, 4f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "rock",
+        ).value
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(JudgeShapes.card)
+            .background(Palette.paper)
+            .border(1.dp, Palette.line, JudgeShapes.card)
+            .padding(20.dp)
+            .semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Balance(angle, Modifier.size(180.dp, 140.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CircularProgressIndicator(Modifier.size(16.dp), color = Palette.muted, strokeWidth = 2.dp)
+            Text(s.caseStatusJudging, style = JudgeType.slotTitle.copy(color = Palette.ink))
+        }
+        if (!premium) Text(s.thinkingHelper, style = JudgeType.slotText, textAlign = TextAlign.Center)
+    }
+}
+
 /** "Case · waiting" and who for. */
 @Composable
 private fun WaitingHeader(name: String?, many: Boolean) {
     val s = LocalStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Kicker(s.appCaseWaitingKicker, color = Palette.sageInk)
         Text(
             if (many) s.shellCaseWaiting else if (name != null) s.appCaseWaitingFor(name) else s.caseStatusAwaiting,
@@ -427,13 +518,28 @@ private fun WaitingHeader(name: String?, many: Boolean) {
 @Composable
 private fun Header(status: CaseStatus?) {
     val s = LocalStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            s.caseTitle,
-            style = JudgeType.sectionTitle.copy(fontSize = JudgeType.sectionTitle.fontSize * 1.3f),
-            modifier = Modifier.semantics { heading() },
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HeadTitle(s.caseTitle)
         if (status != null) StatusChip(status, Modifier.testTag(CaseTags.STATUS))
+    }
+}
+
+@Composable
+private fun HeadTitle(text: String) {
+    Text(
+        text,
+        style = JudgeType.sectionTitle.copy(fontSize = JudgeType.sectionTitle.fontSize * 1.3f),
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+/** The owner's side is still to be written, on a case the link started. */
+@Composable
+private fun WriteHead(answered: Boolean) {
+    val s = LocalStrings.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HeadTitle(s.caseWriteTitle)
+        Text(if (answered) s.caseWriteLeadAnswered else s.caseWriteLead, style = JudgeType.body.copy(fontSize = 14.sp, lineHeight = (14 * 1.45).sp, color = Palette.ink2))
     }
 }
 
@@ -442,8 +548,8 @@ fun StatusChip(status: CaseStatus, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val dot = when (status) {
         CaseStatus.AWAITING -> Palette.terra
-        CaseStatus.JUDGING -> Palette.stone
-        CaseStatus.JUDGED -> Palette.sageStrong
+        CaseStatus.JUDGING -> Palette.sageStrong
+        CaseStatus.JUDGED -> Palette.ink
         CaseStatus.FAILED -> Palette.danger
         CaseStatus.EXPIRED -> Palette.muted
     }
@@ -453,12 +559,12 @@ fun StatusChip(status: CaseStatus, modifier: Modifier = Modifier) {
             .background(Palette.paper)
             .border(1.dp, Palette.line2, JudgeShapes.chip)
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-        Text(s.text(status.key) ?: status.raw, style = JudgeType.small.copy(fontSize = 12.sp))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+        Text(s.text(status.key) ?: status.raw, style = JudgeType.small.copy(fontSize = 12.5.sp, color = Palette.ink))
     }
 }
 
@@ -466,21 +572,21 @@ fun StatusChip(status: CaseStatus, modifier: Modifier = Modifier) {
 private fun Banner(text: String) {
     Text(
         text,
-        style = JudgeType.body.copy(fontSize = 15.sp, color = Palette.ink),
+        style = JudgeType.slotTitle.copy(color = Palette.ink),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(JudgeShapes.field)
-            .background(Palette.terraTint)
-            .border(1.dp, Palette.terra.copy(alpha = 0.4f), JudgeShapes.field)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Palette.strata.copy(alpha = 0.6f))
+            .border(1.dp, Palette.stone, RoundedCornerShape(16.dp))
             .semantics { liveRegion = LiveRegionMode.Polite }
             .testTag(CaseTags.BANNER)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(14.dp),
     )
 }
 
 @Composable
 internal fun Note(text: String, modifier: Modifier = Modifier, color: Color = Palette.ink2) {
-    Text(text, style = JudgeType.body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = color), modifier = modifier)
+    Text(text, style = JudgeType.body.copy(color = color), modifier = modifier)
 }
 
 @Composable
@@ -499,14 +605,14 @@ internal fun ErrorLine(error: UiError?, onPricing: () -> Unit) {
 }
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Card(modifier: Modifier = Modifier, shape: Shape = JudgeShapes.block, pad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
-            .clip(JudgeShapes.block)
+            .clip(shape)
             .background(Palette.paper)
-            .border(1.dp, Palette.line, JudgeShapes.block)
-            .padding(16.dp),
+            .border(1.dp, Palette.line, shape)
+            .padding(pad),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
@@ -528,46 +634,45 @@ private fun Body(
     val lang = LocalLang.current
     when (view.status) {
         CaseStatus.AWAITING -> {
-            view.live.orEmpty().forEach { LiveRow(it) }
-            view.inviteUrl?.let { url ->
-                PrimaryButton(s.caseInviteShare, true, { actions.onShareInvite(url) }, Modifier.fillMaxWidth().testTag(CaseTags.SHARE))
-                if (view.canRotate) {
-                    TextAction(s.caseInviteReset, { if (!state.busy) ask(Confirm.RESET) }, Modifier.testTag(CaseTags.RESET), color = Palette.ink2)
-                }
-                if (state.resetDone) {
-                    Note(s.caseInviteResetDone, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Palette.sageInk)
-                }
-            }
             val sideMissing = view.ownerSideMissing
-            if (sideMissing && view.role == "owner") {
-                WriteSide(state.sideDraft, view.respondentAnswered, evidenceOn && view.premium, actions)
+            val writing = sideMissing && view.role == "owner"
+            if (writing) {
+                WriteSide(state.sideDraft, evidenceOn && view.premium, actions)
             } else if (sideMissing && view.respondentAnswered) {
                 Note(s.respondSentWaiting, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            view.live.orEmpty().forEach { LiveRow(it) }
+            view.inviteUrl?.let { url ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InviteButton(s.caseInviteShare, { actions.onShareInvite(url) }, Modifier.fillMaxWidth().testTag(CaseTags.SHARE))
+                    if (view.canRotate) {
+                        TextAction(s.caseInviteReset, { if (!state.busy) ask(Confirm.RESET) }, Modifier.testTag(CaseTags.RESET), color = Palette.terraInk, flush = true)
+                    }
+                    if (state.resetDone) {
+                        Text(s.caseInviteResetDone, style = JudgeType.slotText.copy(color = Palette.sageInk), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                }
+                if (!writing) {
+                    actions.onSendToFriend?.let { send ->
+                        GhostButton(s.friendsSendAction, null, send, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(CaseTags.SEND_FRIEND))
+                    }
+                }
             }
             ErrorLine(state.actionError, actions.onPricing)
             val judgeAnswered = view.isMany && view.canJudgeAnswered && !sideMissing
             if (judgeAnswered || (view.canJudgeNow && !sideMissing && !view.isMany)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, Palette.line2, RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button) { if (!state.busy) ask(if (judgeAnswered) Confirm.JUDGE_ANSWERED else Confirm.JUDGE_NOW) }
-                        .testTag(if (judgeAnswered) CaseTags.JUDGE_ANSWERED else CaseTags.JUDGE_NOW)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (judgeAnswered) s.caseJudgeAnswered else if (waitingFor != null) s.appCaseJudgeNowWithout(waitingFor) else s.caseJudgeNow,
-                        style = JudgeType.slotTitle.copy(color = Palette.ink),
-                    )
-                }
+                GhostButton(
+                    if (judgeAnswered) s.caseJudgeAnswered else if (waitingFor != null) s.appCaseJudgeNowWithout(waitingFor) else s.caseJudgeNow,
+                    null,
+                    { if (!state.busy) ask(if (judgeAnswered) Confirm.JUDGE_ANSWERED else Confirm.JUDGE_NOW) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(if (judgeAnswered) CaseTags.JUDGE_ANSWERED else CaseTags.JUDGE_NOW),
+                )
             }
         }
         CaseStatus.JUDGING -> {
             // Normally covered by the judging animation; shown after it was dismissed.
-            Note(if (view.respondentAnswered) s.caseAnswered else s.caseJudgingAlone, color = Palette.sageInk)
+            Note(if (view.respondentAnswered) s.caseAnswered else s.caseJudgingAlone, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            CaseJudgingCard(view.premium, reducedMotion)
         }
         CaseStatus.JUDGED -> {
             val current = view.current
@@ -628,32 +733,30 @@ private fun LiveRow(live: CaseLiveSide) {
     val shown = live.name?.trim()?.takeIf { it.isNotEmpty() }
     val name = shown ?: PartyNames.label(side, s)
     val (label, color) = when (live.liveState) {
-        LiveState.WAITING -> s.caseSideWaiting to Palette.muted
-        LiveState.OPENED -> s.caseSideOpened to Palette.ink2
-        LiveState.TYPING -> s.caseSideTyping to Palette.ink2
+        LiveState.WAITING -> s.caseSideWaiting to Palette.ink
+        LiveState.OPENED -> s.caseSideOpened to Palette.ink
+        LiveState.TYPING -> s.caseSideTyping to Palette.ink
         LiveState.ANSWERED -> s.caseSideAnswered to Palette.sageInk
     }
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$name, $label" }.testTag(CaseTags.live(side)),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SideAvatar(side)
-        if (shown != null) Text(shown, style = JudgeType.body.copy(fontSize = 15.sp, color = Palette.ink), modifier = Modifier.weight(1f), maxLines = 1)
-        Text(label, style = JudgeType.body.copy(fontSize = 15.sp, color = color))
+        if (shown != null) Text(shown, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.weight(1f), maxLines = 1)
+        Text(label, style = JudgeType.slotTitle.copy(color = color))
     }
 }
 
 /** The owner's own side, for a case whose link was made first; the other person may have written theirs already. */
 @Composable
-private fun WriteSide(draft: SideDraft, answered: Boolean, evidenceOn: Boolean, actions: CaseActions) {
+private fun WriteSide(draft: SideDraft, evidenceOn: Boolean, actions: CaseActions) {
     val s = LocalStrings.current
     val lang = LocalLang.current
     val nf = remember(lang) { NumberFormat.getIntegerInstance(lang.locale) }
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(s.caseWriteTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-        Note(if (answered) s.caseWriteLeadAnswered else s.caseWriteLead)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -684,7 +787,7 @@ private fun WriteSide(draft: SideDraft, answered: Boolean, evidenceOn: Boolean, 
                     AddContextButton(!draft.sending, rememberEvidencePicker(draft.evidence.room, actions.onAddSideEvidence))
                 }
                 Spacer(Modifier.weight(1f))
-                Text(s.appInputCounter(nf.format(draft.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote)
+                Text(s.appInputCounter(nf.format(draft.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote.copy(textDirection = TextDirection.Ltr))
             }
         }
         if (evidenceOn && draft.evidence.hasRows) {
@@ -766,29 +869,39 @@ private fun VerdictHistory(view: CaseView, names: List<NameMapping>, reducedMoti
     if (earlier.isEmpty()) return
     val s = LocalStrings.current
     val lang = LocalLang.current
-    Column(Modifier.testTag(CaseTags.HISTORY), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(s.appealHistory, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
+    Column(Modifier.testTag(CaseTags.HISTORY), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Kicker(s.appealHistory, Modifier.semantics { heading() })
         earlier.forEach { v ->
             var open by rememberSaveable(v.id) { mutableStateOf(false) }
-            Row(
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(JudgeShapes.field)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Palette.paper)
-                    .border(1.dp, Palette.line, JudgeShapes.field)
-                    .clickable(role = Role.Button) { open = !open }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .border(1.dp, Palette.line, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp),
             ) {
-                Text((if (open) "▾ " else "▸ ") + s.appealPrevious, style = JudgeType.slotTitle, modifier = Modifier.weight(1f))
-                Text(Errors.formatDate(lang, v.createdAt) ?: "", style = JudgeType.footnote)
-            }
-            if (open) {
-                CaseVerdict(v, names, linked = false, CaseActions(), null, details = true, onDetails = {}, reducedMotion = reducedMotion)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).foldToggle(open) { open = !open },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(s.appealPrevious, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.weight(1f))
+                    Text(Errors.formatDate(lang, v.createdAt) ?: "", style = JudgeType.footnote)
+                    TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.chevron(it) }, 16, Modifier.rotate(if (open) 90f else 0f))
+                }
+                if (open) {
+                    CaseVerdict(v, names, linked = false, CaseActions(), null, details = true, onDetails = {}, reducedMotion = reducedMotion, modifier = Modifier.padding(bottom = 14.dp))
+                }
             }
         }
     }
 }
+
+/** A fold-out header: tappable across its whole height and announced as expanded or collapsed. */
+private fun Modifier.foldToggle(open: Boolean, onToggle: () -> Unit): Modifier = this
+    .semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }
+    .clickable(role = Role.Button, onClick = onToggle)
 
 /** What the appeal form can ask for. */
 data class AppealFormActions(
@@ -909,7 +1022,10 @@ fun AppealPanel(
                 }
             }
             is AppealArea.Form -> {
-                area.failed?.let { Banner(if (it == "refused") s.appealRefused else s.appealFailed) }
+                area.failed?.let { failed ->
+                    val card = CantJudge.ofAppeal(failed)
+                    if (card != null) CantJudgeCard(card) else Banner(s.appealFailed)
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -989,7 +1105,8 @@ internal val AppealText: TextStyle
 private fun NamesTools(state: CaseUiState, view: CaseView, actions: CaseActions) {
     val s = LocalStrings.current
     val lang = LocalLang.current
-    Card {
+    Card(shape = JudgeShapes.card, pad = 18.dp) {
+        Text(s.namesTitle, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.semantics { heading() })
         if (view.role == "owner") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.namesShow, style = JudgeType.body, modifier = Modifier.weight(1f))
@@ -1002,16 +1119,16 @@ private fun NamesTools(state: CaseUiState, view: CaseView, actions: CaseActions)
                 )
             }
         }
-        Text(s.caseDisplayName, style = JudgeType.slotTitle)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(s.caseDisplayName, style = JudgeType.slotText.copy(color = Palette.ink2))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val mine = view.yourSide?.let { view.display.name(it) }
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(JudgeShapes.field)
-                    .background(Palette.ivory)
-                    .border(1.dp, Palette.line2, JudgeShapes.field)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Palette.paper)
+                    .border(1.dp, Palette.line2, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 BasicTextField(
                     value = state.typedName ?: mine ?: "",
@@ -1050,7 +1167,15 @@ private fun NamesTools(state: CaseUiState, view: CaseView, actions: CaseActions)
  * viewer's own side marked as theirs. Names are deliberately not restored.
  */
 @Composable
-private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List<CaseAppealView>, yourParty: String, sideCount: Int = 2) {
+private fun AccountsRead(
+    title: String,
+    sides: List<CaseSideView>,
+    appeals: List<CaseAppealView>,
+    yourParty: String,
+    sideCount: Int = 2,
+    onReport: ((party: String) -> Unit)? = null,
+    onBlock: ((party: String) -> Unit)? = null,
+) {
     if (sides.isEmpty()) return
     val s = LocalStrings.current
     val label = { p: String -> Side.of(p)?.let { PartyNames.label(it, s) } ?: s.partyB }
@@ -1071,7 +1196,7 @@ private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
+        Kicker(title, Modifier.semantics { heading() })
         sides.sortedBy { it.party }.forEach { side ->
             Account(
                 head = if (side.party == yourParty) s.caseAccountYou(label(side.party)) else accountTitle(side.party),
@@ -1080,6 +1205,8 @@ private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List
                 evidence = if (side.removed) emptyList() else side.evidence,
                 s = s,
                 sides = sideCount,
+                onReport = if (side.party != yourParty && !side.removed) onReport?.let { r -> { r(side.party) } } else null,
+                onBlock = if (side.party != yourParty && !side.removed) onBlock?.let { b -> { b(side.party) } } else null,
             )
         }
         appeals.filter { it.status != "failed" && it.text.isNotBlank() }.forEach { a ->
@@ -1096,35 +1223,66 @@ private fun AccountsRead(title: String, sides: List<CaseSideView>, appeals: List
 }
 
 @Composable
-private fun Account(head: String, party: String, text: String?, evidence: List<CaseEvidenceView>, s: Strings, sides: Int = 2) {
+private fun Account(
+    head: String,
+    party: String,
+    text: String?,
+    evidence: List<CaseEvidenceView>,
+    s: Strings,
+    sides: Int = 2,
+    onReport: (() -> Unit)? = null,
+    onBlock: (() -> Unit)? = null,
+) {
     val side = LocalSides.current.of(party)
+    var open by rememberSaveable(party, head) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    val strip = side.strong
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(side.tint.copy(alpha = 0.5f))
-            .border(1.dp, Palette.line, RoundedCornerShape(16.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clip(shape)
+            .background(Palette.paper)
+            .drawBehind {
+                val w = 3.dp.toPx()
+                drawRect(strip, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f, 0f), Size(w, size.height))
+            }
+            .border(1.dp, Palette.line, shape)
+            .padding(horizontal = 14.dp),
     ) {
-        Text(head, style = JudgeType.micro.copy(color = side.ink))
-        if (text == null) {
-            Note(s.caseSideRemoved, color = Palette.muted)
-        } else {
-            Text(CaseLogic.localizeLabelsAuto(text, sides), style = JudgeType.body.copy(fontSize = 15.sp, lineHeight = 22.sp))
-            evidence.forEachIndexed { i, ev ->
-                var open by rememberSaveable(ev.id) { mutableStateOf(false) }
-                Text(
-                    (if (open) "▾ " else "▸ ") + s.caseEvidenceItem((i + 1).toString()),
-                    style = JudgeType.slotText.copy(color = Palette.ink2, fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { open = !open }.padding(vertical = 4.dp),
-                )
-                if (open) {
-                    Text(
-                        CaseLogic.localizeLabelsAuto(ev.transcript, sides),
-                        style = JudgeType.slotText.copy(color = Palette.ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.paper).padding(10.dp),
-                    )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp).foldToggle(open) { open = !open },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(head, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.weight(1f))
+                TintedIcon(rememberIcon(Palette.ink2) { JudgeIcons.chevron(it) }, 16, Modifier.rotate(if (open) 90f else 0f))
+            }
+            if (text != null && (onReport != null || onBlock != null)) {
+                OverflowMenu(if (onBlock != null) s.friendsListManage else s.reportAction, Modifier.testTag(CaseTags.sideMenu(party))) { close ->
+                    onReport?.let { r ->
+                        DropdownMenuItem(text = { Text(s.reportAction, style = JudgeType.body) }, onClick = { close(); r() }, modifier = Modifier.testTag(CaseTags.reportSide(party)))
+                    }
+                    onBlock?.let { b ->
+                        DropdownMenuItem(text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) }, onClick = { close(); b() }, modifier = Modifier.testTag(CaseTags.blockSide(party)))
+                    }
+                }
+            }
+        }
+        if (open) {
+            Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (text == null) {
+                    Text(s.caseSideRemoved, style = JudgeType.slotText)
+                } else {
+                    Text(CaseLogic.localizeLabelsAuto(text, sides), style = JudgeType.body.copy(fontSize = 15.sp, color = Palette.ink2))
+                    evidence.forEachIndexed { i, ev ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(s.caseEvidenceItem((i + 1).toString()), style = JudgeType.slotTitle.copy(color = Palette.ink2))
+                            Text(
+                                CaseLogic.localizeLabelsAuto(ev.transcript, sides),
+                                style = JudgeType.slotText.copy(color = Palette.ink2, fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+                            )
+                        }
+                    }
                 }
             }
         }

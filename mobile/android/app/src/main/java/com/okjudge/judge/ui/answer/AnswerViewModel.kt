@@ -13,6 +13,8 @@ import com.okjudge.judge.core.evidence.EvidenceController
 import com.okjudge.judge.core.evidence.EvidenceState
 import com.okjudge.judge.core.evidence.ImageSource
 import com.okjudge.judge.core.model.CaseView
+import com.okjudge.judge.core.model.VerdictResult
+import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.ui.home.MAX_EVIDENCE_PER_SIDE
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +47,9 @@ data class AnswerUiState(
     /** The seat was lost and a new one taken: the text is kept, to be sent again. */
     val moved: Boolean = false,
     val evidence: EvidenceState = EvidenceState(max = MAX_EVIDENCE_PER_SIDE),
+    /** The shown verdict in the app's language, for a visitor who took no part; [translatedKey] says which one. */
+    val translated: VerdictResult? = null,
+    val translatedKey: String? = null,
 ) {
     val stage: RespondStage? get() = view?.let(RespondStage::of)
 
@@ -78,6 +83,16 @@ class AnswerViewModel(
 
     init {
         reload()
+    }
+
+    fun translate(id: String, lang: AppLang) {
+        val key = "$id/${lang.tag}"
+        if (_state.value.translatedKey == key) return
+        _state.update { it.copy(translatedKey = key, translated = null) }
+        viewModelScope.launch {
+            val res = api.translate(id, lang)
+            if (res is ApiResult.Ok && res.value.translated) _state.update { if (it.translatedKey == key) it.copy(translated = res.value.result.result) else it }
+        }
     }
 
     /** Reads the invite again: also "Try again", and the way back from sign-in or the age step. */
