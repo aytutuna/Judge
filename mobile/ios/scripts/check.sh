@@ -130,6 +130,11 @@ shot() { # STATE_ARG FILE_STEM WAIT_SECONDS
       tries=$((tries + 1))
       sleep 1
     done
+    # Animated screens (judging) never hold still; keep the last frame.
+    if [ -n "$now" ] && [ "$now" != "$launch_md5" ]; then
+      mv "$tmp" "$out/$2.png"
+      return 0
+    fi
   fi
   rm -f "$tmp"
   failed=1
