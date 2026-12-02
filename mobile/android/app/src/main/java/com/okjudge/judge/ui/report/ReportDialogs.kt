@@ -150,13 +150,11 @@ fun ReportSheet(form: ReportForm, name: String?, onOpenHelp: () -> Unit, onDismi
             state.error?.let {
                 Text(reportError(s, lang, it), style = JudgeType.slotText.copy(color = Palette.danger), modifier = Modifier.testTag(ReportTags.ERROR))
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PrimaryButton(
-                    if (state.sending) s.reportSending else s.reportSubmit, state.canSend, form::send,
-                    Modifier.fillMaxWidth().testTag(ReportTags.SEND),
-                )
-                if (state.sending) CircularProgressIndicator(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).size(16.dp), color = Palette.paper, strokeWidth = 2.dp)
-            }
+            PrimaryButton(
+                if (state.sending) s.reportSending else s.reportSubmit, state.canSend, form::send,
+                Modifier.fillMaxWidth().testTag(ReportTags.SEND),
+                working = state.sending,
+            )
         }
     }
 }

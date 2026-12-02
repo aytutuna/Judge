@@ -1,7 +1,6 @@
 package com.okjudge.judge.ui.premium
 
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.alpha
 import com.okjudge.judge.core.premium.Tiers
 import com.okjudge.judge.i18n.LocalLang
 import androidx.compose.foundation.background
@@ -159,7 +158,7 @@ internal fun OfferCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = JudgeType.bodyMedium.copy(color = Palette.ink))
                 meta?.invoke()
             }
@@ -169,7 +168,7 @@ internal fun OfferCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (buying) CircularProgressIndicator(Modifier.size(14.dp), color = Palette.ink2, strokeWidth = 1.5.dp)
-            GhostButton(if (buying) buyingLabel else buyLabel, null, onBuy, Modifier.testTag(buyTag).then(if (!enabled && !buying) Modifier.alpha(0.6f) else Modifier), enabled = enabled)
+            GhostButton(if (buying) buyingLabel else buyLabel, null, onBuy, Modifier.testTag(buyTag), enabled = enabled)
         }
     }
 }
