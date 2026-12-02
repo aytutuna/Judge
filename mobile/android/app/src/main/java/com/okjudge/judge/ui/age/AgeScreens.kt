@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.okjudge.judge.ui.signin.Field
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,6 +32,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
+import com.okjudge.judge.ui.components.rememberIcon
+import com.okjudge.judge.ui.components.TintedIcon
+import com.okjudge.judge.ui.components.JudgeIcons
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
@@ -68,6 +73,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import com.okjudge.judge.ui.theme.cappedScale
+import com.okjudge.judge.ui.components.CardElevation
+import com.okjudge.judge.ui.components.GhostButton
+import com.okjudge.judge.ui.components.warmShadow
 import android.content.res.Configuration
 import com.okjudge.judge.core.auth.AgeCheck
 import com.okjudge.judge.core.display.Errors
@@ -92,6 +101,7 @@ import java.time.format.FormatStyle
 
 object AgeTags {
     const val PICKER = "age.picker"
+    const val CALENDAR = "age.calendar"
     const val CONTINUE = "age.continue"
     const val DATE = "age.date"
     const val CONFIRM = "age.confirm"
@@ -227,78 +237,82 @@ private fun AgeDateBody(
 
     Cover(Modifier.testTag(if (asking) AgeTags.CONFIRM else AgeTags.DATE)) {
         if (asking && date != null) {
-            Text(s.ageTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
+            Text(s.ageTitle, style = JudgeType.display1.cappedScale(), modifier = Modifier.semantics { heading() })
             val written = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(lang.locale).format(date)
-            Text(
-                s.ageConfirmDate(written),
-                style = JudgeType.lead,
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 8.dp)
-                    .focusRequester(focus)
-                    .focusable()
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .testTag(AgeTags.CONFIRM_TEXT),
-            )
-            if (failed) ErrorNote(s.ageFailed)
-            PrimaryButton(
-                text = s.ageConfirmYes,
-                enabled = !busy,
-                onClick = { send(date) },
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp).testTag(AgeTags.CONFIRM_YES),
-            )
-            TextAction(
-                s.ageChange,
-                onClick = { onEdit(); confirming = false },
-                color = Palette.ink2,
-                enabled = !busy,
-                modifier = Modifier.padding(top = 14.dp).align(Alignment.CenterHorizontally).testTag(AgeTags.CHANGE),
-            )
+            CardColumn {
+                Text(
+                    s.ageConfirmDate(written),
+                    style = JudgeType.lead,
+                    modifier = Modifier
+                        .focusRequester(focus)
+                        .focusable()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .testTag(AgeTags.CONFIRM_TEXT),
+                )
+                if (failed) ErrorNote(s.ageFailed)
+                PrimaryButton(
+                    text = s.ageConfirmYes,
+                    enabled = !busy,
+                    onClick = { send(date) },
+                    modifier = Modifier.fillMaxWidth().testTag(AgeTags.CONFIRM_YES),
+                )
+                TextAction(
+                    s.ageChange,
+                    onClick = { onEdit(); confirming = false },
+                    enabled = !busy,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).testTag(AgeTags.CHANGE),
+                )
+            }
         } else {
-            // Our title takes the headline slot beside the calendar toggle, so no empty header strip is left.
-            DatePicker(
-                state = picker,
-                title = null,
-                headline = {
-                    Text(s.ageTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-                },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = s.ageTitle }.testTag(AgeTags.PICKER),
-                colors = DatePickerDefaults.colors(containerColor = Palette.ivory),
-            )
-            Text(s.ageLead, style = JudgeType.lead, modifier = Modifier.padding(top = 12.dp))
-            if (asksCountry) {
-                Text(s.ageWhere, style = JudgeType.slotTitle, modifier = Modifier.padding(top = 20.dp).semantics { heading() })
-                Text(s.ageWhereWhy, style = JudgeType.body, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                CountryField(country, enabled = !busy, onPick = { country = it; if (it != "CA") quebec = null })
-            }
-            if (asksQuebec) {
-                Text(s.ageQuebec, style = JudgeType.slotTitle, modifier = Modifier.padding(top = 20.dp).semantics { heading() })
-                Choice(s.ageYes, quebec == true, !busy, { quebec = true }, AgeTags.QUEBEC_YES)
-                Choice(s.ageNo, quebec == false, !busy, { quebec = false }, AgeTags.QUEBEC_NO)
-            }
-            if (failed) ErrorNote(s.ageFailed)
-            PrimaryButton(
-                text = s.ageContinue,
-                enabled = date != null && answered && !busy,
-                onClick = {
-                    val picked = date ?: return@PrimaryButton
-                    if (AgeCheck.underThirteen(picked, nowMillis())) {
-                        onEdit()
-                        confirming = true
-                    } else {
-                        send(picked)
+            AgeHeader(s.ageTitle, s.ageLead)
+            CardColumn {
+                // Material's own date field; the calendar beside it opens the system picker.
+                Row(verticalAlignment = Alignment.Top) {
+                    DatePicker(
+                        state = picker,
+                        title = null,
+                        headline = null,
+                        showModeToggle = false,
+                        modifier = Modifier.weight(1f).semantics { contentDescription = s.ageTitle }.testTag(AgeTags.PICKER),
+                        colors = DatePickerDefaults.colors(containerColor = Palette.paper),
+                    )
+                    IconButton(
+                        onClick = {
+                            picker.displayMode = if (picker.displayMode == DisplayMode.Picker) DisplayMode.Input else DisplayMode.Picker
+                        },
+                        modifier = Modifier.testTag(AgeTags.CALENDAR),
+                    ) {
+                        TintedIcon(rememberIcon(Palette.terraInk) { JudgeIcons.calendar(it) }, 20)
                     }
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp).testTag(AgeTags.CONTINUE),
-            )
+                }
+                if (asksCountry) {
+                    Text(s.ageWhere, style = JudgeType.slotTitle, modifier = Modifier.semantics { heading() })
+                    Text(s.ageWhereWhy, style = JudgeType.body.copy(color = Palette.ink2))
+                    CountryField(country, enabled = !busy, onPick = { country = it; if (it != "CA") quebec = null })
+                }
+                if (asksQuebec) {
+                    Text(s.ageQuebec, style = JudgeType.slotTitle, modifier = Modifier.semantics { heading() })
+                    Choice(s.ageYes, quebec == true, !busy, { quebec = true }, AgeTags.QUEBEC_YES)
+                    Choice(s.ageNo, quebec == false, !busy, { quebec = false }, AgeTags.QUEBEC_NO)
+                }
+                if (failed) ErrorNote(s.ageFailed)
+                PrimaryButton(
+                    text = s.ageContinue,
+                    enabled = date != null && answered && !busy,
+                    onClick = {
+                        val picked = date ?: return@PrimaryButton
+                        if (AgeCheck.underThirteen(picked, nowMillis())) {
+                            onEdit()
+                            confirming = true
+                        } else {
+                            send(picked)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag(AgeTags.CONTINUE),
+                )
+            }
         }
-        TextAction(
-            s.accountSignOut,
-            onClick = onSignOut,
-            color = Palette.ink2,
-            enabled = !busy,
-            modifier = Modifier.padding(top = 14.dp).align(Alignment.CenterHorizontally).testTag(AgeTags.SIGN_OUT),
-        )
-        DeleteAccount(busy, delete, onDelete, Modifier.align(Alignment.CenterHorizontally))
+        SignOutAndDelete(busy, onSignOut, delete, onDelete)
     }
 }
 
@@ -315,17 +329,15 @@ fun AgeBlockedScreen(
     val s = LocalStrings.current
     val text = supportLink(s.ageBlockedContact(AgeCheck.SUPPORT_EMAIL), onContact)
     Cover(Modifier.testTag(AgeTags.BLOCKED)) {
-        Text(s.ageBlockedTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-        Text(s.ageBlocked, style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp))
-        Text(text, style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp))
+        AgeHeader(s.ageBlockedTitle, s.ageBlocked, text)
         if (signedIn) {
             PrimaryButton(
                 text = s.accountSignOut,
                 enabled = !busy,
                 onClick = onSignOut,
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp).testTag(AgeTags.SIGN_OUT),
+                modifier = Modifier.fillMaxWidth().testTag(AgeTags.SIGN_OUT),
             )
-            DeleteAccount(busy, delete, onDelete, Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally))
+            DeleteAccount(busy, delete, onDelete, Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -357,16 +369,14 @@ fun AgeRegionScreen(
 ) {
     val s = LocalStrings.current
     Cover(Modifier.testTag(AgeTags.REGION)) {
-        Text(s.ageRegionTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-        Text(s.ageRegion, style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp))
-        Text(supportLink(s.ageRegionContact(AgeCheck.SUPPORT_EMAIL), onContact), style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp))
+        AgeHeader(s.ageRegionTitle, s.ageRegion, supportLink(s.ageRegionContact(AgeCheck.SUPPORT_EMAIL), onContact))
         PrimaryButton(
             text = s.accountSignOut,
             enabled = !busy,
             onClick = onSignOut,
-            modifier = Modifier.fillMaxWidth().padding(top = 28.dp).testTag(AgeTags.SIGN_OUT),
+            modifier = Modifier.fillMaxWidth().testTag(AgeTags.SIGN_OUT),
         )
-        DeleteAccount(busy, delete, onDelete, Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally))
+        DeleteAccount(busy, delete, onDelete, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -410,50 +420,48 @@ fun AgeParentScreen(
             sent -> s.ageParentWaitTitle
             else -> s.ageParentTitle
         }
-        Text(title, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
+        val waiting = sent && !changing && !declined && !revoked && view != null
         when {
-            declined -> deleteOn?.let { Text(s.ageParentDeclined(it), style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp)) }
-            view == null -> Unit
-            revoked -> deleteOn?.let { Text(s.ageParentRevoked(it), style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp)) }
-            sent && !changing -> {
-                Text(s.ageParentSentTo(view.emailHint ?: ""), style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp))
-                if (view.expired) Text(s.ageParentExpired, style = JudgeType.lead, modifier = Modifier.padding(top = 6.dp))
-                resendTime(lang, view)?.let { Text(s.ageParentResendAt(it), style = JudgeType.body, modifier = Modifier.padding(top = 6.dp)) }
-            }
-            else -> Text(s.ageParentLead, style = JudgeType.lead, modifier = Modifier.padding(top = 10.dp))
+            declined -> AgeHeader(title, deleteOn?.let { s.ageParentDeclined(it) } ?: "")
+            view == null -> AgeHeader(title, s.ageParentLead)
+            revoked -> AgeHeader(title, deleteOn?.let { s.ageParentRevoked(it) } ?: "")
+            waiting -> Text(title, style = JudgeType.display1.cappedScale(), modifier = Modifier.semantics { heading() })
+            else -> AgeHeader(title, s.ageParentLead)
         }
-        if (!declined && !revoked && view != null) {
-            deleteOn?.let { Text(s.ageParentDelete(it), style = JudgeType.body, modifier = Modifier.padding(top = 10.dp)) }
+        if (waiting && view != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(s.ageParentSentTo(view.emailHint ?: ""), style = JudgeType.lead)
+                if (view.expired) Text(s.ageParentExpired, style = JudgeType.lead)
+                resendTime(lang, view)?.let { Text(s.ageParentResendAt(it), style = JudgeType.lead) }
+                deleteOn?.let { Text(s.ageParentDelete(it), style = JudgeType.lead) }
+            }
         }
         if (error != null) ErrorNote(Errors.message(error, s, lang))
         when {
             declined && view != null -> Unit
-            view == null -> TextAction(s.appRetry, onClick = onReload, color = Palette.ink2, modifier = Modifier.padding(top = 14.dp).testTag(AgeTags.PARENT_RELOAD))
+            view == null -> TextAction(s.appRetry, onClick = onReload, modifier = Modifier.testTag(AgeTags.PARENT_RELOAD))
             revoked || !sent || changing -> {
-                Text(s.ageParentEmail, style = JudgeType.slotTitle, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-                Field(
-                    value = email,
-                    onChange = { email = it },
-                    placeholder = s.ageParentEmail,
-                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                    onIme = { if (email.isNotBlank() && !busy) onSend(email) },
-                    enabled = !busy,
-                    modifier = Modifier.testTag(AgeTags.PARENT_EMAIL),
-                )
-                PrimaryButton(
-                    text = s.ageParentSend,
-                    enabled = email.isNotBlank() && !busy,
-                    onClick = { onSend(email) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag(AgeTags.PARENT_SEND),
-                )
-                if (changing) {
-                    TextAction(
-                        s.ageParentCancel,
-                        onClick = { changing = false },
-                        color = Palette.ink2,
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(s.ageParentEmail, style = JudgeType.slotTitle)
+                    Field(
+                        value = email,
+                        onChange = { email = it },
+                        placeholder = "",
+                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                        onIme = { if (email.isNotBlank() && !busy) onSend(email) },
                         enabled = !busy,
-                        modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally).testTag(AgeTags.PARENT_CANCEL),
+                        modifier = Modifier.semantics { contentDescription = s.ageParentEmail }.testTag(AgeTags.PARENT_EMAIL),
                     )
+                    if (!revoked) deleteOn?.let { Text(s.ageParentDelete(it), style = JudgeType.lead) }
+                    PrimaryButton(
+                        text = s.ageParentSend,
+                        enabled = email.isNotBlank() && !busy,
+                        onClick = { onSend(email) },
+                        modifier = Modifier.fillMaxWidth().testTag(AgeTags.PARENT_SEND),
+                    )
+                    if (changing) {
+                        GhostButton(s.ageParentCancel, null, { changing = false }, Modifier.testTag(AgeTags.PARENT_CANCEL), enabled = !busy)
+                    }
                 }
             }
             else -> {
@@ -461,25 +469,17 @@ fun AgeParentScreen(
                     text = s.ageParentResend,
                     enabled = view.resendsLeft > 0 && !busy,
                     onClick = onResend,
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).testTag(AgeTags.PARENT_RESEND),
+                    modifier = Modifier.fillMaxWidth().testTag(AgeTags.PARENT_RESEND),
                 )
-                TextAction(
-                    s.ageParentChange,
-                    onClick = { email = ""; changing = true },
-                    color = Palette.ink2,
+                GhostButton(
+                    s.ageParentChange, null,
+                    { email = ""; changing = true },
+                    Modifier.testTag(AgeTags.PARENT_CHANGE),
                     enabled = view.changesLeft > 0 && !busy,
-                    modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally).testTag(AgeTags.PARENT_CHANGE),
                 )
             }
         }
-        TextAction(
-            s.accountSignOut,
-            onClick = onSignOut,
-            color = Palette.ink2,
-            enabled = !busy,
-            modifier = Modifier.padding(top = 14.dp).align(Alignment.CenterHorizontally).testTag(AgeTags.SIGN_OUT),
-        )
-        DeleteAccount(busy, delete, onDelete, Modifier.align(Alignment.CenterHorizontally))
+        SignOutAndDelete(busy, onSignOut, delete, onDelete)
     }
 }
 
@@ -570,26 +570,14 @@ fun AgeApprovalScreen(
 ) {
     val s = LocalStrings.current
     Cover(Modifier.testTag(AgeTags.APPROVAL)) {
-        Text(s.ageApprovalTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-        Text(
-            s.ageApproval,
-            style = JudgeType.lead,
-            modifier = Modifier.padding(top = 10.dp),
-        )
+        AgeHeader(s.ageApprovalTitle, s.ageApproval)
         PrimaryButton(
             text = s.appRetry,
             enabled = !busy,
             onClick = onCheckAgain,
-            modifier = Modifier.fillMaxWidth().padding(top = 28.dp).testTag(AgeTags.CHECK_AGAIN),
+            modifier = Modifier.fillMaxWidth().testTag(AgeTags.CHECK_AGAIN),
         )
-        TextAction(
-            s.accountSignOut,
-            onClick = onSignOut,
-            color = Palette.ink2,
-            enabled = !busy,
-            modifier = Modifier.padding(top = 14.dp).align(Alignment.CenterHorizontally).testTag(AgeTags.SIGN_OUT),
-        )
-        DeleteAccount(busy, delete, onDelete, Modifier.align(Alignment.CenterHorizontally))
+        SignOutAndDelete(busy, onSignOut, delete, onDelete)
     }
 }
 
@@ -628,6 +616,50 @@ private fun ErrorNote(text: String) {
     )
 }
 
+/** The page title with its lead, as the iPhone's age header. */
+@Composable
+private fun AgeHeader(title: String, lead: String, text: AnnotatedString? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = JudgeType.display1.cappedScale(), modifier = Modifier.semantics { heading() })
+        if (lead.isNotEmpty() || text != null) {
+            Text(
+                buildAnnotatedString {
+                    append(lead)
+                    if (text != null) {
+                        append(" ")
+                        append(text)
+                    }
+                },
+                style = JudgeType.lead,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .warmShadow(CardElevation, JudgeShapes.card)
+            .clip(JudgeShapes.card)
+            .background(Palette.paper)
+            .border(1.dp, Palette.line, JudgeShapes.card)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun ColumnScope.SignOutAndDelete(busy: Boolean, onSignOut: () -> Unit, delete: DeleteUi, onDelete: (String?) -> Unit) {
+    val s = LocalStrings.current
+    Column(Modifier.align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextAction(s.accountSignOut, onClick = onSignOut, enabled = !busy, modifier = Modifier.testTag(AgeTags.SIGN_OUT))
+        DeleteAccount(busy, delete, onDelete)
+    }
+}
+
 /** An ivory page over everything, taking every touch so nothing underneath reacts (no clickable: that would merge the whole page into one TalkBack item). */
 @Composable
 private fun Cover(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -641,6 +673,10 @@ private fun Cover(modifier: Modifier = Modifier, content: @Composable ColumnScop
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 48.dp, bottom = 32.dp), content = content)
+        Column(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+            content = content,
+        )
     }
 }

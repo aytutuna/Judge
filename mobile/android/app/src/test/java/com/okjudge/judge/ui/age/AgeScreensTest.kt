@@ -159,10 +159,10 @@ class AgeScreensTest {
     fun dateStep_keepsTheCalendarMode_acrossRecreation() {
         val restore = StateRestorationTester(compose)
         restore.setContent(screen())
-        compose.onNode(hasContentDescription("Switch to calendar", substring = true)).performClick()
-        compose.onNode(hasContentDescription("Switch to text input", substring = true)).assertExists()
+        compose.onNodeWithTag(AgeTags.CALENDAR).performClick()
+        compose.onNode(hasContentDescription("next month", substring = true)).assertExists()
         restore.emulateSavedInstanceStateRestore()
-        compose.onNode(hasContentDescription("Switch to text input", substring = true)).assertExists()
+        compose.onNode(hasContentDescription("next month", substring = true)).assertExists()
     }
 
     @Test
@@ -186,7 +186,7 @@ class AgeScreensTest {
             Themed(AppLang.EN) { AgeBlockedScreen(signedIn = true, busy = false, onSignOut = {}, onDelete = {}, onContact = {}) }
         }
         compose.onNodeWithText(s.ageBlockedTitle).assertExists()
-        compose.onNodeWithText(s.ageBlocked).assertExists()
+        compose.onNodeWithText(s.ageBlocked, substring = true).assertExists()
         compose.onAllNodesWithTag(AgeTags.PICKER).assertCountEquals(0)
         compose.onAllNodesWithTag(AgeTags.CONTINUE).assertCountEquals(0)
         compose.onNodeWithTag(AgeTags.SIGN_OUT).assertIsEnabled()

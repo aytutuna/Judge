@@ -168,7 +168,7 @@ class AgeParentScreensTest {
         }
         compose.onNodeWithTag(AgeTags.REGION).assertExists()
         compose.onNodeWithText(s.ageRegionTitle).assertExists()
-        compose.onNodeWithText(s.ageRegion).assertExists()
+        compose.onNodeWithText(s.ageRegion, substring = true).assertExists()
         compose.onNodeWithTag(AgeTags.SIGN_OUT).assertExists()
         compose.onNodeWithTag(AgeTags.DELETE).assertExists()
         compose.onAllNodesWithTag(AgeTags.CONTINUE).assertCountEquals(0)
