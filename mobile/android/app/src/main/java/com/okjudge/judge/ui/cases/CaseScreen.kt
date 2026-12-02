@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -703,7 +704,7 @@ private fun WriteSide(draft: SideDraft, answered: Boolean, evidenceOn: Boolean, 
                     AddContextButton(!draft.sending, rememberEvidencePicker(draft.evidence.room, actions.onAddSideEvidence))
                 }
                 Spacer(Modifier.weight(1f))
-                Text(s.appInputCounter(nf.format(draft.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote)
+                Text(s.appInputCounter(nf.format(draft.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote.copy(textDirection = TextDirection.Ltr))
             }
         }
         if (evidenceOn && draft.evidence.hasRows) {

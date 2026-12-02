@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.okjudge.judge.core.cases.RespondStage
 import com.okjudge.judge.core.display.ArgumentRules
@@ -286,7 +287,7 @@ private fun Form(state: AnswerUiState, suggestedName: String, evidenceOn: Boolea
                     AddContextButton(!state.sending, rememberEvidencePicker(state.evidence.room, actions.onAddEvidence))
                 }
                 Spacer(Modifier.weight(1f))
-                Text(s.appInputCounter(nf.format(state.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote)
+                Text(s.appInputCounter(nf.format(state.text.length), nf.format(ArgumentRules.MAX)), style = JudgeType.footnote.copy(textDirection = TextDirection.Ltr))
             }
         }
         if (evidenceOn && state.evidence.hasRows) {

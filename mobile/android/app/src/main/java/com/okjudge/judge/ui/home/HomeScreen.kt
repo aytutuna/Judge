@@ -97,6 +97,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -818,7 +819,7 @@ private fun Counter(count: Int, lang: AppLang, modifier: Modifier = Modifier) {
     val warn = count > ArgumentRules.WARN_AT
     Text(
         s.appInputCounter(nf.format(count), nf.format(ArgumentRules.MAX)),
-        style = JudgeType.footnote.copy(color = if (warn) Palette.terraInk else Palette.muted),
+        style = JudgeType.footnote.copy(color = if (warn) Palette.terraInk else Palette.muted, textDirection = TextDirection.Ltr),
         maxLines = 1,
         modifier = modifier.testTag(HomeTags.COUNTER),
     )
