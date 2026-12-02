@@ -144,7 +144,7 @@ const specs: Spec[] = [
     api: [on("POST", "/api/v1/verdict", { status: 503, body: { error: "x", code: "unavailable" } })],
     drive: writeAndSubmit,
   },
-  { name: "judging", path: "/", me: "credits7", api: verdictApi("judging"), settleMs: 2500, drive: writeAndSubmit },
+  { name: "judging", path: "/", me: "credits7", langs: ["en", "tr", "ar"], api: verdictApi("judging"), settleMs: 2500, drive: writeAndSubmit },
   { name: "judging-plain", path: "/", me: "credits7", gameOff: true, api: verdictApi("judging"), settleMs: 2500, drive: writeAndSubmit },
   { name: "verdict-thread", path: "/", me: "credits7", api: verdictApi("ready"), langs: ["en", "tr", "ar"], dark: true, settleMs: 9000, drive: writeAndSubmit },
   { name: "settings", path: "/settings", me: "signed_out", langs: ["en", "tr", "ar"] },

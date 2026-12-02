@@ -160,7 +160,7 @@ async function run(browser: Browser, base: string, jobs: Job[]): Promise<string[
         await page.setViewportSize({ width: VIEWPORT.width, height: Math.min(Math.max(high, VIEWPORT.height), 6000) });
         await page.waitForTimeout(400);
       }
-      await page.screenshot({ path: file });
+      await page.screenshot({ path: file, animations: "disabled" });
       console.log(`saved ${job.file}.png`);
     } catch (e) {
       problems.push(`${job.file}: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
