@@ -29,7 +29,7 @@
 }
 
 .lead {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   color: var(--ink-2);
   font-size: 15px;
   line-height: 1.5;
@@ -113,14 +113,15 @@
   display: block;
   width: 100%;
   min-height: 64px;
+  max-height: calc(5 * 1.45em + 24px);
   padding: 11px 14px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line-2);
   border-radius: var(--radius-field);
-  background: var(--field-bg);
+  background: var(--paper);
   color: var(--ink);
   font-size: 16px;
   line-height: 1.45;
-  resize: vertical;
+  resize: none;
 }
 .answer:focus {
   outline: none;
