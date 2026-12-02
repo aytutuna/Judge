@@ -1004,7 +1004,7 @@ class ScreensTest {
         }
         val s = UiTestSupport.s(AppLang.EN)
         compose.onNodeWithTag(SettingsTags.DELETE).performClick()
-        compose.onNodeWithText(s.appAccountDeleteBody + "\n\n" + s.appAccountDeleteSubscription).assertExists()
+        compose.onNodeWithText(s.accountDeleteConfirm + "\n\n" + s.appAccountDeleteSubscription).assertExists()
         compose.onNodeWithText(s.appAccountManageSubscription).performClick()
         assertEquals(1, managed)
     }

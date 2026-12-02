@@ -90,8 +90,8 @@ fun DeleteAccountForm(
         Text(
             when {
                 ui.problem == DeleteProblem.REAUTH_REQUIRED -> s.errorReauthRequired
-                billing -> s.appAccountDeleteBody + "\n\n" + s.appAccountDeleteSubscription
-                else -> s.appAccountDeleteBody
+                billing -> s.accountDeleteConfirm + "\n\n" + s.appAccountDeleteSubscription
+                else -> s.accountDeleteConfirm
             },
             style = JudgeType.body,
             modifier = Modifier.padding(top = 16.dp).testTag(DeleteTags.BODY),
