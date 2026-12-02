@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.room)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.sentry)
+    alias(libs.plugins.google.services)
 }
 
 /** A `judge.*` Gradle property as a Java string literal for BuildConfig. */
@@ -210,6 +211,8 @@ dependencies {
     implementation(libs.revenuecat.purchases)
     implementation(libs.sentry.android)
     implementation(libs.age.signals)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

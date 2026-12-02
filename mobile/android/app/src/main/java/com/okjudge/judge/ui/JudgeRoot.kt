@@ -292,7 +292,7 @@ fun JudgeRoot(
                 var jobVerdict by remember { mutableStateOf<String?>(null) }
                 var historyNoticeShown by remember { mutableStateOf(false) }
                 LaunchedEffect(link) {
-                    when (val target = link?.let { DeepLinks.parse(it.toString()) }) {
+                    when (val target = link?.let { DeepLinks.parse(it.toString()) ?: pushTarget(it) }) {
                         is DeepLinks.Target.Case -> if ((backStack.lastOrNull() as? CaseKey)?.id != target.id) backStack.add(CaseKey(target.id))
                         is DeepLinks.Target.Invite -> if ((backStack.lastOrNull() as? InviteKey)?.token != target.token) backStack.add(InviteKey(target.token))
                         is DeepLinks.Target.Job -> if (account.state.first { it !is Account.State.Loading } is Account.State.SignedIn) {
@@ -1175,6 +1175,7 @@ fun JudgeRoot(
                                         enabled = granted || PushPermission.enabled(context)
                                         PushPermission.markAsked(context)
                                         askedBefore = true
+                                        container.appScope.launch { container.push.sync() }
                                     }
                                     LifecycleStartEffect(Unit) {
                                         // Back from the system settings: read the state again.
@@ -1666,6 +1667,10 @@ object DeepLinks {
         }
     }
 }
+
+/** A tapped push comes in as an okjudge.com address; only the paths a push may name are followed. */
+private fun pushTarget(uri: Uri): DeepLinks.Target? =
+    if (uri.scheme == "https" && uri.host == DeepLinks.HOST) uri.encodedPath?.let { PushLink.parse(it) } else null
 
 internal fun copyText(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager

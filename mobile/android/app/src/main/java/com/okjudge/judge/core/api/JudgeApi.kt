@@ -875,7 +875,6 @@ class JudgeApi(
         return execute(getClient, req) { _, text -> WireJson.json.decodeFromString(PushJob.serializer(), text) }
     }
 
-    // TODO: call this with the FCM token once Firebase is added to the app.
     /** PUT /api/v1/me/push/device with the push token, naming this phone by its Device-Id. */
     suspend fun registerPushDevice(token: String, appVersion: String, locale: String): ApiResult<Unit> {
         val body = buildJsonObject {

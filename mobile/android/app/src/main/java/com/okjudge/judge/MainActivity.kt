@@ -9,9 +9,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.okjudge.judge.core.auth.Account
+import com.okjudge.judge.core.push.PushNotifier
 import com.okjudge.judge.ui.JudgeRoot
 import com.okjudge.judge.ui.theme.DarkPalette
 import com.okjudge.judge.ui.theme.LightPalette
@@ -24,9 +26,16 @@ class MainActivity : ComponentActivity() {
     /** An okjudge.com link the app was opened with, until the app shell has handled it. */
     private val links = MutableStateFlow<Uri?>(null)
 
+    /** The address the app was opened with, or the allow-listed path of the push that was tapped. */
+    private fun linkOf(intent: Intent): Uri? = Companion.linkOf(intent)
+
+    companion object {
+        internal fun linkOf(intent: Intent): Uri? = intent.data ?: PushNotifier.uri(intent.getStringExtra("p"))
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        links.value = intent.data
+        links.value = linkOf(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +60,7 @@ class MainActivity : ComponentActivity() {
         }
 
         systemBars((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
-        if (savedInstanceState == null) links.value = intent?.data
+        if (savedInstanceState == null) links.value = intent?.let(::linkOf)
         setContent { JudgeRoot(container, links, onLinkHandled = { links.value = null }, onDark = ::systemBars) }
     }
 
@@ -60,7 +69,12 @@ class MainActivity : ComponentActivity() {
         val container = (application as JudgeApp).container
         container.analytics.becameActive()
         container.account.loadProviders()
-        lifecycleScope.launch { container.account.pushSeen() }
+        lifecycleScope.launch {
+            container.account.pushSeen()
+            // The count on the icon follows the notifications that are showing.
+            NotificationManagerCompat.from(this@MainActivity).cancelAll()
+            container.push.sync()
+        }
     }
 
     override fun onStop() {
