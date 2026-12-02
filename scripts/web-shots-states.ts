@@ -218,6 +218,110 @@ const specs: Spec[] = [
   },
 ];
 
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64");
+const ageMe = (age: Record<string, unknown>, extra: Record<string, unknown> = {}) => meOf("credits7", { age: { confirmed: false, blocked: false, teen: false, needsDob: false, ...age }, ...extra });
+const menuButton = (page: Page, job: Job) => page.getByRole("button", { name: t(job.lang, "nav.tabs") }).first();
+const turkishQuestions = {
+  questions: [
+    { id: "q1", text: "Sam'le neyin sandviç sayılacağı konusunda hiç anlaştınız mı?", options: ["Evet, anlaştık", "Hayır, hiç netleşmedi"] },
+    { id: "q2", text: "Mesele menüdeki ifade mi, yoksa önüne gelen yemek mi?" },
+  ],
+};
+
+for (const [key, sample] of Object.entries({ ...fixtures.verdictResponses, ...fixtures.manySidedResponses })) {
+  specs.push({ name: `verdict_${key}`, path: `/v/${sample.id}`, me: "credits7" });
+}
+
+specs.push(
+  {
+    name: "clarify",
+    path: "/",
+    me: "credits7",
+    api: (lang) => [on("POST", "/api/v1/clarify", ok(lang === "tr" ? turkishQuestions : fixtures.clarifyResponse.two_questions))],
+    drive: writeAndSubmit,
+  },
+  {
+    name: "evidence",
+    path: "/",
+    me: "credits7",
+    api: [on("POST", "/api/v1/evidence", ok(fixtures.evidenceResponse))],
+    drive: async (page, job) => {
+      await writeFirst(page, job);
+      const files = fixtures.evidenceResponse.items.map((_, i) => ({ name: `shot${i + 1}.png`, mimeType: "image/png", buffer: PNG }));
+      await page.locator("input[type=file]").first().setInputFiles(files);
+    },
+  },
+  {
+    name: "mode-both",
+    path: "/",
+    me: "credits7",
+    api: [on("POST", "/api/v1/cases", { delayMs: 60_000, body: fixtures.cases.createResponse })],
+    drive: async (page, job) => {
+      await writeFirst(page, job);
+      await page.getByRole("button", { name: t(job.lang, "home.sendLink") }).dispatchEvent("click");
+    },
+  },
+  { name: "case-write", path: "/c/case0000001", me: "credits7", api: (lang) => [caseApi("waiting_to_write", lang)] },
+  { name: "case-write-answered", path: "/c/case0000001", me: "credits7", api: (lang) => [caseApi("waiting_to_write_answered", lang)] },
+  { name: "menu", path: "/", me: "credits7", settleMs: 1200, drive: (page, job) => menuButton(page, job).click() },
+  { name: "age-date", path: "/", me: ageMe({ needsDob: true }), dark: true, api: [on("GET", "/api/v1/auth/age-hint", ok({}))] },
+  {
+    name: "age-confirm",
+    path: "/",
+    me: ageMe({ needsDob: true }),
+    dark: true,
+    drive: async (page, job) => {
+      await page.locator("dialog input[type=date]").fill("2018-05-01");
+      await page.locator("dialog form button[type=submit]").click();
+      void job;
+    },
+  },
+  { name: "age-blocked", path: "/", me: ageMe({ blocked: true }), dark: true },
+  {
+    name: "delete-alert",
+    path: "/settings/account",
+    me: ageMe({ confirmed: true }, { hasPassword: false }),
+    dark: true,
+    drive: (page, job) => press(page, job, "account.delete"),
+  },
+  {
+    name: "delete-alert-reauth",
+    path: "/settings/account",
+    me: ageMe({ confirmed: true }, { hasPassword: true }),
+    dark: true,
+    drive: (page, job) => press(page, job, "account.delete"),
+  },
+  { name: "settings-teen", path: "/settings", me: ageMe({ confirmed: true, teen: true }), dark: true },
+  {
+    name: "friends-add",
+    path: "/friends",
+    me: "credits7",
+    api: friendsApi(),
+    drive: async (page, job) => {
+      await page.getByPlaceholder(t(job.lang, "friends.searchPlaceholder")).fill("mira_c");
+      await press(page, job, "friends.search");
+      await page.getByText("Mira").first().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: "friends-send",
+    path: "/c/case0000001",
+    me: "credits7",
+    api: (lang) => [...friendsApi(), caseApi("waiting_for_respondent", lang)],
+    drive: (page, job) => press(page, job, "friends.send.action"),
+  },
+  {
+    name: "report",
+    path: `/v/${fixtures.verdictResponses.win_a_self.id}`,
+    me: "credits7",
+    drive: async (page, job) => {
+      await press(page, job, "report.action");
+      await page.locator("dialog[open] input[type=radio]").last().check();
+      await page.locator("dialog[open] textarea").fill(job.lang === "tr" ? "Durmasını söyledikten sonra da aynı mesajı göndermeye devam ediyor." : "Keeps sending the same message after being asked to stop.");
+    },
+  },
+);
+
 const CASES: [string, string][] = [
   ["awaiting", "waiting_for_respondent"],
   ["judging", "judging"],

@@ -8,12 +8,12 @@ export type Fixtures = {
   verdictResponses: Record<string, { id: string; result: unknown; name_map?: unknown }>;
   manySidedResponses: Record<string, { id: string; result: unknown; name_map?: unknown }>;
   translateResponse: { id: string; lang: string; result: unknown };
-  config: Record<string, Record<string, unknown>>;
+  config: Record<string, Record<string, unknown> & { pricing: Record<string, unknown>; features: Record<string, unknown> }>;
   me: Record<string, Record<string, unknown>>;
   clarifyResponse: Record<string, unknown>;
   evidenceResponse: { items: unknown[] };
   premiumVerdictResponse: Record<string, unknown>;
-  cases: { views: Record<string, Record<string, unknown>>; list: unknown };
+  cases: { views: Record<string, Record<string, unknown>>; list: unknown; createResponse: unknown };
   history: unknown;
   errorBodies: { body: unknown; status: number }[];
 };
@@ -74,7 +74,10 @@ function defaults(method: string, path: string, job: Job): Reply | undefined {
   if (method === "GET" && path === "/api/v1/me/billing") return { body: { plan: null, credits: 0 } };
   if (method === "GET" && path === "/api/v1/me/history") return job.me.user ? { body: fixtures.history } : { status: 401, body: { error: "Sign in first.", code: "signin_required" } };
   if (method === "GET" && path === "/api/v1/cases/live") return { body: { cases: [] } };
-  if (method === "GET" && /^\/api\/v1\/(verdicts\/[^/]+\/mine|cases\/[^/]+\/originals)$/.test(path)) return NOT_FOUND;
+  // Reads the pages try and are happy to see missing: the writer's copy, stored originals, a ready verdict and a stored translation.
+  if (method === "GET" && /^\/api\/v1\/(verdicts\/[^/]+(\/mine)?|cases\/[^/]+\/originals)$/.test(path)) return NOT_FOUND;
+  if (method === "POST" && /^\/api\/verdict\/[^/]+\/translate$/.test(path)) return NOT_FOUND;
+  if (method === "GET" && path === "/api/v1/me/age") return { body: {} };
   if (path.startsWith("/api/auth/get-session")) return { body: null };
   return undefined;
 }

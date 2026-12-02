@@ -65,7 +65,7 @@ function killTree(child: ChildProcess): void {
 
 async function startServer(dataDir: string): Promise<{ base: string; stop: () => void }> {
   const port = await freePort();
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     DATABASE_URL: `file:${join(dataDir, "shots.db").replace(/\\/g, "/")}`,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
