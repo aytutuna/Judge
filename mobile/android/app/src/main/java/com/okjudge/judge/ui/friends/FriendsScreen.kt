@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import com.okjudge.judge.ui.components.ActionRow
+import com.okjudge.judge.ui.components.ListInset
+import com.okjudge.judge.ui.components.ListSection
+import com.okjudge.judge.ui.components.OverflowMenu
+import com.okjudge.judge.ui.components.PillRow
 import com.okjudge.judge.core.display.Errors
 import com.okjudge.judge.core.model.FriendCaseRow
 import com.okjudge.judge.core.model.FriendRow
@@ -47,7 +55,9 @@ import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.Kicker
-import com.okjudge.judge.ui.components.LabeledField
+import com.okjudge.judge.ui.components.FormField
+import com.okjudge.judge.ui.components.SheetDialog
+import com.okjudge.judge.ui.components.SheetHeader
 import com.okjudge.judge.ui.components.PrimaryButton
 import com.okjudge.judge.ui.components.TextAction
 import com.okjudge.judge.ui.components.TopBar
@@ -151,16 +161,15 @@ fun FriendsScreen(
         }
     }
     Column(modifier.fillMaxSize()) {
-        TopBar(onBack = actions.onBack, backLabel = s.appClose)
+        TopBar(onBack = actions.onBack, backLabel = s.appClose, title = s.friendsTitle)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (state.load == FriendsLoad.READY && state.joined) ListInset else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 8.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Text(s.friendsTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
                 val notice = state.notice
                 if (notice != null) {
                     NoticeLine(notice, s, lang) { actions.onClearNotice() }
@@ -168,10 +177,10 @@ fun FriendsScreen(
                 when (state.load) {
                     FriendsLoad.LOADING -> CircularProgressIndicator(Modifier.padding(8.dp), color = Palette.ink, strokeWidth = 2.dp)
                     FriendsLoad.NEED_DOB -> {
-                        Text(s.friendsNeedDob, style = JudgeType.body, modifier = Modifier.testTag(FriendsTags.GATE))
-                        PrimaryButton(s.appAgeContinue, true, actions.onAgeStep, Modifier.fillMaxWidth().testTag(FriendsTags.AGE_STEP))
+                        Text(s.friendsNeedDob, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE))
+                        ActionRow(s.appAgeContinue, actions.onAgeStep, Modifier.testTag(FriendsTags.AGE_STEP))
                     }
-                    FriendsLoad.HELD -> Text(s.friendsGateHeld, style = JudgeType.body, modifier = Modifier.testTag(FriendsTags.GATE))
+                    FriendsLoad.HELD -> Text(s.friendsGateHeld, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE))
                     FriendsLoad.FAILED -> {
                         Text(s.friendsLoadFailed, style = JudgeType.body.copy(color = Palette.danger))
                         GhostButton(s.appRetry, null, actions.onRetry, Modifier.testTag(FriendsTags.RETRY))
@@ -181,23 +190,29 @@ fun FriendsScreen(
                         ProfileForm(state, "", "", join = true, actions)
                     } else {
                         val profile = state.home!!.profile!!
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(FriendText.label(s, profile.username, profile.displayName), style = JudgeType.bodyStrong)
-                            if (editing) {
-                                ProfileForm(state, profile.username, profile.displayName.orEmpty(), join = false, actions)
-                            } else {
-                                TextAction(s.friendsProfileEdit, { editing = true }, Modifier.testTag(FriendsTags.EDIT))
+                        ListSection {
+                            row { Text(FriendText.label(s, profile.username, profile.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink)) }
+                            row {
+                                if (editing) {
+                                    ProfileForm(state, profile.username, profile.displayName.orEmpty(), join = false, actions)
+                                } else {
+                                    ActionRow(s.friendsProfileEdit, { editing = true }, Modifier.testTag(FriendsTags.EDIT))
+                                }
                             }
+                            row { ActionRow(s.friendsAdd, actions.onAdd, Modifier.testTag(FriendsTags.ADD), enabled = !state.busy) }
                         }
-                        PrimaryButton(s.friendsAdd, !state.busy, actions.onAdd, Modifier.fillMaxWidth().testTag(FriendsTags.ADD))
                         CodeSection(state, actions) { if (state.code != null || state.codeActive == true) ask = Ask.RESET else actions.onMakeCode() }
                         RequestsSection(state, actions)
                         CasesSection(state.cases, state.busy, actions)
                         FriendList(state, actions, canSend = waitingCases.isNotEmpty(), onUnfriend = { unfriending = it }, onSend = { picking = it })
-                        TextAction(
-                            s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE),
-                            color = Palette.danger, enabled = !state.busy,
-                        )
+                        ListSection {
+                            row {
+                                ActionRow(
+                                    s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE),
+                                    color = Palette.danger, enabled = !state.busy,
+                                )
+                            }
+                        }
                         if (state.leaveError) Text(s.friendsLeaveFailed, style = JudgeType.footnote.copy(color = Palette.danger))
                     }
                 }
@@ -225,32 +240,34 @@ fun FriendsScreen(
         }
     }
     picking?.let { friend ->
-        AlertDialog(
-            onDismissRequest = { picking = null },
-            title = { Text(s.friendsSendTitle, style = JudgeType.sectionTitle) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(s.friendsSendLead, style = JudgeType.footnote)
-                    waitingCases.forEach { c ->
-                        Text(
-                            c.title,
-                            style = JudgeType.body,
-                            maxLines = 2,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(FriendsTags.pickCase(c.id))
-                                .clickable(role = Role.Button) {
-                                    picking = null
-                                    actions.onSendCase(friend, c.id)
-                                }
-                                .padding(vertical = 12.dp),
+        SheetDialog({ picking = null }) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SheetHeader(s.friendsSendTitle, s.appClose, { picking = null })
+                Text(s.friendsSendLead, style = JudgeType.slotText)
+                waitingCases.forEach { c ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(JudgeShapes.branch)
+                            .background(Palette.paper)
+                            .border(1.dp, Palette.line2, JudgeShapes.branch)
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(c.title, style = JudgeType.body.copy(color = Palette.ink), maxLines = 3, modifier = Modifier.weight(1f))
+                        GhostButton(
+                            s.friendsSendAction, null,
+                            {
+                                picking = null
+                                actions.onSendCase(friend, c.id)
+                            },
+                            Modifier.testTag(FriendsTags.pickCase(c.id)),
                         )
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { picking = null }) { Text(s.appCancel, color = Palette.ink) } },
-            containerColor = Palette.paper,
-        )
+            }
+        }
     }
 }
 
@@ -301,7 +318,7 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
     }
     val avail = state.available?.takeIf { it.first == normal }?.second
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LabeledField(
+        FormField(
             label = s.friendsUsernameLabel,
             value = user,
             onChange = { user = it },
@@ -319,7 +336,7 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
         } else if (user.isNotEmpty() && !valid) {
             Text(s.friendsUsernameInvalid, style = JudgeType.footnote.copy(color = Palette.danger))
         }
-        LabeledField(
+        FormField(
             label = s.friendsNameLabel,
             value = shown,
             onChange = { shown = it },
@@ -346,82 +363,63 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
 private fun CodeSection(state: FriendsUiState, actions: FriendsActions, onReset: () -> Unit) {
     val s = LocalStrings.current
     LaunchedEffect(Unit) { actions.onCheckCode() }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Kicker(s.friendsCodeTitle)
-        Text(s.friendsCodeLead, style = JudgeType.footnote)
+    ListSection(header = s.friendsCodeTitle, lead = s.friendsCodeLead) {
         val code = state.code
         if (code != null) {
-            Text(code.code, style = JudgeType.sectionTitle, modifier = Modifier.testTag(FriendsTags.CODE))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(s.friendsCodeCopy, null, { actions.onCopyCode(code.code) }, Modifier.testTag(FriendsTags.COPY))
-                GhostButton(s.friendsCodeShare, null, { actions.onShareCode(code.url) }, Modifier.testTag(FriendsTags.SHARE))
+            row {
+                Text(
+                    code.code,
+                    style = JudgeType.body.copy(fontFamily = FontFamily.Monospace, fontSize = 20.sp, color = Palette.ink),
+                    modifier = Modifier.testTag(FriendsTags.CODE),
+                )
+            }
+            row {
+                PillRow {
+                    GhostButton(s.friendsCodeCopy, null, { actions.onCopyCode(code.code) }, Modifier.testTag(FriendsTags.COPY))
+                    GhostButton(s.friendsCodeShare, null, { actions.onShareCode(code.url) }, Modifier.testTag(FriendsTags.SHARE))
+                }
             }
         }
-        TextAction(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), color = Palette.ink2, enabled = !state.busy)
+        row { ActionRow(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), enabled = !state.busy) }
     }
 }
 
 @Composable
 private fun RequestsSection(state: FriendsUiState, actions: FriendsActions) {
     val s = LocalStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Kicker(s.friendsRequestsTitle)
-        val incoming = state.requests.incoming
+    val incoming = state.requests.incoming
+    ListSection(header = s.friendsRequestsTitle) {
         if (incoming.isEmpty()) {
-            Text(s.friendsRequestsEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.REQUESTS_EMPTY))
+            row { Text(s.friendsRequestsEmpty, style = JudgeType.body.copy(color = Palette.muted), modifier = Modifier.testTag(FriendsTags.REQUESTS_EMPTY)) }
         }
-        incoming.forEach { r -> IncomingRow(r, state.busy, actions) }
-        if (state.requests.outgoing.isNotEmpty()) {
-            Kicker(s.friendsRequestsSentTitle, Modifier.padding(top = 8.dp))
-            state.requests.outgoing.forEach { r -> OutgoingRow(r, state.busy, actions) }
-        }
+        incoming.forEach { r -> row { IncomingRow(r, state.busy, actions) } }
     }
-}
-
-@Composable
-private fun PersonRow(title: String, subtitle: String?, tag: String?, trailing: @Composable () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(JudgeShapes.field)
-            .background(Palette.paper)
-            .border(1.dp, Palette.line, JudgeShapes.field)
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = JudgeType.body)
-            if (subtitle != null) Text(subtitle, style = JudgeType.footnote)
+    if (state.requests.outgoing.isNotEmpty()) {
+        ListSection(header = s.friendsRequestsSentTitle) {
+            state.requests.outgoing.forEach { r -> row { OutgoingRow(r, state.busy, actions) } }
         }
-        trailing()
     }
 }
 
 @Composable
 private fun IncomingRow(r: IncomingRequest, busy: Boolean, actions: FriendsActions) {
     val s = LocalStrings.current
-    var menu by remember { mutableStateOf(false) }
-    PersonRow(FriendText.label(s, r.username, r.displayName), if (r.via == "code") s.friendsRequestsViaCode else null, null) {
-        TextButton(onClick = { actions.onAccept(r.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.accept(r.id))) {
-            Text(s.friendsRequestsAccept, color = Palette.ink)
-        }
-        TextButton(onClick = { actions.onDecline(r.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.decline(r.id))) {
-            Text(s.friendsRequestsDecline, color = Palette.ink2)
-        }
-        Box {
-            TextButton(onClick = { menu = true }, modifier = Modifier.testTag(FriendsTags.manageRequest(r.id))) {
-                Text(s.friendsListManage, color = Palette.ink2)
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.paper) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(FriendText.label(s, r.username, r.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink))
+        if (r.via == "code") Text(s.friendsRequestsViaCode, style = JudgeType.footnote)
+        PillRow {
+            GhostButton(s.friendsRequestsAccept, null, { actions.onAccept(r.id) }, Modifier.testTag(FriendsTags.accept(r.id)), enabled = !busy)
+            GhostButton(s.friendsRequestsDecline, null, { actions.onDecline(r.id) }, Modifier.testTag(FriendsTags.decline(r.id)), enabled = !busy)
+            Spacer(Modifier.weight(1f))
+            OverflowMenu(s.friendsListManage, Modifier.testTag(FriendsTags.manageRequest(r.id))) { close ->
                 DropdownMenuItem(
                     text = { Text(s.blockAction, style = JudgeType.body) },
-                    onClick = { menu = false; actions.onBlockRequest(r) },
+                    onClick = { close(); actions.onBlockRequest(r) },
                     modifier = Modifier.testTag(FriendsTags.blockRequest(r.id)),
                 )
                 DropdownMenuItem(
                     text = { Text(s.reportAction, style = JudgeType.body) },
-                    onClick = { menu = false; actions.onReportRequest(r) },
+                    onClick = { close(); actions.onReportRequest(r) },
                     modifier = Modifier.testTag(FriendsTags.reportRequest(r.id)),
                 )
             }
@@ -432,10 +430,9 @@ private fun IncomingRow(r: IncomingRequest, busy: Boolean, actions: FriendsActio
 @Composable
 private fun OutgoingRow(r: OutgoingRequest, busy: Boolean, actions: FriendsActions) {
     val s = LocalStrings.current
-    PersonRow(FriendText.label(s, r.username, r.displayName), null, null) {
-        TextButton(onClick = { actions.onCancel(r.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.cancel(r.id))) {
-            Text(s.friendsRequestsCancel, color = Palette.ink2)
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(FriendText.label(s, r.username, r.displayName), style = JudgeType.body.copy(color = Palette.ink), modifier = Modifier.weight(1f))
+        GhostButton(s.friendsRequestsCancel, null, { actions.onCancel(r.id) }, Modifier.testTag(FriendsTags.cancel(r.id)), enabled = !busy)
     }
 }
 
@@ -443,21 +440,20 @@ private fun OutgoingRow(r: OutgoingRequest, busy: Boolean, actions: FriendsActio
 private fun CasesSection(cases: List<FriendCaseRow>, busy: Boolean, actions: FriendsActions) {
     val s = LocalStrings.current
     val lang = LocalLang.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Kicker(s.friendsCasesTitle)
-        if (cases.isEmpty()) Text(s.friendsCasesEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.CASES_EMPTY))
+    ListSection(header = s.friendsCasesTitle) {
+        if (cases.isEmpty()) {
+            row { Text(s.friendsCasesEmpty, style = JudgeType.body.copy(color = Palette.muted), modifier = Modifier.testTag(FriendsTags.CASES_EMPTY)) }
+        }
         cases.forEach { c ->
             val date = Errors.formatDate(lang, c.expiresAt)
-            PersonRow(
-                s.friendsCasesFrom(FriendText.label(s, c.from, c.fromDisplayName)),
-                listOfNotNull(s.friendsCasesSides(c.sides), date?.let { s.friendsCasesExpires(it) }).joinToString(" · "),
-                null,
-            ) {
-                TextButton(onClick = { actions.onOpenCase(c.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.openCase(c.id))) {
-                    Text(s.friendsCasesOpen, color = Palette.ink)
-                }
-                TextButton(onClick = { actions.onDeclineCase(c.id) }, enabled = !busy, modifier = Modifier.testTag(FriendsTags.declineCase(c.id))) {
-                    Text(s.friendsCasesDecline, color = Palette.ink2)
+            row {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.friendsCasesFrom(FriendText.label(s, c.from, c.fromDisplayName)), style = JudgeType.bodyMedium.copy(color = Palette.ink))
+                    Text(listOfNotNull(s.friendsCasesSides(c.sides), date?.let { s.friendsCasesExpires(it) }).joinToString(" · "), style = JudgeType.footnote)
+                    PillRow {
+                        GhostButton(s.friendsCasesOpen, null, { actions.onOpenCase(c.id) }, Modifier.testTag(FriendsTags.openCase(c.id)), enabled = !busy)
+                        GhostButton(s.friendsCasesDecline, null, { actions.onDeclineCase(c.id) }, Modifier.testTag(FriendsTags.declineCase(c.id)), enabled = !busy)
+                    }
                 }
             }
         }
@@ -469,41 +465,50 @@ private fun FriendList(state: FriendsUiState, actions: FriendsActions, canSend: 
     val s = LocalStrings.current
     val lang = LocalLang.current
     val friends = state.home?.friends.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Kicker(s.friendsListTitle)
-        if (friends.size >= FriendRules.COUNT_FROM) {
-            Text(s.friendsListCount(friends.size.toString()), style = JudgeType.footnote, modifier = Modifier.testTag(FriendsTags.COUNT))
+    val counted = friends.size >= FriendRules.COUNT_FROM
+    ListSection(
+        header = if (counted) s.friendsListTitle + " · " + s.friendsListCount(friends.size.toString()) else s.friendsListTitle,
+        headerModifier = if (counted) Modifier.testTag(FriendsTags.COUNT) else Modifier,
+    ) {
+        if (friends.isEmpty()) {
+            row { Text(s.friendsListEmpty, style = JudgeType.body.copy(color = Palette.muted), modifier = Modifier.testTag(FriendsTags.EMPTY)) }
         }
-        if (friends.isEmpty()) Text(s.friendsListEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.EMPTY))
         friends.forEach { f ->
-            var menu by remember { mutableStateOf(false) }
             val since = Errors.formatDate(lang, f.since)
-            PersonRow(FriendText.label(s, f.username, f.displayName), since?.let { s.friendsListSince(it) }, FriendsTags.friend(f.id)) {
-                if (canSend) {
-                    TextButton(onClick = { onSend(f) }, enabled = !state.busy, modifier = Modifier.testTag(FriendsTags.sendCase(f.id))) {
-                        Text(s.friendsListSendCase, color = Palette.ink)
+            row {
+                var menu by remember { mutableStateOf(false) }
+                Row(Modifier.testTag(FriendsTags.friend(f.id)), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(FriendText.label(s, f.username, f.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink))
+                        since?.let { Text(s.friendsListSince(it), style = JudgeType.footnote) }
                     }
-                }
-                Box {
-                    TextButton(onClick = { menu = true }, modifier = Modifier.testTag(FriendsTags.manage(f.id))) {
-                        Text(s.friendsListManage, color = Palette.ink2)
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.paper) {
-                        DropdownMenuItem(
-                            text = { Text(s.friendsListUnfriend, style = JudgeType.body) },
-                            onClick = { menu = false; onUnfriend(f) },
-                            modifier = Modifier.testTag(FriendsTags.remove(f.id)),
-                        )
-                        DropdownMenuItem(
-                            text = { Text(s.blockAction, style = JudgeType.body) },
-                            onClick = { menu = false; actions.onBlock(f) },
-                            modifier = Modifier.testTag(FriendsTags.block(f.id)),
-                        )
-                        DropdownMenuItem(
-                            text = { Text(s.reportAction, style = JudgeType.body) },
-                            onClick = { menu = false; actions.onReport(f) },
-                            modifier = Modifier.testTag(FriendsTags.report(f.id)),
-                        )
+                    Box {
+                        TextAction(s.friendsListManage, { menu = true }, Modifier.testTag(FriendsTags.manage(f.id)))
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.paper) {
+                            if (canSend) {
+                                DropdownMenuItem(
+                                    text = { Text(s.friendsListSendCase, style = JudgeType.body) },
+                                    onClick = { menu = false; onSend(f) },
+                                    enabled = !state.busy,
+                                    modifier = Modifier.testTag(FriendsTags.sendCase(f.id)),
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(s.friendsListUnfriend, style = JudgeType.body.copy(color = Palette.danger)) },
+                                onClick = { menu = false; onUnfriend(f) },
+                                modifier = Modifier.testTag(FriendsTags.remove(f.id)),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
+                                onClick = { menu = false; actions.onBlock(f) },
+                                modifier = Modifier.testTag(FriendsTags.block(f.id)),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(s.reportAction, style = JudgeType.body) },
+                                onClick = { menu = false; actions.onReport(f) },
+                                modifier = Modifier.testTag(FriendsTags.report(f.id)),
+                            )
+                        }
                     }
                 }
             }

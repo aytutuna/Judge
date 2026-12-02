@@ -3,6 +3,7 @@ package com.okjudge.judge.ui.friends
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -133,7 +134,9 @@ class FriendsScreenTest {
                 )
             }
         }
+        compose.onNodeWithContentDescription(en.friendsListManage).performClick()
         compose.onNodeWithTag(FriendSheetTags.BLOCK).performClick()
+        compose.onNodeWithContentDescription(en.friendsListManage).performClick()
         compose.onNodeWithTag(FriendSheetTags.REPORT).performClick()
         assertEquals(listOf("block:sam", "report:sam"), calls)
     }
@@ -296,7 +299,8 @@ class FriendsScreenTest {
             FriendsActions(onSendCase = { f, c -> calls += "${f.username}:$c" }),
             waiting = listOf(WaitingCase("c1", "Who left the milk out"), WaitingCase("c2", "Second case")),
         )
-        compose.onNodeWithTag(FriendsTags.sendCase("f1")).performScrollTo().performClick()
+        compose.onNodeWithTag(FriendsTags.manage("f1")).performScrollTo().performClick()
+        compose.onNodeWithTag(FriendsTags.sendCase("f1")).performClick()
         compose.onNodeWithText(en.friendsSendLead).assertExists()
         compose.onNodeWithTag(FriendsTags.pickCase("c2")).performClick()
         assertEquals(listOf("sam:c2"), calls)
