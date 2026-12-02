@@ -65,7 +65,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w393dp-h852dp-xxhdpi")
-class NewScreensShotsTest {
+class NewScreensScreenshotsTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -177,7 +177,7 @@ class NewScreensShotsTest {
         BlockedScreen(
             BlockedUiState(
                 loading = false,
-                rows = listOf(BlockRow("b1", "lee_w", "2026-12-01T00:00:00.000Z"), BlockRow("b2", null, "2026-12-01T00:00:00.000Z")),
+                rows = listOf(BlockRow("b1", "lee_w", "2026-12-01T12:00:00.000Z"), BlockRow("b2", null, "2026-12-01T12:00:00.000Z")),
             ),
             {}, {}, {},
         )
