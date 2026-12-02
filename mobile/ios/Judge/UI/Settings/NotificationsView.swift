@@ -17,7 +17,7 @@ private struct NotificationsContent: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
-    private static let column: CGFloat = 64
+    private static let column: CGFloat = 76
 
     @MainActor
     init(app: AppModel) {

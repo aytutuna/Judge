@@ -224,11 +224,13 @@ struct FriendsView: View {
                 rowButton(L10n.friendsCodeReset(lang), color: Brand.terraInk) { Task { await model.makeCode(reset: false) } }
             }
         } header: {
-            Kicker(text: L10n.friendsCodeTitle(lang))
-        } footer: {
-            Text(L10n.friendsCodeLead(lang))
-                .brandText(.footnote)
-                .foregroundStyle(Brand.muted)
+            VStack(alignment: .leading, spacing: 6) {
+                Kicker(text: L10n.friendsCodeTitle(lang))
+                Text(L10n.friendsCodeLead(lang))
+                    .brandText(.footnote)
+                    .foregroundStyle(Brand.muted)
+                    .textCase(nil)
+            }
         }
         .listRowBackground(Brand.paper)
     }
