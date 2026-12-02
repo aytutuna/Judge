@@ -1,5 +1,9 @@
 package com.okjudge.judge.ui.premium
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
+import com.okjudge.judge.core.premium.Tiers
+import com.okjudge.judge.i18n.LocalLang
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +93,7 @@ fun UpgradeScreen(
 
                 Column {
                     Text(s.appPricingAutoRenew, style = JudgeType.footnote, modifier = Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().offset(x = (-10).dp), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                         TextAction(s.appLegalTerms, onClick = onOpenTerms, color = Palette.terraInk)
                         TextAction(s.appLegalPrivacy, onClick = onOpenPrivacy, color = Palette.terraInk)
                     }
@@ -119,6 +123,12 @@ internal fun PackOffers(pricing: PricingInfo, store: StoreUi, onBuy: (productId:
                 buyingLabel = s.appPurchaseBuying,
                 onBuy = { onBuy(pack.id) },
                 buyTag = UpgradeTags.PACK_BUY,
+                meta = if (offer != null && pack.credits > 1) {
+                    {
+                        val each = Tiers.formatPrice(offer.amountMicros / 1_000_000.0 / pack.credits, LocalLang.current, offer.currencyCode)
+                        Text(s.pricingPerVerdict(each), style = JudgeType.slotText)
+                    }
+                } else null,
             )
         }
         if (noOffers) Text(s.upgradeUnavailable, style = JudgeType.footnote, modifier = Modifier.testTag(UpgradeTags.UNAVAILABLE))
@@ -153,13 +163,13 @@ internal fun OfferCard(
                 Text(name, style = JudgeType.bodyMedium.copy(color = Palette.ink))
                 meta?.invoke()
             }
-            if (price != null && (buying || price != buyLabel)) {
+            if (price != null) {
                 Text(price, style = JudgeType.bodyStrong.copy(fontSize = 18.sp), textAlign = TextAlign.End)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (buying) CircularProgressIndicator(Modifier.size(14.dp), color = Palette.ink2, strokeWidth = 1.5.dp)
-            GhostButton(if (buying) buyingLabel else buyLabel, null, onBuy, Modifier.testTag(buyTag), enabled = enabled)
+            GhostButton(if (buying) buyingLabel else buyLabel, null, onBuy, Modifier.testTag(buyTag).then(if (!enabled && !buying) Modifier.alpha(0.6f) else Modifier), enabled = enabled)
         }
     }
 }
