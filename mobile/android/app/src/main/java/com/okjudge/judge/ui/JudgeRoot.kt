@@ -598,6 +598,7 @@ fun JudgeRoot(
                             evidenceOn = (providers as? Account.Providers.Ready)?.config?.features?.evidence == true,
                             reducedMotion = rememberReducedMotion(),
                             otherName = otherName,
+                            teen = account.teen.collectAsStateWithLifecycle().value,
                             actions = CaseActions(
                                 onBack = if (backStack.size > 1) ({ backStack.removeAt(backStack.lastIndex) }) else null,
                                 onReload = vm::reload,
