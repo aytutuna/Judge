@@ -27,8 +27,13 @@ class PushClient(
     private val pending: ReleasePending = ReleasePending.Memory(),
 ) {
     private val lock = Mutex()
-    private var sent: String? = null
+    @Volatile private var sent: String? = null
     private var wasSignedIn = false
+
+    // The state collector can miss a quick sign-out and sign-in, so leaving clears what was sent.
+    fun reset() {
+        sent = null
+    }
 
     /** The account state settled: a token is made while signed in, dropped when the account leaves, and a drop that failed earlier is retried. */
     suspend fun accountChanged(signedIn: Boolean) {

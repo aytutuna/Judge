@@ -81,6 +81,15 @@ class PushClientTest {
     }
 
     @Test
+    fun aQuickSwitchToAnotherAccountRegistersAgain() = runBlocking {
+        val c = client(FakeTokens())
+        c.accountChanged(true)
+        c.reset()
+        c.accountChanged(true)
+        assertEquals(2, sent.size)
+    }
+
+    @Test
     fun forgetDropsTheTokenAndRegistersAgainNextTime() = runBlocking {
         val tokens = FakeTokens()
         val c = client(tokens)

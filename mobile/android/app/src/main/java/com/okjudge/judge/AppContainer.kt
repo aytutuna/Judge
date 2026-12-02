@@ -246,6 +246,7 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
         }
         account.onDeleted = { lastSignIn.clear() }
         account.onLeaving = {
+            push.reset()
             analytics.dropHeld()
             parentConsent.clear()
             dataExport.clear()
