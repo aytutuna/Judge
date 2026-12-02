@@ -2,7 +2,13 @@ package com.okjudge.judge.ui.judging
 
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +39,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -124,7 +129,6 @@ fun JudgingScreen(
     onFinished: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    premium: Boolean = false,
     showCancel: Boolean = true,
     sides: List<VerdictFlow.Side> = emptyList(),
     /** How many sides stand at centre court before the verdict says; a case with more than two knows it. */
@@ -197,7 +201,7 @@ fun JudgingScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (sides.isNotEmpty()) {
                 SideTiles(sides, openSide, tileFocus) { index, at ->
@@ -213,15 +217,16 @@ fun JudgingScreen(
                     .background(Palette.paper)
                     .border(1.dp, Palette.line, JudgeShapes.card)
                     .padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Kicker(s.thinkingEyebrow, Modifier.padding(bottom = 14.dp))
+                Kicker(s.thinkingEyebrow)
                 val gamify = LocalGamify.current
                 if (gamify) {
                     CourtView(
                         scene = CourtScene.Judging(beat, summary, maxOf(sideCount, sides.size), venue),
                         reducedMotion = reducedMotion,
                         modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
                             .heightIn(max = courtHeight)
                             .widthIn(max = courtWidth)
                             .fillMaxWidth()
@@ -229,44 +234,38 @@ fun JudgingScreen(
                             .testTag(JudgingTags.COURT),
                     )
                 }
-                Column(Modifier.fillMaxWidth().padding(top = if (gamify) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    texts.forEachIndexed { i, text ->
-                        val live = i == last && beat != Story.Beat.FINAL
-                        Row(
-                            (if (i == last) Modifier.testTag(JudgingTags.CAPTION) else Modifier).clearAndSetSemantics { },
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Box(Modifier.size(18.dp, 20.dp), contentAlignment = Alignment.Center) {
-                                if (live) {
-                                    CircularProgressIndicator(Modifier.size(12.dp), color = Palette.ink2, strokeWidth = 1.5.dp)
-                                } else {
-                                    TintedIcon(rememberIcon(Palette.sageStrong) { JudgeIcons.check(it) }, 16)
+                // One polite live region with the current line, outside the card's spacing.
+                Box(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        texts.forEachIndexed { i, text ->
+                            val live = i == last && beat != Story.Beat.FINAL
+                            Row(
+                                (if (i == last) Modifier.testTag(JudgingTags.CAPTION) else Modifier).clearAndSetSemantics { },
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(Modifier.size(18.dp, 20.dp), contentAlignment = Alignment.Center) {
+                                    if (live) {
+                                        LiveDots(reducedMotion)
+                                    } else {
+                                        TintedIcon(rememberIcon(Palette.sageStrong) { JudgeIcons.check(it) }, 16)
+                                    }
                                 }
-                            }
-                            if (i == last) {
-                                TypeLine(text, reducedMotion, JudgeType.slotText.copy(fontSize = 14.sp, color = Palette.ink, fontWeight = FontWeight.Medium))
-                            } else {
-                                Text(text, style = JudgeType.slotText.copy(fontSize = 14.sp))
+                                if (i == last) {
+                                    TypeLine(text, reducedMotion, JudgeType.slotText.copy(fontSize = 14.sp, color = Palette.ink, fontWeight = FontWeight.Medium))
+                                } else {
+                                    Text(text, style = JudgeType.slotText.copy(fontSize = 14.sp))
+                                }
                             }
                         }
                     }
-                }
-                // One polite live region with the current line.
-                Box(Modifier.size(1.dp).semantics {
-                    liveRegion = LiveRegionMode.Polite
-                    contentDescription = texts.lastOrNull().orEmpty()
-                })
-                if (!premium) {
-                    Text(
-                        s.thinkingHelper,
-                        style = JudgeType.slotText,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 16.dp).widthIn(max = 360.dp),
-                    )
+                    Box(Modifier.size(1.dp).semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = texts.lastOrNull().orEmpty()
+                    })
                 }
             }
         }
-        if (showCancel) TextAction(s.appCancel, onCancel, Modifier.padding(vertical = 12.dp), color = Palette.ink2)
+        if (showCancel) TextAction(s.appCancel, onCancel, Modifier.padding(bottom = 8.dp), color = Palette.ink2)
     }
     openSide?.let { index ->
         val side = sides[index]
@@ -394,6 +393,22 @@ private fun SideTileRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/** Three dots that pulse one after the other. */
+@Composable
+private fun LiveDots(reducedMotion: Boolean) {
+    val t = if (reducedMotion) null else rememberInfiniteTransition(label = "dots")
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(3) { i ->
+            val a = t?.animateFloat(
+                0.25f, 1f,
+                infiniteRepeatable(tween(500, delayMillis = i * 150), RepeatMode.Reverse),
+                label = "dot$i",
+            )?.value ?: 0.6f
+            Box(Modifier.size(4.dp).alpha(a).background(Palette.ink, CircleShape))
         }
     }
 }

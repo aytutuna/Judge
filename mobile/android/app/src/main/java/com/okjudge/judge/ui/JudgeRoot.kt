@@ -1539,9 +1539,6 @@ private fun JudgingEntry(flow: VerdictFlow, onDone: (String) -> Unit, onLeave: (
             else -> null
         } ?: Venues.COURT
     }
-    val premium = remember {
-        (state as? VerdictFlow.State.Running)?.premium ?: ((state as? VerdictFlow.State.Succeeded)?.outcome?.result?.result?.premium == true)
-    }
     val current = state
     LaunchedEffect(current) {
         when (current) {
@@ -1560,7 +1557,6 @@ private fun JudgingEntry(flow: VerdictFlow, onDone: (String) -> Unit, onLeave: (
         names = outcome?.nameMap.orEmpty(),
         startedAt = startedAt,
         reducedMotion = reduced,
-        premium = premium,
         sides = sides,
         venue = venue,
         onFinished = {
