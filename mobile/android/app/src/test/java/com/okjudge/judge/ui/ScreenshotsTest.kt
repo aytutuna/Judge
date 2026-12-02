@@ -1,5 +1,6 @@
 package com.okjudge.judge.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.okjudge.judge.Fixtures
 import com.okjudge.judge.core.auth.Account
@@ -29,6 +31,7 @@ import com.okjudge.judge.ui.settings.DeleteUi
 import com.okjudge.judge.core.auth.SignInError
 import com.okjudge.judge.core.auth.SignInMethod
 import com.okjudge.judge.core.data.Appearance
+import com.okjudge.judge.core.display.ExampleBook
 import com.okjudge.judge.core.display.UiError
 import com.okjudge.judge.core.model.Entitlement
 import com.okjudge.judge.core.model.MeResponse
@@ -60,6 +63,7 @@ import com.okjudge.judge.ui.verdict.TranslationStatus
 import com.okjudge.judge.core.evidence.EvidenceItem
 import com.okjudge.judge.core.evidence.EvidenceState
 import com.okjudge.judge.core.evidence.EvidenceStatus
+import com.okjudge.judge.core.model.ClarifyQuestion
 import com.okjudge.judge.core.model.ClarifyResponse
 import com.okjudge.judge.core.model.Features
 import com.okjudge.judge.core.model.PricingInfo
@@ -114,12 +118,12 @@ class ScreenshotsTest {
 
     @Test
     fun home_en() = capture("home_en") {
-        Themed(AppLang.EN) { HomeScreen(HomeUiState(), {}, {}, {}) }
+        Themed(AppLang.EN) { HomeScreen(premiumHome(AppLang.EN, "credits7").copy(argument = ""), {}, {}, {}) }
     }
 
     @Test
     fun home_en_dark() = capture("home_en_dark") {
-        Themed(AppLang.EN, dark = true) { HomeScreen(HomeUiState(), {}, {}, {}) }
+        Themed(AppLang.EN, dark = true) { HomeScreen(premiumHome(AppLang.EN, "credits7").copy(argument = ""), {}, {}, {}) }
     }
 
     @Test
@@ -614,7 +618,12 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun evidence_mixedStatuses_en() = capture("evidence_mixed_en", tall = true) {
+    fun evidence_mixedStatuses_en() = evidenceShot("evidence_mixed_en", AppLang.EN)
+
+    @Test
+    fun evidence_mixedStatuses_tr() = evidenceShot("evidence_tr", AppLang.TR)
+
+    private fun evidenceShot(name: String, lang: AppLang) = capture(name, tall = true) {
         val thumb = android.graphics.Bitmap.createBitmap(96, 160, android.graphics.Bitmap.Config.ARGB_8888).apply {
             eraseColor(android.graphics.Color.rgb(0xDD, 0xE7, 0xE0))
         }
@@ -623,19 +632,67 @@ class ScreenshotsTest {
             EvidenceItem("ev2", 2, EvidenceStatus.READING),
             EvidenceItem("ev3", 3, EvidenceStatus.UNREADABLE),
         )
-        Themed(AppLang.EN) {
-            HomeScreen(premiumHome(AppLang.EN, "credits7", EvidenceState(items, max = 3)), {}, {}, {})
+        Themed(lang) {
+            HomeScreen(premiumHome(lang, "credits7", EvidenceState(items, max = 3)), {}, {}, {})
         }
     }
 
     @Test
-    fun clarify_en() = capture("clarify_en") {
+    fun clarify_en() = clarifyShot("clarify_en", AppLang.EN)
+
+    @Test
+    fun clarify_tr() = clarifyShot("clarify_tr", AppLang.TR)
+
+    private fun clarifyShot(name: String, lang: AppLang) = capture(name) {
         val questions = WireJson.json.decodeFromString(
             ClarifyResponse.serializer(),
             Fixtures.verdicts["clarifyResponse"]!!.jsonObject["two_questions"].toString(),
-        ).questions
+        ).questions.let { english ->
+            if (lang != AppLang.TR) english else listOf(
+                ClarifyQuestion("q1", "Sam'le neyin sandviç sayılacağı konusunda hiç anlaştınız mı?", listOf("Evet, anlaştık", "Hayır, hiç netleşmedi")),
+                ClarifyQuestion("q2", "Mesele menüdeki ifade mi, yoksa önüne gelen yemek mi?"),
+            )
+        }
+        Themed(lang) {
+            ClarifyScreen(questions, emptyMap(), { _, _ -> }, {}, {}, {})
+        }
+    }
+
+    @Test
+    fun home_ar() = homeLang("home_ar", AppLang.AR)
+
+    @Test
+    fun home_hi() = homeLang("home_hi", AppLang.HI)
+
+    @Test
+    fun home_ja() = homeLang("home_ja", AppLang.JA)
+
+    private fun homeLang(name: String, lang: AppLang) = capture(name) {
+        Themed(lang) { HomeScreen(premiumHome(lang, "credits7").copy(argument = ""), {}, {}, {}) }
+    }
+
+    @Test
+    fun home_welcomeBalance_en() = capture("balance_welcome_en") {
+        val one = premiumHome(AppLang.EN, "credits7").let { it.copy(entitlement = it.entitlement?.copy(credits = 1)) }
+        Themed(AppLang.EN) { HomeScreen(one, {}, {}, {}) }
+    }
+
+    @Test
+    fun home_example_en() = capture("home_example_en") {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val example = ExampleBook(context.assets, context.getSharedPreferences("shots-examples", Context.MODE_PRIVATE)).load(AppLang.EN).first()
         Themed(AppLang.EN) {
-            ClarifyScreen(questions, mapOf("q1" to "No, never settled"), { _, _ -> }, {}, {}, {})
+            HomeScreen(
+                homeState(AppLang.EN).copy(
+                    argument = example.a,
+                    otherSide = example.b,
+                    suggestedName = example.aName,
+                    otherName = example.bName,
+                    theirsOpen = true,
+                    exampleText = HomeUiState.exampleMark(example.a, example.aName, example.b, example.bName),
+                ),
+                {}, {}, {},
+            )
         }
     }
 
@@ -1031,6 +1088,9 @@ class ScreenshotsTest {
     fun menu_open_en() = capture("menu_open_en") { OpenMenu(dark = false) }
 
     @Test
+    fun menu_open_tr() = capture("menu_tr") { OpenMenu(dark = false, lang = AppLang.TR) }
+
+    @Test
     fun menu_open_signedIn_en() = capture("menu_open_signed_in_en") { OpenMenu(dark = false, user = Viewer("u1", "sam@example.com", "Sam")) }
 
     @Test
@@ -1050,15 +1110,15 @@ class ScreenshotsTest {
     fun menu_open_en_dark() = capture("menu_open_en_dark") { OpenMenu(dark = true) }
 
     @Composable
-    private fun OpenMenu(dark: Boolean, user: Viewer? = null, cases: Boolean = false) {
-        val s = UiTestSupport.s(AppLang.EN)
+    private fun OpenMenu(dark: Boolean, user: Viewer? = null, cases: Boolean = false, lang: AppLang = AppLang.EN) {
+        val s = UiTestSupport.s(lang)
         val page = historyPage()
         val entries = if (cases) {
             mergeHistory(page.items, listOf(savedSample("win_b_named", 1_760_700_000_000L)), user = "u1")
         } else {
             phoneRows("win_a_self", "win_b_named", "lean_tie")
         }
-        Themed(AppLang.EN, dark = dark) {
+        Themed(lang, dark = dark) {
             ModalNavigationDrawer(
                 drawerContent = {
                     MenuPanel(
