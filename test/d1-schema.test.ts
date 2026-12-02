@@ -35,4 +35,29 @@ describe("D1 migrations", () => {
       } catch {}
     }
   }, 30_000);
-});
+  it("0004 keeps the push outbox rows and the switches", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "judge-mig-"));
+    const db = await migratedDb(dir, 3);
+    try {
+      const at = "2026-11-01T00:00:00Z";
+      await db.execute({
+        sql: "INSERT INTO push_outbox (id, device_id, user_id, kind, ref, status, next_at, expires_at, created_at) VALUES ('o1', 'd', 'u', 'verdict', 'r', 'pending', ?, ?, ?)",
+        args: [at, at, at],
+      });
+      await db.execute({ sql: "INSERT INTO push_settings (user_id, answered, updated_at) VALUES ('u', 0, ?)", args: [at] });
+      const { migrationFiles } = await import("../scripts/d1-schema");
+      await db.executeMultiple(migrationFiles()[3]!.sql);
+      expect((await db.execute("SELECT id FROM push_outbox")).rows).toHaveLength(1);
+      const s = (await db.execute("SELECT answered, badge, email_accepted FROM push_settings")).rows[0]!;
+      expect([s.answered, s.badge, s.email_accepted]).toEqual([0, 1, 1]);
+      await db.execute({
+        sql: "INSERT INTO push_outbox (id, device_id, user_id, kind, ref, status, next_at, expires_at, created_at) VALUES ('o2', 'd', 'u', 'accepted', 'r', 'pending', ?, ?, ?)",
+        args: [at, at, at],
+      });
+    } finally {
+      db.close();
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {}
+    }
+  }, 30_000);});
