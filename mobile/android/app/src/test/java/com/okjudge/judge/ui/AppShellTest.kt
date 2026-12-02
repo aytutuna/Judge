@@ -1,5 +1,6 @@
 package com.okjudge.judge.ui
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -13,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -159,6 +163,8 @@ class AppShellTest {
         awaitText(en.appHomeExample)
         goTo(en.appTabSettings, en.navTabs)
         awaitSettings()
+        // Focus moves only in keyboard mode; a touch leaves the menu without a focus layer.
+        compose.onRoot().performKeyInput { pressKey(Key.Tab) }
         compose.onNodeWithContentDescription(en.navTabs).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(en.appTabNew).assertIsFocused()

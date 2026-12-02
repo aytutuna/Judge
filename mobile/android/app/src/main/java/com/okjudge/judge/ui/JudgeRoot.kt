@@ -34,6 +34,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -456,12 +458,13 @@ fun JudgeRoot(
                 val barShownNow by rememberUpdatedState(barShown)
                 val menuButton = remember { FocusRequester() }
                 val firstRow = remember { FocusRequester() }
+                val inputMode = LocalInputModeManager.current
                 var menuWasOpen by remember { mutableStateOf(false) }
                 LaunchedEffect(menuOpen) {
                     if (menuOpen) {
                         historyVm.clearNotice()
                         historyVm.refresh()
-                        firstRow.requestFocus()
+                        if (inputMode.inputMode == InputMode.Keyboard) firstRow.requestFocus()
                         menuWasOpen = true
                     } else if (menuWasOpen) {
                         menuWasOpen = false

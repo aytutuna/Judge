@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -86,6 +87,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -200,7 +202,7 @@ internal fun PageBar(
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(min = 56.dp)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarButton(s.navTabs, JudgeIcons.menu(Palette.ink), onMenu, Modifier.focusRequester(menuFocus))
@@ -246,13 +248,14 @@ private fun GamifyButton(on: Boolean, onChange: (Boolean) -> Unit) {
                 .background(tint, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            TintedIcon(JudgeIcons.gamepad(if (on) Palette.rubyInk else Palette.muted), 26)
+            TintedIcon(JudgeIcons.gamepad(if (on) Palette.rubyInk else Palette.muted), 36)
         }
     }
 }
 
 @Composable
 private fun BarButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     Box(
         modifier
             .size(BarTarget)
@@ -261,7 +264,7 @@ private fun BarButton(label: String, icon: ImageVector, onClick: () -> Unit, mod
                 role = Role.Button
                 contentDescription = label
             }
-            .focusProperties { canFocus = true }
+            .focusProperties { canFocus = keyboard }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -384,7 +387,7 @@ internal fun MenuPanel(
                 escape
             },
         drawerShape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
-        drawerContainerColor = Palette.paper,
+        drawerContainerColor = Palette.ivory2,
         drawerContentColor = Palette.ink,
         drawerTonalElevation = 0.dp,
     ) {
@@ -686,6 +689,7 @@ private fun MenuRow(
     floating: Boolean = false,
     fill: Boolean = true,
 ) {
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     Row(
         modifier
             .then(if (floating) Modifier.floating() else Modifier)
@@ -695,7 +699,7 @@ private fun MenuRow(
             .then(if (on && floating) Modifier.border(1.5.dp, Palette.terraInk, CircleShape) else Modifier)
             .background(if (on && !floating) Palette.sageTint else Color.Transparent)
             .semantics { selected = on }
-            .focusProperties { canFocus = true }
+            .focusProperties { canFocus = keyboard }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = if (icon != null) 19.dp else 18.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
