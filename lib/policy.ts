@@ -9,4 +9,4 @@ export const SENSITIVE_AGREEMENT_EN =
   "My text may include private details, like health or relationships. Judge sends it, with names taken out, to an outside AI service provider to write my verdict, and keeps it until I remove it.";
 
 /** The postal address under "Who we are"; the policy shows it only when it is not empty. */
-export const OWNER_ADDRESS = "";
+export const OWNER_ADDRESS = "99 Earl St, Kingston, ON K7L 2G8, Canada";

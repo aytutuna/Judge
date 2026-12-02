@@ -178,6 +178,9 @@ function PolicyBody({ text, email }: { text: string; email: string | null }) {
 const PRIVACY_SECTIONS = [
   "who",
   "stored",
+  "friends",
+  "reports",
+  "push",
   "help",
   "purposes",
   "sensitive",
@@ -188,6 +191,7 @@ const PRIVACY_SECTIONS = [
   "webSearch",
   "evidence",
   "accounts",
+  "payments",
   "removal",
   "afterRemoval",
   "retention",
@@ -236,8 +240,11 @@ function Terms({ lang, contactEmail, cap }: { lang: Lang; contactEmail: string |
     ["terms.whoTitle", t(lang, "terms.who")],
     ["terms.whatTitle", t(lang, "terms.what")],
     ["terms.contentTitle", t(lang, "terms.content")],
-    ["terms.purchasesTitle", t(lang, "terms.purchases")],
+    ["terms.friendsTitle", t(lang, "terms.friends")],
+    ["terms.reportsTitle", t(lang, "terms.reports")],
+    ["terms.purchasesTitle", t(lang, "terms.purchases", { cap })],
     ["terms.fairUseTitle", t(lang, "terms.fairUse", { cap })],
+    ["terms.languageTitle", t(lang, "terms.language")],
     ["terms.asIsTitle", t(lang, "terms.asIs")],
     ["terms.changesTitle", t(lang, "terms.changes")],
   ];
@@ -245,14 +252,12 @@ function Terms({ lang, contactEmail, cap }: { lang: Lang; contactEmail: string |
     <>
       {sections.map(([title, body]) => (
         <Section key={title} title={t(lang, title)}>
-          <p>{body}</p>
+          <PolicyBody text={body} email={contactEmail} />
         </Section>
       ))}
       {contactEmail ? (
         <Section title={t(lang, "terms.contactTitle")}>
-          <p>
-            <ContactLine text={t(lang, "terms.contact")} email={contactEmail} />
-          </p>
+          <PolicyBody text={t(lang, "terms.contact")} email={contactEmail} />
         </Section>
       ) : null}
     </>
