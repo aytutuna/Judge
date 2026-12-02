@@ -261,6 +261,19 @@ describe("PATCH /api/v1/verdicts/{id}/display", () => {
     expect((await json(await publicGet(saved.id))).display).toEqual({ a: "Aytu", b: "Harry", others: {} });
   });
 
+  it("keeps real names off for a teen's verdict, and still lets them switch off", async () => {
+    const db = await getDb();
+    const teen = `teen${vid()}`;
+    const dob = new Date(Date.now() - 15 * 365.25 * 86400000).toISOString().slice(0, 10);
+    await db.execute({ sql: 'INSERT INTO "user" (id, age_dob) VALUES (?, ?)', args: [teen, dob] });
+    const saved = await save(teen);
+    const res = await patchDisplay(saved.id, { namesVisible: true }, { user: teen });
+    expect([res.status, (await json<{ code: string }>(res)).code]).toEqual([403, "not_for_teens"]);
+    const meta = (await db.execute({ sql: "SELECT names_visible FROM verdict_meta WHERE verdict_id = ?", args: [saved.id] })).rows[0];
+    expect(Number(meta.names_visible)).toBe(0);
+    expect((await patchDisplay(saved.id, { namesVisible: false }, { user: teen })).status).toBe(200);
+  });
+
   it("refuses labels, bad keys, control characters and unknown fields", async () => {
     const saved = await save(null);
     const t = saved.ownerToken!;

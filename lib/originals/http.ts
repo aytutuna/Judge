@@ -20,6 +20,7 @@ import { NextResponse } from "next/server";
 import { API_ERROR_STATUS, apiErrorBody, type ApiErrorCode } from "@/lib/api-errors";
 import { isSameOrigin, type ViewerSession } from "@/lib/auth";
 import { deadBearerResponse, lookupViewer } from "@/lib/bearer-guard";
+import { verdictHasTeen } from "@/lib/age";
 import { getCase, getInvites, loadCaseBundle, type CaseRow } from "@/lib/cases/db";
 import { acceptsManySides, hidesFrom, VERDICT_UPDATE } from "@/lib/cases/capability";
 import { partyOfViewer } from "@/lib/cases/party";
@@ -241,6 +242,9 @@ export function displayHandler(req: Request, id: string): Promise<NextResponse> 
     const { meta } = o;
     if (meta.removedAt) return fail("removed");
     const p = parsed.data;
+    if (p.namesVisible === true && (await verdictHasTeen(id))) {
+      return fail("not_for_teens", "Names stay off while anyone on the case is under 18.");
+    }
     const touchesNames = p.a !== undefined || p.b !== undefined || p.others !== undefined;
     let sealed: { sealed: string; kid: string } | null = null;
     const current = displayState(meta);
