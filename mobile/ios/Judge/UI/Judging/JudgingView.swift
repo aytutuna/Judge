@@ -82,7 +82,9 @@ struct JudgingView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if !sides.isEmpty {
+                            // Party A stays on the left in every language, as in the scene.
                             SideTiles(sides: sides, lang: lang, hidden: open?.party, focus: $tileFocus) { open = $0 }
+                                .environment(\.layoutDirection, .leftToRight)
                         }
                         card(courtWidth: wide ? geo.size.height * 0.48 * 16 / 9 : 480)
                     }
@@ -146,6 +148,7 @@ struct JudgingView: View {
             if gamify {
                 CourtView(scene: .judging(beat, summary, sides: sides.count, venue: venue))
                     .frame(maxWidth: courtWidth)
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(maxWidth: .infinity)
             }
 
