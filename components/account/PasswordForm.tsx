@@ -1,16 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { passwordSaveErrorKey, savePassword } from "@/lib/auth-client";
 import { t, type Lang } from "@/lib/i18n";
 import styles from "./AccountPages.module.css";
 
 const PASSWORD_MIN = 8;
 
-/** Settings: change the password of an account that has one. The current
+/** Account page: change the password of an account that has one. The current
  * password is always asked for. */
 export function PasswordForm({ lang }: { lang: Lang }) {
-  const id = useId();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [pending, setPending] = useState(false);
@@ -36,54 +35,54 @@ export function PasswordForm({ lang }: { lang: Lang }) {
 
   return (
     <form
-      className={`${styles.card} ${styles.flat}`}
+      className={styles.group}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <h2 className={styles.sectionTitle}>{t(lang, "settings.passwordChange")}</h2>
-      <label className={styles.label} htmlFor={`${id}-current`}>
-        {t(lang, "settings.passwordCurrent")}
-      </label>
-      <input
-        id={`${id}-current`}
-        className={styles.input}
-        type="password"
-        autoComplete="current-password"
-        required
-        maxLength={128}
-        value={current}
-        onChange={(e) => setCurrent(e.target.value)}
-      />
-      <label className={styles.label} htmlFor={`${id}-new`}>
-        {t(lang, "signin.passwordNew")}
-      </label>
-      <input
-        id={`${id}-new`}
-        className={styles.input}
-        type="password"
-        autoComplete="new-password"
-        required
-        maxLength={128}
-        value={next}
-        onChange={(e) => setNext(e.target.value)}
-      />
+      <h2 className={styles.groupTitle}>{t(lang, "settings.passwordChange")}</h2>
+      <div className={`${styles.card} ${styles.inset}`}>
+        <div className={styles.option}>
+          <input
+            className={styles.rowInput}
+            type="password"
+            aria-label={t(lang, "settings.passwordCurrent")}
+            placeholder={t(lang, "settings.passwordCurrent")}
+            autoComplete="current-password"
+            required
+            maxLength={128}
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+          />
+        </div>
+        <div className={styles.option}>
+          <input
+            className={styles.rowInput}
+            type="password"
+            aria-label={t(lang, "signin.passwordNew")}
+            placeholder={t(lang, "signin.passwordNew")}
+            autoComplete="new-password"
+            required
+            maxLength={128}
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+          />
+        </div>
+        <button type="submit" className={`${styles.option} ${styles.rowAccent}`} disabled={pending || !current || !next}>
+          <span>{t(lang, "settings.passwordChange")}</span>
+        </button>
+      </div>
       {error ? (
-        <p className={styles.error} role="alert">
+        <p className={`${styles.footer} ${styles.error}`} role="alert">
           {error}
         </p>
       ) : null}
       {done ? (
-        <p className={styles.ok} role="status">
+        <p className={styles.footer} role="status">
           {t(lang, "settings.passwordChanged")}
         </p>
       ) : null}
-      <div className={styles.row}>
-        <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={pending || !current || !next}>
-          {t(lang, "settings.passwordChange")}
-        </button>
-      </div>
     </form>
   );
 }

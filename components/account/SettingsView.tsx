@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { browserOptedOut, setUsageStats, track, usageStatsOn } from "@/lib/analytics/client";
+import { useEffect, useId, useState } from "react";
+import {
+  browserOptedOut,
+  setUsageStats,
+  track,
+  usageStatsOn,
+} from "@/lib/analytics/client";
 import { askSignIn, fetchConsent, saveConsent } from "@/lib/feedback-client";
 import { t, type Key } from "@/lib/i18n";
-import { useLang } from "@/lib/lang";
+import { setLang, useLang } from "@/lib/lang";
+import { ENABLED, LANGS, type Lang } from "@/lib/langs";
 import { setTheme, useDark } from "@/lib/theme";
 import { signInOffered, useViewer } from "@/lib/use-viewer";
-import { LangPicker } from "../LangPicker";
-import { AccountSection, SignOutRow } from "./AccountView";
-import { PasswordForm } from "./PasswordForm";
+import { AccountSection, Chevron, SignOutRow } from "./AccountView";
 import styles from "./AccountPages.module.css";
 import { PageShell } from "./PageShell";
 
@@ -33,6 +37,7 @@ const OUT = "M7 17 17 7M8 7h9v9";
 export function SettingsView() {
   const lang = useLang();
   const dark = useDark();
+  const trainId = useId();
 
   const viewer = useViewer();
   const signedIn = Boolean(viewer.me?.user);
@@ -49,7 +54,12 @@ export function SettingsView() {
   function changeTraining(on: boolean) {
     if (!signedIn) return askSignIn();
     setTraining(on);
-    void saveConsent(on ? "on" : "off", "switch", "consent.switchDetail", lang).then((s) => {
+    void saveConsent(
+      on ? "on" : "off",
+      "switch",
+      "consent.switchDetail",
+      lang,
+    ).then((s) => {
       if (s === null) setTraining(!on);
     });
   }
@@ -66,7 +76,18 @@ export function SettingsView() {
     setStats(on);
     setUsageStats(on);
   }
-  const nothingToShow = viewer.status === "ready" && !viewer.me?.user && !signInOffered(viewer.config);
+  const nothingToShow =
+    viewer.status === "ready" &&
+    !viewer.me?.user &&
+    !signInOffered(viewer.config);
+  const hint = t(
+    lang,
+    teen
+      ? "settings.usageStatsTeen"
+      : browserOff
+        ? "settings.usageStatsBrowser"
+        : "settings.usageStatsHint",
+  );
 
   return (
     <PageShell lang={lang} title={t(lang, "nav.settings")} top>
@@ -74,40 +95,61 @@ export function SettingsView() {
         <div className={styles.group}>
           <p className={styles.groupTitle}>{t(lang, "account.title")}</p>
           <AccountSection />
-          {viewer.me?.hasPassword ? <PasswordForm lang={lang} /> : null}
         </div>
       )}
 
-      {signedIn ? (
-        <nav aria-label={t(lang, "account.title")} className={`${styles.card} ${styles.inset}`}>
+      <div className={styles.group}>
+        <p className={styles.groupTitle}>{t(lang, "footer.language")}</p>
+        <section className={`${styles.card} ${styles.inset}`}>
+          <label className={`${styles.option} ${styles.langRow}`}>
+            <span>{LANGS[lang].native}</span>
+            <Chevron />
+            <select
+              value={lang}
+              aria-label={t(lang, "footer.language")}
+              onChange={(e) => {
+                track("settings_changed", { key: "language" });
+                setLang(e.target.value as Lang);
+              }}
+            >
+              {ENABLED.map((l) => (
+                <option key={l} value={l} lang={l}>
+                  {LANGS[l].native}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+      </div>
+
+      {nothingToShow ? null : (
+        <nav
+          aria-label={t(lang, "nav.settings")}
+          className={`${styles.card} ${styles.inset}`}
+        >
           <ul className={styles.options}>
             {ACCOUNT_LINKS.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className={styles.option}>
-                  <span>{t(lang, l.label)}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
-                    <path
-                      d="M9 6l6 6-6 6"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1.8}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </Link>
+                {signedIn || viewer.status !== "ready" ? (
+                  <Link href={l.href} className={styles.option}>
+                    <span>{t(lang, l.label)}</span>
+                    <Chevron />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.option}
+                    onClick={askSignIn}
+                  >
+                    <span>{t(lang, l.label)}</span>
+                    <Chevron />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </nav>
-      ) : null}
-
-      <div className={styles.group}>
-        <p className={styles.groupTitle}>{t(lang, "footer.language")}</p>
-        <section className={`${styles.card} ${styles.inset} ${styles.langCard}`}>
-          <LangPicker lang={lang} />
-        </section>
-      </div>
+      )}
 
       <div className={styles.group}>
         <p className={styles.groupTitle}>{t(lang, "settings.appearance")}</p>
@@ -129,22 +171,8 @@ export function SettingsView() {
       </div>
 
       <div className={styles.group}>
+        <p className={styles.groupTitle}>{t(lang, "footer.privacy")}</p>
         <section className={`${styles.card} ${styles.inset}`}>
-          {teen ? null : (
-            <>
-              <label className={`${styles.option} ${styles.switchRow}`}>
-                <span>{t(lang, "consent.switchTitle")}</span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  checked={training}
-                  onChange={(e) => changeTraining(e.target.checked)}
-                />
-              </label>
-              <p className={styles.detail}>{t(lang, "consent.switchDetail")}</p>
-            </>
-          )}
           <label className={`${styles.option} ${styles.switchRow}`}>
             <span>{t(lang, "settings.usageStats")}</span>
             <input
@@ -156,33 +184,50 @@ export function SettingsView() {
               onChange={(e) => changeStats(e.target.checked)}
             />
           </label>
-          <p className={styles.detail}>
-            {t(lang, teen ? "settings.usageStatsTeen" : browserOff ? "settings.usageStatsBrowser" : "settings.usageStatsHint")}
-          </p>
+          {teen ? <p className={styles.detail}>{hint}</p> : null}
+          {teen ? null : (
+            <label className={`${styles.option} ${styles.switchRow}`}>
+              <span className={styles.switchText}>
+                <span id={`${trainId}-title`}>
+                  {t(lang, "consent.switchTitle")}
+                </span>
+                <small id={`${trainId}-detail`}>
+                  {t(lang, "consent.switchDetail")}
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                aria-labelledby={`${trainId}-title`}
+                aria-describedby={`${trainId}-detail`}
+                checked={training}
+                onChange={(e) => changeTraining(e.target.checked)}
+              />
+            </label>
+          )}
+          <ul className={styles.options}>
+            {LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className={styles.option}>
+                  <span>{t(lang, l.label)}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
+                    <path
+                      d={OUT}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
+        {teen ? null : <p className={styles.footer}>{hint}</p>}
       </div>
-
-      <nav aria-label={t(lang, "nav.settings")} className={`${styles.card} ${styles.inset}`}>
-        <ul className={styles.options}>
-          {LINKS.map((l) => (
-            <li key={l.href}>
-              <Link href={l.href} className={styles.option}>
-                <span>{t(lang, l.label)}</span>
-                <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
-                  <path
-                    d={OUT}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.8}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
 
       <SignOutRow />
 

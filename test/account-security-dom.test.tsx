@@ -143,6 +143,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The dialog's own Delete account button: the last one in the page. */
+async function confirmDelete(): Promise<HTMLElement> {
+  const all = await screen.findAllByRole("button", { name: t("en", "account.delete"), hidden: true });
+  return all[all.length - 1];
+}
+
 describe("PasswordForm", () => {
   it("sends the current and the new password with the page language", async () => {
     answer = () => reply(200, { ok: true });
@@ -177,19 +183,22 @@ describe("PasswordForm", () => {
   });
 });
 
-describe("Settings", () => {
+describe("Account page", () => {
   it("offers Change password to an account with a password only", async () => {
     await refreshViewer();
-    const { unmount } = render(<SettingsView />);
+    const { unmount } = render(<AccountDetailSection />);
     await screen.findByRole("heading", { name: t("en", "settings.passwordChange") });
     unmount();
 
     me = { user, entitlement: entitlement(null), hasPassword: false };
     await refreshViewer();
-    render(<SettingsView />);
+    render(<AccountDetailSection />);
     await screen.findByText(t("en", "account.signedInAs", { email: user.email }));
     expect(screen.queryByRole("heading", { name: t("en", "settings.passwordChange") })).toBeNull();
   });
+});
+
+describe("Settings", () => {
 
   it("names the publisher", async () => {
     await refreshViewer();
@@ -238,7 +247,7 @@ describe("what the account leaves in the browser", () => {
     fillBrowser();
     render(<AccountDetailSection />);
     fireEvent.change(await screen.findByLabelText(t("en", "settings.deletePassword")), { target: { value: "my password" } });
-    fireEvent.click(screen.getByRole("button", { name: t("en", "account.deleteYes"), hidden: true }));
+    fireEvent.click(await confirmDelete());
     await screen.findByText(t("en", "account.deleted"));
     expect(calls.find((c) => c.method === "DELETE")?.body).toEqual({ confirm: "delete", password: "my password" });
     expectBrowserClean();
@@ -250,8 +259,9 @@ describe("what the account leaves in the browser", () => {
     answer = (c) => (c.method === "DELETE" ? reply(403, { code: "reauth_required", error: "x" }) : null);
     fillBrowser();
     render(<AccountDetailSection />);
-    fireEvent.click(await screen.findByRole("button", { name: t("en", "account.deleteYes"), hidden: true }));
-    expect((await screen.findByRole("alert")).textContent).toBe(t("en", "error.reauth_required"));
+    fireEvent.click(await confirmDelete());
+    expect((await screen.findByText(t("en", "error.reauth_required"), { exact: false })).textContent).toBe(t("en", "error.reauth_required"));
+    expect(screen.getAllByRole("button", { name: t("en", "nav.signIn"), hidden: true }).length).toBeGreaterThan(0);
     expect(localStorage.getItem("judge.lastSignin")).not.toBeNull();
   });
 
@@ -284,7 +294,7 @@ describe("what the account leaves in the browser", () => {
     await refreshViewer();
     answer = (c) => (c.method === "DELETE" ? reply(403, { code: "reauth_required", error: "x" }) : null);
     render(<AccountDetailSection />);
-    fireEvent.click(await screen.findByRole("button", { name: t("en", "account.deleteYes"), hidden: true }));
+    fireEvent.click(await confirmDelete());
     expect((await screen.findByRole("alert")).textContent).toBe(t("en", "error.password_required"));
   });
 
@@ -292,7 +302,7 @@ describe("what the account leaves in the browser", () => {
     await refreshViewer();
     answer = (c) => (c.method === "DELETE" ? reply(429, { code: "rate_limited", error: "x" }) : null);
     render(<AccountDetailSection />);
-    fireEvent.click(await screen.findByRole("button", { name: t("en", "account.deleteYes"), hidden: true }));
+    fireEvent.click(await confirmDelete());
     expect((await screen.findByRole("alert")).textContent).toBe(t("en", "account.deleteLimited"));
   });
 
