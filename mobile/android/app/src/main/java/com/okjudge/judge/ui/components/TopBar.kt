@@ -96,25 +96,31 @@ fun TopBar(
     }
 }
 
+/** A round bordered button of the bar, as the iPhone draws its plates. */
+@Composable
+fun PlateButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val dark = Palette.paper.luminance() < 0.5f
+    Box(
+        modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(if (dark) Palette.ink.copy(alpha = 0.12f).compositeOver(Palette.paper) else Palette.paper)
+            .then(if (dark) Modifier else Modifier.border(1.dp, Palette.line2, CircleShape))
+            .semantics {
+                role = Role.Button
+                contentDescription = description
+            }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+        content = { content() },
+    )
+}
+
 /** The iPhone navigation bar: a round bordered back button, the title centred. */
 @Composable
 private fun TitledBar(onBack: () -> Unit, title: String, modifier: Modifier, backLabel: String, trailing: (@Composable () -> Unit)?) {
-    val dark = Palette.paper.luminance() < 0.5f
-    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp)) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(if (dark) Palette.ink.copy(alpha = 0.12f).compositeOver(Palette.paper) else Palette.paper)
-                .then(if (dark) Modifier else Modifier.border(1.dp, Palette.line2, CircleShape))
-                .semantics {
-                    role = Role.Button
-                    contentDescription = backLabel
-                }
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
+    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp)) {
+        PlateButton(backLabel, onBack, Modifier.align(Alignment.CenterStart)) {
             TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.back(it) }, 20)
         }
         if (title.isNotEmpty()) {

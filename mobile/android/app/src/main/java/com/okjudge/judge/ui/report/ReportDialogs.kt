@@ -47,6 +47,7 @@ import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
 
 object ReportTags {
+    const val MORE = "report.more"
     const val SHEET = "report.sheet"
     const val NOTE = "report.note"
     const val SEND = "report.send"
