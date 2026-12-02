@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { BillingView } from "@/lib/billing-view";
@@ -146,6 +147,15 @@ function useCheckout() {
 
 type Checkout = ReturnType<typeof useCheckout>;
 
+function LegalLinks({ lang }: { lang: Lang }) {
+  return (
+    <div className={styles.legalLinks}>
+      <Link href="/terms">{t(lang, "footer.terms")}</Link>
+      <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
+    </div>
+  );
+}
+
 function Packs({ lang, checkout }: { lang: Lang; checkout: Checkout }) {
   const { pricing, web, failed, button } = checkout;
   return (
@@ -159,7 +169,12 @@ function Packs({ lang, checkout }: { lang: Lang; checkout: Checkout }) {
               <p className={styles.offerName}>
                 {p.credits === 1 ? t(lang, "pricing.pack.one") : t(lang, "pricing.pack", { n: p.credits })}
               </p>
-              <p className={styles.offerMeta}>{formatPrice(p.priceUsd, lang)}</p>
+              {p.credits === 1 ? null : (
+                <p className={styles.offerMeta}>
+                  {t(lang, "pricing.perVerdict", { price: formatPrice(p.priceUsd / p.credits, lang) })}
+                </p>
+              )}
+              <span className={styles.offerPrice}>{formatPrice(p.priceUsd, lang)}</span>
               {button(t(lang, "upgrade.pack.buy"), p.id, false)}
             </li>
           ))}
@@ -190,15 +205,16 @@ export function UpgradeScreen() {
   const returned = reads > 0 || (typeof window !== "undefined" && window.location.search.includes("checkout="));
 
   return (
-    <PageShell lang={lang} wide back="/settings">
+    <PageShell lang={lang} title={t(lang, "upgrade.title")} wide back="/settings">
       <Gate lang={lang} next="/upgrade">
-        <section className={styles.card} aria-label={t(lang, "upgrade.plan.title")}>
-          <h2 className={styles.sectionTitle}>{t(lang, "upgrade.plan.title")}</h2>
-          <p className={styles.offerName}>{t(lang, "upgrade.plan.price", { price: formatPrice(pricing.monthly.priceUsd, lang) })}</p>
+        <section className={styles.planCard} aria-label={t(lang, "upgrade.plan.title")}>
+          <h2 className={styles.offerName}>{t(lang, "upgrade.plan.title")}</h2>
+          <p className={styles.offerMeta}>{t(lang, "upgrade.plan.price", { price: formatPrice(pricing.monthly.priceUsd, lang) })}</p>
           <p className={styles.offerMeta}>{t(lang, "upgrade.plan.cap", { n: pricing.monthly.fairUseCap })}</p>
-          {checkout.button(t(lang, "upgrade.plan.cta"), pricing.monthly.id, true)}
+          {checkout.button(t(lang, "upgrade.plan.cta"), pricing.monthly.id, false)}
         </section>
         <Packs lang={lang} checkout={checkout} />
+        <LegalLinks lang={lang} />
         {signedIn && credits !== undefined && (credits > 0 || returned) ? (
           <p className={styles.status} data-testid="upgrade-credits">
             <strong>
@@ -235,11 +251,11 @@ export function BillingScreen() {
       <Gate lang={lang} next="/billing">
         {failed ? <Failed lang={lang} text="billing.loadFailed" /> : null}
         {plan ? (
-          <section className={styles.card}>
-            <dl className={styles.facts}>
-              <div className={styles.fact}>
-                <dt>{t(lang, "billing.plan")}</dt>
-                <dd>
+          <>
+            <section className={styles.planBox}>
+              <div className={styles.planRow}>
+                <span>{t(lang, "billing.plan")}</span>
+                <span className={plan.status === "payment_failed" ? styles.error : undefined}>
                   {t(
                     lang,
                     plan.status === "cancelling"
@@ -249,13 +265,21 @@ export function BillingScreen() {
                         : "billing.status.active",
                     { date },
                   )}
-                  {plan.status === "active" ? <span className={styles.factSub}>{t(lang, "billing.renews", { date })}</span> : null}
-                  {plan.source !== "other" ? <span className={styles.factSub}>{t(lang, `billing.source.${plan.source}`)}</span> : null}
-                </dd>
+                </span>
               </div>
-            </dl>
+              {plan.status === "active" ? (
+                <div className={styles.planRow}>
+                  <span>{t(lang, "billing.renews", { date })}</span>
+                </div>
+              ) : null}
+              {plan.source !== "other" ? (
+                <div className={styles.planRow}>
+                  <span>{t(lang, `billing.source.${plan.source}`)}</span>
+                </div>
+              ) : null}
+            </section>
             {plan.source === "stripe" ? (
-              <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={opening} onClick={() => void manage()}>
+              <button type="button" className={`${styles.btn} ${styles.primary}`} disabled={opening} onClick={() => void manage()}>
                 {t(lang, "billing.manage.web")}
               </button>
             ) : plan.source !== "other" ? (
@@ -266,7 +290,7 @@ export function BillingScreen() {
                 {t(lang, "billing.openFailed")}
               </p>
             ) : null}
-          </section>
+          </>
         ) : null}
       </Gate>
     </PageShell>
@@ -289,11 +313,11 @@ export function UsageScreen() {
       <Gate lang={lang} next="/usage">
         {failed ? <Failed lang={lang} text="usage.loadFailed" /> : null}
         {plan && view ? (
-          <section className={styles.card} aria-labelledby="usage-period">
+          <section className={styles.planBox} aria-labelledby="usage-period">
             <h2 id="usage-period" className={styles.groupTitle}>
               {t(lang, "usage.period")}
             </h2>
-            <p className={styles.offerName}>{t(lang, "usage.used", { used: plan.used, cap: plan.cap })}</p>
+            <p className={styles.usageTitle}>{t(lang, "usage.used", { used: plan.used, cap: plan.cap })}</p>
             <div
               className={social.bar}
               role="progressbar"
@@ -304,23 +328,22 @@ export function UsageScreen() {
             >
               <span className={social.barFill} style={{ width: `${plan.cap > 0 ? (used / plan.cap) * 100 : 0}%` }} />
             </div>
-            <p className={styles.small}>{t(lang, "usage.left", { n: Math.max(0, plan.cap - plan.used) })}</p>
+            <p className={styles.usageLine}>{t(lang, "usage.left", { n: Math.max(0, plan.cap - plan.used) })}</p>
             {full ? (
-              <p className={styles.small}>
-                {t(lang, "usage.full", { date })} {view.credits > 0 ? t(lang, "usage.fullExtra") : ""}
-              </p>
-            ) : cancelling ? (
-              <p className={styles.small}>{t(lang, "billing.status.cancelling", { date })}</p>
-            ) : (
+              <>
+                <p className={styles.usageNote}>{t(lang, "usage.full", { date })}</p>
+                {view.credits > 0 ? <p className={styles.usageLine}>{t(lang, "usage.fullExtra")}</p> : null}
+              </>
+            ) : plan.status === "active" ? (
               <p className={styles.small}>{t(lang, "usage.resets", { date })}</p>
-            )}
-            <dl className={styles.facts}>
-              <div className={styles.fact}>
-                <dt>{t(lang, "usage.extra")}</dt>
-                <dd>{t(lang, "usage.extra.value", { n: view.credits.toLocaleString(langTag(lang)) })}</dd>
+            ) : null}
+            {view.credits > 0 ? (
+              <div className={styles.planRow}>
+                <span>{t(lang, "usage.extra")}</span>
+                <span>{t(lang, "usage.extra.value", { n: view.credits.toLocaleString(langTag(lang)) })}</span>
               </div>
-            </dl>
-            {cancelling ? null : <p className={styles.small}>{t(lang, "usage.renews", { date })}</p>}
+            ) : null}
+            {plan.status === "active" ? <p className={styles.usageLine}>{t(lang, "usage.renews", { date })}</p> : null}
           </section>
         ) : null}
         {plan ? <Packs lang={lang} checkout={checkout} /> : null}
