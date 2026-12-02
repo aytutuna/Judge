@@ -229,7 +229,8 @@
     <string name="account_get_premium">Mehr Urteile holen</string>
     <string name="account_sign_out">Abmelden</string>
     <string name="account_delete">Konto löschen</string>
-    <string name="account_delete_confirm">Konto löschen? Deine Credits, dein Tarif und deine Anmeldedaten werden gelöscht. Deine Urteile und deine Beiträge zu Fällen werden entfernt: Was du geschrieben hast und die Namen werden gelöscht, und die geteilten Links funktionieren nicht mehr.</string>
+    <string name="account_delete_confirm">Deine Credits, dein Tarif und deine Anmeldedaten werden gelöscht. Deine Urteile und deine Beiträge zu Fällen werden entfernt: Was du geschrieben hast und die Namen werden gelöscht, und die geteilten Links funktionieren nicht mehr.</string>
+    <string name="account_delete_title">Dein Konto löschen?</string>
     <string name="account_delete_yes">Ja, löschen</string>
     <string name="account_delete_cancel">Konto behalten</string>
     <string name="account_delete_limited">Zu viele Versuche. Versuch es später noch mal.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">Zu viele Versuche. Warte eine Minute und versuch es dann noch mal.</string>
     <string name="app_signin_unavailable">Die Anmeldung ist gerade nicht verfügbar. Versuch es später noch mal.</string>
     <string name="app_account_delete_title">Dein Konto löschen?</string>
-    <string name="app_account_delete_body">Deine Anmeldedaten, deine Credits, dein Tarif und deine persönlichen Daten werden gelöscht, und deine geteilten Links funktionieren nicht mehr. Der Text deiner Urteile bleibt ohne deinen Namen gespeichert, wie in der Datenschutzerklärung beschrieben.</string>
     <string name="app_account_delete_confirm">Konto löschen</string>
     <string name="app_account_delete_subscription">Wenn du dein Konto löschst, wird dein Monatsabo im Store nicht gekündigt. Es wird weiter abgebucht, bis du es dort kündigst.</string>
     <string name="app_account_manage_subscription">Abo verwalten</string>

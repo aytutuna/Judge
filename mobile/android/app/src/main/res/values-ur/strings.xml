@@ -229,7 +229,8 @@
     <string name="account_get_premium">مزید فیصلے لیں</string>
     <string name="account_sign_out">سائن آؤٹ</string>
     <string name="account_delete">اکاؤنٹ حذف کریں</string>
-    <string name="account_delete_confirm">اپنا اکاؤنٹ حذف کریں؟ آپ کے کریڈٹس، پلان اور سائن ان کی تفصیلات حذف ہو جائیں گی۔ آپ کے فیصلے اور کیسوں میں آپ کی باتیں ہٹا دی جائیں گی: آپ کا لکھا ہوا اور نام مٹا دیے جائیں گے، اور ان کے شیئر لنکس کام کرنا بند کر دیں گے۔</string>
+    <string name="account_delete_confirm">آپ کے کریڈٹس، پلان اور سائن ان کی تفصیلات حذف ہو جائیں گی۔ آپ کے فیصلے اور کیسوں میں آپ کی باتیں ہٹا دی جائیں گی: آپ کا لکھا ہوا اور نام مٹا دیے جائیں گے، اور ان کے شیئر لنکس کام کرنا بند کر دیں گے۔</string>
+    <string name="account_delete_title">اپنا اکاؤنٹ حذف کریں؟</string>
     <string name="account_delete_yes">ہاں، حذف کر دیں</string>
     <string name="account_delete_cancel">اکاؤنٹ رہنے دیں</string>
     <string name="account_delete_limited">بہت زیادہ کوششیں ہو گئیں۔ بعد میں دوبارہ کوشش کریں۔</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">بہت زیادہ کوششیں ہو گئیں۔ ایک منٹ رک کر دوبارہ کوشش کریں۔</string>
     <string name="app_signin_unavailable">سائن ان ابھی دستیاب نہیں۔ بعد میں دوبارہ کوشش کریں۔</string>
     <string name="app_account_delete_title">اپنا اکاؤنٹ حذف کریں؟</string>
-    <string name="app_account_delete_body">آپ کی سائن ان کی تفصیلات، کریڈٹس، پلان اور ذاتی ڈیٹا حذف ہو جائیں گے، اور آپ کے شیئر لنکس کام کرنا بند کر دیں گے۔ فیصلوں کا متن آپ کے نام کے بغیر محفوظ رہتا ہے، جیسا کہ رازداری کی پالیسی میں بتایا گیا ہے۔</string>
     <string name="app_account_delete_confirm">اکاؤنٹ حذف کریں</string>
     <string name="app_account_delete_subscription">اکاؤنٹ حذف کرنے سے اسٹور میں آپ کا ماہانہ پلان منسوخ نہیں ہوتا۔ جب تک آپ اسے وہاں منسوخ نہیں کرتے، آپ سے رقم کٹتی رہے گی۔</string>
     <string name="app_account_manage_subscription">سبسکرپشن منظم کریں</string>

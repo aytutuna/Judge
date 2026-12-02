@@ -66,8 +66,6 @@ const vi: AppLocale = {
     "app.signin.rateLimited": "Bạn thử quá nhiều lần rồi. Đợi một phút rồi thử lại nhé.",
     "app.signin.unavailable": "Tạm thời chưa thể đăng nhập. Thử lại sau nhé.",
     "app.account.deleteTitle": "Xóa tài khoản của bạn?",
-    "app.account.deleteBody":
-      "Thông tin đăng nhập, lượt phán quyết, gói và dữ liệu cá nhân của bạn sẽ bị xóa, các liên kết chia sẻ của bạn cũng ngừng hoạt động. Nội dung phán quyết vẫn được lưu nhưng không kèm tên bạn, như đã nêu trong Chính sách quyền riêng tư.",
     "app.account.deleteConfirm": "Xóa tài khoản",
     "app.account.deleteSubscription":
       "Xóa tài khoản không hủy gói hằng tháng của bạn trên cửa hàng. Bạn vẫn bị tính phí cho đến khi hủy ở đó.",

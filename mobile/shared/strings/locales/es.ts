@@ -71,8 +71,6 @@ const es: AppLocale = {
     "app.signin.rateLimited": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
     "app.signin.unavailable": "El inicio de sesión no está disponible ahora mismo. Inténtalo más tarde.",
     "app.account.deleteTitle": "¿Eliminar tu cuenta?",
-    "app.account.deleteBody":
-      "Se eliminarán tus datos de inicio de sesión, tus créditos, tu plan y tu información personal, y tus enlaces para compartir dejarán de funcionar. El texto de los veredictos se seguirá guardando sin tu nombre, como se explica en la Política de privacidad.",
     "app.account.deleteConfirm": "Eliminar cuenta",
     "app.account.deleteSubscription":
       "Eliminar tu cuenta no cancela tu plan mensual en la tienda. Se te seguirá cobrando hasta que lo canceles allí.",

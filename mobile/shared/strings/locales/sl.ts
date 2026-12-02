@@ -79,8 +79,6 @@ const sl: AppLocale = {
       "Preveč poskusov. Počakaj minuto in poskusi znova.",
     "app.signin.unavailable": "Prijava trenutno ni na voljo. Poskusi pozneje.",
     "app.account.deleteTitle": "Želiš izbrisati račun?",
-    "app.account.deleteBody":
-      "Izbrišejo se tvoji podatki za prijavo, krediti, naročnina in osebni podatki, povezave za deljenje pa prenehajo delovati. Besedilo razsodb ostane shranjeno brez tvojega imena, kot je pojasnjeno v politiki zasebnosti.",
     "app.account.deleteConfirm": "Izbriši račun",
     "app.account.deleteSubscription":
       "Z izbrisom računa se mesečni paket v trgovini ne prekliče. Obračunavanje se bo nadaljevalo, dokler ga tam ne prekličeš.",

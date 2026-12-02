@@ -226,7 +226,8 @@
     <string name="account_get_premium">Tambah putusan</string>
     <string name="account_sign_out">Keluar</string>
     <string name="account_delete">Hapus akun</string>
-    <string name="account_delete_confirm">Hapus akunmu? Kredit, langganan, dan data masukmu akan dihapus. Putusan dan versimu dalam kasus juga ikut hilang: tulisanmu beserta nama-namanya dihapus, dan tautan berbaginya tidak berfungsi lagi.</string>
+    <string name="account_delete_confirm">Kredit, langganan, dan data masukmu akan dihapus. Putusan dan versimu dalam kasus juga ikut hilang: tulisanmu beserta nama-namanya dihapus, dan tautan berbaginya tidak berfungsi lagi.</string>
+    <string name="account_delete_title">Hapus akunmu?</string>
     <string name="account_delete_yes">Ya, hapus</string>
     <string name="account_delete_cancel">Tetap simpan akunku</string>
     <string name="account_delete_limited">Terlalu banyak percobaan. Coba lagi nanti.</string>
@@ -870,7 +871,6 @@
     <string name="app_signin_rate_limited">Terlalu banyak percobaan. Tunggu satu menit, lalu coba lagi.</string>
     <string name="app_signin_unavailable">Fitur masuk sedang tidak tersedia. Coba lagi nanti.</string>
     <string name="app_account_delete_title">Hapus akunmu?</string>
-    <string name="app_account_delete_body">Data masuk, kredit, langganan, dan informasi pribadimu akan dihapus, dan tautan berbagimu tidak berfungsi lagi. Teks putusan tetap disimpan tanpa namamu, seperti dijelaskan di Kebijakan Privasi.</string>
     <string name="app_account_delete_confirm">Hapus akun</string>
     <string name="app_account_delete_subscription">Menghapus akunmu tidak membatalkan paket bulananmu di toko. Kamu akan tetap ditagih sampai kamu membatalkannya di sana.</string>
     <string name="app_account_manage_subscription">Kelola langganan</string>

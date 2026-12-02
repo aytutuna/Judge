@@ -488,7 +488,8 @@ const hu: Locale = {
     "account.signOut": "Kilépés",
     "account.delete": "Fiók törlése",
     "account.deleteConfirm":
-      "Törlöd a fiókodat? A kreditjeid, az előfizetésed és a belépési adataid törlődnek. Az ítéleteidet és az ügyekben beküldött verzióidat eltávolítjuk: amit írtál, azt a nevekkel együtt töröljük, a megosztási linkjeik pedig megszűnnek működni.",
+      "A kreditjeid, az előfizetésed és a belépési adataid törlődnek. Az ítéleteidet és az ügyekben beküldött verzióidat eltávolítjuk: amit írtál, azt a nevekkel együtt töröljük, a megosztási linkjeik pedig megszűnnek működni.",
+    "account.deleteTitle": "Törlöd a fiókodat?",
     "account.deleteYes": "Igen, törlöm",
     "account.deleteCancel": "Megtartom a fiókot",
 

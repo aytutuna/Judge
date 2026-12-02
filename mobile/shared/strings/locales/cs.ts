@@ -69,8 +69,6 @@ const cs: AppLocale = {
     "app.signin.rateLimited": "Příliš mnoho pokusů. Počkej minutu a zkus to znovu.",
     "app.signin.unavailable": "Přihlášení teď není dostupné. Zkus to později.",
     "app.account.deleteTitle": "Smazat účet?",
-    "app.account.deleteBody":
-      "Tvoje přihlašovací údaje, kredity, plán a osobní data se smažou a tvoje sdílené odkazy přestanou fungovat. Texty verdiktů zůstanou uložené bez tvého jména, jak vysvětlují zásady ochrany soukromí.",
     "app.account.deleteConfirm": "Smazat účet",
     "app.account.deleteSubscription":
       "Smazáním účtu se měsíční plán v obchodě neruší. Platby ti budou dál strhávány, dokud ho tam nezrušíš.",

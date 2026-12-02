@@ -68,8 +68,6 @@ const de: AppLocale = {
     "app.signin.rateLimited": "Zu viele Versuche. Warte eine Minute und versuch es dann noch mal.",
     "app.signin.unavailable": "Die Anmeldung ist gerade nicht verfügbar. Versuch es später noch mal.",
     "app.account.deleteTitle": "Dein Konto löschen?",
-    "app.account.deleteBody":
-      "Deine Anmeldedaten, deine Credits, dein Tarif und deine persönlichen Daten werden gelöscht, und deine geteilten Links funktionieren nicht mehr. Der Text deiner Urteile bleibt ohne deinen Namen gespeichert, wie in der Datenschutzerklärung beschrieben.",
     "app.account.deleteConfirm": "Konto löschen",
     "app.account.deleteSubscription":
       "Wenn du dein Konto löschst, wird dein Monatsabo im Store nicht gekündigt. Es wird weiter abgebucht, bis du es dort kündigst.",

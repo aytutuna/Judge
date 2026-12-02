@@ -229,7 +229,8 @@
     <string name="account_get_premium">ଅଧିକ ରାୟ ନିଅନ୍ତୁ</string>
     <string name="account_sign_out">ସାଇନ୍ ଆଉଟ୍</string>
     <string name="account_delete">ଆକାଉଣ୍ଟ ଡିଲିଟ୍ କରନ୍ତୁ</string>
-    <string name="account_delete_confirm">ଆକାଉଣ୍ଟ ଡିଲିଟ୍ କରିବେ? ଆପଣଙ୍କ କ୍ରେଡିଟ୍, ପ୍ଲାନ୍ ଓ ସାଇନ୍ ଇନ୍ ବିବରଣୀ ଡିଲିଟ୍ ହେବ। ଆପଣଙ୍କ ରାୟ ଓ ମାମଲାରେ ଆପଣଙ୍କ କଥା ହଟିଯିବ: ଆପଣ ଯାହା ଲେଖିଥିଲେ ଓ ନାମଗୁଡ଼ିକ ଲିଭିଯିବ, ଆଉ ସେଗୁଡ଼ିକର ସେୟାର୍ ଲିଙ୍କ୍ କାମ କରିବ ନାହିଁ।</string>
+    <string name="account_delete_confirm">ଆପଣଙ୍କ କ୍ରେଡିଟ୍, ପ୍ଲାନ୍ ଓ ସାଇନ୍ ଇନ୍ ବିବରଣୀ ଡିଲିଟ୍ ହେବ। ଆପଣଙ୍କ ରାୟ ଓ ମାମଲାରେ ଆପଣଙ୍କ କଥା ହଟିଯିବ: ଆପଣ ଯାହା ଲେଖିଥିଲେ ଓ ନାମଗୁଡ଼ିକ ଲିଭିଯିବ, ଆଉ ସେଗୁଡ଼ିକର ସେୟାର୍ ଲିଙ୍କ୍ କାମ କରିବ ନାହିଁ।</string>
+    <string name="account_delete_title">ଆପଣଙ୍କ ଆକାଉଣ୍ଟ ଡିଲିଟ୍ କରିବେ?</string>
     <string name="account_delete_yes">ହଁ, ଡିଲିଟ୍ କରନ୍ତୁ</string>
     <string name="account_delete_cancel">ଆକାଉଣ୍ଟ ରହୁ</string>
     <string name="account_delete_limited">ବହୁତ ଥର ଚେଷ୍ଟା ହେଲା। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">ବହୁତ ଥର ଚେଷ୍ଟା ହେଲା। ମିନିଟିଏ ରହି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</string>
     <string name="app_signin_unavailable">ସାଇନ୍ ଇନ୍ ଏବେ ଉପଲବ୍ଧ ନାହିଁ। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</string>
     <string name="app_account_delete_title">ଆପଣଙ୍କ ଆକାଉଣ୍ଟ ଡିଲିଟ୍ କରିବେ?</string>
-    <string name="app_account_delete_body">ଆପଣଙ୍କ ସାଇନ୍ ଇନ୍ ବିବରଣୀ, କ୍ରେଡିଟ୍, ପ୍ଲାନ୍ ଓ ବ୍ୟକ୍ତିଗତ ଡାଟା ଡିଲିଟ୍ ହେବ, ଏବଂ ଆପଣଙ୍କ ସେୟାର୍ ଲିଙ୍କ୍ ଆଉ କାମ କରିବ ନାହିଁ। ଗୋପନୀୟତା ନୀତିରେ ଯେମିତି କୁହାଯାଇଛି, ରାୟର ଲେଖା ଆପଣଙ୍କ ନାମ ବିନା ରଖାଯିବ।</string>
     <string name="app_account_delete_confirm">ଆକାଉଣ୍ଟ ଡିଲିଟ୍ କରନ୍ତୁ</string>
     <string name="app_account_delete_subscription">ଆକାଉଣ୍ଟ ଡିଲିଟ୍ କଲେ ଷ୍ଟୋରରେ ଆପଣଙ୍କ ମାସିକ ପ୍ଲାନ୍ ବାତିଲ୍ ହୁଏ ନାହିଁ। ଆପଣ ସେଠାରେ ବାତିଲ୍ ନକରିବା ପର୍ଯ୍ୟନ୍ତ ଆପଣଙ୍କଠାରୁ ଶୁଳ୍କ ନିଆଯିବ।</string>
     <string name="app_account_manage_subscription">ସବ୍‌ସ୍କ୍ରିପସନ୍ ପରିଚାଳନା</string>

@@ -68,8 +68,6 @@ const ro: AppLocale = {
     "app.signin.rateLimited": "Prea multe încercări. Așteaptă un minut și încearcă din nou.",
     "app.signin.unavailable": "Conectarea nu e disponibilă acum. Încearcă mai târziu.",
     "app.account.deleteTitle": "Îți ștergi contul?",
-    "app.account.deleteBody":
-      "Se șterg datele de conectare, creditele, planul și informațiile tale personale, iar linkurile tale de distribuire nu vor mai funcționa. Textul verdictelor rămâne stocat fără numele tău, așa cum se explică în Politica de confidențialitate.",
     "app.account.deleteConfirm": "Șterge contul",
     "app.account.deleteSubscription":
       "Ștergerea contului nu anulează planul tău lunar din magazin. Vei fi taxat în continuare până când îl anulezi acolo.",

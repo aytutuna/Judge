@@ -232,7 +232,8 @@
     <string name="account_get_premium">Obter mais veredictos</string>
     <string name="account_sign_out">Sair</string>
     <string name="account_delete">Apagar conta</string>
-    <string name="account_delete_confirm">Apagar a tua conta? Os teus créditos, o plano e os dados de acesso são apagados. Os teus veredictos e os teus lados dos casos são removidos: o que escreveste e os nomes são apagados, e os links de partilha deixam de funcionar.</string>
+    <string name="account_delete_confirm">Os teus créditos, o plano e os dados de acesso são apagados. Os teus veredictos e os teus lados dos casos são removidos: o que escreveste e os nomes são apagados, e os links de partilha deixam de funcionar.</string>
+    <string name="account_delete_title">Apagar a tua conta?</string>
     <string name="account_delete_yes">Sim, apagar</string>
     <string name="account_delete_cancel">Manter a conta</string>
     <string name="account_delete_limited">Demasiadas tentativas. Tenta outra vez mais tarde.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">Demasiadas tentativas. Espera um minuto e tenta outra vez.</string>
     <string name="app_signin_unavailable">O início de sessão não está disponível neste momento. Tenta mais tarde.</string>
     <string name="app_account_delete_title">Apagar a tua conta?</string>
-    <string name="app_account_delete_body">Apagamos os teus dados de acesso, créditos, plano e dados pessoais, e os teus links de partilha deixam de funcionar. O texto dos veredictos fica guardado sem o teu nome, como explica a Política de Privacidade.</string>
     <string name="app_account_delete_confirm">Apagar conta</string>
     <string name="app_account_delete_subscription">Eliminar a tua conta não cancela o teu plano mensal na loja. A cobrança continua até o cancelares lá.</string>
     <string name="app_account_manage_subscription">Gerir subscrição</string>

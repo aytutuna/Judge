@@ -478,7 +478,8 @@ const cs: Locale = {
     "account.signOut": "Odhlásit se",
     "account.delete": "Smazat účet",
     "account.deleteConfirm":
-      "Smazat účet? Tvoje kredity, plán a přihlašovací údaje se smažou. Tvoje verdikty a tvoje pohledy v případech se odstraní: tvoje texty i jména se vymažou a sdílené odkazy přestanou fungovat.",
+      "Tvoje kredity, plán a přihlašovací údaje se smažou. Tvoje verdikty a tvoje pohledy v případech se odstraní: tvoje texty i jména se vymažou a sdílené odkazy přestanou fungovat.",
+    "account.deleteTitle": "Smazat účet?",
     "account.deleteYes": "Ano, smazat",
     "account.deleteCancel": "Ponechat účet",
 

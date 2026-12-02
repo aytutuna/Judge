@@ -494,7 +494,8 @@ const fr: Locale = {
     "account.signOut": "Se déconnecter",
     "account.delete": "Supprimer le compte",
     "account.deleteConfirm":
-      "Supprimer ton compte ? Tes crédits, ton offre et tes informations de connexion seront effacés. Tes verdicts et tes versions dans les dossiers seront supprimés : ce que tu as écrit et les noms seront effacés, et leurs liens de partage cesseront de fonctionner.",
+      "Tes crédits, ton offre et tes informations de connexion seront effacés. Tes verdicts et tes versions dans les dossiers seront supprimés : ce que tu as écrit et les noms seront effacés, et leurs liens de partage cesseront de fonctionner.",
+    "account.deleteTitle": "Supprimer ton compte ?",
     "account.deleteYes": "Oui, supprimer",
     "account.deleteCancel": "Garder mon compte",
 

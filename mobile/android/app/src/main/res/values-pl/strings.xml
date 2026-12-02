@@ -235,7 +235,8 @@
     <string name="account_get_premium">Kup więcej werdyktów</string>
     <string name="account_sign_out">Wyloguj się</string>
     <string name="account_delete">Usuń konto</string>
-    <string name="account_delete_confirm">Usunąć konto? Usuniemy twoją pulę werdyktów, plan i dane logowania. Twoje werdykty i twoje wersje w sprawach też znikną: wymażemy twoje teksty i imiona, a linki do udostępniania przestaną działać.</string>
+    <string name="account_delete_confirm">Usuniemy twoją pulę werdyktów, plan i dane logowania. Twoje werdykty i twoje wersje w sprawach też znikną: wymażemy twoje teksty i imiona, a linki do udostępniania przestaną działać.</string>
+    <string name="account_delete_title">Usunąć konto?</string>
     <string name="account_delete_yes">Tak, usuń</string>
     <string name="account_delete_cancel">Zostaw moje konto</string>
     <string name="account_delete_limited">Za dużo prób. Spróbuj ponownie później.</string>
@@ -921,7 +922,6 @@
     <string name="app_signin_rate_limited">Za dużo prób. Odczekaj minutę i spróbuj ponownie.</string>
     <string name="app_signin_unavailable">Logowanie jest teraz niedostępne. Spróbuj później.</string>
     <string name="app_account_delete_title">Usunąć konto?</string>
-    <string name="app_account_delete_body">Usuniemy twoje dane logowania, pulę werdyktów, plan i dane osobowe, a twoje linki do udostępniania przestaną działać. Treść werdyktów zachowujemy bez twojego imienia, jak opisano w Polityce prywatności.</string>
     <string name="app_account_delete_confirm">Usuń konto</string>
     <string name="app_account_delete_subscription">Usunięcie konta nie anuluje Twojego planu miesięcznego w sklepie. Opłaty będą pobierane, dopóki go tam nie anulujesz.</string>
     <string name="app_account_manage_subscription">Zarządzaj subskrypcją</string>

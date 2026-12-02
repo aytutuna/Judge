@@ -61,8 +61,6 @@ const zhHans: AppLocale = {
     "app.signin.rateLimited": "尝试次数太多了，等一分钟再试吧。",
     "app.signin.unavailable": "暂时无法登录，请稍后再试。",
     "app.account.deleteTitle": "要删除你的账号吗？",
-    "app.account.deleteBody":
-      "你的登录信息、剩余次数、套餐和个人数据都会被删除，分享链接也会失效。裁决内容会去掉你的名字后继续保存，详见《隐私政策》。",
     "app.account.deleteConfirm": "删除账号",
     "app.account.deleteSubscription":
       "删除账号不会取消你在应用商店的月度套餐，在你去商店取消之前会继续扣费。",

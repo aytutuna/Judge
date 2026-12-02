@@ -66,8 +66,6 @@ const sk: AppLocale = {
     "app.signin.rateLimited": "Priveľa pokusov. Počkaj minútu a skús to znova.",
     "app.signin.unavailable": "Prihlásenie teraz nie je dostupné. Skús to neskôr.",
     "app.account.deleteTitle": "Zrušiť účet?",
-    "app.account.deleteBody":
-      "Tvoje prihlasovacie a osobné údaje, kredity aj plán sa vymažú a tvoje odkazy na zdieľanie prestanú fungovať. Text verdiktov zostane uložený bez tvojho mena, ako to opisujú Zásady ochrany súkromia.",
     "app.account.deleteConfirm": "Zrušiť účet",
     "app.account.deleteSubscription":
       "Zmazaním účtu sa mesačný plán v obchode nezruší. Platby ti budú ďalej strhávané, kým ho tam nezrušíš.",

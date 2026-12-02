@@ -229,7 +229,8 @@
     <string name="account_get_premium">Få flere dommer</string>
     <string name="account_sign_out">Logg ut</string>
     <string name="account_delete">Slett konto</string>
-    <string name="account_delete_confirm">Vil du slette kontoen din? Kredittene, abonnementet og innloggingsdetaljene dine slettes. Dommene dine og sidene dine i saker fjernes: det du skrev og navnene slettes, og delingslenkene slutter å virke.</string>
+    <string name="account_delete_confirm">Kredittene, abonnementet og innloggingsdetaljene dine slettes. Dommene dine og sidene dine i saker fjernes: det du skrev og navnene slettes, og delingslenkene slutter å virke.</string>
+    <string name="account_delete_title">Vil du slette kontoen din?</string>
     <string name="account_delete_yes">Ja, slett den</string>
     <string name="account_delete_cancel">Behold kontoen</string>
     <string name="account_delete_limited">For mange forsøk. Prøv igjen senere.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">For mange forsøk. Vent et minutt og prøv igjen.</string>
     <string name="app_signin_unavailable">Innlogging er ikke tilgjengelig akkurat nå. Prøv igjen senere.</string>
     <string name="app_account_delete_title">Vil du slette kontoen din?</string>
-    <string name="app_account_delete_body">Innloggingsopplysningene, kredittene, abonnementet og personopplysningene dine slettes, og delingslenkene dine slutter å virke. Teksten i dommene beholdes uten navnet ditt, slik det står i personvernerklæringen.</string>
     <string name="app_account_delete_confirm">Slett konto</string>
     <string name="app_account_delete_subscription">Å slette kontoen avslutter ikke månedsabonnementet ditt i butikken. Du blir fortsatt belastet til du sier det opp der.</string>
     <string name="app_account_manage_subscription">Administrer abonnement</string>

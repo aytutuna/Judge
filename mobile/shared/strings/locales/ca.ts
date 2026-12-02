@@ -71,8 +71,6 @@ const ca: AppLocale = {
     "app.signin.rateLimited": "Massa intents. Espera un minut i torna-ho a provar.",
     "app.signin.unavailable": "Ara mateix no es pot iniciar sessió. Torna-ho a provar més tard.",
     "app.account.deleteTitle": "Vols eliminar el compte?",
-    "app.account.deleteBody":
-      "S'esborraran les teves dades d'inici de sessió, els crèdits, el pla i les dades personals, i els teus enllaços per compartir deixaran de funcionar. El text dels veredictes es conservarà sense el teu nom, tal com s'explica a la Política de privadesa.",
     "app.account.deleteConfirm": "Elimina el compte",
     "app.account.deleteSubscription":
       "Eliminar el teu compte no cancel·la el teu pla mensual a la botiga. Se't continuarà cobrant fins que el cancel·lis allà.",

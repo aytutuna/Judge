@@ -232,7 +232,8 @@
     <string name="account_get_premium">Ia mai multe verdicte</string>
     <string name="account_sign_out">Deconectează-te</string>
     <string name="account_delete">Șterge contul</string>
-    <string name="account_delete_confirm">Îți ștergi contul? Creditele, planul și datele de conectare vor fi șterse. Verdictele tale și părțile tale din cazuri vor fi eliminate: ce ai scris și numele se șterg, iar linkurile lor de distribuire nu vor mai funcționa.</string>
+    <string name="account_delete_confirm">Creditele, planul și datele de conectare vor fi șterse. Verdictele tale și părțile tale din cazuri vor fi eliminate: ce ai scris și numele se șterg, iar linkurile lor de distribuire nu vor mai funcționa.</string>
+    <string name="account_delete_title">Îți ștergi contul?</string>
     <string name="account_delete_yes">Da, șterge-l</string>
     <string name="account_delete_cancel">Păstrez contul</string>
     <string name="account_delete_limited">Prea multe încercări. Încearcă din nou mai târziu.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">Prea multe încercări. Așteaptă un minut și încearcă din nou.</string>
     <string name="app_signin_unavailable">Conectarea nu e disponibilă acum. Încearcă mai târziu.</string>
     <string name="app_account_delete_title">Îți ștergi contul?</string>
-    <string name="app_account_delete_body">Se șterg datele de conectare, creditele, planul și informațiile tale personale, iar linkurile tale de distribuire nu vor mai funcționa. Textul verdictelor rămâne stocat fără numele tău, așa cum se explică în Politica de confidențialitate.</string>
     <string name="app_account_delete_confirm">Șterge contul</string>
     <string name="app_account_delete_subscription">Ștergerea contului nu anulează planul tău lunar din magazin. Vei fi taxat în continuare până când îl anulezi acolo.</string>
     <string name="app_account_manage_subscription">Gestionează abonamentul</string>

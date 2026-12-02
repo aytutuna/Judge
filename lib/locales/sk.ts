@@ -476,7 +476,8 @@ const sk: Locale = {
     "account.signOut": "Odhlásiť sa",
     "account.delete": "Zrušiť účet",
     "account.deleteConfirm":
-      "Zrušiť účet? Tvoje kredity, plán a prihlasovacie údaje sa vymažú. Tvoje verdikty a tvoje verzie v prípadoch sa odstránia: tvoje texty a mená sa vymažú a ich odkazy na zdieľanie prestanú fungovať.",
+      "Tvoje kredity, plán a prihlasovacie údaje sa vymažú. Tvoje verdikty a tvoje verzie v prípadoch sa odstránia: tvoje texty a mená sa vymažú a ich odkazy na zdieľanie prestanú fungovať.",
+    "account.deleteTitle": "Zrušiť účet?",
     "account.deleteYes": "Áno, zrušiť",
     "account.deleteCancel": "Ponechať účet",
 

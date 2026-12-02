@@ -70,8 +70,6 @@ const fr: AppLocale = {
     "app.signin.rateLimited": "Trop de tentatives. Attends une minute et réessaie.",
     "app.signin.unavailable": "La connexion n’est pas disponible pour l’instant. Réessaie plus tard.",
     "app.account.deleteTitle": "Supprimer ton compte ?",
-    "app.account.deleteBody":
-      "Tes informations de connexion, tes crédits, ton offre et tes données personnelles seront effacés, et tes liens de partage cesseront de fonctionner. Le texte des verdicts sera conservé sans ton nom, comme l’explique la Politique de confidentialité.",
     "app.account.deleteConfirm": "Supprimer le compte",
     "app.account.deleteSubscription":
       "Supprimer ton compte n'annule pas ton forfait mensuel dans la boutique. Tu continueras à être facturé jusqu'à ce que tu l'annules là-bas.",

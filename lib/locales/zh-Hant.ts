@@ -460,7 +460,8 @@ const zhHant: Locale = {
     "account.signOut": "登出",
     "account.delete": "刪除帳號",
     "account.deleteConfirm":
-      "要刪除帳號嗎？你的額度、方案和登入資料都會刪除。你的判決和你在案子中的說法也會移除：你寫的內容和名字都會清除，分享連結也會失效。",
+      "你的額度、方案和登入資料都會刪除。你的判決和你在案子中的說法也會移除：你寫的內容和名字都會清除，分享連結也會失效。",
+    "account.deleteTitle": "要刪除你的帳號嗎？",
     "account.deleteYes": "是，刪除",
     "account.deleteCancel": "保留我的帳號",
 

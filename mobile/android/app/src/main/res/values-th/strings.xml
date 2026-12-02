@@ -226,7 +226,8 @@
     <string name="account_get_premium">เติมคำตัดสิน</string>
     <string name="account_sign_out">ออกจากระบบ</string>
     <string name="account_delete">ลบบัญชี</string>
-    <string name="account_delete_confirm">ลบบัญชีของคุณไหม? เครดิต แพ็กเกจ และข้อมูลการเข้าสู่ระบบจะถูกลบทั้งหมด คำตัดสินและฝั่งของคุณในเคสต่าง ๆ ก็จะถูกลบด้วย สิ่งที่คุณเขียนและชื่อจะหายไป และลิงก์แชร์ของรายการเหล่านั้นจะใช้ไม่ได้อีก</string>
+    <string name="account_delete_confirm">เครดิต แพ็กเกจ และข้อมูลการเข้าสู่ระบบจะถูกลบทั้งหมด คำตัดสินและฝั่งของคุณในเคสต่าง ๆ ก็จะถูกลบด้วย สิ่งที่คุณเขียนและชื่อจะหายไป และลิงก์แชร์ของรายการเหล่านั้นจะใช้ไม่ได้อีก</string>
+    <string name="account_delete_title">ลบบัญชีของคุณไหม?</string>
     <string name="account_delete_yes">ใช่ ลบเลย</string>
     <string name="account_delete_cancel">เก็บบัญชีไว้</string>
     <string name="account_delete_limited">ลองหลายครั้งเกินไป โปรดลองใหม่ภายหลัง</string>
@@ -870,7 +871,6 @@
     <string name="app_signin_rate_limited">ลองหลายครั้งเกินไป รอสักนาทีแล้วลองใหม่</string>
     <string name="app_signin_unavailable">ตอนนี้ยังเข้าสู่ระบบไม่ได้ ลองใหม่ภายหลัง</string>
     <string name="app_account_delete_title">ลบบัญชีของคุณไหม?</string>
-    <string name="app_account_delete_body">ข้อมูลการเข้าสู่ระบบ เครดิต แพ็กเกจ และข้อมูลส่วนตัวของคุณจะถูกลบ ลิงก์แชร์ของคุณจะใช้ไม่ได้อีกต่อไป ส่วนข้อความคำตัดสินจะยังเก็บไว้โดยไม่มีชื่อของคุณ ตามที่อธิบายไว้ในนโยบายความเป็นส่วนตัว</string>
     <string name="app_account_delete_confirm">ลบบัญชี</string>
     <string name="app_account_delete_subscription">การลบบัญชีไม่ได้ยกเลิกแพ็กเกจรายเดือนของคุณในสโตร์ คุณจะยังถูกเรียกเก็บเงินต่อไปจนกว่าจะยกเลิกที่นั่น</string>
     <string name="app_account_manage_subscription">จัดการการสมัครสมาชิก</string>

@@ -226,7 +226,8 @@
     <string name="account_get_premium">Dapatkan lebih banyak keputusan</string>
     <string name="account_sign_out">Log keluar</string>
     <string name="account_delete">Padam akaun</string>
-    <string name="account_delete_confirm">Padam akaun anda? Kredit, pelan dan butiran log masuk anda akan dipadam. Keputusan anda dan versi anda dalam kes akan dibuang: apa yang anda tulis dan nama-nama akan dihapuskan, dan pautan kongsinya tidak lagi berfungsi.</string>
+    <string name="account_delete_confirm">Kredit, pelan dan butiran log masuk anda akan dipadam. Keputusan anda dan versi anda dalam kes akan dibuang: apa yang anda tulis dan nama-nama akan dihapuskan, dan pautan kongsinya tidak lagi berfungsi.</string>
+    <string name="account_delete_title">Padam akaun anda?</string>
     <string name="account_delete_yes">Ya, padam</string>
     <string name="account_delete_cancel">Kekalkan akaun saya</string>
     <string name="account_delete_limited">Terlalu banyak cubaan. Cuba lagi nanti.</string>
@@ -870,7 +871,6 @@
     <string name="app_signin_rate_limited">Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.</string>
     <string name="app_signin_unavailable">Log masuk tidak tersedia buat masa ini. Cuba lagi nanti.</string>
     <string name="app_account_delete_title">Padam akaun anda?</string>
-    <string name="app_account_delete_body">Butiran log masuk, kredit, pelan dan data peribadi anda akan dipadam, dan pautan kongsi anda akan berhenti berfungsi. Teks keputusan kekal disimpan tanpa nama anda, seperti yang diterangkan dalam Dasar Privasi.</string>
     <string name="app_account_delete_confirm">Padam akaun</string>
     <string name="app_account_delete_subscription">Memadam akaun anda tidak membatalkan pelan bulanan anda di kedai. Anda akan terus dikenakan bayaran sehingga anda membatalkannya di sana.</string>
     <string name="app_account_manage_subscription">Urus langganan</string>

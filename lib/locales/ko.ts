@@ -470,7 +470,8 @@ const ko: Locale = {
     "account.signOut": "로그아웃",
     "account.delete": "계정 삭제",
     "account.deleteConfirm":
-      "계정을 삭제할까요? 크레딧, 요금제, 로그인 정보가 삭제돼요. 내 판결과 사건 속 내 입장도 지워져요. 쓴 글과 이름이 삭제되고, 공유 링크도 더 이상 열리지 않아요.",
+      "크레딧, 요금제, 로그인 정보가 삭제돼요. 내 판결과 사건 속 내 입장도 지워져요. 쓴 글과 이름이 삭제되고, 공유 링크도 더 이상 열리지 않아요.",
+    "account.deleteTitle": "계정을 삭제할까요?",
     "account.deleteYes": "네, 삭제할게요",
     "account.deleteCancel": "계정 유지",
 

@@ -232,7 +232,8 @@
     <string name="account_get_premium">עוד פסקי דין</string>
     <string name="account_sign_out">התנתקות</string>
     <string name="account_delete">מחיקת החשבון</string>
-    <string name="account_delete_confirm">למחוק את החשבון? הקרדיטים, התוכנית ופרטי ההתחברות יימחקו. פסקי הדין שלך והצדדים שלך בתיקים יוסרו: מה שכתבת והשמות יימחקו, וקישורי השיתוף שלהם יפסיקו לעבוד.</string>
+    <string name="account_delete_confirm">הקרדיטים, התוכנית ופרטי ההתחברות יימחקו. פסקי הדין שלך והצדדים שלך בתיקים יוסרו: מה שכתבת והשמות יימחקו, וקישורי השיתוף שלהם יפסיקו לעבוד.</string>
+    <string name="account_delete_title">למחוק את החשבון?</string>
     <string name="account_delete_yes">כן, למחוק</string>
     <string name="account_delete_cancel">להשאיר את החשבון</string>
     <string name="account_delete_limited">יותר מדי ניסיונות. אפשר לנסות שוב מאוחר יותר.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.</string>
     <string name="app_signin_unavailable">ההתחברות לא זמינה כרגע. אפשר לנסות שוב מאוחר יותר.</string>
     <string name="app_account_delete_title">למחוק את החשבון?</string>
-    <string name="app_account_delete_body">פרטי ההתחברות, הקרדיטים, התוכנית והמידע האישי שלך יימחקו, וקישורי השיתוף שלך יפסיקו לעבוד. הטקסט של פסקי הדין יישמר בלי השם שלך, כפי שמוסבר במדיניות הפרטיות.</string>
     <string name="app_account_delete_confirm">מחיקת החשבון</string>
     <string name="app_account_delete_subscription">מחיקת החשבון לא מבטלת את התוכנית החודשית שלך בחנות. החיוב ימשיך עד שתבטל אותה שם.</string>
     <string name="app_account_manage_subscription">ניהול המנוי</string>

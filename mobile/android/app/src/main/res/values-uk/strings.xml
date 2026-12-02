@@ -235,7 +235,8 @@
     <string name="account_get_premium">Більше вердиктів</string>
     <string name="account_sign_out">Вийти</string>
     <string name="account_delete">Видалити акаунт</string>
-    <string name="account_delete_confirm">Видалити акаунт? Твій баланс вердиктів, тариф і дані для входу буде видалено. Твої вердикти й твої версії у справах буде прибрано: написане тобою та імена зітруться, а посилання для поширення перестануть працювати.</string>
+    <string name="account_delete_confirm">Твій баланс вердиктів, тариф і дані для входу буде видалено. Твої вердикти й твої версії у справах буде прибрано: написане тобою та імена зітруться, а посилання для поширення перестануть працювати.</string>
+    <string name="account_delete_title">Видалити акаунт?</string>
     <string name="account_delete_yes">Так, видалити</string>
     <string name="account_delete_cancel">Залишити акаунт</string>
     <string name="account_delete_limited">Забагато спроб. Спробуй пізніше.</string>
@@ -921,7 +922,6 @@
     <string name="app_signin_rate_limited">Забагато спроб. Зачекай хвилину й спробуй ще раз.</string>
     <string name="app_signin_unavailable">Вхід зараз недоступний. Спробуй пізніше.</string>
     <string name="app_account_delete_title">Видалити акаунт?</string>
-    <string name="app_account_delete_body">Ми видалимо твої дані для входу, баланс вердиктів, тариф і особисту інформацію, а твої посилання для поширення перестануть працювати. Текст вердиктів залишиться збереженим без твого імені, як пояснено в Політиці конфіденційності.</string>
     <string name="app_account_delete_confirm">Видалити акаунт</string>
     <string name="app_account_delete_subscription">Видалення акаунта не скасовує твій місячний план у магазині. Гроші списуватимуться, доки ти не скасуєш його там.</string>
     <string name="app_account_manage_subscription">Керувати підпискою</string>

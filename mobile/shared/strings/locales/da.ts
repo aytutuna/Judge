@@ -68,8 +68,6 @@ const da: AppLocale = {
     "app.signin.rateLimited": "For mange forsøg. Vent et minut, og prøv igen.",
     "app.signin.unavailable": "Login er ikke tilgængeligt lige nu. Prøv igen senere.",
     "app.account.deleteTitle": "Vil du slette din konto?",
-    "app.account.deleteBody":
-      "Dine loginoplysninger, dine kreditter, din plan og dine personoplysninger bliver slettet, og dine delingslinks holder op med at virke. Teksten i dommene bliver stadig gemt, men uden dit navn, som beskrevet i privatlivspolitikken.",
     "app.account.deleteConfirm": "Slet konto",
     "app.account.deleteSubscription":
       "Når du sletter din konto, bliver dit månedlige abonnement i butikken ikke opsagt. Du bliver ved med at blive opkrævet, indtil du opsiger det der.",

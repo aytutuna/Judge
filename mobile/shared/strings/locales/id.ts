@@ -69,8 +69,6 @@ const id: AppLocale = {
     "app.signin.rateLimited": "Terlalu banyak percobaan. Tunggu satu menit, lalu coba lagi.",
     "app.signin.unavailable": "Fitur masuk sedang tidak tersedia. Coba lagi nanti.",
     "app.account.deleteTitle": "Hapus akunmu?",
-    "app.account.deleteBody":
-      "Data masuk, kredit, langganan, dan informasi pribadimu akan dihapus, dan tautan berbagimu tidak berfungsi lagi. Teks putusan tetap disimpan tanpa namamu, seperti dijelaskan di Kebijakan Privasi.",
     "app.account.deleteConfirm": "Hapus akun",
     "app.account.deleteSubscription":
       "Menghapus akunmu tidak membatalkan paket bulananmu di toko. Kamu akan tetap ditagih sampai kamu membatalkannya di sana.",

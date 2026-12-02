@@ -487,7 +487,8 @@ const es: Locale = {
     "account.signOut": "Cerrar sesión",
     "account.delete": "Eliminar cuenta",
     "account.deleteConfirm":
-      "¿Eliminar tu cuenta? Se borran tus créditos, tu plan y tus datos de inicio de sesión. Se eliminan tus veredictos y tus versiones de los casos: se borran lo que escribiste y los nombres, y sus enlaces para compartir dejan de funcionar.",
+      "Se borran tus créditos, tu plan y tus datos de inicio de sesión. Se eliminan tus veredictos y tus versiones de los casos: se borran lo que escribiste y los nombres, y sus enlaces para compartir dejan de funcionar.",
+    "account.deleteTitle": "¿Eliminar tu cuenta?",
     "account.deleteYes": "Sí, eliminarla",
     "account.deleteCancel": "Conservar mi cuenta",
 

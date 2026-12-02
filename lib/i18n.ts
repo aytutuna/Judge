@@ -465,7 +465,8 @@ const en = {
   "account.signOut": "Sign out",
   "account.delete": "Delete account",
   "account.deleteConfirm":
-    "Delete your account? Your credits, plan and sign-in details are deleted. Your verdicts and your sides of cases are removed: what you wrote and the names are erased, and their share links stop working.",
+    "Your credits, plan and sign-in details are deleted. Your verdicts and your sides of cases are removed: what you wrote and the names are erased, and their share links stop working.",
+  "account.deleteTitle": "Delete your account?",
   "settings.passwordChange": "Change password",
   "settings.passwordCurrent": "Current password",
   "settings.passwordChanged": "Password changed. Your other devices are signed out.",

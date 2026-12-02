@@ -480,7 +480,8 @@ const ptPT: Locale = {
     "account.signOut": "Sair",
     "account.delete": "Apagar conta",
     "account.deleteConfirm":
-      "Apagar a tua conta? Os teus créditos, o plano e os dados de acesso são apagados. Os teus veredictos e os teus lados dos casos são removidos: o que escreveste e os nomes são apagados, e os links de partilha deixam de funcionar.",
+      "Os teus créditos, o plano e os dados de acesso são apagados. Os teus veredictos e os teus lados dos casos são removidos: o que escreveste e os nomes são apagados, e os links de partilha deixam de funcionar.",
+    "account.deleteTitle": "Apagar a tua conta?",
     "account.deleteYes": "Sim, apagar",
     "account.deleteCancel": "Manter a conta",
 

@@ -488,7 +488,8 @@ const id: Locale = {
     "account.signOut": "Keluar",
     "account.delete": "Hapus akun",
     "account.deleteConfirm":
-      "Hapus akunmu? Kredit, langganan, dan data masukmu akan dihapus. Putusan dan versimu dalam kasus juga ikut hilang: tulisanmu beserta nama-namanya dihapus, dan tautan berbaginya tidak berfungsi lagi.",
+      "Kredit, langganan, dan data masukmu akan dihapus. Putusan dan versimu dalam kasus juga ikut hilang: tulisanmu beserta nama-namanya dihapus, dan tautan berbaginya tidak berfungsi lagi.",
+    "account.deleteTitle": "Hapus akunmu?",
     "account.deleteYes": "Ya, hapus",
     "account.deleteCancel": "Tetap simpan akunku",
 

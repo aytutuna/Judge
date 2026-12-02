@@ -66,8 +66,6 @@ const ptPT: AppLocale = {
     "app.signin.rateLimited": "Demasiadas tentativas. Espera um minuto e tenta outra vez.",
     "app.signin.unavailable": "O início de sessão não está disponível neste momento. Tenta mais tarde.",
     "app.account.deleteTitle": "Apagar a tua conta?",
-    "app.account.deleteBody":
-      "Apagamos os teus dados de acesso, créditos, plano e dados pessoais, e os teus links de partilha deixam de funcionar. O texto dos veredictos fica guardado sem o teu nome, como explica a Política de Privacidade.",
     "app.account.deleteConfirm": "Apagar conta",
     "app.account.deleteSubscription":
       "Eliminar a tua conta não cancela o teu plano mensal na loja. A cobrança continua até o cancelares lá.",

@@ -460,7 +460,8 @@ const zhHans: Locale = {
     "account.signOut": "退出登录",
     "account.delete": "删除账号",
     "account.deleteConfirm":
-      "确定删除账号吗？你的次数、套餐和登录信息都会被删除。你的裁决和你在案子中的说法也会被删除：你写的内容和名字都会被抹去，分享链接也会失效。",
+      "你的次数、套餐和登录信息都会被删除。你的裁决和你在案子中的说法也会被删除：你写的内容和名字都会被抹去，分享链接也会失效。",
+    "account.deleteTitle": "要删除你的账号吗？",
     "account.deleteYes": "是的，删除",
     "account.deleteCancel": "保留我的账号",
 

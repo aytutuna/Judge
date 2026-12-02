@@ -71,8 +71,6 @@ const it: AppLocale = {
     "app.signin.rateLimited": "Troppi tentativi. Aspetta un minuto e riprova.",
     "app.signin.unavailable": "Al momento l'accesso non è disponibile. Riprova più tardi.",
     "app.account.deleteTitle": "Vuoi eliminare l'account?",
-    "app.account.deleteBody":
-      "I tuoi dati di accesso, i crediti, il piano e i dati personali verranno cancellati e i tuoi link di condivisione smetteranno di funzionare. Il testo dei verdetti resterà conservato senza il tuo nome, come spiegato nell'Informativa sulla privacy.",
     "app.account.deleteConfirm": "Elimina account",
     "app.account.deleteSubscription":
       "Eliminare il tuo account non annulla il tuo piano mensile nello store. Continuerai a ricevere addebiti finché non lo annulli lì.",

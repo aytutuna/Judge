@@ -487,7 +487,8 @@ const vi: Locale = {
     "account.signOut": "Đăng xuất",
     "account.delete": "Xóa tài khoản",
     "account.deleteConfirm":
-      "Xóa tài khoản của bạn? Lượt, gói và thông tin đăng nhập sẽ bị xóa. Các phán quyết và phần của bạn trong các vụ sẽ bị gỡ: nội dung bạn viết và các tên bị xóa, liên kết chia sẻ cũng ngừng hoạt động.",
+      "Lượt, gói và thông tin đăng nhập sẽ bị xóa. Các phán quyết và phần của bạn trong các vụ sẽ bị gỡ: nội dung bạn viết và các tên bị xóa, liên kết chia sẻ cũng ngừng hoạt động.",
+    "account.deleteTitle": "Xóa tài khoản của bạn?",
     "account.deleteYes": "Có, xóa đi",
     "account.deleteCancel": "Giữ tài khoản",
 
