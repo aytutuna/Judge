@@ -27,7 +27,11 @@ class MainActivity : ComponentActivity() {
     private val links = MutableStateFlow<Uri?>(null)
 
     /** The address the app was opened with, or the allow-listed path of the push that was tapped. */
-    private fun linkOf(intent: Intent): Uri? = intent.data ?: PushNotifier.uri(intent.getStringExtra("p"))
+    private fun linkOf(intent: Intent): Uri? = Companion.linkOf(intent)
+
+    companion object {
+        internal fun linkOf(intent: Intent): Uri? = intent.data ?: PushNotifier.uri(intent.getStringExtra("p"))
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

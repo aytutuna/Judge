@@ -32,6 +32,7 @@ import com.okjudge.judge.core.purchases.PurchaseController
 import com.okjudge.judge.core.push.FirebaseTokens
 import com.okjudge.judge.core.push.PushClient
 import com.okjudge.judge.core.push.PushPermission
+import com.okjudge.judge.core.push.ReleasePending
 import com.okjudge.judge.core.purchases.PurchaseGateway
 import com.okjudge.judge.core.purchases.RevenueCatGateway
 import com.okjudge.judge.core.session.Draft
@@ -157,6 +158,8 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
             allowed = { PushPermission.enabled(appContext) },
             register = { token, locale -> api.registerPushDevice(token, config.versionName, locale) },
             locale = { appLang.tag },
+            prepare = { PushPermission.ensureChannel(appContext, strings.of(appLang).notifyChannel) },
+            pending = ReleasePending.Prefs(appContext.getSharedPreferences("push", Context.MODE_PRIVATE)),
         )
     }
 
@@ -261,11 +264,10 @@ class AppContainer(context: Context, val config: AppConfig = AppConfig.fromBuild
         }
         appScope.launch {
             // A token is made only while signed in; leaving the account drops it from this phone.
-            var wasSignedIn = false
             combine(account.state, account.providers) { state, _ -> state }.collect { state ->
                 when (state) {
-                    is Account.State.SignedIn -> { wasSignedIn = true; push.sync() }
-                    Account.State.SignedOut -> if (wasSignedIn) { wasSignedIn = false; push.forget() }
+                    is Account.State.SignedIn -> push.accountChanged(true)
+                    Account.State.SignedOut -> push.accountChanged(false)
                     Account.State.Loading -> Unit
                 }
             }

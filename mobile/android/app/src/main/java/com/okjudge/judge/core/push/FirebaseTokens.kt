@@ -16,11 +16,11 @@ class FirebaseTokens : PushTokens {
         }
     }
 
-    override suspend fun release() {
-        val messaging = messaging ?: return
+    override suspend fun release(): Boolean {
+        val messaging = messaging ?: return true
         messaging.isAutoInitEnabled = false
-        suspendCancellableCoroutine { cont ->
-            messaging.deleteToken().addOnCompleteListener { cont.resume(Unit) }
+        return suspendCancellableCoroutine { cont ->
+            messaging.deleteToken().addOnCompleteListener { cont.resume(it.isSuccessful) }
         }
     }
 }
