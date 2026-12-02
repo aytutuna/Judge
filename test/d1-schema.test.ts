@@ -47,7 +47,9 @@ describe("D1 migrations", () => {
       await db.execute({ sql: "INSERT INTO push_settings (user_id, answered, updated_at) VALUES ('u', 0, ?)", args: [at] });
       const { migrationFiles } = await import("../scripts/d1-schema");
       await db.executeMultiple(migrationFiles()[3]!.sql);
-      expect((await db.execute("SELECT id FROM push_outbox")).rows).toHaveLength(1);
+      const kept = (await db.execute("SELECT id, device_id, user_id, kind, ref, status, next_at, expires_at, created_at FROM push_outbox")).rows;
+      expect(kept).toHaveLength(1);
+      expect(kept[0]).toMatchObject({ id: "o1", device_id: "d", user_id: "u", kind: "verdict", ref: "r", status: "pending", next_at: at, expires_at: at, created_at: at });
       const s = (await db.execute("SELECT answered, badge, email_accepted FROM push_settings")).rows[0]!;
       expect([s.answered, s.badge, s.email_accepted]).toEqual([0, 1, 1]);
       await db.execute({
@@ -60,4 +62,5 @@ describe("D1 migrations", () => {
         rmSync(dir, { recursive: true, force: true });
       } catch {}
     }
-  }, 30_000);});
+  }, 30_000);
+});
