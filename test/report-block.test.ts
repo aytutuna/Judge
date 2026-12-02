@@ -394,6 +394,21 @@ describe("report: repeats, the daily cap and the email", () => {
     expect(JSON.stringify(pings[0])).not.toContain(v);
   });
 
+  it("uses NTFY_URL and NTFY_TOKEN when set", async () => {
+    vi.stubEnv("NTFY_TOPIC", "t1");
+    vi.stubEnv("NTFY_URL", "https://ntfy.example.org/");
+    vi.stubEnv("NTFY_TOKEN", "tk_abc");
+    vi.mocked(fetch).mockImplementation(async (url: unknown, init?: RequestInit) => {
+      if (String(url).startsWith("https://ntfy.example.org/")) pings.push({ url: String(url), init: init! });
+      return new Response("{}", { status: 200 });
+    });
+    const v = await oneSided(uid("w"));
+    await report(uid(), verdictTarget(v), "intimate_image");
+    await vi.waitFor(() => expect(pings).toHaveLength(1));
+    expect(pings[0].url).toBe("https://ntfy.example.org/t1");
+    expect((pings[0].init.headers as Record<string, string>).Authorization).toBe("Bearer tk_abc");
+  });
+
   it("sends no ntfy ping without NTFY_TOPIC", async () => {
     vi.stubEnv("NTFY_TOPIC", "");
     const v = await oneSided(uid("w"));

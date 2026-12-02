@@ -97,6 +97,7 @@ An `ANTHROPIC_API_KEY` is **required** — without one the API refuses to judge
 | `NEXT_PUBLIC_SITE_URL` | *(Vercel production domain, else `http://localhost:3000`)* | Public origin, e.g. `https://verdict.example.org`, used for canonical links, link previews, `robots.txt` and the sitemap. Set it for a custom domain or a host other than Vercel. Read at build time, so redeploy after changing it |
 | `CONTACT_EMAIL` | *(empty)* | Address shown on `/privacy`, `/terms`, in the site footer and to accounts blocked by the age check, for questions and removal requests. Unset or a placeholder (`example.com`) = it is left out. Read at build time, so redeploy after changing it |
 | `NTFY_TOPIC` | *(empty)* | ntfy topic that gets a fixed "Urgent report waiting" push when an intimate-image report is stored (plain `fetch` to `https://ntfy.sh/<topic>`, so it works on the VPS and the Worker). No report content is sent. Unset = no push |
+| `NTFY_URL` / `NTFY_TOKEN` | `https://ntfy.sh` / *(empty)* | Own ntfy server and access token for that push, as in `deploy/aws-lightsail/alert.sh` |
 | `CLAUDE_MODEL` | `claude-haiku-5-5` | Judge and crux-trial model |
 | `CLAUDE_MODEL_LITE` | `claude-haiku-5-5` | Anonymizer model (runs at `low` effort; its one retry runs at `medium`) |
 | `JUDGE_EFFORT` | `medium` | Thinking depth for judge and trial calls: `low`, `medium` or `high` |

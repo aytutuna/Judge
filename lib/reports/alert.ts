@@ -6,9 +6,11 @@ export function alertUrgentReport(): void {
   const topic = process.env.NTFY_TOPIC?.trim();
   if (!topic) return;
   runInBackground("reports", async () => {
-    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+    const base = (process.env.NTFY_URL?.trim() || "https://ntfy.sh").replace(/\/+$/, "");
+    const token = process.env.NTFY_TOKEN?.trim();
+    const res = await fetch(`${base}/${encodeURIComponent(topic)}`, {
       method: "POST",
-      headers: { Priority: "high", Title: "Urgent report" },
+      headers: { Priority: "high", Title: "Urgent report", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: "Urgent report waiting in support@okjudge.com",
     });
     if (!res.ok) throw new Error(`ntfy answered ${res.status}`);
