@@ -1,9 +1,14 @@
 /** The states to capture, named like the iPhone's (mobile/ios/Judge/App/ScreenshotState.swift). */
 import type { Page } from "playwright-core";
 import { loadLocales, t, type Key } from "../lib/i18n";
+import { APP_EN } from "../mobile/shared/strings/app-strings";
+import arApp from "../mobile/shared/strings/locales/ar";
+import hiApp from "../mobile/shared/strings/locales/hi";
+import jaApp from "../mobile/shared/strings/locales/ja";
+import trApp from "../mobile/shared/strings/locales/tr";
 import { fixtures, type Handler, type Reply } from "./web-shots-mocks";
 
-export type Lang = "en" | "tr" | "ar";
+export type Lang = "en" | "tr" | "ar" | "hi" | "ja";
 
 export type Job = {
   /** File stem, e.g. home_en or friends_en_dark. */
@@ -59,6 +64,16 @@ function meOf(name: MeName, extra: Record<string, unknown> = {}): Record<string,
   };
 }
 
+const SAM_ONE_CREDIT = meOf("credits7", {
+  user: { id: "user000001", email: "sam@example.com", name: "Sam", image: null },
+  entitlement: { canUsePremium: true, blockedReason: null, credits: 1, subscription: null, resetsAt: null },
+});
+
+/** A string from the apps' own text table. */
+const APP_LOCALES = { ar: arApp, hi: hiApp, ja: jaApp, tr: trApp } as const;
+const appString = (lang: Lang, key: keyof typeof APP_EN): string =>
+  lang === "en" ? APP_EN[key] : ((APP_LOCALES[lang].strings as Record<string, string>)[key] ?? APP_EN[key]);
+
 const ok = (body: unknown, status = 200): Reply => ({ body, status });
 /** A handler for one method and path (a string or a pattern). */
 const on =
@@ -102,12 +117,12 @@ const friendsApi = (joined = true): Handler[] => [
   on("GET", /^\/api\/v1\/friends\/cases\/[^/]+\/send$/, ok({ sent: [{ id: "dlv000001", friend: "riley_t" }] })),
 ];
 
-const SAMPLE_TEXT: Record<Lang, [string, string]> = {
-  en: ["Party B says a hot dog is a sandwich. I say nobody orders a sandwich hoping for a hot dog.", "Sam says a filling inside a split roll is a sandwich by any dictionary."],
-  tr: ["Sam sosisli sandviçin sandviç olduğunu söylüyor. Bence kimse sandviç isteyip sosisli beklemez.", "Sam, bölünmüş ekmeğin içindeki her dolgunun sözlüğe göre sandviç olduğunu söylüyor."],
-  ar: ["يقول سام إن النقانق ساندويتش. أقول إن لا أحد يطلب ساندويتشا وينتظر نقانق.", "يقول سام إن الحشوة داخل الخبز ساندويتش."],
+// The iPhone's draft in these states is its first example argument.
+const writeFirst = async (page: Page, job: Job) => {
+  const box = page.locator("textarea").first();
+  await box.click();
+  await box.pressSequentially(t(job.lang, "example.hotdog.text"));
 };
-const writeFirst = (page: Page, job: Job) => page.locator("textarea").first().fill(SAMPLE_TEXT[job.lang][0]);
 // The court moves when the box loses focus, so a click can miss the button; submit the form itself.
 const submit = (page: Page) => page.locator("form").first().evaluate((f) => (f as HTMLFormElement).requestSubmit());
 const writeAndSubmit: Job["drive"] = async (page, job) => {
@@ -115,10 +130,51 @@ const writeAndSubmit: Job["drive"] = async (page, job) => {
   await submit(page);
 };
 
+/** The fixture translation exists for one verdict in Turkish, as in the app. */
+function translateApi(m: string, p: string, q: URLSearchParams): Reply | undefined {
+  if (m !== "POST" || !/^\/api\/verdict\/[^/]+\/translate$/.test(p)) return undefined;
+  const { id, lang } = fixtures.translateResponse;
+  return p.includes(`/${id}/`) && q.get("lang") === lang ? ok(fixtures.translateResponse) : { status: 404, body: { error: "Not found.", code: "not_found" } };
+}
+
 const polls = fixtures.premiumVerdictResponse.polls as { ready: unknown; judging: unknown };
 const verdictApi = (poll: "judging" | "ready"): Handler[] => [
   on("POST", "/api/v1/verdict", ok(fixtures.premiumVerdictResponse.accepted, 202)),
   on("GET", "/api/v1/verdicts/premium001", ok(poll === "ready" ? polls.ready : polls.judging)),
+];
+
+/** Every fixture verdict as its writer sees it (the iPhone opens them from its own history). */
+const samples = Object.values({ ...fixtures.verdictResponses, ...fixtures.manySidedResponses });
+const ownerApi: Handler[] = [
+  (m, p) => {
+    const hit = m === "GET" ? /^\/api\/v1\/verdicts\/([^/]+)\/mine$/.exec(p) : null;
+    const sample = hit && samples.find((x) => x.id === hit[1]);
+    if (!sample) return undefined;
+    return ok({
+      id: sample.id,
+      kind: "premium",
+      createdAt: "2026-10-20T09:00:00.000Z",
+      result: sample.result,
+      original: null,
+      originalStatus: "not_stored",
+      nameMap: sample.name_map ?? [],
+      display: { namesVisible: true, a: null, b: null, others: {} },
+      suggested: { a: null },
+      removed: null,
+      case: null,
+      via: "session",
+      namesConfirmed: true,
+    });
+  },
+  translateApi,
+];
+
+/** The iPhone's verdict-thread state: win_a_self as its writer sees it, with the Turkish text on hand. */
+const winASelf = fixtures.verdictResponses.win_a_self;
+const threadApi: Handler[] = [
+  on("POST", "/api/v1/verdict", ok({ ...(fixtures.premiumVerdictResponse.accepted as object), id: winASelf.id, poll: `/api/v1/verdicts/${winASelf.id}`, name_map: winASelf.name_map }, 202)),
+  on("GET", `/api/v1/verdicts/${winASelf.id}`, ok({ ...polls.ready as object, id: winASelf.id, result: winASelf.result })),
+  ...ownerApi,
 ];
 
 const billing = (status: "active" | "cancelling") =>
@@ -127,7 +183,7 @@ const billing = (status: "active" | "cancelling") =>
 const press = (page: Page, job: Job, key: Key) => page.getByRole("button", { name: t(job.lang, key), exact: true }).first().click();
 
 const specs: Spec[] = [
-  { name: "home", path: "/", me: "credits7", langs: ["en", "tr", "ar"], dark: true },
+  { name: "home", path: "/", me: "credits7", langs: ["en", "tr", "ar", "hi", "ja"] },
   { name: "home-signed-out", path: "/", me: "signed_out" },
   {
     name: "home-example",
@@ -141,13 +197,14 @@ const specs: Spec[] = [
     name: "home-error",
     path: "/",
     me: "credits7",
-    api: [on("POST", "/api/v1/verdict", { status: 503, body: { error: "x", code: "unavailable" } })],
+    // The iPhone's timeout text; a body with no code is shown as it is.
+    api: (lang) => [on("POST", "/api/v1/verdict", { status: 503, body: { error: appString(lang, "app.error.timeout") } })],
     drive: writeAndSubmit,
   },
-  { name: "judging", path: "/", me: "credits7", langs: ["en", "tr", "ar"], api: verdictApi("judging"), settleMs: 2500, drive: writeAndSubmit },
+  { name: "judging", path: "/", me: "credits7", langs: ["en", "tr", "ar", "hi", "ja"], api: verdictApi("judging"), settleMs: 2500, drive: writeAndSubmit },
   { name: "judging-plain", path: "/", me: "credits7", gameOff: true, api: verdictApi("judging"), settleMs: 2500, drive: writeAndSubmit },
-  { name: "verdict-thread", path: "/", me: "credits7", api: verdictApi("ready"), langs: ["en", "tr", "ar"], dark: true, settleMs: 9000, drive: writeAndSubmit },
-  { name: "settings", path: "/settings", me: "signed_out", langs: ["en", "tr", "ar"] },
+  { name: "verdict-thread", path: "/", me: "credits7", api: threadApi, langs: ["en", "tr", "ar", "hi", "ja"], settleMs: 9000, drive: writeAndSubmit },
+  { name: "settings", path: "/settings", me: "signed_out", langs: ["en", "tr", "ar", "hi", "ja"] },
   { name: "account", path: "/settings", me: "free" },
   { name: "signin", path: "/signin", me: "signed_out" },
   {
@@ -163,10 +220,11 @@ const specs: Spec[] = [
   {
     name: "balance_welcome",
     path: "/",
-    me: meOf("free", { entitlement: { ...(fixtures.me.free.entitlement as object), canUsePremium: true, blockedReason: null, credits: 1 } }),
+    me: SAM_ONE_CREDIT,
+    drive: writeFirst,
   },
-  { name: "balance_none", path: "/", me: "fair_use" },
-  { name: "pricing", path: "/pricing", me: "subscriber", config: PURCHASES },
+  { name: "balance_none", path: "/", me: "fair_use", drive: writeFirst },
+  { name: "pricing", path: "/pricing", me: "subscriber", config: PURCHASES, langs: ["en", "tr", "ar", "hi", "ja"], settleMs: 3000 },
   { name: "pricing-buy", path: "/pricing", me: "credits7", config: PURCHASES, fullPage: true },
   { name: "upgrade", path: "/upgrade", me: "free", config: PURCHASES },
   { name: "billing", path: "/billing", me: "subscriber", api: [billing("active")] },
@@ -210,7 +268,7 @@ const specs: Spec[] = [
         ok({
           blocks: [
             { id: "blk000001", label: "mira_c", createdAt: "2026-11-20T09:30:00.000Z" },
-            { id: "blk000002", label: null, createdAt: "2026-11-02T18:00:00.000Z" },
+            { id: "blk000002", label: null, createdAt: "2026-11-27T18:05:00.000Z" },
           ],
         }),
       ),
@@ -229,7 +287,7 @@ const turkishQuestions = {
 };
 
 for (const [key, sample] of Object.entries({ ...fixtures.verdictResponses, ...fixtures.manySidedResponses })) {
-  specs.push({ name: `verdict_${key}`, path: `/v/${sample.id}`, me: "credits7" });
+  specs.push({ name: `verdict_${key}`, path: `/v/${sample.id}`, me: "credits7", api: ownerApi });
 }
 
 specs.push(
@@ -251,16 +309,7 @@ specs.push(
       await page.locator("input[type=file]").first().setInputFiles(files);
     },
   },
-  {
-    name: "mode-both",
-    path: "/",
-    me: "credits7",
-    api: [on("POST", "/api/v1/cases", { delayMs: 60_000, body: fixtures.cases.createResponse })],
-    drive: async (page, job) => {
-      await writeFirst(page, job);
-      await page.getByRole("button", { name: t(job.lang, "home.sendLink") }).dispatchEvent("click");
-    },
-  },
+  { name: "mode-both", path: "/", me: "credits7", drive: writeFirst },
   { name: "case-write", path: "/c/case0000001", me: "credits7", api: (lang) => [caseApi("waiting_to_write", lang)] },
   { name: "case-write-answered", path: "/c/case0000001", me: "credits7", api: (lang) => [caseApi("waiting_to_write_answered", lang)] },
   { name: "menu", path: "/", me: "credits7", settleMs: 1200, drive: (page, job) => menuButton(page, job).click() },
@@ -271,7 +320,10 @@ specs.push(
     me: ageMe({ needsDob: true }),
     dark: true,
     drive: async (page, job) => {
-      await page.locator("dialog input[type=date]").fill("2018-05-01");
+      // Ten years ago today, as the iPhone picks it.
+      const born = new Date();
+      born.setFullYear(born.getFullYear() - 10);
+      await page.locator("dialog input[type=date]").fill(born.toISOString().slice(0, 10));
       await page.locator("dialog form button[type=submit]").click();
       void job;
     },
@@ -291,7 +343,7 @@ specs.push(
     dark: true,
     drive: (page, job) => press(page, job, "account.delete"),
   },
-  { name: "settings-teen", path: "/settings", me: ageMe({ confirmed: true, teen: true }), dark: true },
+  { name: "settings-teen", path: "/settings", me: { ...SAM_ONE_CREDIT, age: { confirmed: true, blocked: false, teen: true, needsDob: false } }, dark: true },
   {
     name: "friends-add",
     path: "/friends",
