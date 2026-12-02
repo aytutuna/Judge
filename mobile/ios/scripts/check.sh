@@ -2,8 +2,9 @@
 # Builds and tests the iOS app on the Mac and captures a screenshot of every
 # screen from the fixture states. Run it from a checkout:
 #   mobile/ios/scripts/check.sh [--no-ui] [--no-shots] [--no-age] [OUT_DIR]
-# OUT_DIR defaults to build/shots (relative to mobile/ios). Exits non-zero if
-# anything failed.
+# OUT_DIR defaults to build/shots; a relative OUT_DIR is resolved from
+# mobile/ios, not the current directory. Old PNGs in it are removed first.
+# Exits non-zero if anything failed.
 set -euo pipefail
 
 SIM_NAME="Judge UI"
@@ -59,14 +60,20 @@ xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged \
 
 failed=0
 summary=""
+failed_shots=""
 
-# step NAME LOG COMMAND...: runs the command, logs to build/LOG, records the result.
+# step NAME LOG BUNDLE COMMAND...: runs the command, logs to build/LOG, records
+# the result. BUNDLE is the xcresult the test counts come from, or "-" for none.
 step() {
-  local name=$1 log=build/$2 rc=0 line
-  shift 2
+  local name=$1 log=build/$2 bundle=$3 rc=0 line=
+  shift 3
   echo "== $name"
   "$@" >"$log" 2>&1 || rc=$?
-  line=$(grep -E "Executed [0-9]+ tests?" "$log" | tail -1 || true)
+  if [ "$bundle" != - ] && [ -d "$bundle" ]; then
+    line=$(xcrun xcresulttool get test-results summary --path "$bundle" 2>/dev/null |
+      xcrun python3 -c 'import json, sys; d = json.load(sys.stdin); print("%s passed, %s failed" % (d.get("passedTests", 0), d.get("failedTests", 0)))' ||
+      true)
+  fi
   if [ "$rc" -eq 0 ]; then
     summary="$summary
 $name: passed ${line:+($line)}"
@@ -81,20 +88,20 @@ $name: FAILED (see $ios_dir/$log) ${line:+($line)}"
 
 rm -rf build/Judge.xcresult build/JudgeUI.xcresult
 build_ok=1
-step "Debug build and unit tests" xcodebuild.log \
+step "Debug build and unit tests" xcodebuild.log build/Judge.xcresult \
   xcodebuild -project Judge.xcodeproj -scheme Judge \
   -destination "id=$udid" -derivedDataPath build/DerivedData \
   -resultBundlePath build/Judge.xcresult CODE_SIGNING_ALLOWED=NO build test || build_ok=0
 
 if [ "$run_age" -eq 1 ]; then
-  step "Build with the age range framework" xcodebuild-age.log \
+  step "Build with the age range framework" xcodebuild-age.log - \
     xcodebuild -project Judge.xcodeproj -scheme Judge \
     -destination "id=$udid" -derivedDataPath build/DerivedDataAge \
     CODE_SIGNING_ALLOWED=NO DECLARED_AGE_RANGE=YES build || true
 fi
 
 if [ "$run_ui" -eq 1 ]; then
-  step "UI tests" xcodebuild-ui.log \
+  step "UI tests" xcodebuild-ui.log build/JudgeUI.xcresult \
     xcodebuild -project Judge.xcodeproj -scheme JudgeUITests \
     -destination "id=$udid" -derivedDataPath build/DerivedDataUI \
     -resultBundlePath build/JudgeUI.xcresult CODE_SIGNING_ALLOWED=NO test || true
@@ -102,9 +109,14 @@ fi
 
 shot() { # STATE_ARG FILE_STEM WAIT_SECONDS
   xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
-  xcrun simctl launch "$udid" "$BUNDLE_ID" -JudgeScreenshotState "$1" >/dev/null
-  sleep "$3"
-  xcrun simctl io "$udid" screenshot "$out/$2.png" >/dev/null 2>&1
+  if xcrun simctl launch "$udid" "$BUNDLE_ID" -JudgeScreenshotState "$1" >/dev/null &&
+     sleep "$3" &&
+     xcrun simctl io "$udid" screenshot "$out/$2.png" >/dev/null; then
+    return 0
+  fi
+  failed=1
+  failed_shots="$failed_shots $2"
+  return 0
 }
 
 if [ "$run_shots" -eq 1 ] && [ "$build_ok" -eq 1 ]; then
@@ -112,9 +124,8 @@ if [ "$run_shots" -eq 1 ] && [ "$build_ok" -eq 1 ]; then
   app=build/DerivedData/Build/Products/Debug-iphonesimulator/Judge.app
   xcrun simctl install "$udid" "$app"
   fixtures=../shared/fixtures/verdicts.json
-  samples=$( { plutil -extract verdictResponses json -o - "$fixtures" | plutil -p - ;
-               plutil -extract manySidedResponses json -o - "$fixtures" | plutil -p - ; } |
-             sed -n 's/^  "\([^"]*\)" => .*/\1/p' | tr '\n' ' ')
+  samples=$(xcrun python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); print(" ".join([*d["verdictResponses"], *d["manySidedResponses"]]))' "$fixtures")
+  rm -f "$out"/*.png
   [ -n "$samples" ] || { echo "no verdict samples found in $fixtures" >&2; exit 1; }
   premium="balance/welcome balance/none pricing pricing-store pricing-buy clarify evidence"
   cases="mode-both case-write case-write-answered menu case/awaiting case/judging case/judged case/one-sided case/appeal case/failed case/expired case/removed"
@@ -142,6 +153,10 @@ if [ "$run_shots" -eq 1 ] && [ "$build_ok" -eq 1 ]; then
   done
   summary="$summary
 Screenshots: $(ls "$out" | wc -l | tr -d ' ') files in $out"
+  if [ -n "$failed_shots" ]; then
+    summary="$summary
+Screenshots FAILED:$failed_shots"
+  fi
 elif [ "$run_shots" -eq 1 ]; then
   summary="$summary
 Screenshots: skipped, the Debug build failed"
