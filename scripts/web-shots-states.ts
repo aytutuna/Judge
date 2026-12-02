@@ -303,8 +303,7 @@ specs.push(
     path: "/",
     me: "credits7",
     api: [on("POST", "/api/v1/evidence", ok(fixtures.evidenceResponse))],
-    drive: async (page, job) => {
-      await writeFirst(page, job);
+    drive: async (page) => {
       const files = fixtures.evidenceResponse.items.map((_, i) => ({ name: `shot${i + 1}.png`, mimeType: "image/png", buffer: PNG }));
       await page.locator("input[type=file]").first().setInputFiles(files);
     },
