@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,11 +54,19 @@ class ListScope {
         rows += Entry(Modifier, null, true, pad, content)
     }
 
+    /** A whole row that is one touch target, with its own content (a label and a chevron). */
+    fun tap(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+        rows += Entry(modifier, onClick, enabled, 14.dp, content)
+    }
+
     /** A text action that is the whole row's touch target, as the iPhone's row buttons. */
-    fun action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, enabled: Boolean = true) {
+    fun action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false, enabled: Boolean = true, color: Color? = null, busy: Boolean = false) {
         rows += Entry(modifier, onClick, enabled, 14.dp) {
-            val color = if (danger) Palette.danger else Palette.terraInk
-            Text(text, style = JudgeType.body.copy(color = if (enabled) color else color.copy(alpha = 0.4f)))
+            val color = color ?: if (danger) Palette.danger else Palette.terraInk
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text, style = JudgeType.body.copy(color = if (enabled) color else color.copy(alpha = 0.4f)), modifier = Modifier.weight(1f))
+                if (busy) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp, color = Palette.muted)
+            }
         }
     }
 }
@@ -71,6 +83,7 @@ fun ListSection(
     headerModifier: Modifier = Modifier,
     footer: String? = null,
     footerModifier: Modifier = Modifier,
+    footerColor: Color = Color.Unspecified,
     content: ListScope.() -> Unit,
 ) {
     val rows = ListScope().apply(content).rows
@@ -95,7 +108,7 @@ fun ListSection(
                 }
             }
         }
-        if (footer != null) Text(footer, style = JudgeType.footnote, modifier = footerModifier.padding(start = CardInset, end = CardInset, top = 8.dp))
+        if (footer != null) Text(footer, style = JudgeType.footnote.copy(color = footerColor.takeOrElse { Palette.muted }), modifier = footerModifier.padding(start = CardInset, end = CardInset, top = 8.dp))
     }
 }
 
@@ -136,4 +149,21 @@ fun PillRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
+}
+
+/** A label with the iPhone's disclosure chevron at the end, optionally led by an icon. */
+@Composable
+fun NavLabel(text: String, modifier: Modifier = Modifier, color: Color = Palette.ink, icon: ImageVector? = null, external: Boolean = false) {
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            TintedIcon(icon, 18)
+            androidx.compose.foundation.layout.Spacer(Modifier.size(14.dp))
+        }
+        Text(text, style = JudgeType.body.copy(color = color), modifier = Modifier.weight(1f))
+        if (external) {
+            TintedIcon(rememberIcon(Palette.muted) { JudgeIcons.external(it) }, 14)
+        } else {
+            TintedIcon(rememberIcon(Palette.muted) { JudgeIcons.chevron(it) }, 14)
+        }
+    }
 }

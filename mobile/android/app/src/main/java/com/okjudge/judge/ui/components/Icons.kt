@@ -182,6 +182,12 @@ object JudgeIcons {
         ),
     )
 
+    fun card(color: Color) = icon("card", 16f, P("M2.5 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM1.5 7h13", stroke = color, width = 1.4f))
+
+    fun bars(color: Color) = icon("bars", 16f, P("M3.5 13V8.5M8 13V3.5M12.5 13V6.5", stroke = color, width = 1.8f))
+
+    fun calendar(color: Color) = icon("calendar", 16f, P("M2.5 4h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM1.5 7.5h13M5 2v3M11 2v3", stroke = color, width = 1.4f))
+
     fun external(color: Color) = icon("external", 10f, P("M4 2h4v4M8 2 3 7", stroke = color, width = 1.4f))
 }
 
