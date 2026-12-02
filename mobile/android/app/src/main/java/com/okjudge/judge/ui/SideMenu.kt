@@ -115,7 +115,6 @@ import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
-import com.okjudge.judge.ui.components.BrandLogo
 import com.okjudge.judge.ui.components.GhostButton
 import com.okjudge.judge.ui.components.JudgeIcons
 import com.okjudge.judge.ui.components.TintedIcon
@@ -390,14 +389,6 @@ internal fun MenuPanel(
         drawerTonalElevation = 0.dp,
     ) {
         Column(Modifier.fillMaxHeight().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
-            Row(
-                Modifier.padding(start = 22.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BrandLogo(32.dp)
-                Text(s.appName, style = JudgeType.sectionTitle)
-            }
             Box(Modifier.weight(1f)) {
                 Row(
                     Modifier
@@ -634,7 +625,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
     val style = JudgeType.body.copy(color = Palette.ink)
     Row(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .floating()
             // The field takes horizontal drags itself; they must not slide the drawer shut.
             .pointerInput(Unit) {
@@ -646,9 +637,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
                     } while (event.changes.any { it.pressed })
                 }
             }
-            .padding(start = 18.dp, end = 4.dp),
+            .padding(start = 14.dp, end = if (query.isEmpty()) 14.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        TintedIcon(JudgeIcons.search(Palette.muted), 16)
         BasicTextField(
             value = query,
             onValueChange = onChange,
@@ -697,19 +690,20 @@ private fun MenuRow(
         modifier
             .then(if (floating) Modifier.floating() else Modifier)
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
-            .background(if (on) Palette.sageTint else Color.Transparent)
+            .then(if (on && floating) Modifier.border(1.5.dp, Palette.terraInk, CircleShape) else Modifier)
+            .background(if (on && !floating) Palette.sageTint else Color.Transparent)
             .semantics { selected = on }
             .focusProperties { canFocus = true }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = if (icon != null) 19.dp else 18.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = if (icon != null) 19.dp else 18.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         // The gear centres under the profile picture (36dp at 12dp) and the label lines up with the name.
         horizontalArrangement = Arrangement.spacedBy(if (icon != null) 19.dp else 12.dp),
     ) {
         if (icon != null) TintedIcon(icon, 22)
-        Text(label, style = JudgeType.slotTitle.copy(color = if (on) Palette.sageInk else Palette.ink))
+        Text(label, style = JudgeType.bodyMedium.copy(color = if (on && !floating) Palette.sageInk else Palette.ink, fontSize = 16.sp, lineHeight = 20.8.sp))
     }
 }
 
@@ -790,11 +784,11 @@ private fun RecentCard(entry: HistoryEntry, now: Long, live: LiveState?, interac
             .testTag(PageBarTags.recent(entry.key)),
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Text(title, style = JudgeType.body.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, style = JudgeType.body.copy(fontSize = 14.sp, lineHeight = 18.2.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (status != null) {
             Text(
                 status,
-                style = JudgeType.small.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = words),
+                style = JudgeType.small.copy(fontSize = 12.5.sp, lineHeight = 16.25.sp, fontWeight = FontWeight.SemiBold, color = words),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -870,20 +864,20 @@ private fun ProfileRow(account: AccountActions, open: Boolean, onClick: () -> Un
             }
             .focusProperties { canFocus = true }
             .clickable(onClick = onClick)
-            .padding(start = 8.dp, end = 18.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 6.dp, end = 18.dp, top = 4.dp, bottom = 4.dp)
             .testTag(PageBarTags.PROFILE),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(48.dp).background(if (user == null) Palette.line else Palette.sageTint, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(if (user == null) Palette.well else Palette.terraInk, CircleShape), contentAlignment = Alignment.Center) {
             if (user == null) {
-                TintedIcon(JudgeIcons.person(Palette.ink2), 22)
+                TintedIcon(JudgeIcons.person(Palette.muted), 20)
             } else {
-                Text(initialOf(user), style = JudgeType.slotTitle.copy(color = Palette.sageInk, fontSize = 15.sp))
+                Text(initialOf(user), style = JudgeType.slotTitle.copy(color = Palette.paper, fontSize = 16.sp))
                 AvatarImage(user.image)
             }
         }
-        Text(name, style = JudgeType.slotTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(name, style = JudgeType.bodyMedium.copy(fontSize = 16.sp, lineHeight = 20.8.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         TintedIcon(JudgeIcons.caret(Palette.muted), 14, Modifier.rotate(if (open) 180f else 0f))
     }
 }
@@ -900,6 +894,6 @@ private fun ProfileItem(label: String, tag: String, color: Color = Palette.ink, 
             .testTag(tag),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(label, style = JudgeType.slotTitle.copy(color = color))
+        Text(label, style = JudgeType.bodyMedium.copy(color = color, fontSize = 16.sp, lineHeight = 20.8.sp))
     }
 }
