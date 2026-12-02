@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import com.okjudge.judge.ui.components.ActionRow
 import com.okjudge.judge.ui.components.ListInset
 import com.okjudge.judge.ui.components.ListSection
+import androidx.compose.foundation.layout.offset
 import com.okjudge.judge.ui.components.OverflowMenu
 import com.okjudge.judge.ui.components.PillRow
 import com.okjudge.judge.core.display.Errors
@@ -163,11 +164,11 @@ fun FriendsScreen(
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = actions.onBack, backLabel = s.appClose, title = s.friendsTitle)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (state.load == FriendsLoad.READY && state.joined) ListInset else 20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (state.load == FriendsLoad.READY && state.joined || state.load == FriendsLoad.HELD || state.load == FriendsLoad.NEED_DOB) ListInset else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 8.dp, bottom = 40.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 24.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 val notice = state.notice
@@ -177,10 +178,15 @@ fun FriendsScreen(
                 when (state.load) {
                     FriendsLoad.LOADING -> CircularProgressIndicator(Modifier.padding(8.dp), color = Palette.ink, strokeWidth = 2.dp)
                     FriendsLoad.NEED_DOB -> {
-                        Text(s.friendsNeedDob, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE))
-                        ActionRow(s.appAgeContinue, actions.onAgeStep, Modifier.testTag(FriendsTags.AGE_STEP))
+                        ListSection {
+                            row { Text(s.friendsNeedDob, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE)) }
+                            row { ActionRow(s.appAgeContinue, actions.onAgeStep, Modifier.testTag(FriendsTags.AGE_STEP)) }
+                        }
                     }
-                    FriendsLoad.HELD -> Text(s.friendsGateHeld, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE))
+                    FriendsLoad.HELD -> ListSection {
+                        row { Text(s.friendsGateHeld, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE)) }
+                        row { ActionRow(s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE), color = Palette.danger, enabled = !state.busy) }
+                    }
                     FriendsLoad.FAILED -> {
                         Text(s.friendsLoadFailed, style = JudgeType.body.copy(color = Palette.danger))
                         GhostButton(s.appRetry, null, actions.onRetry, Modifier.testTag(FriendsTags.RETRY))
@@ -192,14 +198,16 @@ fun FriendsScreen(
                         val profile = state.home!!.profile!!
                         ListSection {
                             row { Text(FriendText.label(s, profile.username, profile.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink)) }
-                            row {
-                                if (editing) {
+                            row { ActionRow(s.friendsProfileEdit, { editing = true }, Modifier.testTag(FriendsTags.EDIT)) }
+                            row { ActionRow(s.friendsAdd, actions.onAdd, Modifier.testTag(FriendsTags.ADD), enabled = !state.busy) }
+                        }
+                        if (editing) {
+                            SheetDialog({ editing = false }) {
+                                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    SheetHeader(s.friendsProfileEdit, s.appClose, { editing = false })
                                     ProfileForm(state, profile.username, profile.displayName.orEmpty(), join = false, actions)
-                                } else {
-                                    ActionRow(s.friendsProfileEdit, { editing = true }, Modifier.testTag(FriendsTags.EDIT))
                                 }
                             }
-                            row { ActionRow(s.friendsAdd, actions.onAdd, Modifier.testTag(FriendsTags.ADD), enabled = !state.busy) }
                         }
                         CodeSection(state, actions) { if (state.code != null || state.codeActive == true) ask = Ask.RESET else actions.onMakeCode() }
                         RequestsSection(state, actions)
@@ -380,7 +388,7 @@ private fun CodeSection(state: FriendsUiState, actions: FriendsActions, onReset:
                 }
             }
         }
-        row { ActionRow(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), enabled = !state.busy) }
+        if (state.code != null || state.codeActive != null) row { ActionRow(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), enabled = !state.busy) }
     }
 }
 
@@ -413,14 +421,14 @@ private fun IncomingRow(r: IncomingRequest, busy: Boolean, actions: FriendsActio
             Spacer(Modifier.weight(1f))
             OverflowMenu(s.friendsListManage, Modifier.testTag(FriendsTags.manageRequest(r.id))) { close ->
                 DropdownMenuItem(
-                    text = { Text(s.blockAction, style = JudgeType.body) },
-                    onClick = { close(); actions.onBlockRequest(r) },
-                    modifier = Modifier.testTag(FriendsTags.blockRequest(r.id)),
-                )
-                DropdownMenuItem(
                     text = { Text(s.reportAction, style = JudgeType.body) },
                     onClick = { close(); actions.onReportRequest(r) },
                     modifier = Modifier.testTag(FriendsTags.reportRequest(r.id)),
+                )
+                DropdownMenuItem(
+                    text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
+                    onClick = { close(); actions.onBlockRequest(r) },
+                    modifier = Modifier.testTag(FriendsTags.blockRequest(r.id)),
                 )
             }
         }
@@ -483,7 +491,7 @@ private fun FriendList(state: FriendsUiState, actions: FriendsActions, canSend: 
                         since?.let { Text(s.friendsListSince(it), style = JudgeType.footnote) }
                     }
                     Box {
-                        TextAction(s.friendsListManage, { menu = true }, Modifier.testTag(FriendsTags.manage(f.id)))
+                        TextAction(s.friendsListManage, { menu = true }, Modifier.offset(x = 10.dp).testTag(FriendsTags.manage(f.id)))
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.paper) {
                             if (canSend) {
                                 DropdownMenuItem(
@@ -499,14 +507,14 @@ private fun FriendList(state: FriendsUiState, actions: FriendsActions, canSend: 
                                 modifier = Modifier.testTag(FriendsTags.remove(f.id)),
                             )
                             DropdownMenuItem(
-                                text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
-                                onClick = { menu = false; actions.onBlock(f) },
-                                modifier = Modifier.testTag(FriendsTags.block(f.id)),
-                            )
-                            DropdownMenuItem(
                                 text = { Text(s.reportAction, style = JudgeType.body) },
                                 onClick = { menu = false; actions.onReport(f) },
                                 modifier = Modifier.testTag(FriendsTags.report(f.id)),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
+                                onClick = { menu = false; actions.onBlock(f) },
+                                modifier = Modifier.testTag(FriendsTags.block(f.id)),
                             )
                         }
                     }

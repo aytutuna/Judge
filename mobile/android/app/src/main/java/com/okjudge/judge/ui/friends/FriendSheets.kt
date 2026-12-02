@@ -108,17 +108,17 @@ fun AddFriendSheet(
             }
             Text(text, style = JudgeType.body, modifier = Modifier.testTag(FriendSheetTags.RESULT))
         } else {
+            FormField(
+                label = s.friendsSearchLabel,
+                value = query,
+                onChange = { query = it },
+                placeholder = s.friendsSearchPlaceholder,
+                tag = FriendSheetTags.SEARCH_FIELD,
+                trailing = {
+                    GhostButton(s.friendsSearch, null, { onSearch(query) }, Modifier.testTag(FriendSheetTags.SEARCH), enabled = query.isNotBlank() && !state.searching)
+                },
+            )
             if (!byCode) {
-                FormField(
-                    label = s.friendsSearchLabel,
-                    value = query,
-                    onChange = { query = it },
-                    placeholder = s.friendsSearchPlaceholder,
-                    tag = FriendSheetTags.SEARCH_FIELD,
-                    trailing = {
-                        GhostButton(s.friendsSearch, null, { onSearch(query) }, Modifier.testTag(FriendSheetTags.SEARCH), enabled = query.isNotBlank() && !state.searching)
-                    },
-                )
                 ActionRow(s.friendsCodeEnter, { byCode = true }, Modifier.testTag(FriendSheetTags.ENTER_CODE))
             } else {
                 FormField(
@@ -165,14 +165,14 @@ private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, on
             Text(FriendText.label(s, found), style = JudgeType.bodyMedium.copy(color = Palette.ink), modifier = Modifier.weight(1f))
             OverflowMenu(s.friendsListManage) { close ->
                 DropdownMenuItem(
-                    text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
-                    onClick = { close(); onBlock(found) },
-                    modifier = Modifier.testTag(FriendSheetTags.BLOCK),
-                )
-                DropdownMenuItem(
                     text = { Text(s.reportAction, style = JudgeType.body) },
                     onClick = { close(); onReport(found) },
                     modifier = Modifier.testTag(FriendSheetTags.REPORT),
+                )
+                DropdownMenuItem(
+                    text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
+                    onClick = { close(); onBlock(found) },
+                    modifier = Modifier.testTag(FriendSheetTags.BLOCK),
                 )
             }
         }
