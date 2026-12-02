@@ -97,6 +97,9 @@ fun FormField(
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     tag: String? = null,
+    singleLine: Boolean = true,
+    minHeight: Int = 0,
+    hintAtEnd: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,12 +119,13 @@ fun FormField(
                     value = value,
                     onValueChange = onChange,
                     readOnly = !enabled,
-                    singleLine = true,
+                    singleLine = singleLine,
                     textStyle = JudgeType.body,
                     cursorBrush = SolidColor(Palette.terraInk),
                     keyboardOptions = keyboardOptions,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = minHeight.dp)
                         .semantics { contentDescription = label }
                         .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                     decorationBox = { inner ->
@@ -132,7 +136,7 @@ fun FormField(
             }
             trailing?.invoke()
         }
-        if (hint != null) Text(hint, style = JudgeType.footnote)
+        if (hint != null) Text(hint, style = JudgeType.footnote, textAlign = if (hintAtEnd) androidx.compose.ui.text.style.TextAlign.End else null, modifier = Modifier.fillMaxWidth())
     }
 }
 

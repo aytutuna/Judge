@@ -33,7 +33,14 @@ import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.ui.components.GhostButton
-import com.okjudge.judge.ui.components.LabeledField
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import com.okjudge.judge.ui.components.FormField
+import com.okjudge.judge.ui.components.PrimaryButton
+import com.okjudge.judge.ui.components.SheetHeader
+import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.components.SheetDialog
 import com.okjudge.judge.ui.theme.JudgeType
 import com.okjudge.judge.ui.theme.Palette
@@ -91,33 +98,43 @@ fun ReportSheet(form: ReportForm, name: String?, onOpenHelp: () -> Unit, onDismi
     val state = form.state.collectAsState().value
     val person = form.target.isPerson
     val reasons = REPORT_REASONS.filter { it != "username" || person }
-    Column(Modifier.testTag(ReportTags.SHEET).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (person && name != null) s.reportTitlePerson(name) else s.reportTitle, style = JudgeType.sectionTitle)
+    Column(Modifier.testTag(ReportTags.SHEET).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SheetHeader(if (person && name != null) s.reportTitlePerson(name) else s.reportTitle, s.appClose, onDismiss)
         if (state.sent) {
-            Text(s.reportSent, style = JudgeType.body, modifier = Modifier.testTag(ReportTags.SENT))
-            Text(s.reportSentHelp, style = JudgeType.footnote)
+            Text(s.reportSent, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.testTag(ReportTags.SENT))
+            Text(s.reportSentHelp, style = JudgeType.slotText)
             when (state.reason) {
                 "self_harm" -> SelfHarmHelp(onOpenHelp)
-                "intimate_image" -> Text(s.reportIntimateHelp, style = JudgeType.body)
+                "intimate_image" -> Text(s.reportIntimateHelp, style = JudgeType.slotText.copy(color = Palette.ink2))
             }
+            GhostButton(s.appClose, null, onDismiss)
         } else {
-            Text(s.reportLead, style = JudgeType.body)
-            reasons.forEach { key ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .testTag(ReportTags.reason(key))
-                        .selectable(selected = state.reason == key, role = Role.RadioButton, enabled = !state.sending) { form.pick(key) }
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(reasonLabel(s, key), style = JudgeType.body, modifier = Modifier.weight(1f))
-                    Radio(state.reason == key)
+            Text(s.reportLead, style = JudgeType.slotTitle.copy(color = Palette.ink))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(JudgeShapes.branch)
+                    .background(Palette.paper)
+                    .border(1.dp, Palette.line2, JudgeShapes.branch),
+            ) {
+                reasons.forEach { key ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag(ReportTags.reason(key))
+                            .selectable(selected = state.reason == key, role = Role.RadioButton, enabled = !state.sending) { form.pick(key) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(reasonLabel(s, key), style = JudgeType.body.copy(color = Palette.ink), modifier = Modifier.weight(1f))
+                        if (state.reason == key) Check()
+                    }
                 }
             }
             if (state.reason == "self_harm") SelfHarmHelp(onOpenHelp)
-            if (state.reason == "intimate_image") Text(s.reportIntimateHelp, style = JudgeType.footnote)
-            LabeledField(
+            if (state.reason == "intimate_image") Text(s.reportIntimateHelp, style = JudgeType.slotText.copy(color = Palette.ink2))
+            FormField(
                 label = s.reportNoteLabel,
                 value = state.note,
                 onChange = form::note,
@@ -125,22 +142,17 @@ fun ReportSheet(form: ReportForm, name: String?, onOpenHelp: () -> Unit, onDismi
                 hint = s.reportNoteCount(state.note.length.toString()),
                 singleLine = false,
                 minHeight = 80,
+                hintAtEnd = true,
                 enabled = !state.sending,
                 tag = ReportTags.NOTE,
             )
             state.error?.let {
-                Text(reportError(s, lang, it), style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(ReportTags.ERROR))
+                Text(reportError(s, lang, it), style = JudgeType.slotText.copy(color = Palette.danger), modifier = Modifier.testTag(ReportTags.ERROR))
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (state.sent) {
-                TextButton(onClick = onDismiss) { Text(s.appClose, color = Palette.ink) }
-            } else {
-                TextButton(onClick = onDismiss) { Text(s.appCancel, color = Palette.ink) }
-                TextButton(onClick = form::send, enabled = state.canSend, modifier = Modifier.testTag(ReportTags.SEND)) {
-                    Text(if (state.sending) s.reportSending else s.reportSubmit, color = if (state.canSend) Palette.ink else Palette.muted)
-                }
-            }
+            PrimaryButton(
+                if (state.sending) s.reportSending else s.reportSubmit, state.canSend, form::send,
+                Modifier.fillMaxWidth().testTag(ReportTags.SEND),
+            )
         }
     }
 }
@@ -181,6 +193,16 @@ fun BlockDialog(form: BlockForm, onDismiss: () -> Unit) {
         dismissButton = { TextButton(onClick = onDismiss) { Text(s.appCancel, color = Palette.ink) } },
         containerColor = Palette.paper,
     )
+}
+
+@Composable
+private fun Check() {
+    val color = Palette.terraInk
+    Canvas(Modifier.size(18.dp)) {
+        val w = 2.dp.toPx()
+        drawLine(color, Offset(size.width * 0.12f, size.height * 0.55f), Offset(size.width * 0.4f, size.height * 0.8f), w, StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.4f, size.height * 0.8f), Offset(size.width * 0.9f, size.height * 0.2f), w, StrokeCap.Round)
+    }
 }
 
 @Composable
