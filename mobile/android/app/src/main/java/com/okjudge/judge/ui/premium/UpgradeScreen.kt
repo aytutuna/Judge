@@ -1,6 +1,14 @@
 package com.okjudge.judge.ui.premium
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import com.okjudge.judge.ui.components.GhostButton
+import com.okjudge.judge.ui.theme.JudgeShapes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +30,6 @@ import com.okjudge.judge.core.model.PricingInfo
 import com.okjudge.judge.core.purchases.PurchaseController
 import com.okjudge.judge.core.purchases.StoreProducts
 import com.okjudge.judge.i18n.LocalStrings
-import com.okjudge.judge.ui.components.Kicker
-import com.okjudge.judge.ui.components.PrimaryButton
 import com.okjudge.judge.ui.components.TextAction
 import com.okjudge.judge.ui.components.TopBar
 import com.okjudge.judge.ui.theme.JudgeType
@@ -56,39 +62,37 @@ fun UpgradeScreen(
     val monthlyId = pricing.monthly.id.ifEmpty { StoreProducts.MONTHLY }
     val monthly = if (storeOn) store.offers[monthlyId] else null
     Column(modifier.fillMaxSize()) {
-        TopBar(onBack = onBack, backLabel = s.appClose)
+        TopBar(onBack = onBack, backLabel = s.appClose, title = s.upgradeTitle)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 8.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                PlanCard {
-                    Row(Modifier.testTag(UpgradeTags.PLAN), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.upgradePlanTitle, style = JudgeType.slotTitle)
-                            Text(s.upgradePlanCap(pricing.monthly.fairUseCap.toString()), style = JudgeType.slotText, modifier = Modifier.testTag(UpgradeTags.CAP))
-                        }
-                        if (monthly != null) Text(s.upgradePlanPrice(monthly.price), style = JudgeType.bodyStrong, textAlign = TextAlign.End)
-                    }
-                    PrimaryButton(
-                        text = if (store.buying == monthlyId) s.appPurchaseBuying else s.upgradePlanCta,
-                        enabled = monthly != null && store.buying == null,
-                        onClick = { onBuy(monthlyId) },
-                        modifier = Modifier.fillMaxWidth().testTag(UpgradeTags.PLAN_BUY),
-                    )
+                OfferCard(
+                    name = s.upgradePlanTitle,
+                    buyLabel = s.upgradePlanCta,
+                    enabled = monthly != null && store.buying == null,
+                    buying = store.buying == monthlyId,
+                    buyingLabel = s.appPurchaseBuying,
+                    onBuy = { onBuy(monthlyId) },
+                    buyTag = UpgradeTags.PLAN_BUY,
+                    modifier = Modifier.testTag(UpgradeTags.PLAN),
+                ) {
+                    if (monthly != null) Text(s.upgradePlanPrice(monthly.price), style = JudgeType.slotText)
+                    Text(s.upgradePlanCap(pricing.monthly.fairUseCap.toString()), style = JudgeType.slotText, modifier = Modifier.testTag(UpgradeTags.CAP))
                 }
-
                 PackOffers(pricing, store, onBuy)
                 StoreNotice(store)
 
-                Kicker(s.upgradeTitle)
-                Text(s.appPricingAutoRenew, style = JudgeType.footnote, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)) {
-                    TextAction(s.appLegalTerms, onClick = onOpenTerms, color = Palette.terraInk)
-                    TextAction(s.appLegalPrivacy, onClick = onOpenPrivacy, color = Palette.terraInk)
+                Column {
+                    Text(s.appPricingAutoRenew, style = JudgeType.footnote, modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TextAction(s.appLegalTerms, onClick = onOpenTerms, color = Palette.terraInk)
+                        TextAction(s.appLegalPrivacy, onClick = onOpenPrivacy, color = Palette.terraInk)
+                    }
                 }
             }
         }
@@ -101,28 +105,62 @@ internal fun PackOffers(pricing: PricingInfo, store: StoreUi, onBuy: (productId:
     val s = LocalStrings.current
     val storeOn = pricing.purchasesEnabled && store.available
     val noOffers = !storeOn || store.offers.isEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(s.upgradePacksTitle, style = JudgeType.sectionTitle, modifier = Modifier.semantics { heading() })
-            Text(s.upgradePacksLead, style = JudgeType.slotText)
-        }
-        PlanCard {
-            pricing.packs.forEach { pack ->
-                val offer = if (storeOn) store.offers[pack.id] else null
-                Offer(
-                    name = s.pricingPack(pack.credits),
-                    meta = null,
-                    price = offer?.price.orEmpty(),
-                    buyLabel = s.upgradePackBuy,
-                    enabled = offer != null && store.buying == null,
-                    buying = store.buying == pack.id,
-                    buyingLabel = s.appPurchaseBuying,
-                    onBuy = { onBuy(pack.id) },
-                    buyTag = UpgradeTags.PACK_BUY,
-                )
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(s.upgradePacksTitle, style = JudgeType.slotTitle.copy(color = Palette.ink), modifier = Modifier.padding(top = 6.dp).semantics { heading() })
+        Text(s.upgradePacksLead, style = JudgeType.slotText)
+        pricing.packs.forEach { pack ->
+            val offer = if (storeOn) store.offers[pack.id] else null
+            OfferCard(
+                name = s.pricingPack(pack.credits),
+                price = offer?.price,
+                buyLabel = s.upgradePackBuy,
+                enabled = offer != null && store.buying == null,
+                buying = store.buying == pack.id,
+                buyingLabel = s.appPurchaseBuying,
+                onBuy = { onBuy(pack.id) },
+                buyTag = UpgradeTags.PACK_BUY,
+            )
         }
         if (noOffers) Text(s.upgradeUnavailable, style = JudgeType.footnote, modifier = Modifier.testTag(UpgradeTags.UNAVAILABLE))
+    }
+}
+
+/** The iPhone offer card: name (and meta) with the price at the end, the ghost buy button under it. */
+@Composable
+internal fun OfferCard(
+    name: String,
+    buyLabel: String,
+    enabled: Boolean,
+    buying: Boolean,
+    buyingLabel: String,
+    onBuy: () -> Unit,
+    buyTag: String,
+    modifier: Modifier = Modifier,
+    price: String? = null,
+    meta: (@Composable () -> Unit)? = null,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(JudgeShapes.field)
+            .background(Palette.well)
+            .border(1.dp, Palette.line2, JudgeShapes.field)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = JudgeType.bodyMedium.copy(color = Palette.ink))
+                meta?.invoke()
+            }
+            if (price != null && (buying || price != buyLabel)) {
+                Text(price, style = JudgeType.bodyStrong.copy(fontSize = 18.sp), textAlign = TextAlign.End)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (buying) CircularProgressIndicator(Modifier.size(14.dp), color = Palette.ink2, strokeWidth = 1.5.dp)
+            GhostButton(if (buying) buyingLabel else buyLabel, null, onBuy, Modifier.testTag(buyTag), enabled = enabled)
+        }
     }
 }
 
