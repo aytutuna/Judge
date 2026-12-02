@@ -78,17 +78,23 @@ exits non-zero on any failure. UI tests that need a local server skip
 themselves. Run it before each release.
 
 ```sh
-ssh aytutuna@<mac> 'cd ~/Judge && git fetch -q origin && git checkout -q --detach origin/main && ASC_KEY_PATH=$HOME/AuthKey.p8 ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id> mobile/ios/scripts/testflight.sh <build number>'
+ssh aytutuna@<mac> 'keydir=$(mktemp -d) && install -m 600 /dev/stdin "$keydir/AuthKey.p8" &&
+  cd ~/Judge && git fetch -q origin && git checkout -q --detach origin/main &&
+  ASC_KEY_PATH="$keydir/AuthKey.p8" ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id> mobile/ios/scripts/testflight.sh <build number>;
+  rc=$?; rm -rf "$keydir"; exit $rc' < AuthKey_<key id>.p8
 ```
 
-`scripts/testflight.sh [--dry-run] BUILD_NUMBER` needs a clean checkout at
-`origin/main`, archives Release unsigned, signs the frameworks and the app ad
+`scripts/testflight.sh [--dry-run] [--skip-checks] BUILD_NUMBER` needs a clean
+checkout at `origin/main`. Unless `--skip-checks` is given it first requires
+successful Web and Mobile runs on GitHub for that commit and a passing
+`check.sh --no-shots`, even with `--dry-run`. It then archives Release unsigned, signs the frameworks and the app ad
 hoc with the Release entitlements and exports with automatic signing
 (`ExportOptions.plist`, `-allowProvisioningUpdates`), which uploads to App
 Store Connect. The build number must be higher than the last one on
 TestFlight. `--dry-run` stops after the archive. The App Store Connect API key
-is read from `ASC_KEY_PATH`; the script never stores or prints it. Copy the
-`.p8` to the Mac for the run and delete it afterwards. With `SENTRY_AUTH_TOKEN`,
+is read from `ASC_KEY_PATH`; the script never stores or prints it. The example
+keeps the `.p8` in a fresh temporary folder for the run and deletes the folder
+afterwards. With `SENTRY_AUTH_TOKEN`,
 `SENTRY_ORG` and `SENTRY_PROJECT_IOS` set, the dSYMs go to Sentry too.
 `MARKETING_VERSION` in `Shared.xcconfig` is bumped by hand for a new release.
 
