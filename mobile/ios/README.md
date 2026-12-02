@@ -40,7 +40,7 @@ DEVELOPMENT_TEAM = ABCDE12345
 
 then select your phone as the destination.
 
-### Command line (CI / SSH)
+### Command line
 
 ```sh
 cd mobile/ios
@@ -59,20 +59,38 @@ A release archive (needs signing and a team id):
 xcodebuild -project Judge.xcodeproj -scheme Judge -configuration Release   -destination 'generic/platform=iOS' -archivePath build/Judge.xcarchive archive
 ```
 
-### TestFlight
+### On the Mac (checks and TestFlight)
 
-`.github/workflows/testflight.yml` archives the app and uploads it to
-TestFlight on every push to `feature/mobile` that touches `mobile/ios` or
-`mobile/shared` (or by hand from the Actions tab). It signs with an Apple
-Distribution certificate (`IOS_DIST_P12_BASE64`, `IOS_DIST_P12_PASSWORD`)
-and the App Store profile "Judge App Store CI" (`IOS_PROFILE_BASE64`), written
-into a gitignored `Config/Signing.xcconfig` on the runner. The upload uses an
-App Store Connect API key: the `.p8` file in the `ASC_API_KEY_P8` secret, its
-key id and issuer id in the `ASC_KEY_ID` and `ASC_ISSUER_ID` repository
-variables. The profile expires after a year; make a new one with the same
-name and replace the secret. The build number is the workflow's run number, so
-`CURRENT_PROJECT_VERSION` in `Shared.xcconfig` only matters for local builds;
-bump `MARKETING_VERSION` there for a new release.
+GitHub does not run any iOS job. Builds, tests, screenshots and TestFlight
+uploads run on the Mac, in a checkout of this repo, over SSH:
+
+```sh
+ssh aytutuna@<mac> 'cd ~/Judge && git fetch -q origin && git checkout -q --detach origin/main && mobile/ios/scripts/check.sh'
+```
+
+`scripts/check.sh [--no-ui] [--no-shots] [--no-age] [OUT_DIR]` builds Debug and
+runs `JudgeTests`, compiles once more with `DECLARED_AGE_RANGE=YES`, runs the
+`JudgeUITests` scheme and takes the screenshots of every fixture state into
+`OUT_DIR` (default `build/shots`). It uses its own simulator named "Judge UI"
+(made on the iPhone 17 type and the newest iOS runtime if missing), shuts down
+only that device at the end, keeps result bundles and logs in `build/` and
+exits non-zero on any failure. UI tests that need a local server skip
+themselves. Run it before each release.
+
+```sh
+ssh aytutuna@<mac> 'cd ~/Judge && git fetch -q origin && git checkout -q --detach origin/main && ASC_KEY_PATH=$HOME/AuthKey.p8 ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer id> mobile/ios/scripts/testflight.sh <build number>'
+```
+
+`scripts/testflight.sh [--dry-run] BUILD_NUMBER` needs a clean checkout at
+`origin/main`, archives Release unsigned, signs the frameworks and the app ad
+hoc with the Release entitlements and exports with automatic signing
+(`ExportOptions.plist`, `-allowProvisioningUpdates`), which uploads to App
+Store Connect. The build number must be higher than the last one on
+TestFlight. `--dry-run` stops after the archive. The App Store Connect API key
+is read from `ASC_KEY_PATH`; the script never stores or prints it. Copy the
+`.p8` to the Mac for the run and delete it afterwards. With `SENTRY_AUTH_TOKEN`,
+`SENTRY_ORG` and `SENTRY_PROJECT_IOS` set, the dSYMs go to Sentry too.
+`MARKETING_VERSION` in `Shared.xcconfig` is bumped by hand for a new release.
 
 ### Screenshot states (Debug builds)
 
