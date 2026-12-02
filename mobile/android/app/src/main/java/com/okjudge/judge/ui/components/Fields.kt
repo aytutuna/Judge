@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -100,6 +101,7 @@ fun FormField(
     singleLine: Boolean = true,
     minHeight: Int = 0,
     hintAtEnd: Boolean = false,
+    dimmed: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -111,6 +113,7 @@ fun FormField(
             Box(
                 Modifier
                     .weight(1f)
+                    .alpha(if (dimmed) 0.5f else 1f)
                     .clip(JudgeShapes.field)
                     .background(Palette.well)
                     .padding(12.dp),
@@ -129,7 +132,8 @@ fun FormField(
                         .semantics { contentDescription = label }
                         .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                     decorationBox = { inner ->
-                        if (value.isEmpty() && placeholder != null) Text(placeholder, style = JudgeType.body.copy(color = Palette.placeholder))
+                        // The iPhone's system placeholder is a light grey, lighter than this app's own.
+                        if (value.isEmpty() && placeholder != null) Text(placeholder, style = JudgeType.body.copy(color = Palette.ink.copy(alpha = 0.3f)))
                         inner()
                     },
                 )

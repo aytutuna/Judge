@@ -328,7 +328,7 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
         }
     }
     val avail = state.available?.takeIf { it.first == normal }?.second
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         FormField(
             label = s.friendsUsernameLabel,
             value = user,
@@ -337,6 +337,7 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
             hint = if (wait == null) s.friendsUsernameHint else s.friendsWait(Errors.formatWait(s, wait)),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
             enabled = !state.busy && wait == null,
+            dimmed = wait != null,
             tag = FriendsTags.USERNAME,
         )
         if (normal != username && valid && avail != null) {
@@ -492,7 +493,7 @@ private fun FriendList(state: FriendsUiState, actions: FriendsActions, canSend: 
             row {
                 var menu by remember { mutableStateOf(false) }
                 Row(Modifier.testTag(FriendsTags.friend(f.id)), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(FriendText.label(s, f.username, f.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink))
                         since?.let { Text(s.friendsListSince(it), style = JudgeType.footnote) }
                     }
