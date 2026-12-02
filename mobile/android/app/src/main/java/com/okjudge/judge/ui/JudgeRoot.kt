@@ -1078,7 +1078,12 @@ fun JudgeRoot(
                                         ),
                                         // App scope: leaving the screen must not stop a deletion halfway.
                                         onDelete = { password -> container.appScope.launch { account.deleteAccount(password) } },
-                                        delete = deleteUi(account, accountState) { container.appScope.launch { account.signOut() } },
+                                        delete = deleteUi(account, accountState) {
+                                            container.appScope.launch {
+                                                account.signOut()
+                                                if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false))
+                                            }
+                                        },
                                         onBack = { backStack.removeAll { it is AccountKey } },
                                         onManageSubscription = {
                                             openLink(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
@@ -1391,7 +1396,12 @@ fun JudgeRoot(
                     signedIn = accountNow is Account.State.SignedIn,
                     onSignOut = { container.appScope.launch { account.signOut() } },
                     onDelete = { password -> container.appScope.launch { account.deleteAccount(password) } },
-                    delete = deleteUi(account, accountNow) { container.appScope.launch { account.signOut() } },
+                    delete = deleteUi(account, accountNow) {
+                        container.appScope.launch {
+                            account.signOut()
+                            if (backStack.lastOrNull() !is SignInKey) backStack.add(SignInKey(thenVerdict = false))
+                        }
+                    },
                     parent = container.parentConsent,
                     scope = container.appScope,
                     onSubmitDob = { dob, country, quebec -> container.appScope.launch { account.submitDob(dob, country, quebec) } },
