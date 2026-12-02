@@ -19,7 +19,7 @@ until the cutover.
 ## Schema changes
 
 The schema is the numbered files in `migrations/`: 0001 was made from the ensure code the
-Node server runs, 0002 holds what main added after it. A schema change is a new numbered file
+Node server runs, 0002 to 0004 hold what main added after it. A schema change is a new numbered file
 (and the ensure code), applied with `npx wrangler d1 migrations apply DB -e staging --remote`.
 `npx tsx scripts/d1-schema.ts` prints what the ensure code makes, as a reference for the new
 file. `test/d1-schema.test.ts` fails when the migrations and the ensure code drift apart.

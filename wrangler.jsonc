@@ -8,6 +8,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // The source map is over the 60 MiB upload limit; Sentry gets its own maps if needed.
   "upload_source_maps": false,
+  // Without minify the bundle is over the 64 MiB upload limit (non-Latin locale text is escaped to 6 bytes a character).
+  "minify": true,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "judge" }],
   "d1_databases": [{ "binding": "DB", "database_name": "judge", "migrations_dir": "migrations" }],
