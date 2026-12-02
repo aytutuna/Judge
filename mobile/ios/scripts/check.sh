@@ -107,13 +107,31 @@ if [ "$run_ui" -eq 1 ]; then
     -resultBundlePath build/JudgeUI.xcresult CODE_SIGNING_ALLOWED=NO test || true
 fi
 
+launch_md5=""
+
+# A slow first launch can still show the launch screen after a fixed wait, so
+# keep capturing until the picture differs from it and holds still.
 shot() { # STATE_ARG FILE_STEM WAIT_SECONDS
+  local tmp="$out/.shot.png" prev="" now="" tries=0
   xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
-  if xcrun simctl launch "$udid" "$BUNDLE_ID" -JudgeScreenshotState "$1" >/dev/null &&
-     sleep "$3" &&
-     xcrun simctl io "$udid" screenshot "$out/$2.png" >/dev/null; then
-    return 0
+  if xcrun simctl launch "$udid" "$BUNDLE_ID" -JudgeScreenshotState "$1" >/dev/null; then
+    if [ -z "$launch_md5" ]; then
+      xcrun simctl io "$udid" screenshot "$tmp" >/dev/null 2>&1 && launch_md5=$(md5 -q "$tmp")
+    fi
+    sleep "$3"
+    while [ "$tries" -lt 20 ]; do
+      xcrun simctl io "$udid" screenshot "$tmp" >/dev/null 2>&1 || break
+      now=$(md5 -q "$tmp")
+      if [ "$now" != "$launch_md5" ] && [ "$now" = "$prev" ]; then
+        mv "$tmp" "$out/$2.png"
+        return 0
+      fi
+      prev=$now
+      tries=$((tries + 1))
+      sleep 1
+    done
   fi
+  rm -f "$tmp"
   failed=1
   failed_shots="$failed_shots $2"
   return 0
