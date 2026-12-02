@@ -107,7 +107,7 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 46.dp, end = ListInset, bottom = 24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 40.dp, end = ListInset, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 if (state.unblocked) Text(s.blockUnblocked, style = JudgeType.footnote.copy(color = Palette.sageInk), modifier = Modifier.testTag(BlockedTags.NOTICE))
@@ -125,8 +125,12 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
                     else -> ListSection {
                         state.rows.forEach { row ->
                             row {
-                                Row(Modifier.fillMaxWidth().testTag(BlockedTags.row(row.id)), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
+                                Row(
+                                    Modifier.fillMaxWidth().testTag(BlockedTags.row(row.id)),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(row.label ?: s.blockListFrom, style = JudgeType.bodyMedium.copy(color = Palette.ink))
                                         com.okjudge.judge.core.display.Errors.formatDate(lang, row.createdAt)?.let {
                                             Text(s.blockSince(it), style = JudgeType.footnote)
