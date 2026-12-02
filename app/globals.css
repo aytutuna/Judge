@@ -253,6 +253,15 @@
   --scene-shadow-opacity: 0.12;
   --scene-pool: var(--paper);
   --scrim: rgba(28, 25, 22, 0.28);
+
+  /* an inset grouped list: bare on the page in light, rounded groups in dark */
+  --group-bg: transparent;
+  --group-radius: 0;
+  --group-pad: 0;
+  --field-bg: var(--ivory-2);
+  --shadow-plate: 0 1px 2px rgba(60, 40, 20, 0.05), 0 4px 12px rgba(60, 40, 20, 0.07);
+  --thumb: #fff;
+  --thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -279,6 +288,11 @@
     --scene-shadow-opacity: 0.4;
     --scene-pool: var(--ivory-2);
     --scrim: rgba(0, 0, 0, 0.55);
+    --group-bg: var(--paper);
+    --group-radius: 22px;
+    --group-pad: 16px;
+    --field-bg: #262626;
+    --shadow-plate: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
   }
 }
 
@@ -296,6 +310,11 @@
   --scene-shadow-opacity: 0.4;
   --scene-pool: var(--ivory-2);
   --scrim: rgba(0, 0, 0, 0.55);
+  --group-bg: var(--paper);
+  --group-radius: 22px;
+  --group-pad: 16px;
+  --field-bg: #262626;
+  --shadow-plate: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 @media (min-width: 960px) {
@@ -489,6 +508,97 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--terra-ink);
+  }
+}
+
+/* Shared pieces that match the iPhone app: the round plate buttons in the top bar and the
+   switch. In the components layer so a module can still adjust one. */
+@layer components {
+  .plate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line-2);
+    border-radius: 50%;
+    background: var(--paper-hi);
+    box-shadow: var(--shadow-plate);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--dur-1),
+      box-shadow var(--dur-1),
+      color var(--dur-1);
+  }
+  .plate svg {
+    width: 20px;
+    height: 20px;
+  }
+  :dir(rtl) .plate[data-flip] svg {
+    transform: scaleX(-1);
+  }
+  @media (hover: hover) {
+    .plate:hover {
+      background: var(--ivory-2);
+    }
+  }
+  .plate:focus-visible {
+    outline: 2px solid var(--terra-ink);
+    outline-offset: 2px;
+  }
+
+  .switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 51px;
+    height: 31px;
+    margin: 0;
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--ink) 18%, var(--paper));
+    cursor: pointer;
+    transition: background-color var(--dur-1);
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    inset-inline-start: 1px;
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    background: var(--thumb);
+    box-shadow: var(--thumb-shadow);
+    transition: transform var(--dur-1);
+  }
+  .switch:checked {
+    border-color: var(--terra-ink);
+    background: var(--terra-ink);
+  }
+  .switch:checked::after {
+    transform: translateX(20px);
+  }
+  [dir="rtl"] .switch:checked::after {
+    transform: translateX(-20px);
+  }
+  .switch:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .switch:focus-visible {
+    outline: 2px solid var(--terra-ink);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    .switch:checked {
+      background: Highlight;
+    }
   }
 }
 
