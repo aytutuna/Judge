@@ -113,7 +113,7 @@ async function run(browser: Browser, base: string, jobs: Job[]): Promise<string[
       deviceScaleFactor: 3,
       isMobile: true,
       hasTouch: true,
-      locale: job.lang === "tr" ? "tr-TR" : job.lang === "ar" ? "ar" : "en-US",
+      locale: { tr: "tr-TR", ar: "ar", hi: "hi-IN", ja: "ja-JP", en: "en-US" }[job.lang],
       colorScheme: job.dark ? "dark" : "light",
       reducedMotion: "reduce",
     });
@@ -129,6 +129,18 @@ async function run(browser: Browser, base: string, jobs: Job[]): Promise<string[
       },
       [job.lang, Boolean(job.dark), Boolean(job.gameOff)] as const,
     );
+    // The home court is picked at random; with the last venue set to the beach and pickVenue getting a random of 0, the pick is the basketball court, as in the iPhone's states.
+    if (job.path === "/" && !job.file.startsWith("age-")) {
+      await ctx.addInitScript(() => {
+        const random = Math.random;
+        Math.random = () => (new Error().stack?.includes("pickVenue") ? 0 : random());
+        try {
+          localStorage.setItem("judge-venue-last", "beach");
+        } catch {
+          // storage blocked
+        }
+      });
+    }
     // The dev server's own overlay is not part of the site.
     await ctx.addInitScript(() => {
       document.addEventListener("DOMContentLoaded", () => {
