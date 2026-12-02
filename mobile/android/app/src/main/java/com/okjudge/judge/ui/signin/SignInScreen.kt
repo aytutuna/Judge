@@ -39,6 +39,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -238,13 +239,15 @@ private fun Unavailable(s: Strings, onRetry: () -> Unit) {
 /** Black pill with white text, white on black in dark, like Apple's own button. */
 @Composable
 private fun AppleButton(text: String, enabled: Boolean, lastUsed: Boolean, onClick: () -> Unit) {
+    val fill = if (Palette.dark) Color.White else Color.Black
+    val label = if (Palette.dark) Color.Black else Color.White
     Box {
         Row(
             Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 54.dp)
                 .clip(JudgeShapes.chip)
-                .background(Palette.ink.copy(alpha = if (enabled) 1f else 0.55f))
+                .background(fill.copy(alpha = if (enabled) 1f else 0.55f))
                 .semantics { role = Role.Button }
                 .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 24.dp, vertical = 15.dp)
@@ -256,9 +259,9 @@ private fun AppleButton(text: String, enabled: Boolean, lastUsed: Boolean, onCli
                 painterResource(R.drawable.ic_apple),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                colorFilter = ColorFilter.tint(Palette.paper),
+                colorFilter = ColorFilter.tint(label),
             )
-            Text(text, style = JudgeType.button.copy(color = Palette.paper), modifier = Modifier.padding(start = 12.dp))
+            Text(text, style = JudgeType.button.copy(color = label), modifier = Modifier.padding(start = 10.dp))
         }
         if (lastUsed) LastUsedTag(Modifier.align(Alignment.TopEnd).padding(end = 16.dp).offset(y = (-9).dp))
     }
@@ -434,13 +437,14 @@ internal fun PasswordField(
     autofill: ContentType,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    placeholder: String = "",
 ) {
     val s = LocalStrings.current
     var shown by remember { mutableStateOf(false) }
     Field(
         value = value,
         onChange = onChange,
-        placeholder = "",
+        placeholder = placeholder,
         keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
         onIme = onDone,
         modifier = modifier.semantics { contentType = autofill },
@@ -591,7 +595,7 @@ private fun LegalLine(s: Strings, onOpenTerms: () -> Unit, onOpenPrivacy: () -> 
     Text(
         text,
         style = JudgeType.footnote,
-        textAlign = TextAlign.Center,
+        textAlign = TextAlign.Start,
         modifier = modifier.fillMaxWidth().testTag(SignInTags.LEGAL),
     )
 }
