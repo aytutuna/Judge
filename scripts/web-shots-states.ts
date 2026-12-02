@@ -26,7 +26,7 @@ type Spec = {
   path: string;
   me?: string | Record<string, unknown>;
   config?: Record<string, unknown>;
-  api?: Handler[];
+  api?: Handler[] | ((lang: Lang) => Handler[]);
   drive?: Job["drive"];
   gameOff?: boolean;
   settleMs?: number;
@@ -166,7 +166,7 @@ const specs: Spec[] = [
     me: meOf("free", { entitlement: { ...(fixtures.me.free.entitlement as object), canUsePremium: true, blockedReason: null, credits: 1 } }),
   },
   { name: "balance_none", path: "/", me: "fair_use" },
-  { name: "pricing", path: "/pricing", me: "subscriber" },
+  { name: "pricing", path: "/pricing", me: "subscriber", config: PURCHASES },
   { name: "pricing-buy", path: "/pricing", me: "credits7", config: PURCHASES, fullPage: true },
   { name: "upgrade", path: "/upgrade", me: "free", config: PURCHASES },
   { name: "billing", path: "/billing", me: "subscriber", api: [billing("active")] },
@@ -229,15 +229,14 @@ const CASES: [string, string][] = [
   ["removed", "removed"],
 ];
 for (const [name, view] of CASES) {
-  specs.push({ name: `case_${name}`, path: "/c/case0000001", me: "credits7", api: [caseApi(view)] });
+  specs.push({ name: `case_${name}`, path: `/c/${fixtures.cases.views[view].id}`, me: "credits7", api: (lang) => [caseApi(view, lang)] });
 }
 
 /** The Turkish shots take the `_tr` view when the fixtures have one. */
-function caseApi(view: string): Handler {
-  return (m, p) => {
-    if (m !== "GET" || !/^\/api\/v1\/cases\/case0000001$/.test(p)) return undefined;
-    return ok(fixtures.cases.views[view]);
-  };
+function caseApi(view: string, lang: Lang): Handler {
+  const views = fixtures.cases.views;
+  const shown = lang === "tr" && views[`${view}_tr`] ? views[`${view}_tr`] : views[view];
+  return on("GET", /^\/api\/v1\/cases\/[^/]+$/, ok({ case: shown }));
 }
 
 export async function jobsFor(): Promise<Job[]> {
@@ -255,7 +254,7 @@ export async function jobsFor(): Promise<Job[]> {
         path: s.path,
         me: typeof s.me === "object" ? s.me : meOf((s.me ?? "signed_out") as MeName),
         config: s.config ?? FULL,
-        api: s.api,
+        api: typeof s.api === "function" ? s.api(v.lang) : s.api,
         drive: s.drive,
         settleMs: s.settleMs,
         fullPage: s.fullPage,

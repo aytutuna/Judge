@@ -74,7 +74,7 @@ function defaults(method: string, path: string, job: Job): Reply | undefined {
   if (method === "GET" && path === "/api/v1/me/billing") return { body: { plan: null, credits: 0 } };
   if (method === "GET" && path === "/api/v1/me/history") return job.me.user ? { body: fixtures.history } : { status: 401, body: { error: "Sign in first.", code: "signin_required" } };
   if (method === "GET" && path === "/api/v1/cases/live") return { body: { cases: [] } };
-  if (method === "GET" && /^\/api\/v1\/verdicts\/[^/]+\/mine$/.test(path)) return NOT_FOUND;
+  if (method === "GET" && /^\/api\/v1\/(verdicts\/[^/]+\/mine|cases\/[^/]+\/originals)$/.test(path)) return NOT_FOUND;
   if (path.startsWith("/api/auth/get-session")) return { body: null };
   return undefined;
 }

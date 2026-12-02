@@ -86,16 +86,26 @@ async function startServer(dataDir: string): Promise<{ base: string; stop: () =>
   });
   child.stdout?.on("data", () => {});
   child.stderr?.on("data", (d: Buffer) => {
-    const s = String(d);
-    if (/error/i.test(s) && !/warn/i.test(s)) process.stderr.write(`[next] ${s}`);
+    if (process.env.WEB_SHOTS_DEBUG) process.stderr.write(`[next] ${d}`);
   });
   const base = `http://127.0.0.1:${port}`;
   await waitFor(`${base}/api/health`, 120_000);
   return { base, stop: () => killTree(child) };
 }
 
+/** The dev server compiles a route on its first visit and reloads the page when it is done; do that before any shot. */
+async function warm(browser: Browser, base: string, jobs: Job[]): Promise<void> {
+  const page = await browser.newPage();
+  for (const path of new Set(jobs.map((j) => j.path))) {
+    await page.goto(base + path, { waitUntil: "load", timeout: 120_000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+  }
+  await page.close();
+}
+
 async function run(browser: Browser, base: string, jobs: Job[]): Promise<string[]> {
   const problems: string[] = [];
+  await warm(browser, base, jobs);
   for (const job of jobs) {
     const file = join(OUT, `${job.file}.png`);
     const ctx = await browser.newContext({
@@ -142,7 +152,15 @@ async function run(browser: Browser, base: string, jobs: Job[]): Promise<string[
         await job.drive(page, job);
       }
       await page.waitForTimeout(job.settleMs ?? 700);
-      await page.screenshot({ path: file, fullPage: job.fullPage ?? false });
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (wide > VIEWPORT.width) problems.push(`${job.file}: page is ${wide}px wide, wider than the ${VIEWPORT.width}px screen`);
+      if (job.fullPage) {
+        // A tall viewport instead of Playwright's full-page capture, which shrinks long mobile pages.
+        const high = await page.evaluate(() => document.documentElement.scrollHeight);
+        await page.setViewportSize({ width: VIEWPORT.width, height: Math.min(Math.max(high, VIEWPORT.height), 6000) });
+        await page.waitForTimeout(400);
+      }
+      await page.screenshot({ path: file });
       console.log(`saved ${job.file}.png`);
     } catch (e) {
       problems.push(`${job.file}: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
