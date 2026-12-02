@@ -507,14 +507,14 @@ private fun FriendList(state: FriendsUiState, actions: FriendsActions, canSend: 
                                 modifier = Modifier.testTag(FriendsTags.remove(f.id)),
                             )
                             DropdownMenuItem(
-                                text = { Text(s.reportAction, style = JudgeType.body) },
-                                onClick = { menu = false; actions.onReport(f) },
-                                modifier = Modifier.testTag(FriendsTags.report(f.id)),
-                            )
-                            DropdownMenuItem(
                                 text = { Text(s.blockAction, style = JudgeType.body.copy(color = Palette.danger)) },
                                 onClick = { menu = false; actions.onBlock(f) },
                                 modifier = Modifier.testTag(FriendsTags.block(f.id)),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(s.reportAction, style = JudgeType.body) },
+                                onClick = { menu = false; actions.onReport(f) },
+                                modifier = Modifier.testTag(FriendsTags.report(f.id)),
                             )
                         }
                     }
