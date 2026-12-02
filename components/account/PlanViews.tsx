@@ -151,7 +151,7 @@ function Packs({ lang, checkout }: { lang: Lang; checkout: Checkout }) {
   return (
     <>
       <div className={styles.group}>
-        <h2 className={styles.groupTitle}>{t(lang, "upgrade.packs.title")}</h2>
+        <h2 className={styles.heading}>{t(lang, "upgrade.packs.title")}</h2>
         <p className={styles.small}>{t(lang, "upgrade.packs.lead")}</p>
         <ul className={styles.offers}>
           {pricing.packs.map((p) => (
@@ -190,7 +190,7 @@ export function UpgradeScreen() {
   const returned = reads > 0 || (typeof window !== "undefined" && window.location.search.includes("checkout="));
 
   return (
-    <PageShell lang={lang} wide>
+    <PageShell lang={lang} wide back="/settings">
       <Gate lang={lang} next="/upgrade">
         <section className={styles.card} aria-label={t(lang, "upgrade.plan.title")}>
           <h2 className={styles.sectionTitle}>{t(lang, "upgrade.plan.title")}</h2>
@@ -231,7 +231,7 @@ export function BillingScreen() {
 
   const date = plan ? (formatDate(lang, plan.periodEnd) ?? "") : "";
   return (
-    <PageShell lang={lang} title={t(lang, "billing.title")}>
+    <PageShell lang={lang} title={t(lang, "billing.title")} back="/settings">
       <Gate lang={lang} next="/billing">
         {failed ? <Failed lang={lang} text="billing.loadFailed" /> : null}
         {plan ? (
@@ -285,12 +285,12 @@ export function UsageScreen() {
   const full = plan !== null && plan.used >= plan.cap && !cancelling;
   const checkout = useCheckout();
   return (
-    <PageShell lang={lang} title={t(lang, "usage.title")}>
+    <PageShell lang={lang} title={t(lang, "usage.title")} back="/settings">
       <Gate lang={lang} next="/usage">
         {failed ? <Failed lang={lang} text="usage.loadFailed" /> : null}
         {plan && view ? (
           <section className={styles.card} aria-labelledby="usage-period">
-            <h2 id="usage-period" className={styles.sectionTitle}>
+            <h2 id="usage-period" className={styles.groupTitle}>
               {t(lang, "usage.period")}
             </h2>
             <p className={styles.offerName}>{t(lang, "usage.used", { used: plan.used, cap: plan.cap })}</p>

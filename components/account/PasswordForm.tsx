@@ -36,7 +36,7 @@ export function PasswordForm({ lang }: { lang: Lang }) {
 
   return (
     <form
-      className={styles.card}
+      className={`${styles.card} ${styles.flat}`}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();

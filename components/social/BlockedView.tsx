@@ -42,9 +42,9 @@ export function BlockedView() {
   }
 
   return (
-    <PageShell lang={lang} title={t(lang, "block.listTitle")}>
+    <PageShell lang={lang} title={t(lang, "block.listTitle")} back="/settings">
       <Gate lang={lang} next="/settings/blocked">
-        <section className={account.card}>
+        <section className={`${account.card} ${account.inset}`}>
           {loadFailed ? (
             <p className={account.error} role="alert">
               {t(lang, "account.loadFailed")}

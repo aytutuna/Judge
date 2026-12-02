@@ -89,9 +89,9 @@ export function NotificationsView() {
   }
 
   return (
-    <PageShell lang={lang} title={t(lang, "settings.notifications")}>
+    <PageShell lang={lang} title={t(lang, "settings.notifications")} back="/settings">
       <Gate lang={lang} next="/settings/notifications">
-        <section className={account.card}>
+        <section className={`${account.card} ${account.inset}`}>
           {loadFailed ? (
             <p className={account.error} role="alert">
               {t(lang, "account.loadFailed")}
@@ -137,7 +137,7 @@ function Row({
       <input
         type="checkbox"
         role="switch"
-        className={account.switch}
+        className="switch"
         aria-label={`${label}: ${t(lang, c === "push" ? "notify.column.push" : "notify.column.email")}`}
         checked={isOn(row, c)}
         onChange={(e) => change(row, c, e.target.checked)}
@@ -145,10 +145,10 @@ function Row({
     </span>
   );
   return (
-    <>
+    <div className={styles.colRow}>
       <span>{label}</span>
       {pushOn ? cell("push") : <span />}
       {noEmail(row) ? <span /> : cell("email")}
-    </>
+    </div>
   );
 }

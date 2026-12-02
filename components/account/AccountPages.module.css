@@ -3,7 +3,7 @@
 .main {
   flex: 1;
   width: 100%;
-  padding: 48px 0 96px;
+  padding: 8px 0 64px;
   outline: none;
 }
 
@@ -14,7 +14,7 @@
   gap: 32px;
 }
 .narrow {
-  max-width: calc(520px + 2 * var(--gutter));
+  max-width: calc(640px + 2 * var(--gutter));
 }
 
 .intro {
@@ -47,11 +47,27 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  padding: 20px;
+  border: 1px solid var(--line-2);
+  border-radius: 24px;
   background: var(--paper);
-  box-shadow: var(--shadow-1);
+}
+
+/* List content with free padding: bare on the page in light, a rounded group in dark. */
+.flat {
+  padding: var(--group-pad);
+  border-width: 0;
+  border-radius: var(--group-radius);
+  background: var(--group-bg);
+}
+
+/* An inset grouped list: bare on the page in light, a rounded group in dark. */
+.inset {
+  gap: 0;
+  padding: 0 var(--group-pad);
+  border-width: 0;
+  border-radius: var(--group-radius);
+  background: var(--group-bg);
 }
 
 .muted {
@@ -92,7 +108,7 @@
   color: var(--terra-ink);
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 2px;
 }
 
 /* ---------- Buttons ---------- */
@@ -136,7 +152,6 @@
   transform: translateY(-1px);
 }
 .primary:disabled {
-  opacity: 0.4;
   box-shadow: none;
 }
 
@@ -149,11 +164,22 @@
   border-color: color-mix(in srgb, var(--ink) 26%, transparent);
   box-shadow: var(--shadow-1);
 }
-/* Unavailable provider / coming soon: dashed, muted, still legible. */
-.secondary:disabled {
-  border-style: dashed;
-  background: transparent;
-  color: var(--muted);
+/* Unavailable: a grey fill, as on the iPhone. */
+.secondary:disabled,
+.primary:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 35%, var(--paper));
+  color: var(--paper);
+  opacity: 1;
+}
+
+/* A compact white pill, where the iPhone has one in place of a full-width button. */
+.pill {
+  width: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+  align-self: flex-start;
 }
 
 .danger {
@@ -173,15 +199,14 @@
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--ink-2);
-  font-size: 14.5px;
+  color: var(--terra-ink);
+  font-size: 15px;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   cursor: pointer;
 }
 .textBtn:hover {
-  color: var(--ink);
+  opacity: 0.7;
 }
 
 .btnLabel {
@@ -267,19 +292,17 @@
   width: 100%;
   min-height: 52px;
   padding: 12px 16px;
-  border: 1px solid var(--line-2);
+  border: 1px solid transparent;
   border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  background: var(--field-bg);
   color: var(--ink);
   font-size: 16px;
 }
 .input:focus {
   outline: none;
-  border-color: var(--terra-ink);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--terra) 14%, transparent);
 }
 .input:focus-visible {
-  outline: 3px solid var(--terra-ink);
+  outline: 2px solid color-mix(in srgb, var(--ink) 60%, transparent);
   outline-offset: 0;
 }
 .codeInput {
@@ -525,7 +548,10 @@
   grid-column: 1 / -1;
   grid-row: 3;
   align-self: end;
+  justify-self: start;
+  width: auto;
   min-height: 44px;
+  padding: 0 22px;
   margin-top: 12px;
   font-size: 15px;
 }
@@ -539,22 +565,37 @@
   text-transform: uppercase;
 }
 
+/* A bold sentence-case heading over a section, where the iPhone has one. */
+.heading {
+  margin: 4px 0 -4px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+
 .notice {
   margin: 0;
   padding: 12px 14px;
-  border: 1px dashed var(--line-2);
   border-radius: 14px;
-  color: var(--ink-2);
-  font-size: 14px;
+  background: var(--field-bg);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.5;
 }
 
 @media (min-width: 960px) {
   .main {
-    padding: 80px 0 128px;
+    padding: 8px 0 128px;
   }
   .card {
     padding: 28px;
+  }
+  .card.inset {
+    padding: 0 var(--group-pad);
+  }
+  .card.flat {
+    padding: var(--group-pad);
   }
   .plan {
     padding: 28px;
@@ -607,15 +648,32 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
+  min-height: 52px;
   border-radius: 10px;
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 17px;
+  font-weight: 400;
   cursor: pointer;
 }
+.inset .option,
+.inset .options li:not(:last-child) .option {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.inset .option:last-child,
+.inset .options li:last-child .option,
+.inset .option:has(+ .detail) {
+  border-bottom: 0;
+}
+.inset .detail:not(:last-child) {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.inset .detail:last-child {
+  padding-bottom: 12px;
+}
 
-.option input {
+.option input:not([role="switch"]) {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -630,50 +688,6 @@
 /* A row with a switch at the end, in place of the tick. */
 .switchRow {
   cursor: pointer;
-}
-.switchRow .switch {
-  appearance: none;
-  position: relative;
-  opacity: 1;
-  pointer-events: auto;
-  flex: none;
-  width: 46px;
-  height: 28px;
-  margin: 0;
-  border-radius: 14px;
-  background: var(--line-2);
-  cursor: pointer;
-  transition: background-color var(--dur-1);
-}
-.switchRow .switch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  inset-inline-start: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 1px 3px var(--line-2);
-  transition: transform var(--dur-1);
-}
-.switchRow .switch:checked {
-  background: var(--terra-ink);
-}
-.switchRow .switch:checked::after {
-  transform: translateX(18px);
-}
-[dir="rtl"] .switchRow .switch:checked::after {
-  transform: translateX(-18px);
-}
-.switchRow .switch:focus-visible {
-  outline: 2px solid var(--terra-ink);
-  outline-offset: 2px;
-}
-@media (forced-colors: active) {
-  .switchRow .switch:checked {
-    background: Highlight;
-  }
 }
 
 /* The picker shares the header chip; here it fills the row like a field. */

@@ -97,7 +97,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
 
   if (problem && !data) {
     return (
-      <section className={account.card}>
+      <section className={`${account.card} ${account.flat}`}>
         <p className={problem === "friends.loadFailed" ? account.error : account.muted} role="alert">
           {t(lang, problem)}
         </p>
@@ -119,7 +119,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
   if (!profile) {
     return (
       <>
-        <section className={account.card}>
+        <section className={`${account.card} ${account.flat}`}>
           <p className={styles.plain}>{t(lang, "friends.intro")}</p>
           <ProfileForm lang={lang} profile={null} onSaved={() => void load()} submit="friends.join" />
         </section>
@@ -150,7 +150,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
           {t(lang, "friends.list.title")}
           {friends.length >= NEAR_CAP ? ` · ${t(lang, "friends.list.count", { n: friends.length })}` : ""}
         </h2>
-        <div className={account.card}>
+        <div className={`${account.card} ${account.flat}`}>
           {friends.length === 0 ? (
             <p className={account.muted}>{t(lang, "friends.list.empty")}</p>
           ) : (
@@ -200,7 +200,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
           {t(lang, problem)}
         </p>
       ) : null}
-      <section className={account.card}>
+      <section className={`${account.card} ${account.flat}`}>
         <p className={styles.who}>
           {whoText(lang, profile)}
         </p>
@@ -448,7 +448,7 @@ function RequestsSection({ lang, data, reload, show }: Shared & { data: Data }) 
   return (
     <section className={account.group}>
       <h2 className={account.groupTitle}>{t(lang, "friends.requests.title")}</h2>
-      <div className={account.card}>
+      <div className={`${account.card} ${account.flat}`}>
         {data.incoming.length === 0 && data.outgoing.length === 0 ? (
           <p className={account.muted}>{t(lang, "friends.requests.empty")}</p>
         ) : null}
@@ -529,7 +529,7 @@ function CasesSection({
   return (
     <section className={account.group}>
       <h2 className={account.groupTitle}>{t(lang, "friends.cases.title")}</h2>
-      <div className={account.card}>
+      <div className={`${account.card} ${account.flat}`}>
         {cases.length === 0 ? (
           <p className={account.muted}>{t(lang, "friends.cases.empty")}</p>
         ) : (
@@ -656,7 +656,7 @@ function AddSection({ lang, data, reload, show }: Shared & { data: Data }) {
   return (
     <section className={account.group}>
       <h2 className={account.groupTitle}>{t(lang, "friends.add")}</h2>
-      <div className={account.card}>
+      <div className={`${account.card} ${account.flat}`}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -777,7 +777,7 @@ function CodeSection({ lang, show }: { lang: Lang; show: (m: string) => void }) 
   return (
     <section className={account.group}>
       <h2 className={account.groupTitle}>{t(lang, "friends.code.title")}</h2>
-      <div className={account.card}>
+      <div className={`${account.card} ${account.flat}`}>
         <p className={styles.plain}>{t(lang, "friends.code.lead")}</p>
         {made ? (
           <>

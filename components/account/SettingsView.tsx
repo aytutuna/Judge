@@ -69,7 +69,7 @@ export function SettingsView() {
   const nothingToShow = viewer.status === "ready" && !viewer.me?.user && !signInOffered(viewer.config);
 
   return (
-    <PageShell lang={lang} title={t(lang, "nav.settings")}>
+    <PageShell lang={lang} title={t(lang, "nav.settings")} top>
       {nothingToShow ? null : (
         <div className={styles.group}>
           <p className={styles.groupTitle}>{t(lang, "account.title")}</p>
@@ -79,7 +79,7 @@ export function SettingsView() {
       )}
 
       {signedIn ? (
-        <nav aria-label={t(lang, "account.title")} className={styles.card}>
+        <nav aria-label={t(lang, "account.title")} className={`${styles.card} ${styles.inset}`}>
           <ul className={styles.options}>
             {ACCOUNT_LINKS.map((l) => (
               <li key={l.href}>
@@ -104,20 +104,20 @@ export function SettingsView() {
 
       <div className={styles.group}>
         <p className={styles.groupTitle}>{t(lang, "footer.language")}</p>
-        <section className={`${styles.card} ${styles.langCard}`}>
+        <section className={`${styles.card} ${styles.inset} ${styles.langCard}`}>
           <LangPicker lang={lang} />
         </section>
       </div>
 
       <div className={styles.group}>
         <p className={styles.groupTitle}>{t(lang, "settings.appearance")}</p>
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.inset}`}>
           <label className={`${styles.option} ${styles.switchRow}`}>
             <span>{t(lang, "settings.darkMode")}</span>
             <input
               type="checkbox"
               role="switch"
-              className={styles.switch}
+              className="switch"
               checked={dark}
               onChange={(e) => {
                 setTheme(e.target.checked ? "dark" : "light");
@@ -129,7 +129,7 @@ export function SettingsView() {
       </div>
 
       <div className={styles.group}>
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.inset}`}>
           {teen ? null : (
             <>
               <label className={`${styles.option} ${styles.switchRow}`}>
@@ -137,7 +137,7 @@ export function SettingsView() {
                 <input
                   type="checkbox"
                   role="switch"
-                  className={styles.switch}
+                  className="switch"
                   checked={training}
                   onChange={(e) => changeTraining(e.target.checked)}
                 />
@@ -150,7 +150,7 @@ export function SettingsView() {
             <input
               type="checkbox"
               role="switch"
-              className={styles.switch}
+              className="switch"
               checked={stats && !teen && !browserOff}
               disabled={teen || browserOff}
               onChange={(e) => changeStats(e.target.checked)}
@@ -162,7 +162,7 @@ export function SettingsView() {
         </section>
       </div>
 
-      <nav aria-label={t(lang, "nav.settings")} className={styles.card}>
+      <nav aria-label={t(lang, "nav.settings")} className={`${styles.card} ${styles.inset}`}>
         <ul className={styles.options}>
           {LINKS.map((l) => (
             <li key={l.href}>
