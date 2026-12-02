@@ -35,6 +35,8 @@ import com.okjudge.judge.core.model.BlockRow
 import com.okjudge.judge.i18n.LocalLang
 import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.ui.components.GhostButton
+import com.okjudge.judge.ui.components.ListInset
+import com.okjudge.judge.ui.components.ListSection
 import com.okjudge.judge.ui.components.TopBar
 import com.okjudge.judge.ui.theme.JudgeShapes
 import com.okjudge.judge.ui.theme.JudgeType
@@ -99,16 +101,15 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
     val lang = LocalLang.current
     var asking by remember { mutableStateOf<BlockRow?>(null) }
     Column(modifier.fillMaxSize()) {
-        TopBar(onBack = onBack, backLabel = s.appTabSettings)
+        TopBar(onBack = onBack, backLabel = s.appTabSettings, title = s.blockListTitle)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 8.dp, end = ListInset, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(s.blockListTitle, style = JudgeType.sectionTitle)
                 if (state.unblocked) Text(s.blockUnblocked, style = JudgeType.footnote.copy(color = Palette.sageInk), modifier = Modifier.testTag(BlockedTags.NOTICE))
                 state.error?.let {
                     val text = if (it is UiError.Api) s.blockUnblockFailed else Errors.message(it, s, lang)
@@ -121,27 +122,17 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
                         GhostButton(s.appRetry, null, onRetry)
                     }
                     state.rows.isEmpty() -> Text(s.blockListEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(BlockedTags.EMPTY))
-                    else -> Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(JudgeShapes.block)
-                            .background(Palette.paper)
-                            .border(1.dp, Palette.line, JudgeShapes.block),
-                    ) {
-                        state.rows.forEachIndexed { i, row ->
-                            if (i > 0) HorizontalDivider(color = Palette.line)
-                            Row(
-                                Modifier.fillMaxWidth().testTag(BlockedTags.row(row.id)).padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(row.label ?: s.blockListFrom, style = JudgeType.body)
-                                    com.okjudge.judge.core.display.Errors.formatDate(lang, row.createdAt)?.let {
-                                        Text(s.blockSince(it), style = JudgeType.footnote)
+                    else -> ListSection {
+                        state.rows.forEach { row ->
+                            row {
+                                Row(Modifier.fillMaxWidth().testTag(BlockedTags.row(row.id)), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(row.label ?: s.blockListFrom, style = JudgeType.bodyMedium.copy(color = Palette.ink))
+                                        com.okjudge.judge.core.display.Errors.formatDate(lang, row.createdAt)?.let {
+                                            Text(s.blockSince(it), style = JudgeType.footnote)
+                                        }
                                     }
-                                }
-                                TextButton(onClick = { asking = row }, enabled = !state.busy, modifier = Modifier.testTag(BlockedTags.UNBLOCK)) {
-                                    Text(s.blockUnblock, color = Palette.ink)
+                                    GhostButton(s.blockUnblock, null, { asking = row }, Modifier.testTag(BlockedTags.UNBLOCK), enabled = !state.busy)
                                 }
                             }
                         }
