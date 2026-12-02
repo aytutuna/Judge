@@ -179,6 +179,8 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $home.isJudging) {
             JudgingCover(home: home, lang: lang, gamify: app.gamify)
                 .environment(\.sceneLive, sceneLive)
+                // A cover is its own hosting controller and doesn't take the root's direction.
+                .environment(\.layoutDirection, lang.isRTL ? .rightToLeft : .leftToRight)
                 // The root sheet cannot open over this cover.
                 .sheet(isPresented: Binding(get: { app.agreement.asking }, set: { if !$0 { app.agreement.cancel() } })) {
                     AgreementSheet()
