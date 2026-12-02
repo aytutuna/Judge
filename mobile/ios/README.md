@@ -97,7 +97,13 @@ case the link started, with their side still to write, before and after the
 other side), `menu` (the side menu open, with the account's verdicts and links
 and a verdict kept only on the phone) and `case/<state>` (a key of `cases.views` or
 `awaiting`, `judging`, `judged`, `one-sided`, `appeal`, `appeal-judging`,
-`failed`, `expired`, `removed`; Turkish takes the `_tr` view if there is one).
+`failed`, `expired`, `removed`; Turkish takes the `_tr` view if there is one), and the Friends, notification and plan pages:
+`friends` (profile, requests, a case from a friend, the friend code, the list),
+`friends-join` (no profile yet), `friends-add` (the Add a friend sheet with a
+person found), `friends-send` (the Send to a friend sheet), `notifications`,
+`blocked`, `upgrade` (no plan, store prices), `billing`, `billing-cancelling`,
+`usage` (a subscriber with 21 of 35 verdicts used and 4 extra credits) and
+`report` (the report sheet over a saved verdict with a reason and a note).
 Languages: `en`, `tr`. Add `:dark` (`home:en:dark`) for the dark appearance;
 without it a state is light whatever the simulator uses. These states hold
 the still court ground in place of the bundled court page and draw the flat
