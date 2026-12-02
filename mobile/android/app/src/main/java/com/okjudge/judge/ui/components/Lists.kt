@@ -1,0 +1,125 @@
+package com.okjudge.judge.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.okjudge.judge.ui.theme.JudgeType
+import com.okjudge.judge.ui.theme.Palette
+
+/** Side inset of the grouped lists on the iPhone: header, rows and separators all start here. */
+val ListInset: Dp = 35.dp
+
+class ListScope {
+    internal val rows = mutableListOf<@Composable ColumnScope.() -> Unit>()
+    fun row(content: @Composable ColumnScope.() -> Unit) {
+        rows += content
+    }
+}
+
+/**
+ * A list section as the iPhone draws it: a micro caps header (with an optional muted lead
+ * under it), rows on the page with hairlines between them, and an optional muted footer.
+ */
+@Composable
+fun ListSection(
+    modifier: Modifier = Modifier,
+    header: String? = null,
+    lead: String? = null,
+    footer: String? = null,
+    content: ListScope.() -> Unit,
+) {
+    val rows = ListScope().apply(content).rows
+    Column(modifier.fillMaxWidth()) {
+        if (header != null) {
+            Kicker(header, Modifier.padding(bottom = if (lead != null) 6.dp else 4.dp).semantics { heading() })
+        }
+        if (lead != null) Text(lead, style = JudgeType.footnote, modifier = Modifier.padding(bottom = 4.dp))
+        rows.forEachIndexed { i, row ->
+            if (i > 0) HorizontalDivider(color = Palette.line)
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { row() }
+        }
+        if (footer != null) Text(footer, style = JudgeType.footnote, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** A full-width text action row ("Add a friend", "Leave Friends"). */
+@Composable
+fun ActionRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.terraInk, enabled: Boolean = true) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 44.dp)
+            .semantics { role = Role.Button }
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(text, style = JudgeType.body.copy(color = if (enabled) color else color.copy(alpha = 0.4f)))
+    }
+}
+
+/** The "..." menu of a row: a muted three-dot button that opens the menu items. */
+@Composable
+fun OverflowMenu(label: String, modifier: Modifier = Modifier, items: @Composable (close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        val dot = Palette.muted
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = label
+                }
+                .clickable { open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(20.dp)) {
+                val r = 1.8.dp.toPx()
+                val y = size.height / 2
+                listOf(3.dp.toPx(), size.width / 2, size.width - 3.dp.toPx()).forEach { x -> drawCircle(dot, r, Offset(x, y)) }
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Palette.paper) {
+            items { open = false }
+        }
+    }
+}
+
+/** A row of ghost pills with an optional trailing slot pushed to the end. */
+@Composable
+fun PillRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}

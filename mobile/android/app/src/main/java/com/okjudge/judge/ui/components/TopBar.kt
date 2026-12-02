@@ -1,5 +1,7 @@
 package com.okjudge.judge.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,9 +40,14 @@ fun TopBar(
     backLabel: String? = null,
     backText: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    title: String? = null,
 ) {
     if (onBack == null) return
     val s = LocalStrings.current
+    if (title != null) {
+        TitledBar(onBack, title, modifier, backLabel ?: s.appCancel, trailing)
+        return
+    }
     Row(
         modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -83,5 +91,34 @@ fun TopBar(
         if (trailing != null) {
             Box(Modifier.padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
         }
+    }
+}
+
+/** The iPhone navigation bar: a round bordered back button, the title centred. */
+@Composable
+private fun TitledBar(onBack: () -> Unit, title: String, modifier: Modifier, backLabel: String, trailing: (@Composable () -> Unit)?) {
+    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp)) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(Palette.paper)
+                .border(1.dp, Palette.line2, CircleShape)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = backLabel
+                }
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.back(it) }, 20)
+        }
+        Text(
+            title,
+            style = JudgeType.bodyStrong,
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp).semantics { heading() },
+        )
+        if (trailing != null) Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
 }
