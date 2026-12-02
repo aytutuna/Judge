@@ -107,7 +107,7 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 8.dp, end = ListInset, bottom = 24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = ListInset, top = 24.dp, end = ListInset, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (state.unblocked) Text(s.blockUnblocked, style = JudgeType.footnote.copy(color = Palette.sageInk), modifier = Modifier.testTag(BlockedTags.NOTICE))
@@ -121,7 +121,7 @@ fun BlockedScreen(state: BlockedUiState, onUnblock: (BlockRow) -> Unit, onRetry:
                         Text(s.errorFallback, style = JudgeType.body.copy(color = Palette.danger))
                         GhostButton(s.appRetry, null, onRetry)
                     }
-                    state.rows.isEmpty() -> Text(s.blockListEmpty, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(BlockedTags.EMPTY))
+                    state.rows.isEmpty() -> Text(s.blockListEmpty, style = JudgeType.body.copy(color = Palette.muted), modifier = Modifier.testTag(BlockedTags.EMPTY))
                     else -> ListSection {
                         state.rows.forEach { row ->
                             row {

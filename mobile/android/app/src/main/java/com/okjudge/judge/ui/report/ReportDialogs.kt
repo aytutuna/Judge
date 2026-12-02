@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -149,10 +150,13 @@ fun ReportSheet(form: ReportForm, name: String?, onOpenHelp: () -> Unit, onDismi
             state.error?.let {
                 Text(reportError(s, lang, it), style = JudgeType.slotText.copy(color = Palette.danger), modifier = Modifier.testTag(ReportTags.ERROR))
             }
-            PrimaryButton(
-                if (state.sending) s.reportSending else s.reportSubmit, state.canSend, form::send,
-                Modifier.fillMaxWidth().testTag(ReportTags.SEND),
-            )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PrimaryButton(
+                    if (state.sending) s.reportSending else s.reportSubmit, state.canSend, form::send,
+                    Modifier.fillMaxWidth().testTag(ReportTags.SEND),
+                )
+                if (state.sending) CircularProgressIndicator(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).size(16.dp), color = Palette.paper, strokeWidth = 2.dp)
+            }
         }
     }
 }

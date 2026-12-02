@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.okjudge.judge.i18n.LocalStrings
@@ -97,14 +99,15 @@ fun TopBar(
 /** The iPhone navigation bar: a round bordered back button, the title centred. */
 @Composable
 private fun TitledBar(onBack: () -> Unit, title: String, modifier: Modifier, backLabel: String, trailing: (@Composable () -> Unit)?) {
+    val dark = Palette.paper.luminance() < 0.5f
     Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp)) {
         Box(
             Modifier
                 .align(Alignment.CenterStart)
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(Palette.paper)
-                .border(1.dp, Palette.line2, CircleShape)
+                .background(if (dark) Palette.ink.copy(alpha = 0.12f).compositeOver(Palette.paper) else Palette.paper)
+                .then(if (dark) Modifier else Modifier.border(1.dp, Palette.line2, CircleShape))
                 .semantics {
                     role = Role.Button
                     contentDescription = backLabel
