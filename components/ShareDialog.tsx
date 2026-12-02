@@ -7,6 +7,7 @@ import { localizeLabels, partyLabel, resolveParties } from "@/lib/names";
 import { otherLabels, type DisplayResponse, type DisplayState } from "@/lib/originals-types";
 import type { NameMapping } from "@/lib/types";
 import { ownerHeaders } from "@/lib/owner-store";
+import { useViewer } from "@/lib/use-viewer";
 import account from "./account/AccountPages.module.css";
 
 /** What the writer's views need to edit a verdict's share-page names. */
@@ -87,6 +88,7 @@ export function ShareDialog({
   const [fourth, setFourth] = useState("");
   const [others, setOthers] = useState<Record<string, string>>({});
   const [visible, setVisible] = useState(true);
+  const teen = useViewer().me?.age?.teen === true;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,7 +117,7 @@ export function ShareDialog({
     setError(null);
     const clean = (v: string) => (v.trim() ? v.trim() : null);
     const body = {
-      namesVisible: visible,
+      namesVisible: teen ? false : visible,
       a: clean(a),
       b: clean(b),
       ...(owner.sides ? { c: clean(third) } : {}),
@@ -171,10 +173,12 @@ export function ShareDialog({
         <h2 id={titleId} className={account.dialogTitle}>
           {t(lang, "names.title")}
         </h2>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={visible} disabled={saving} onChange={(e) => setVisible(e.target.checked)} />
-          <span>{t(lang, "names.show")}</span>
-        </label>
+        {teen ? null : (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={visible} disabled={saving} onChange={(e) => setVisible(e.target.checked)} />
+            <span>{t(lang, "names.show")}</span>
+          </label>
+        )}
         {field("a", t(lang, owner.aIsWriter ? "names.you" : "party.a"), a, setA, true)}
         {field("b", t(lang, "party.b"), b, setB)}
         {owner.sides ? field("c", partyLabel(lang, "c"), third, setThird) : null}
