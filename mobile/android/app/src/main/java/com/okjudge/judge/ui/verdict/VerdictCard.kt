@@ -97,6 +97,8 @@ import com.okjudge.judge.i18n.LocalStrings
 import com.okjudge.judge.i18n.Strings
 import com.okjudge.judge.i18n.languageName
 import com.okjudge.judge.ui.components.JudgeIcons
+import com.okjudge.judge.ui.components.PlateButton
+import com.okjudge.judge.ui.report.ReportTags
 import com.okjudge.judge.ui.components.SceneView
 import com.okjudge.judge.ui.components.TintedIcon
 import com.okjudge.judge.ui.components.rememberIcon
@@ -198,7 +200,7 @@ fun RulingSummary(
                 LabelRow(result, parties, dots = true)
                 Text(
                     VerdictDisplay.headline(result, parties, s),
-                    style = JudgeType.ruling.copy(fontSize = 30.sp, lineHeight = (30 * 1.06).sp).cappedScale(),
+                    style = JudgeType.ruling.copy(fontSize = 30.sp, lineHeight = (30 * 1.3).sp).cappedScale(),
                     modifier = Modifier.semantics { heading() },
                 )
                 Why(result)
@@ -215,7 +217,7 @@ fun RulingSummary(
                 if (result.losingSideBestPoint.isNotEmpty()) add(bestPointTitle(result, parties, s) to VerdictTags.BEST_ROW)
             }
             if (rows.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().clip(JudgeShapes.block).background(Palette.paper)) {
+                Column(Modifier.fillMaxWidth().clip(JudgeShapes.block).background(Palette.paper).border(1.dp, Palette.line, JudgeShapes.block)) {
                     rows.forEachIndexed { i, (label, tag) ->
                         DetailRow(label, onDetails, Modifier.testTag(tag))
                         if (i < rows.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.line))
@@ -603,6 +605,53 @@ fun ShareActions(actions: CardActions, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The bar end of a verdict screen, each on a round plate: copy link (not for
+ * the writer, who copies from the share sheet), share and, with [onReport], a
+ * menu holding Report.
+ */
+@Composable
+fun VerdictBarActions(actions: CardActions, onReport: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val share = actions.onShare
+        if (share != null) {
+            if (actions.onAddContext == null) {
+                actions.onCopy?.let { copy ->
+                    PlateButton(if (actions.copied) s.copied else s.copyLink, copy, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        val icon = if (actions.copied) rememberIcon(Palette.sageInk) { JudgeIcons.check(it, 2f) } else rememberIcon(Palette.ink) { JudgeIcons.link(it) }
+                        TintedIcon(icon, 20)
+                    }
+                }
+            }
+            PlateButton(s.share, share) { TintedIcon(rememberIcon(Palette.ink) { JudgeIcons.share(it) }, 20) }
+        }
+        if (onReport != null) ReportMenu(onReport)
+    }
+}
+
+@Composable
+private fun ReportMenu(onReport: () -> Unit) {
+    val s = LocalStrings.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PlateButton(s.reportAction, { open = true }, Modifier.testTag(ReportTags.MORE)) {
+            val dot = Palette.ink
+            Canvas(Modifier.size(20.dp)) {
+                val r = 1.8.dp.toPx()
+                listOf(3.dp.toPx(), size.width / 2, size.width - 3.dp.toPx()).forEach { x -> drawCircle(dot, r, Offset(x, size.height / 2)) }
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Palette.paper) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(s.reportAction, style = JudgeType.body) },
+                onClick = { open = false; onReport() },
+                modifier = Modifier.testTag(ReportTags.LINK),
+            )
+        }
+    }
+}
+
 /** "Add context & appeal" under the verdict, full width in the red accent. */
 @Composable
 private fun AppealButton(actions: CardActions) {
@@ -611,6 +660,7 @@ private fun AppealButton(actions: CardActions) {
     Box(
         Modifier
             .fillMaxWidth()
+            .padding(top = 4.dp)
             .heightIn(min = 52.dp)
             .clip(JudgeShapes.field)
             .background(Palette.terraInk)
@@ -1270,8 +1320,8 @@ fun AppealOutcomeBanner(appeal: AppealInfo, byName: String, bySelf: Boolean, mod
             .background(Palette.paper)
             .border(1.dp, Palette.line2, JudgeShapes.block)
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1284,10 +1334,10 @@ fun AppealOutcomeBanner(appeal: AppealInfo, byName: String, bySelf: Boolean, mod
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 JudgeIcons.appealOutcome(outcome.raw, fg)?.let { glyph -> TintedIcon(remember(outcome) { glyph }, 12) }
-                Text(label, style = JudgeType.small.copy(color = fg))
+                Text(label, style = JudgeType.micro.copy(color = fg))
             }
-            Text(if (bySelf) s.appealBySelf else s.appealBy(byName), style = JudgeType.slotText.copy(color = Palette.ink2))
+            Text(if (bySelf) s.appealBySelf else s.appealBy(byName), style = JudgeType.slotTitle.copy(color = Palette.ink))
         }
-        Text(appeal.summary.trim().ifEmpty { generic }, style = JudgeType.body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = Palette.ink))
+        Text(appeal.summary.trim().ifEmpty { generic }, style = JudgeType.body.copy(color = Palette.ink2))
     }
 }
