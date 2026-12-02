@@ -249,6 +249,9 @@ class Account(
 
     private fun pushOn() = (_providers.value as? Providers.Ready)?.config?.features?.push == true
 
+    /** Signed in with the server's push switch on: this phone may hold a push token. */
+    val pushActive: Boolean get() = _state.value is State.SignedIn && pushOn()
+
     /** The app was opened: when the server has push on, the badge count starts again. */
     suspend fun pushSeen() {
         _state.first { it !is State.Loading }
