@@ -673,13 +673,14 @@
   padding-bottom: 12px;
 }
 
-.option input:not([role="switch"]) {
+.option input:not([role="switch"]):not(.rowInput) {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
 .option:has(input:focus-visible),
+.option:has(select:focus-visible),
 .option:focus-visible {
   outline: 2px solid var(--terra-ink);
   outline-offset: 2px;
@@ -705,6 +706,9 @@
   height: 18px;
   color: var(--muted);
 }
+:global([dir="rtl"]) .out {
+  transform: scaleX(-1);
+}
 
 .footNote {
   margin: 4px 0 0;
@@ -725,4 +729,231 @@
   color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
+}
+
+/* A row that only shows a value, like Credits left. */
+.factRow {
+  cursor: default;
+}
+.factRow > :first-child {
+  color: var(--ink-2);
+}
+.factRow > :last-child {
+  font-weight: 500;
+  text-align: end;
+}
+.rowIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.rowIcon svg {
+  width: 20px;
+  height: 20px;
+  color: var(--terra-ink);
+}
+.rowAccent,
+.rowAccent > span {
+  color: var(--terra-ink);
+}
+.rowDanger,
+.rowDanger > span {
+  color: var(--danger);
+}
+button.option {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+button.option:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.switchText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+}
+.switchText small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.footer {
+  margin: -6px 0 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* The language list is the browser's own select, laid invisibly over a row. */
+.langRow select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.rowInput {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 17px;
+}
+.rowInput:focus {
+  outline: none;
+}
+
+.dialog .input {
+  margin-bottom: 16px;
+  border-radius: 999px;
+}
+.dialogButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dialogBtn {
+  min-height: 48px;
+  border-radius: 999px;
+  background: var(--field-bg);
+  color: var(--terra-ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+.dialogDanger {
+  color: var(--danger);
+}
+
+/* The iPhone sign-in sheet: a shadowed card, white fields with a border, plain notes. */
+.signCard {
+  border-color: transparent;
+  box-shadow: var(--shadow-1);
+}
+.signCard .input {
+  border-color: var(--line-2);
+  background: var(--paper);
+}
+.signCard .label {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.signCard .codeInput {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.3em;
+}
+.signCard .codeInput::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.codeNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+.linkRow .textBtn {
+  padding: 0;
+  font-weight: 700;
+}
+.legal {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Upgrade, Billing and Usage cards, as on the iPhone. */
+.planCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--well);
+}
+.planCard .offerName {
+  margin: 0;
+  font-weight: 500;
+}
+.planCard .offerMeta {
+  margin: 0;
+}
+.planCard .btn {
+  width: auto;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+.planBox {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--paper);
+}
+.planBox .groupTitle {
+  margin: 0;
+}
+.planRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+.planRow > :last-child:not(:first-child) {
+  color: var(--ink);
+  font-weight: 500;
+  text-align: end;
+}
+.usageTitle {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+.usageLine {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+.usageNote {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+.legalLinks {
+  display: flex;
+  gap: 20px;
+}
+.legalLinks a {
+  color: var(--terra-ink);
+  font-weight: 700;
+}
+.offerPrice {
+  align-self: start;
+  font-size: 18px;
 }

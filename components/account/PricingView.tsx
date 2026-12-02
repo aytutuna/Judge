@@ -182,15 +182,10 @@ export function PricingTable({
         <Features lang={lang} keys={featureKeys(premiumEnabled ? features : null)} />
       </section>
       <p className={styles.small}>{t(lang, "pricing.note")}</p>
-      <p className={styles.small}>
-        <Link href="/terms" className={styles.link}>
-          {t(lang, "footer.terms")}
-        </Link>
-        {" · "}
-        <Link href="/privacy" className={styles.link}>
-          {t(lang, "footer.privacy")}
-        </Link>
-      </p>
+      <div className={styles.legalLinks}>
+        <Link href="/terms">{t(lang, "footer.terms")}</Link>
+        <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
+      </div>
     </>
   );
 }

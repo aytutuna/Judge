@@ -490,7 +490,8 @@ const de: Locale = {
     "account.signOut": "Abmelden",
     "account.delete": "Konto löschen",
     "account.deleteConfirm":
-      "Konto löschen? Deine Credits, dein Tarif und deine Anmeldedaten werden gelöscht. Deine Urteile und deine Beiträge zu Fällen werden entfernt: Was du geschrieben hast und die Namen werden gelöscht, und die geteilten Links funktionieren nicht mehr.",
+      "Deine Credits, dein Tarif und deine Anmeldedaten werden gelöscht. Deine Urteile und deine Beiträge zu Fällen werden entfernt: Was du geschrieben hast und die Namen werden gelöscht, und die geteilten Links funktionieren nicht mehr.",
+    "account.deleteTitle": "Dein Konto löschen?",
     "account.deleteYes": "Ja, löschen",
     "account.deleteCancel": "Konto behalten",
 

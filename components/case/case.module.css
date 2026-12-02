@@ -376,32 +376,35 @@
 }
 .evItem {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  grid-template-columns: 54px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 4px 10px;
-  padding: 6px 6px 6px 8px;
+  gap: 4px 14px;
+  padding: 10px 10px 10px 12px;
   border: 1px solid var(--line-2);
-  border-radius: 16px;
+  border-radius: 18px;
   background: color-mix(in srgb, var(--paper) 90%, transparent);
 }
-.evItem[data-status="reading"] {
-  border-style: dashed;
-}
 .evThumb {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  object-fit: cover;
-  background: var(--ivory-2);
-}
-.evThumbEmpty {
   display: grid;
   place-items: center;
-  color: var(--muted);
+  width: 54px;
+  height: 54px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--ivory-2);
+  color: var(--ink-2);
 }
-.evThumbEmpty svg {
-  width: 20px;
-  height: 20px;
+.evThumb {
+  overflow: hidden;
+}
+.evThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.evThumb svg {
+  width: 24px;
+  height: 24px;
 }
 .evMeta {
   display: flex;
@@ -412,7 +415,7 @@
 .evName {
   overflow: hidden;
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -422,7 +425,7 @@
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
 }
 .evStatus[data-tone="ok"] {
@@ -431,19 +434,24 @@
 .evStatus[data-tone="bad"] {
   color: var(--danger);
 }
+.evStatusIcon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
 .evRemove {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+  margin: auto;
   border: 0;
-  border-radius: 12px;
-  background: none;
+  border-radius: 50%;
+  background: var(--ivory-2);
   color: var(--ink-2);
   cursor: pointer;
 }
 .evRemove:hover {
-  background: var(--well);
   color: var(--ink);
 }
 .evRemove svg {

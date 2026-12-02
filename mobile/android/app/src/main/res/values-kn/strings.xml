@@ -229,7 +229,8 @@
     <string name="account_get_premium">ಇನ್ನಷ್ಟು ತೀರ್ಪುಗಳನ್ನು ಪಡೆಯಿರಿ</string>
     <string name="account_sign_out">ಸೈನ್ ಔಟ್</string>
     <string name="account_delete">ಖಾತೆ ಅಳಿಸಿ</string>
-    <string name="account_delete_confirm">ನಿಮ್ಮ ಖಾತೆ ಅಳಿಸಬೇಕೇ? ನಿಮ್ಮ ಕ್ರೆಡಿಟ್‌ಗಳು, ಪ್ಲಾನ್ ಮತ್ತು ಸೈನ್ ಇನ್ ವಿವರಗಳು ಅಳಿಸಿಹೋಗುತ್ತವೆ. ನಿಮ್ಮ ತೀರ್ಪುಗಳು ಮತ್ತು ಕೇಸ್‌ಗಳಲ್ಲಿನ ನಿಮ್ಮ ಕಡೆಯ ಮಾತುಗಳನ್ನು ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ: ನೀವು ಬರೆದದ್ದು ಮತ್ತು ಹೆಸರುಗಳು ಅಳಿಸಿಹೋಗುತ್ತವೆ, ಅವುಗಳ ಹಂಚಿಕೆ ಲಿಂಕ್‌ಗಳು ಕೆಲಸ ಮಾಡುವುದನ್ನು ನಿಲ್ಲಿಸುತ್ತವೆ.</string>
+    <string name="account_delete_confirm">ನಿಮ್ಮ ಕ್ರೆಡಿಟ್‌ಗಳು, ಪ್ಲಾನ್ ಮತ್ತು ಸೈನ್ ಇನ್ ವಿವರಗಳು ಅಳಿಸಿಹೋಗುತ್ತವೆ. ನಿಮ್ಮ ತೀರ್ಪುಗಳು ಮತ್ತು ಕೇಸ್‌ಗಳಲ್ಲಿನ ನಿಮ್ಮ ಕಡೆಯ ಮಾತುಗಳನ್ನು ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ: ನೀವು ಬರೆದದ್ದು ಮತ್ತು ಹೆಸರುಗಳು ಅಳಿಸಿಹೋಗುತ್ತವೆ, ಅವುಗಳ ಹಂಚಿಕೆ ಲಿಂಕ್‌ಗಳು ಕೆಲಸ ಮಾಡುವುದನ್ನು ನಿಲ್ಲಿಸುತ್ತವೆ.</string>
+    <string name="account_delete_title">ನಿಮ್ಮ ಖಾತೆ ಅಳಿಸಬೇಕೇ?</string>
     <string name="account_delete_yes">ಹೌದು, ಅಳಿಸಿ</string>
     <string name="account_delete_cancel">ಖಾತೆ ಇರಲಿ</string>
     <string name="account_delete_limited">ತುಂಬಾ ಸಲ ಪ್ರಯತ್ನಿಸಿದ್ದೀರಿ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">ತುಂಬಾ ಸಲ ಪ್ರಯತ್ನಿಸಿದ್ದೀರಿ. ಒಂದು ನಿಮಿಷ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="app_signin_unavailable">ಈಗ ಸೈನ್ ಇನ್ ಲಭ್ಯವಿಲ್ಲ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="app_account_delete_title">ನಿಮ್ಮ ಖಾತೆ ಅಳಿಸಬೇಕೇ?</string>
-    <string name="app_account_delete_body">ನಿಮ್ಮ ಸೈನ್ ಇನ್ ವಿವರಗಳು, ಕ್ರೆಡಿಟ್‌ಗಳು, ಪ್ಲಾನ್ ಮತ್ತು ವೈಯಕ್ತಿಕ ಡೇಟಾ ಅಳಿಸಿಹೋಗುತ್ತವೆ ಮತ್ತು ನಿಮ್ಮ ಹಂಚಿಕೆ ಲಿಂಕ್‌ಗಳು ಕೆಲಸ ಮಾಡುವುದನ್ನು ನಿಲ್ಲಿಸುತ್ತವೆ. ಗೌಪ್ಯತಾ ನೀತಿಯಲ್ಲಿ ಹೇಳಿರುವಂತೆ, ತೀರ್ಪುಗಳ ಪಠ್ಯ ನಿಮ್ಮ ಹೆಸರಿಲ್ಲದೆ ಸಂಗ್ರಹವಾಗಿ ಉಳಿಯುತ್ತದೆ.</string>
     <string name="app_account_delete_confirm">ಖಾತೆ ಅಳಿಸಿ</string>
     <string name="app_account_delete_subscription">ಖಾತೆಯನ್ನು ಅಳಿಸಿದರೆ ಸ್ಟೋರ್‌ನಲ್ಲಿರುವ ನಿಮ್ಮ ಮಾಸಿಕ ಪ್ಲಾನ್ ರದ್ದಾಗುವುದಿಲ್ಲ. ನೀವು ಅಲ್ಲಿ ರದ್ದು ಮಾಡುವವರೆಗೆ ಶುಲ್ಕ ವಿಧಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="app_account_manage_subscription">ಚಂದಾದಾರಿಕೆ ನಿರ್ವಹಿಸಿ</string>

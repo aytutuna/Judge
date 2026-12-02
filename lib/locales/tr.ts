@@ -487,7 +487,8 @@ const tr: Locale = {
     "account.signOut": "Çıkış yap",
     "account.delete": "Hesabı sil",
     "account.deleteConfirm":
-      "Hesabın silinsin mi? Kredilerin, planın ve giriş bilgilerin silinir. Kararların ve davalardaki tarafların kaldırılır: yazdıkların ve isimler silinir, paylaşım bağlantıları da çalışmaz olur.",
+      "Kredilerin, planın ve giriş bilgilerin silinir. Kararların ve davalardaki tarafların kaldırılır: yazdıkların ve isimler silinir, paylaşım bağlantıları da çalışmaz olur.",
+    "account.deleteTitle": "Hesabın silinsin mi?",
     "account.deleteYes": "Evet, sil",
     "account.deleteCancel": "Hesabım kalsın",
 

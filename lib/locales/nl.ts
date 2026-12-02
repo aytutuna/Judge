@@ -481,7 +481,8 @@ const nl: Locale = {
     "account.signOut": "Uitloggen",
     "account.delete": "Account verwijderen",
     "account.deleteConfirm":
-      "Je account verwijderen? Je credits, abonnement en inloggegevens worden gewist. Je uitspraken en jouw kant in zaken worden verwijderd: wat je schreef en de namen worden gewist, en de deellinks werken niet meer.",
+      "Je credits, abonnement en inloggegevens worden gewist. Je uitspraken en jouw kant in zaken worden verwijderd: wat je schreef en de namen worden gewist, en de deellinks werken niet meer.",
+    "account.deleteTitle": "Je account verwijderen?",
     "account.deleteYes": "Ja, verwijderen",
     "account.deleteCancel": "Account houden",
 

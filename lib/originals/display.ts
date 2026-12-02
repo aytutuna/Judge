@@ -8,7 +8,7 @@
 
 import type { PartyLetter as CaseParty } from "@/lib/case-types";
 import { cache } from "react";
-import { caseHasTeen } from "@/lib/age";
+import { caseHasTeen, verdictHasTeen } from "@/lib/age";
 import { getCase, type CaseRow } from "@/lib/cases/db";
 import { getVerdict, type StoredVerdict } from "@/lib/db";
 import { EMPTY_DISPLAY, normalizeDisplay, type DisplayNames, type DisplayState } from "@/lib/originals-types";
@@ -94,7 +94,7 @@ async function loadPublicVerdict(id: string): Promise<PublicVerdict | null> {
     return { stored, meta, display: hasAny(display) ? display : null, removed: false };
   }
   if (meta.removedAt || gone) return { stored, meta, display: null, removed: true };
-  if (!meta.namesVisible || !meta.displaySealed) return { stored, meta, display: null, removed: false };
+  if (!meta.namesVisible || !meta.displaySealed || (await verdictHasTeen(meta.verdictId))) return { stored, meta, display: null, removed: false };
   const display = openVerdictDisplay(meta);
   return { stored, meta, display: hasAny(display) ? display : null, removed: false };
 }

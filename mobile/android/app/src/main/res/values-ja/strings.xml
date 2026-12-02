@@ -226,7 +226,8 @@
     <string name="account_get_premium">判定回数を追加</string>
     <string name="account_sign_out">ログアウト</string>
     <string name="account_delete">アカウントを削除</string>
-    <string name="account_delete_confirm">アカウントを削除しますか？　クレジット、プラン、ログイン情報は削除されます。あなたの判定と、ケースでのあなたの言い分も削除され、書いた内容と名前は消去されて、シェア用リンクも使えなくなります。</string>
+    <string name="account_delete_confirm">クレジット、プラン、ログイン情報は削除されます。あなたの判定と、ケースでのあなたの言い分も削除され、書いた内容と名前は消去されて、シェア用リンクも使えなくなります。</string>
+    <string name="account_delete_title">アカウントを削除しますか？</string>
     <string name="account_delete_yes">削除する</string>
     <string name="account_delete_cancel">アカウントを残す</string>
     <string name="account_delete_limited">試行回数が多すぎます。しばらくしてから、もう一度お試しください。</string>
@@ -870,7 +871,6 @@
     <string name="app_signin_rate_limited">試行回数が多すぎます。1分ほど待ってから、もう一度お試しください。</string>
     <string name="app_signin_unavailable">いまはログインできません。しばらくしてからもう一度お試しください。</string>
     <string name="app_account_delete_title">アカウントを削除しますか？</string>
-    <string name="app_account_delete_body">ログイン情報、クレジット、プラン、個人データが削除され、シェア用リンクも使えなくなります。判定の本文は、プライバシーポリシーに記載のとおり、あなたの名前を除いた形で残ります。</string>
     <string name="app_account_delete_confirm">アカウントを削除</string>
     <string name="app_account_delete_subscription">アカウントを削除しても、ストアの月額プランは解約されません。ストアで解約するまで、請求は続きます。</string>
     <string name="app_account_manage_subscription">サブスクリプションを管理</string>

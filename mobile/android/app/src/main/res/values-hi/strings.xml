@@ -229,7 +229,8 @@
     <string name="account_get_premium">और फ़ैसले पाएँ</string>
     <string name="account_sign_out">साइन आउट करें</string>
     <string name="account_delete">अकाउंट डिलीट करें</string>
-    <string name="account_delete_confirm">अपना अकाउंट डिलीट करें? आपके क्रेडिट, प्लान और साइन इन की जानकारी मिट जाएगी। आपके फ़ैसले और केस में आपकी बातें हटा दी जाएँगी: आपका लिखा हुआ और नाम मिट जाएँगे, और उनके शेयर लिंक काम करना बंद कर देंगे।</string>
+    <string name="account_delete_confirm">आपके क्रेडिट, प्लान और साइन इन की जानकारी मिट जाएगी। आपके फ़ैसले और केस में आपकी बातें हटा दी जाएँगी: आपका लिखा हुआ और नाम मिट जाएँगे, और उनके शेयर लिंक काम करना बंद कर देंगे।</string>
+    <string name="account_delete_title">अपना अकाउंट डिलीट करें?</string>
     <string name="account_delete_yes">हाँ, डिलीट करें</string>
     <string name="account_delete_cancel">अकाउंट रहने दें</string>
     <string name="account_delete_limited">बहुत ज़्यादा कोशिशें हो गईं। कुछ देर बाद फिर कोशिश करें।</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">बहुत ज़्यादा कोशिशें हो गईं। एक मिनट रुककर फिर कोशिश करें।</string>
     <string name="app_signin_unavailable">अभी साइन इन नहीं हो सकता। थोड़ी देर बाद फिर कोशिश करें।</string>
     <string name="app_account_delete_title">अपना अकाउंट डिलीट करें?</string>
-    <string name="app_account_delete_body">आपकी साइन इन जानकारी, क्रेडिट, प्लान और निजी डेटा मिट जाएँगे, और आपके शेयर लिंक काम करना बंद कर देंगे। फ़ैसलों का टेक्स्ट आपके नाम के बिना सेव रहेगा, जैसा प्राइवेसी पॉलिसी में बताया गया है।</string>
     <string name="app_account_delete_confirm">अकाउंट डिलीट करें</string>
     <string name="app_account_delete_subscription">अकाउंट हटाने से स्टोर में आपका मासिक प्लान रद्द नहीं होता। जब तक आप उसे वहाँ रद्द नहीं करते, आपसे शुल्क लिया जाता रहेगा।</string>
     <string name="app_account_manage_subscription">सदस्यता प्रबंधित करें</string>

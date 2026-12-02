@@ -229,7 +229,8 @@
     <string name="account_get_premium">Περισσότερες αποφάσεις</string>
     <string name="account_sign_out">Αποσύνδεση</string>
     <string name="account_delete">Διαγραφή λογαριασμού</string>
-    <string name="account_delete_confirm">Να διαγραφεί ο λογαριασμός σου; Το υπόλοιπο αποφάσεων, το πρόγραμμα και τα στοιχεία σύνδεσης διαγράφονται. Οι αποφάσεις σου και οι πλευρές σου στις υποθέσεις αφαιρούνται: ό,τι έγραψες και τα ονόματα σβήνονται και οι σύνδεσμοι κοινοποίησης σταματούν να λειτουργούν.</string>
+    <string name="account_delete_confirm">Το υπόλοιπο αποφάσεων, το πρόγραμμα και τα στοιχεία σύνδεσης διαγράφονται. Οι αποφάσεις σου και οι πλευρές σου στις υποθέσεις αφαιρούνται: ό,τι έγραψες και τα ονόματα σβήνονται και οι σύνδεσμοι κοινοποίησης σταματούν να λειτουργούν.</string>
+    <string name="account_delete_title">Να διαγραφεί ο λογαριασμός σου;</string>
     <string name="account_delete_yes">Ναι, διάγραψέ τον</string>
     <string name="account_delete_cancel">Κράτα τον λογαριασμό μου</string>
     <string name="account_delete_limited">Πάρα πολλές προσπάθειες. Δοκίμασε ξανά αργότερα.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">Πάρα πολλές προσπάθειες. Περίμενε ένα λεπτό και δοκίμασε ξανά.</string>
     <string name="app_signin_unavailable">Η σύνδεση δεν είναι διαθέσιμη αυτή τη στιγμή. Δοκίμασε ξανά αργότερα.</string>
     <string name="app_account_delete_title">Να διαγραφεί ο λογαριασμός σου;</string>
-    <string name="app_account_delete_body">Θα διαγραφούν τα στοιχεία σύνδεσης, το υπόλοιπο αποφάσεων, το πρόγραμμα και τα προσωπικά σου δεδομένα, και οι σύνδεσμοι κοινοποίησης θα σταματήσουν να λειτουργούν. Το κείμενο των αποφάσεων θα μείνει αποθηκευμένο χωρίς το όνομά σου, όπως εξηγεί η Πολιτική Απορρήτου.</string>
     <string name="app_account_delete_confirm">Διαγραφή λογαριασμού</string>
     <string name="app_account_delete_subscription">Η διαγραφή του λογαριασμού σου δεν ακυρώνει το μηνιαίο πλάνο σου στο κατάστημα. Θα συνεχίσεις να χρεώνεσαι μέχρι να το ακυρώσεις εκεί.</string>
     <string name="app_account_manage_subscription">Διαχείριση συνδρομής</string>

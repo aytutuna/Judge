@@ -298,6 +298,7 @@ class Strings(private val res: Resources) {
     val accountSignOut: String get() = res.getString(R.string.account_sign_out)
     val accountDelete: String get() = res.getString(R.string.account_delete)
     val accountDeleteConfirm: String get() = res.getString(R.string.account_delete_confirm)
+    val accountDeleteTitle: String get() = res.getString(R.string.account_delete_title)
     val accountDeleteYes: String get() = res.getString(R.string.account_delete_yes)
     val accountDeleteCancel: String get() = res.getString(R.string.account_delete_cancel)
     val accountDeleteLimited: String get() = res.getString(R.string.account_delete_limited)
@@ -913,7 +914,6 @@ class Strings(private val res: Resources) {
     val appSigninRateLimited: String get() = res.getString(R.string.app_signin_rate_limited)
     val appSigninUnavailable: String get() = res.getString(R.string.app_signin_unavailable)
     val appAccountDeleteTitle: String get() = res.getString(R.string.app_account_delete_title)
-    val appAccountDeleteBody: String get() = res.getString(R.string.app_account_delete_body)
     val appAccountDeleteConfirm: String get() = res.getString(R.string.app_account_delete_confirm)
     val appAccountDeleteSubscription: String get() = res.getString(R.string.app_account_delete_subscription)
     val appAccountManageSubscription: String get() = res.getString(R.string.app_account_manage_subscription)
@@ -1198,6 +1198,7 @@ class Strings(private val res: Resources) {
             "account.signOut" -> R.string.account_sign_out
             "account.delete" -> R.string.account_delete
             "account.deleteConfirm" -> R.string.account_delete_confirm
+            "account.deleteTitle" -> R.string.account_delete_title
             "account.deleteYes" -> R.string.account_delete_yes
             "account.deleteCancel" -> R.string.account_delete_cancel
             "account.deleteLimited" -> R.string.account_delete_limited
@@ -1737,7 +1738,6 @@ class Strings(private val res: Resources) {
             "app.signin.rateLimited" -> R.string.app_signin_rate_limited
             "app.signin.unavailable" -> R.string.app_signin_unavailable
             "app.account.deleteTitle" -> R.string.app_account_delete_title
-            "app.account.deleteBody" -> R.string.app_account_delete_body
             "app.account.deleteConfirm" -> R.string.app_account_delete_confirm
             "app.account.deleteSubscription" -> R.string.app_account_delete_subscription
             "app.account.manageSubscription" -> R.string.app_account_manage_subscription

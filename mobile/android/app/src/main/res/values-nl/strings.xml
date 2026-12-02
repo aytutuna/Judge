@@ -229,7 +229,8 @@
     <string name="account_get_premium">Meer uitspraken</string>
     <string name="account_sign_out">Uitloggen</string>
     <string name="account_delete">Account verwijderen</string>
-    <string name="account_delete_confirm">Je account verwijderen? Je credits, abonnement en inloggegevens worden gewist. Je uitspraken en jouw kant in zaken worden verwijderd: wat je schreef en de namen worden gewist, en de deellinks werken niet meer.</string>
+    <string name="account_delete_confirm">Je credits, abonnement en inloggegevens worden gewist. Je uitspraken en jouw kant in zaken worden verwijderd: wat je schreef en de namen worden gewist, en de deellinks werken niet meer.</string>
+    <string name="account_delete_title">Je account verwijderen?</string>
     <string name="account_delete_yes">Ja, verwijderen</string>
     <string name="account_delete_cancel">Account houden</string>
     <string name="account_delete_limited">Te veel pogingen. Probeer het later opnieuw.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">Te veel pogingen. Wacht een minuutje en probeer het opnieuw.</string>
     <string name="app_signin_unavailable">Inloggen lukt nu even niet. Probeer het later opnieuw.</string>
     <string name="app_account_delete_title">Je account verwijderen?</string>
-    <string name="app_account_delete_body">Je inloggegevens, credits, abonnement en persoonsgegevens worden gewist, en je deellinks werken niet meer. De tekst van uitspraken blijft zonder je naam bewaard, zoals beschreven in het privacybeleid.</string>
     <string name="app_account_delete_confirm">Account verwijderen</string>
     <string name="app_account_delete_subscription">Als je je account verwijdert, wordt je maandabonnement in de winkel niet opgezegd. Je blijft betalen tot je het daar opzegt.</string>
     <string name="app_account_manage_subscription">Abonnement beheren</string>

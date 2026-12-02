@@ -490,7 +490,8 @@ const fi: Locale = {
     "account.signOut": "Kirjaudu ulos",
     "account.delete": "Poista tili",
     "account.deleteConfirm":
-      "Poistetaanko tilisi? Tuomiosaldosi, tilauksesi ja kirjautumistietosi poistetaan. Tuomiosi ja osuutesi jutuista poistetaan: kirjoittamasi teksti ja nimet pyyhitään, ja niiden jakolinkit lakkaavat toimimasta.",
+      "Tuomiosaldosi, tilauksesi ja kirjautumistietosi poistetaan. Tuomiosi ja osuutesi jutuista poistetaan: kirjoittamasi teksti ja nimet pyyhitään, ja niiden jakolinkit lakkaavat toimimasta.",
+    "account.deleteTitle": "Poistetaanko tilisi?",
     "account.deleteYes": "Kyllä, poista",
     "account.deleteCancel": "Älä poista",
 

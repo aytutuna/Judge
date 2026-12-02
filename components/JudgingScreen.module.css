@@ -4,12 +4,24 @@
   gap: 16px;
   width: 100%;
   min-width: 0;
+  /* Cancel sits at the bottom of the screen, as on the phone. */
+  min-height: calc(100dvh - 16px - 6vh);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+@media (min-width: 960px) {
+  .root {
+    min-height: calc(100dvh - 40px - 6vh);
+  }
 }
 
+/* Two to a row; a lone last tile takes the whole row. */
 .tiles {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tiles > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .tile {
@@ -17,9 +29,9 @@
   --side-tint: var(--party-a-tint);
   display: block;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-field);
   background: var(--side-tint);
   color: inherit;
   font: inherit;
@@ -47,9 +59,12 @@
   display: block;
   margin: 0 0 4px;
   color: var(--side-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -60,8 +75,8 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -81,18 +96,15 @@
 
 .cancel {
   align-self: center;
-  min-height: 40px;
-  padding: 0 16px;
+  margin-top: auto;
+  min-height: 44px;
+  padding: 0 20px;
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--terra-ink);
+  color: var(--ink-2);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-}
-.cancel:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

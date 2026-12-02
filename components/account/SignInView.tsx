@@ -276,8 +276,8 @@ export function SignInPanel({
 
   if (choosing) {
     return (
-      <div className={styles.card}>
-        <p className={styles.ok} role="status">
+      <div className={`${styles.card} ${styles.signCard}`}>
+        <p className={styles.codeNote} role="status">
           {t(lang, "signin.passwordChoose")}
         </p>
         <form
@@ -329,21 +329,21 @@ export function SignInPanel({
         {t(lang, mode === "create" ? "signin.continue" : "signin.passwordSubmit")}
       </button>
       {mode === "password" ? (
-        <>
+        <div className={styles.linkRow}>
           <button type="button" className={styles.textBtn} disabled={pending || !hasToken} onClick={onForgot}>
             {t(lang, "signin.forgot")}
           </button>
           <button type="button" className={styles.textBtn} disabled={pending || !hasToken} onClick={onUseCode}>
             {t(lang, "signin.useCode")}
           </button>
-        </>
+        </div>
       ) : null}
     </form>
   );
 
   const codeForm = (
     <>
-      <p id={`${formId}-sent`} className={styles.ok} role="status">
+      <p id={`${formId}-sent`} className={styles.codeNote} role="status">
         {t(lang, "signin.codeSent", { email: sentTo ?? "" })}
       </p>
       <form
@@ -360,6 +360,7 @@ export function SignInPanel({
           id={`${formId}-code`}
           className={`${styles.input} ${styles.codeInput}`}
           type="text"
+          placeholder="000000"
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]*"
@@ -380,12 +381,14 @@ export function SignInPanel({
         </button>
       </form>
       {captcha}
-      <button type="button" className={styles.textBtn} disabled={pending || resendIn > 0 || !hasToken} onClick={onResend}>
-        {resendIn > 0 ? t(lang, "signin.codeResendIn", { n: resendIn }) : t(lang, "signin.codeResend")}
-      </button>
-      <button type="button" className={styles.textBtn} disabled={pending} onClick={onChangeEmail}>
-        {t(lang, "signin.changeEmail")}
-      </button>
+      <div className={styles.linkRow}>
+        <button type="button" className={styles.textBtn} disabled={pending || resendIn > 0 || !hasToken} onClick={onResend}>
+          {resendIn > 0 ? t(lang, "signin.codeResendIn", { n: resendIn }) : t(lang, "signin.codeResend")}
+        </button>
+        <button type="button" className={styles.textBtn} disabled={pending} onClick={onChangeEmail}>
+          {t(lang, "signin.changeEmail")}
+        </button>
+      </div>
     </>
   );
 
@@ -429,61 +432,65 @@ export function SignInPanel({
   const choose = !codeStep && !(emailStep && byPassword) && !sentTo;
 
   return (
-    <div className={styles.card}>
-      <p className={loading ? styles.muted : "sr-only"} role="status" aria-live="polite">
-        {loading ? t(lang, "signin.loading") : ""}
-      </p>
-      {none ? <p className={styles.notice}>{t(lang, "signin.unavailable")}</p> : null}
-      {error && !errorInForm && !codeStep ? (
-        <p className={styles.error} role="alert">
-          {error}
+      <>
+      <div className={`${styles.card} ${styles.signCard}`}>
+        <p className={loading ? styles.muted : "sr-only"} role="status" aria-live="polite">
+          {loading ? t(lang, "signin.loading") : ""}
+        </p>
+        {none ? <p className={styles.notice}>{t(lang, "signin.unavailable")}</p> : null}
+        {error && !errorInForm && !codeStep ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        {choose ? (
+          <>
+            {providerButton("apple")}
+            {providerButton("google")}
+            {providers?.email ? (
+              <>
+                <div className={styles.or} aria-hidden>
+                  {t(lang, "signin.or")}
+                </div>
+                {emailForm}
+              </>
+            ) : null}
+            {providers?.dev ? (
+              <div className={styles.devBox}>
+                <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={pending} onClick={onDev}>
+                  {t(lang, "signin.dev")}
+                </button>
+                <p className={styles.small}>{t(lang, "signin.devNote")}</p>
+              </div>
+            ) : null}
+          </>
+        ) : codeStep ? (
+          codeForm
+        ) : (
+          passwordStep
+        )}
+      </div>
+      {choose ? (
+        <p className={styles.legal}>
+          {t(lang, "signin.legal")
+            .split(/(\{terms\}|\{privacy\})/)
+            .map((part, i) =>
+              part === "{terms}" ? (
+                <Link key={i} href="/terms" className={styles.link}>
+                  {t(lang, "signin.legalTerms")}
+                </Link>
+              ) : part === "{privacy}" ? (
+                <Link key={i} href="/privacy" className={styles.link}>
+                  {t(lang, "signin.legalLink")}
+                </Link>
+              ) : (
+                part
+              ),
+            )}
         </p>
       ) : null}
-
-      {choose ? (
-        <>
-          {providerButton("apple")}
-          {providerButton("google")}
-          {providers?.email ? (
-            <>
-              <div className={styles.or} aria-hidden>
-                {t(lang, "signin.or")}
-              </div>
-              {emailForm}
-            </>
-          ) : null}
-          {providers?.dev ? (
-            <div className={styles.devBox}>
-              <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={pending} onClick={onDev}>
-                {t(lang, "signin.dev")}
-              </button>
-              <p className={styles.small}>{t(lang, "signin.devNote")}</p>
-            </div>
-          ) : null}
-          <p className={styles.small}>
-            {t(lang, "signin.legal")
-              .split(/(\{terms\}|\{privacy\})/)
-              .map((part, i) =>
-                part === "{terms}" ? (
-                  <Link key={i} href="/terms" className={styles.link}>
-                    {t(lang, "signin.legalTerms")}
-                  </Link>
-                ) : part === "{privacy}" ? (
-                  <Link key={i} href="/privacy" className={styles.link}>
-                    {t(lang, "signin.legalLink")}
-                  </Link>
-                ) : (
-                  part
-                ),
-              )}
-          </p>
-        </>
-      ) : codeStep ? (
-        codeForm
-      ) : (
-        passwordStep
-      )}
-    </div>
+    </>
   );
 }
 

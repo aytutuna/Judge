@@ -365,6 +365,7 @@ enum L10n {
     static func accountSignOut(_ lang: AppLang) -> String { string("account.signOut", lang) }
     static func accountDelete(_ lang: AppLang) -> String { string("account.delete", lang) }
     static func accountDeleteConfirm(_ lang: AppLang) -> String { string("account.deleteConfirm", lang) }
+    static func accountDeleteTitle(_ lang: AppLang) -> String { string("account.deleteTitle", lang) }
     static func accountDeleteYes(_ lang: AppLang) -> String { string("account.deleteYes", lang) }
     static func accountDeleteCancel(_ lang: AppLang) -> String { string("account.deleteCancel", lang) }
     static func accountDeleteLimited(_ lang: AppLang) -> String { string("account.deleteLimited", lang) }
@@ -980,7 +981,6 @@ enum L10n {
     static func appSigninRateLimited(_ lang: AppLang) -> String { string("app.signin.rateLimited", lang) }
     static func appSigninUnavailable(_ lang: AppLang) -> String { string("app.signin.unavailable", lang) }
     static func appAccountDeleteTitle(_ lang: AppLang) -> String { string("app.account.deleteTitle", lang) }
-    static func appAccountDeleteBody(_ lang: AppLang) -> String { string("app.account.deleteBody", lang) }
     static func appAccountDeleteConfirm(_ lang: AppLang) -> String { string("app.account.deleteConfirm", lang) }
     static func appAccountDeleteSubscription(_ lang: AppLang) -> String { string("app.account.deleteSubscription", lang) }
     static func appAccountManageSubscription(_ lang: AppLang) -> String { string("app.account.manageSubscription", lang) }
@@ -1266,6 +1266,7 @@ enum L10n {
         "account.signOut",
         "account.delete",
         "account.deleteConfirm",
+        "account.deleteTitle",
         "account.deleteYes",
         "account.deleteCancel",
         "account.deleteLimited",
@@ -1805,7 +1806,6 @@ enum L10n {
         "app.signin.rateLimited",
         "app.signin.unavailable",
         "app.account.deleteTitle",
-        "app.account.deleteBody",
         "app.account.deleteConfirm",
         "app.account.deleteSubscription",
         "app.account.manageSubscription",

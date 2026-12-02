@@ -229,7 +229,8 @@
     <string name="account_get_premium">Skaffa fler domar</string>
     <string name="account_sign_out">Logga ut</string>
     <string name="account_delete">Radera konto</string>
-    <string name="account_delete_confirm">Radera ditt konto? Dina krediter, ditt abonnemang och dina inloggningsuppgifter raderas. Dina domar och dina sidor i tvåsidiga fall tas bort: det du skrev och namnen raderas, och deras delningslänkar slutar fungera.</string>
+    <string name="account_delete_confirm">Dina krediter, ditt abonnemang och dina inloggningsuppgifter raderas. Dina domar och dina sidor i tvåsidiga fall tas bort: det du skrev och namnen raderas, och deras delningslänkar slutar fungera.</string>
+    <string name="account_delete_title">Radera ditt konto?</string>
     <string name="account_delete_yes">Ja, radera det</string>
     <string name="account_delete_cancel">Behåll mitt konto</string>
     <string name="account_delete_limited">För många försök. Försök igen senare.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">För många försök. Vänta en minut och försök igen.</string>
     <string name="app_signin_unavailable">Det går inte att logga in just nu. Försök igen senare.</string>
     <string name="app_account_delete_title">Radera ditt konto?</string>
-    <string name="app_account_delete_body">Dina inloggningsuppgifter, dina krediter, ditt abonnemang och dina personuppgifter raderas, och dina delningslänkar slutar fungera. Texten i dina domar sparas kvar utan ditt namn, som beskrivs i integritetspolicyn.</string>
     <string name="app_account_delete_confirm">Radera konto</string>
     <string name="app_account_delete_subscription">Om du raderar kontot avslutas inte din månadsplan i butiken. Du debiteras tills du avslutar den där.</string>
     <string name="app_account_manage_subscription">Hantera prenumeration</string>

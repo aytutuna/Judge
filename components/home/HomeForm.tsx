@@ -145,6 +145,8 @@ export type HomeFormProps = {
   canInvite: boolean;
   holding: boolean;
   error: string | null;
+  /** The failure may pass on its own, so Try again is offered. */
+  canRetry?: boolean;
   /** "Checking…" or "Creating…" while holding, else the balance. */
   status: ReactNode;
   /** Context uploads, when this deployment has them: one per side box, A to D. */
@@ -181,9 +183,12 @@ export function HomeForm(p: HomeFormProps) {
 
   // The court gives way while a box is being written in, as the apps' does under the keyboard.
   const [writing, setWriting] = useState(false);
+  // Only a field the person tapped folds the court away; one focused by the page itself leaves it.
+  const touched = useRef(false);
   const isField = (el: EventTarget | null) => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
   const onFocus = (e: FocusEvent) => {
-    if (isField(e.target) && window.matchMedia("(pointer: coarse)").matches) setWriting(true);
+    if (isField(e.target) && touched.current && window.matchMedia("(pointer: coarse)").matches) setWriting(true);
+    touched.current = false;
   };
   const onBlur = (e: FocusEvent) => {
     if (!isField(e.relatedTarget)) setWriting(false);
@@ -323,10 +328,14 @@ export function HomeForm(p: HomeFormProps) {
         e.preventDefault();
         submit();
       }}
+      onPointerDown={() => {
+        touched.current = true;
+      }}
       onFocus={onFocus}
       onBlur={onBlur}
     >
       <fieldset className={styles.form} disabled={p.holding} data-blank={p.blank ? "" : undefined}>
+        <div className={styles.spacer} aria-hidden />
         <div className={styles.stage} data-writing={writing ? "" : undefined}>
           <HomeCourt className={`${styles.court} ${styles.art}`} busy={p.holding} venue={p.venue} />
           <HomeScale className={styles.court} />
@@ -338,30 +347,6 @@ export function HomeForm(p: HomeFormProps) {
               {context(i)}
             </SideCard>
           ))}
-
-          {p.error ? (
-            <p className={styles.error} id="home-error" role="alert">
-              {p.error}
-            </p>
-          ) : null}
-
-          {p.blank ? (
-            <div className={styles.quiet}>
-              <button type="button" onClick={p.onExample}>
-                <svg viewBox="0 0 20 20" aria-hidden>
-                  <path
-                    d="M3 6h3.5c3 0 4 8 7 8H17M3 14h3.5c1 0 1.8-1 2.5-2.2M17 6h-3.5c-1 0-1.8.8-2.4 1.8M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                {t(lang, "home.example")}
-              </button>
-            </div>
-          ) : null}
 
           {canAddSide || offerLink ? (
             <div className={styles.chips}>
@@ -402,6 +387,42 @@ export function HomeForm(p: HomeFormProps) {
               ) : null}
             </div>
           ) : null}
+          {p.error ? (
+            <div className={styles.error} id="home-error" role="alert">
+              <svg viewBox="0 0 20 20" aria-hidden>
+                <circle cx="10" cy="10" r="9" fill="currentColor" />
+                <path d="M10 5.5v5.5" stroke="var(--paper)" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="10" cy="14.5" r="1.15" fill="var(--paper)" />
+              </svg>
+              <div className={styles.errorBody}>
+                <p>{p.error}</p>
+                {p.canSubmit && p.canRetry !== false ? (
+                  <button type="button" onClick={p.onSubmit}>
+                    {t(lang, "case.retry")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {p.blank ? (
+            <div className={styles.quiet}>
+              <button type="button" onClick={p.onExample}>
+                <svg viewBox="0 0 20 20" aria-hidden>
+                  <path
+                    d="M3 6h3.5c3 0 4 8 7 8H17M3 14h3.5c1 0 1.8-1 2.5-2.2M17 6h-3.5c-1 0-1.8.8-2.4 1.8M14.5 3.5 17 6l-2.5 2.5M14.5 11.5 17 14l-2.5 2.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {t(lang, "home.example")}
+              </button>
+            </div>
+          ) : null}
+
         </div>
 
         <div className={styles.dock}>

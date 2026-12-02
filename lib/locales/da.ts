@@ -480,7 +480,8 @@ const da: Locale = {
     "account.signOut": "Log ud",
     "account.delete": "Slet konto",
     "account.deleteConfirm":
-      "Vil du slette din konto? Dine kreditter, din plan og dine loginoplysninger bliver slettet. Dine domme og dine sider i sager bliver fjernet: det, du skrev, og navnene bliver slettet, og deres delingslinks holder op med at virke.",
+      "Dine kreditter, din plan og dine loginoplysninger bliver slettet. Dine domme og dine sider i sager bliver fjernet: det, du skrev, og navnene bliver slettet, og deres delingslinks holder op med at virke.",
+    "account.deleteTitle": "Vil du slette din konto?",
     "account.deleteYes": "Ja, slet den",
     "account.deleteCancel": "Behold min konto",
 

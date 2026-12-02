@@ -88,9 +88,9 @@ describe("AccountPanel", () => {
     const html = panel({});
     expect(html).toContain("Signed in as ada@example.org");
     expect(html).not.toContain(">Free<");
-    expect(html).toContain("<dd>0</dd>");
+    expect(html).toContain("<span>0</span>");
     expect(html).toContain(t("en", "upgrade.action"));
-    expect(html).toContain(t("en", "account.subscriptionNone"));
+    expect(html).not.toContain(t("en", "account.subscriptionNone"));
     expect(html).toContain('href="/upgrade"');
     expect(html).toContain('href="/settings/account"');
     expect(html).not.toContain(t("en", "account.signOut"));
@@ -101,7 +101,7 @@ describe("AccountPanel", () => {
     const html = panel({
       viewer: ready({ user, entitlement: ent({ canUsePremium: true, blockedReason: null, credits: 8, subscription: sub(true) }) }),
     });
-    expect(html).toContain("<dd>8</dd>");
+    expect(html).toContain("<span>8</span>");
     expect(html).toContain("Renews on November 18");
     expect(html).toContain("12 of 200 verdicts used this month");
     const until = panel({
@@ -140,12 +140,13 @@ describe("AccountPanel", () => {
     expect(html).toContain("<dialog");
     const dialog = html.slice(html.indexOf("<dialog"));
     expect(dialog).toContain(esc(t("en", "account.deleteConfirm")));
-    expect(dialog).toContain(t("en", "account.deleteYes"));
+    expect(dialog).toContain(t("en", "account.deleteTitle"));
+    expect(dialog).toContain(t("en", "account.delete"));
     // Server markup carries autofocus, but the page is rendered on the
     // client where React never writes it: focus is moved by hand instead.
     expect(dialog).not.toMatch(/autofocus/i);
     // the page-level button only opens the dialog
-    expect(html.slice(0, html.indexOf("<dialog"))).not.toContain(t("en", "account.deleteYes"));
+    expect(html.slice(0, html.indexOf("<dialog"))).not.toContain(t("en", "account.deleteCancel"));
   });
 
   it("deleted and failed states", () => {

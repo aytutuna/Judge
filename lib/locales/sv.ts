@@ -480,7 +480,8 @@ const sv: Locale = {
     "account.signOut": "Logga ut",
     "account.delete": "Radera konto",
     "account.deleteConfirm":
-      "Radera ditt konto? Dina krediter, ditt abonnemang och dina inloggningsuppgifter raderas. Dina domar och dina sidor i tvåsidiga fall tas bort: det du skrev och namnen raderas, och deras delningslänkar slutar fungera.",
+      "Dina krediter, ditt abonnemang och dina inloggningsuppgifter raderas. Dina domar och dina sidor i tvåsidiga fall tas bort: det du skrev och namnen raderas, och deras delningslänkar slutar fungera.",
+    "account.deleteTitle": "Radera ditt konto?",
     "account.deleteYes": "Ja, radera det",
     "account.deleteCancel": "Behåll mitt konto",
 

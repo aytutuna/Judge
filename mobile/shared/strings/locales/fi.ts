@@ -68,8 +68,6 @@ const fi: AppLocale = {
     "app.signin.rateLimited": "Liian monta yritystä. Odota minuutti ja yritä uudelleen.",
     "app.signin.unavailable": "Kirjautuminen ei ole juuri nyt käytettävissä. Yritä myöhemmin uudelleen.",
     "app.account.deleteTitle": "Poistetaanko tilisi?",
-    "app.account.deleteBody":
-      "Kirjautumistietosi, tuomiosaldosi, tilauksesi ja henkilötietosi poistetaan, ja jakolinkkisi lakkaavat toimimasta. Tuomioiden teksti säilyy tallessa ilman nimeäsi, kuten tietosuojakäytännössä kerrotaan.",
     "app.account.deleteConfirm": "Poista tili",
     "app.account.deleteSubscription":
       "Tilin poistaminen ei peruuta kuukausisuunnitelmaasi kaupassa. Sinulta veloitetaan edelleen, kunnes peruutat sen siellä.",

@@ -63,8 +63,6 @@ const ko: AppLocale = {
     "app.signin.rateLimited": "시도 횟수가 너무 많아요. 1분 정도 기다렸다가 다시 시도해 주세요.",
     "app.signin.unavailable": "지금은 로그인할 수 없어요. 나중에 다시 시도해 주세요.",
     "app.account.deleteTitle": "계정을 삭제할까요?",
-    "app.account.deleteBody":
-      "로그인 정보, 크레딧, 요금제, 개인정보가 삭제되고 공유 링크도 더 이상 열리지 않아요. 판결 내용은 개인정보 처리방침에 설명된 대로 이름을 뺀 채 보관돼요.",
     "app.account.deleteConfirm": "계정 삭제",
     "app.account.deleteSubscription":
       "계정을 삭제해도 스토어의 월간 플랜은 해지되지 않아요. 스토어에서 해지하기 전까지 계속 결제돼요.",

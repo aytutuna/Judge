@@ -67,8 +67,6 @@ const nl: AppLocale = {
     "app.signin.rateLimited": "Te veel pogingen. Wacht een minuutje en probeer het opnieuw.",
     "app.signin.unavailable": "Inloggen lukt nu even niet. Probeer het later opnieuw.",
     "app.account.deleteTitle": "Je account verwijderen?",
-    "app.account.deleteBody":
-      "Je inloggegevens, credits, abonnement en persoonsgegevens worden gewist, en je deellinks werken niet meer. De tekst van uitspraken blijft zonder je naam bewaard, zoals beschreven in het privacybeleid.",
     "app.account.deleteConfirm": "Account verwijderen",
     "app.account.deleteSubscription":
       "Als je je account verwijdert, wordt je maandabonnement in de winkel niet opgezegd. Je blijft betalen tot je het daar opzegt.",

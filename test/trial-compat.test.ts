@@ -19,6 +19,9 @@ process.env.DATABASE_URL = `file:${path.join(dir, "test.db").replace(/\\/g, "/")
 const { acceptsMinor, forTrialClient, trialCompat, withoutMinor } = await import("../lib/trial-compat");
 const { saveVerdictWithOriginals } = await import("../lib/originals/save");
 const publicRoute = await import("../app/api/v1/verdicts/[id]/route");
+const { getDb } = await import("../lib/db");
+// The real table comes from Better Auth, which this test does not load.
+await (await getDb()).execute('CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, age_confirmed_at TEXT, age_blocked_at TEXT, age_block_final TEXT, age_block_final_at TEXT, age_dob TEXT, age_dob_at TEXT, age_signal TEXT, age_signal_at TEXT, age_country TEXT, age_quebec TEXT, age_region_lifted_at TEXT, age_parent TEXT)');
 import type { VerdictResult } from "../lib/types";
 
 afterAll(() => {

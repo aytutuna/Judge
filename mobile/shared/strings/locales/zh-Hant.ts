@@ -60,8 +60,6 @@ const zhHant: AppLocale = {
     "app.signin.rateLimited": "嘗試太多次了，等一分鐘再試。",
     "app.signin.unavailable": "目前無法登入，請稍後再試。",
     "app.account.deleteTitle": "要刪除你的帳號嗎？",
-    "app.account.deleteBody":
-      "你的登入資料、額度、方案和個人資料都會刪除，分享連結也會失效。判決內容會拿掉你的名字後繼續保存，詳見隱私權政策。",
     "app.account.deleteConfirm": "刪除帳號",
     "app.account.deleteSubscription":
       "刪除帳號不會取消你在應用程式商店的月方案，在你到商店取消之前會繼續扣款。",

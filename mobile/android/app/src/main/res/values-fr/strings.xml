@@ -232,7 +232,8 @@
     <string name="account_get_premium">Obtenir plus de verdicts</string>
     <string name="account_sign_out">Se déconnecter</string>
     <string name="account_delete">Supprimer le compte</string>
-    <string name="account_delete_confirm">Supprimer ton compte ? Tes crédits, ton offre et tes informations de connexion seront effacés. Tes verdicts et tes versions dans les dossiers seront supprimés : ce que tu as écrit et les noms seront effacés, et leurs liens de partage cesseront de fonctionner.</string>
+    <string name="account_delete_confirm">Tes crédits, ton offre et tes informations de connexion seront effacés. Tes verdicts et tes versions dans les dossiers seront supprimés : ce que tu as écrit et les noms seront effacés, et leurs liens de partage cesseront de fonctionner.</string>
+    <string name="account_delete_title">Supprimer ton compte ?</string>
     <string name="account_delete_yes">Oui, supprimer</string>
     <string name="account_delete_cancel">Garder mon compte</string>
     <string name="account_delete_limited">Trop de tentatives. Réessaie plus tard.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">Trop de tentatives. Attends une minute et réessaie.</string>
     <string name="app_signin_unavailable">La connexion n’est pas disponible pour l’instant. Réessaie plus tard.</string>
     <string name="app_account_delete_title">Supprimer ton compte ?</string>
-    <string name="app_account_delete_body">Tes informations de connexion, tes crédits, ton offre et tes données personnelles seront effacés, et tes liens de partage cesseront de fonctionner. Le texte des verdicts sera conservé sans ton nom, comme l’explique la Politique de confidentialité.</string>
     <string name="app_account_delete_confirm">Supprimer le compte</string>
     <string name="app_account_delete_subscription">Supprimer ton compte n\'annule pas ton forfait mensuel dans la boutique. Tu continueras à être facturé jusqu\'à ce que tu l\'annules là-bas.</string>
     <string name="app_account_manage_subscription">Gérer l\'abonnement</string>

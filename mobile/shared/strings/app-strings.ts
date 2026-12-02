@@ -79,11 +79,9 @@ export const APP_EN = {
   "app.signin.rateLimited": "Too many tries. Wait a minute and try again.",
   // App version of signin.unavailable, which talks about "this site".
   "app.signin.unavailable": "Sign-in isn't available right now. Try again later.",
-  // Account. account.deleteConfirm is one web paragraph; native dialogs need
-  // a title, a body and a button.
+  // Account. The dialog body is the web's account.deleteConfirm; native dialogs
+  // also need a title and a button.
   "app.account.deleteTitle": "Delete your account?",
-  "app.account.deleteBody":
-    "Your sign-in details, credits, plan and personal data are deleted, and your share links stop working. Verdict text stays stored without your name, as explained in the Privacy Policy.",
   "app.account.deleteConfirm": "Delete account",
   "app.account.deleteSubscription":
     "Deleting your account does not cancel your monthly plan in the store. You'll keep being billed until you cancel it there.",

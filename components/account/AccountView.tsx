@@ -11,6 +11,7 @@ import { langTag } from "@/lib/langs";
 import { storeBilling } from "@/lib/plan-billing";
 import { markSignedOut, useViewer, type ViewerState } from "@/lib/use-viewer";
 import styles from "./AccountPages.module.css";
+import { PasswordForm } from "./PasswordForm";
 
 /** How long the "account deleted" note stays before going home. */
 const DELETED_HOLD_MS = 1800;
@@ -27,7 +28,45 @@ export function openConfirm(
   safe?.focus();
 }
 
-const OUT = "M7 17 17 7M8 7h9v9";
+const CHEVRON = "M9 6l6 6-6 6";
+
+export function Chevron() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
+      <path d={CHEVRON} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const ICONS = {
+  sparkle: <path d="M12 2c.7 5.6 4.4 9.3 10 10-5.6.7-9.3 4.4-10 10-.7-5.6-4.4-9.3-10-10 5.6-.7 9.3-4.4 10-10z" fill="currentColor" />,
+  card: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" strokeWidth={1.8} />
+      <path d="M3 10h18" stroke="currentColor" strokeWidth={1.8} />
+    </>
+  ),
+  chart: <path d="M6 20v-7M12 20V5M18 20v-10" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" />,
+};
+
+/** A row that opens a page; with an icon, as the iPhone's plan rows have. */
+export function LinkRow({ href, label, icon }: { href: string; label: string; icon?: keyof typeof ICONS }) {
+  return (
+    <Link href={href} className={styles.option}>
+      {icon ? (
+        <span className={styles.rowIcon}>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            {ICONS[icon]}
+          </svg>
+          {label}
+        </span>
+      ) : (
+        <span>{label}</span>
+      )}
+      <Chevron />
+    </Link>
+  );
+}
 
 /** What stands in for the account until there is a signed-in viewer to show:
  * the loading, failed and signed-out cards. Null once there is one. */
@@ -52,19 +91,30 @@ function noAccount(lang: Lang, viewer: ViewerState, next: string) {
   }
   if (!viewer.me.user) {
     return (
-      <div className={styles.card}>
-        <Link href={`/signin?next=${encodeURIComponent(next)}`} className={`${styles.btn} ${styles.primary}`}>
-          {t(lang, "nav.signIn")}
+      <section className={`${styles.card} ${styles.inset}`}>
+        <Link href={`/signin?next=${encodeURIComponent(next)}`} className={`${styles.option} ${styles.rowAccent}`}>
+          <span>{t(lang, "nav.signIn")}</span>
         </Link>
-      </div>
+        {next === "/settings" ? (
+          <Link href="/pricing" className={styles.option}>
+            <span className={styles.rowIcon}>
+              <svg viewBox="0 0 24 24" aria-hidden>
+                {ICONS.sparkle}
+              </svg>
+              {t(lang, "nav.pricing")}
+            </span>
+            <Chevron />
+          </Link>
+        ) : null}
+      </section>
     );
   }
   return null;
 }
 
 /** The Settings account section: who is signed in (a row that opens the
- * account page), credits, plan and Pricing. Stateless, so tests can render
- * each state from a mocked /me. */
+ * account page), credits, the plan rows and Pricing; signed out, a Sign in
+ * row and Pricing. Stateless, so tests can render each state from a mocked /me. */
 export function AccountPanel({ lang, viewer }: { lang: Lang; viewer: ViewerState }) {
   const missing = noAccount(lang, viewer, "/settings");
   if (missing) return missing;
@@ -76,52 +126,32 @@ export function AccountPanel({ lang, viewer }: { lang: Lang; viewer: ViewerState
 
   return (
     <>
-      <section className={styles.card} aria-labelledby="account-plan">
-        <Link href="/settings/account" className={styles.option}>
-          <span>{t(lang, "account.signedInAs", { email: user.email })}</span>
-          <svg viewBox="0 0 24 24" aria-hidden className={styles.out}>
-            <path d={OUT} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </Link>
-        <h2 id="account-plan" className="sr-only">
-          {t(lang, "account.plan")}
-        </h2>
-        <dl className={styles.facts}>
-          <div className={styles.fact}>
-            <dt>{t(lang, "account.credits")}</dt>
-            <dd>{(e?.credits ?? 0).toLocaleString(langTag(lang))}</dd>
-          </div>
-          <div className={styles.fact}>
-            <dt>{t(lang, "account.subscription")}</dt>
-            <dd>
-              {sub ? (
-                <>
-                  <span>
-                    {tWithDate(
-                      lang,
-                      sub.willRenew ? "account.subscriptionRenews" : "account.subscriptionUntil",
-                      sub.periodEnd,
-                    )}
-                  </span>
-                  <span className={styles.factSub}>
-                    {t(lang, "account.fairUse", { used: sub.used, cap: sub.cap })}
-                  </span>
-                </>
-              ) : (
-                t(lang, "account.subscriptionNone")
-              )}
-            </dd>
-          </div>
-        </dl>
-        {e?.blockedReason === "fair_use" ? (
-          <p className={styles.small}>{tWithDate(lang, "error.fair_use", e.resetsAt)}</p>
-        ) : null}
-        <div className={styles.row}>
-          <Link href={sub ? "/billing" : "/upgrade"} className={`${styles.btn} ${styles.primary}`}>
-            {t(lang, sub ? "billing.title" : "upgrade.action")}
-          </Link>
+      <section className={`${styles.card} ${styles.inset}`}>
+        <LinkRow href="/settings/account" label={t(lang, "account.signedInAs", { email: user.email })} />
+        <div className={`${styles.option} ${styles.factRow}`}>
+          <span>{t(lang, "account.credits")}</span>
+          <span>{(e?.credits ?? 0).toLocaleString(langTag(lang))}</span>
         </div>
+        {sub ? (
+          <div className={`${styles.option} ${styles.factRow}`}>
+            <span>{t(lang, "account.subscription")}</span>
+            <span>
+              {tWithDate(lang, sub.willRenew ? "account.subscriptionRenews" : "account.subscriptionUntil", sub.periodEnd)}
+              <br />
+              {t(lang, "account.fairUse", { used: sub.used, cap: sub.cap })}
+            </span>
+          </div>
+        ) : null}
+        {sub ? (
+          <>
+            <LinkRow href="/billing" label={t(lang, "billing.title")} icon="card" />
+            <LinkRow href="/usage" label={t(lang, "usage.title")} icon="chart" />
+          </>
+        ) : (
+          <LinkRow href="/upgrade" label={t(lang, "upgrade.action")} icon="sparkle" />
+        )}
       </section>
+      {e?.blockedReason === "fair_use" ? <p className={styles.footer}>{tWithDate(lang, "error.fair_use", e.resetsAt)}</p> : null}
     </>
   );
 }
@@ -133,12 +163,16 @@ export type AccountDetailProps = {
   deleted: boolean;
   deleteError: string | null;
   onDelete: (password?: string) => void;
+  /** The session is too old to delete with: the dialog asks to sign in again. */
+  reauth?: boolean;
+  onSignInAgain?: () => void;
   exporting?: boolean;
   exportError?: boolean;
   onExport?: () => void;
 };
 
-/** /settings/account: the email and deleting the account. */
+/** /settings/account: the email, deleting the account, the data download and
+ * the password. */
 export function AccountDetailPanel({
   lang,
   viewer,
@@ -146,6 +180,8 @@ export function AccountDetailPanel({
   deleted,
   deleteError,
   onDelete,
+  reauth = false,
+  onSignInAgain,
   exporting = false,
   exportError = false,
   onExport,
@@ -153,6 +189,9 @@ export function AccountDetailPanel({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (reauth) openConfirm(dialogRef.current, cancelRef.current);
+  }, [reauth]);
 
   if (deleted) {
     return (
@@ -171,85 +210,98 @@ export function AccountDetailPanel({
 
   return (
     <>
-      <section className={`${styles.card} ${styles.flat}`}>
-        <p className={styles.muted}>{t(lang, "account.signedInAs", { email: user.email })}</p>
-      </section>
-
-      {onExport ? (
-        <section className={`${styles.card} ${styles.flat}`}>
-          {exportError ? (
-            <p className={styles.error} role="alert">
-              {t(lang, "account.exportFailed")}
-            </p>
-          ) : null}
-          <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={exporting} onClick={onExport}>
-            {exporting ? t(lang, "account.exportBusy") : t(lang, "account.export")}
-          </button>
-        </section>
-      ) : null}
-
-      <section className={`${styles.card} ${styles.flat}`}>
-        {deleteError ? (
-          <p className={styles.error} role="alert">
-            {deleteError}
-          </p>
-        ) : null}
+      <section className={`${styles.card} ${styles.inset}`}>
+        <div className={styles.option}>
+          <span>{t(lang, "account.signedInAs", { email: user.email })}</span>
+        </div>
         <button
           type="button"
-          className={`${styles.btn} ${styles.danger}`}
+          className={`${styles.option} ${styles.rowDanger}`}
           disabled={deleting}
           onClick={() => openConfirm(dialogRef.current, cancelRef.current)}
         >
-          {t(lang, "account.delete")}
+          <span>{t(lang, "account.delete")}</span>
         </button>
       </section>
+      {deleteError && !reauth ? (
+        <p className={`${styles.footer} ${styles.error}`} role="alert">
+          {deleteError}
+        </p>
+      ) : null}
+
+      {onExport ? (
+        <>
+          <section className={`${styles.card} ${styles.inset}`}>
+            <button type="button" className={styles.option} disabled={exporting} onClick={onExport}>
+              <span>{exporting ? t(lang, "account.exportBusy") : t(lang, "account.export")}</span>
+            </button>
+          </section>
+          {exportError ? (
+            <p className={`${styles.footer} ${styles.error}`} role="alert">
+              {t(lang, "account.exportFailed")}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
+      {viewer.me?.hasPassword ? <PasswordForm lang={lang} /> : null}
 
       <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="delete-title" onClose={() => setPassword("")}>
         <h2 id="delete-title" className={styles.dialogTitle}>
-          {t(lang, "account.delete")}
+          {t(lang, "account.deleteTitle")}
         </h2>
-        <p className={styles.dialogText}>{t(lang, "account.deleteConfirm")}</p>
-        {billing ? (
+        <p className={styles.dialogText}>{t(lang, reauth ? "error.reauth_required" : "account.deleteConfirm")}</p>
+        {billing && !reauth ? (
           <p className={styles.dialogText}>
-            {t(lang, billing.store === "apple" ? "settings.deleteBillingApple" : "settings.deleteBillingGoogle")}{" "}
-            <a href={billing.manageUrl} className={styles.link} target="_blank" rel="noopener noreferrer">
-              {t(lang, "settings.manageSubscription")}
-            </a>
+            {t(lang, billing.store === "apple" ? "settings.deleteBillingApple" : "settings.deleteBillingGoogle")}
           </p>
         ) : null}
-        {viewer.me?.hasPassword ? (
-          <>
-            <label className={styles.label} htmlFor="delete-password">
-              {t(lang, "settings.deletePassword")}
-            </label>
-            <input
-              id="delete-password"
-              className={styles.input}
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </>
+        {viewer.me?.hasPassword && !reauth ? (
+          <input
+            id="delete-password"
+            className={styles.input}
+            type="password"
+            aria-label={t(lang, "settings.deletePassword")}
+            placeholder={t(lang, "signin.password")}
+            autoComplete="current-password"
+            maxLength={128}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         ) : null}
-        <div className={styles.row}>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.danger}`}
-            disabled={deleting}
-            onClick={() => {
-              dialogRef.current?.close();
-              onDelete(password || undefined);
-              setPassword("");
-            }}
-          >
-            {t(lang, "account.deleteYes")}
-          </button>
+        <div className={styles.dialogButtons}>
+          {reauth ? (
+            <button type="button" className={`${styles.btn} ${styles.dialogBtn}`} onClick={() => onSignInAgain?.()}>
+              {t(lang, "nav.signIn")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.dialogBtn} ${styles.dialogDanger}`}
+              disabled={deleting}
+              onClick={() => {
+                dialogRef.current?.close();
+                onDelete(password || undefined);
+                setPassword("");
+              }}
+            >
+              {t(lang, "account.delete")}
+            </button>
+          )}
+          {billing && !reauth ? (
+            <a
+              href={billing.manageUrl}
+              className={`${styles.btn} ${styles.dialogBtn}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t(lang, "settings.manageSubscription")}
+            </a>
+          ) : null}
           <button
             ref={cancelRef}
             type="button"
-            className={`${styles.btn} ${styles.secondary}`}
+            className={`${styles.btn} ${styles.dialogBtn}`}
             onClick={() => dialogRef.current?.close()}
           >
             {t(lang, "account.deleteCancel")}
@@ -281,9 +333,9 @@ export function SignOutRow() {
   }
 
   return (
-    <section className={`${styles.card} ${styles.flat}`}>
-      <button type="button" className={`${styles.btn} ${styles.secondary}`} onClick={() => void signOut()}>
-        {t(lang, "account.signOut")}
+    <section className={`${styles.card} ${styles.inset}`}>
+      <button type="button" className={styles.option} onClick={() => void signOut()}>
+        <span>{t(lang, "account.signOut")}</span>
       </button>
     </section>
   );
@@ -299,6 +351,7 @@ export function AccountDetailSection() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
+  const [reauth, setReauth] = useState(false);
 
   useEffect(() => {
     if (!deleted) return;
@@ -313,9 +366,20 @@ export function AccountDetailSection() {
     setExporting(false);
   }
 
+  async function signInAgain() {
+    try {
+      const { signOut: run } = await import("@/lib/auth-client");
+      await run();
+    } finally {
+      markSignedOut();
+    }
+    router.push("/signin?next=%2Fsettings%2Faccount");
+  }
+
   async function remove(password?: string) {
     setDeleting(true);
     setDeleteError(null);
+    setReauth(false);
     const { deleteAccount } = await import("@/lib/auth-client");
     const res = await deleteAccount(password);
     setDeleting(false);
@@ -326,6 +390,7 @@ export function AccountDetailSection() {
     }
     // Signed out meanwhile: the panel itself switches to the sign-in prompt.
     if (res.code === "signin_required") markSignedOut();
+    else if (res.code === "reauth_required" && viewer.me?.hasPassword !== true) setReauth(true);
     else setDeleteError(t(lang, deleteErrorKey(res.code, viewer.me?.hasPassword === true)));
   }
 
@@ -337,6 +402,8 @@ export function AccountDetailSection() {
       deleted={deleted}
       deleteError={deleteError}
       onDelete={(password) => void remove(password)}
+      reauth={reauth}
+      onSignInAgain={() => void signInAgain()}
       exporting={exporting}
       exportError={exportError}
       onExport={() => void exportData()}

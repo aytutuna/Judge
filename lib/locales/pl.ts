@@ -480,7 +480,8 @@ const pl: Locale = {
     "account.signOut": "Wyloguj się",
     "account.delete": "Usuń konto",
     "account.deleteConfirm":
-      "Usunąć konto? Usuniemy twoją pulę werdyktów, plan i dane logowania. Twoje werdykty i twoje wersje w sprawach też znikną: wymażemy twoje teksty i imiona, a linki do udostępniania przestaną działać.",
+      "Usuniemy twoją pulę werdyktów, plan i dane logowania. Twoje werdykty i twoje wersje w sprawach też znikną: wymażemy twoje teksty i imiona, a linki do udostępniania przestaną działać.",
+    "account.deleteTitle": "Usunąć konto?",
     "account.deleteYes": "Tak, usuń",
     "account.deleteCancel": "Zostaw moje konto",
 

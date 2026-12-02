@@ -476,7 +476,8 @@ const nb: Locale = {
     "account.signOut": "Logg ut",
     "account.delete": "Slett konto",
     "account.deleteConfirm":
-      "Vil du slette kontoen din? Kredittene, abonnementet og innloggingsdetaljene dine slettes. Dommene dine og sidene dine i saker fjernes: det du skrev og navnene slettes, og delingslenkene slutter å virke.",
+      "Kredittene, abonnementet og innloggingsdetaljene dine slettes. Dommene dine og sidene dine i saker fjernes: det du skrev og navnene slettes, og delingslenkene slutter å virke.",
+    "account.deleteTitle": "Vil du slette kontoen din?",
     "account.deleteYes": "Ja, slett den",
     "account.deleteCancel": "Behold kontoen",
 

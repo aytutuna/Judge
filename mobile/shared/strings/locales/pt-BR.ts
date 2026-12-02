@@ -68,8 +68,6 @@ const ptBR: AppLocale = {
     "app.signin.rateLimited": "Muitas tentativas. Espere um minuto e tente de novo.",
     "app.signin.unavailable": "O login não está disponível agora. Tente de novo mais tarde.",
     "app.account.deleteTitle": "Excluir sua conta?",
-    "app.account.deleteBody":
-      "Suas informações de login, seus créditos, seu plano e seus dados pessoais são apagados, e seus links de compartilhamento param de funcionar. O texto dos vereditos continua guardado sem o seu nome, como explica a Política de Privacidade.",
     "app.account.deleteConfirm": "Excluir conta",
     "app.account.deleteSubscription":
       "Excluir sua conta não cancela seu plano mensal na loja. A cobrança continua até você cancelar lá.",

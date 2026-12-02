@@ -67,8 +67,6 @@ const tr: AppLocale = {
     "app.signin.rateLimited": "Çok fazla deneme oldu. Bir dakika bekleyip tekrar dene.",
     "app.signin.unavailable": "Giriş şu an kullanılamıyor. Daha sonra tekrar dene.",
     "app.account.deleteTitle": "Hesabın silinsin mi?",
-    "app.account.deleteBody":
-      "Giriş bilgilerin, kredilerin, planın ve kişisel verilerin silinir; paylaşım bağlantıların da çalışmaz olur. Karar metinleri, Gizlilik Politikası'nda anlatıldığı gibi adın olmadan saklanır.",
     "app.account.deleteConfirm": "Hesabı sil",
     "app.account.deleteSubscription":
       "Hesabını silmek, mağazadaki aylık planını iptal etmez. Orada iptal edene kadar ücret kesilmeye devam eder.",

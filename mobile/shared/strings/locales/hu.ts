@@ -67,8 +67,6 @@ const hu: AppLocale = {
     "app.signin.rateLimited": "Túl sok próbálkozás. Várj egy percet, és próbáld újra.",
     "app.signin.unavailable": "A belépés most nem érhető el. Próbáld újra később.",
     "app.account.deleteTitle": "Törlöd a fiókodat?",
-    "app.account.deleteBody":
-      "A belépési adataid, a kreditjeid, az előfizetésed és a személyes adataid törlődnek, a megosztási linkjeid pedig megszűnnek működni. Az ítéletek szövegét a neved nélkül megőrizzük, ahogy az Adatvédelmi tájékoztató leírja.",
     "app.account.deleteConfirm": "Fiók törlése",
     "app.account.deleteSubscription":
       "A fiókod törlése nem mondja le a havi csomagodat az áruházban. Addig számláznak, amíg ott le nem mondod.",

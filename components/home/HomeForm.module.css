@@ -8,15 +8,13 @@
 }
 
 .form {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
+  /* A fieldset keeps its children from stretching to the page; the form is the column. */
+  display: contents;
+}
+
+/* Pushes the court and the boxes down against the send row, as on the phone. */
+.spacer {
+  flex: 1 1 0;
 }
 
 /* A fixed 16:9 frame that scrolls with the page, so more sides push the page
@@ -378,14 +376,44 @@
 }
 
 .error {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--terra-tint);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--terra) 35%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--terra-tint) 55%, transparent);
+  color: var(--ink);
+}
+.error > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
   color: var(--danger);
-  font-size: 14px;
-  font-weight: 500;
+}
+.errorBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.errorBody p {
+  margin: 0;
+  font-size: 15px;
   line-height: 1.45;
+}
+.errorBody button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--terra-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* 44px to tap, a 38px disc to look at. */

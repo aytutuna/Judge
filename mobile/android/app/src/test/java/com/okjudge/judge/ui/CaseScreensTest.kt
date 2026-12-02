@@ -67,6 +67,18 @@ class CaseScreensTest {
     }
 
     @Test
+    fun namesSwitch_isHiddenForATeen() {
+        var teen by mutableStateOf(false)
+        compose.setContent {
+            Themed(AppLang.EN) { CaseScreen(stateOf("judged"), evidenceOn = true, actions = CaseActions(), reducedMotion = true, teen = teen) }
+        }
+        compose.onNodeWithTag(CaseTags.NAMES_SWITCH).assertExists()
+        teen = true
+        compose.waitForIdle()
+        compose.onNodeWithTag(CaseTags.NAMES_SWITCH).assertDoesNotExist()
+    }
+
+    @Test
     fun everyFixtureView_renders_withItsStatus() {
         var state by mutableStateOf(stateOf("waiting_for_respondent"))
         compose.setContent { Themed(AppLang.EN) { CaseScreen(state, evidenceOn = true, actions = CaseActions(), reducedMotion = true) } }

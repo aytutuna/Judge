@@ -229,7 +229,8 @@
     <string name="account_get_premium">Hanki lisää tuomioita</string>
     <string name="account_sign_out">Kirjaudu ulos</string>
     <string name="account_delete">Poista tili</string>
-    <string name="account_delete_confirm">Poistetaanko tilisi? Tuomiosaldosi, tilauksesi ja kirjautumistietosi poistetaan. Tuomiosi ja osuutesi jutuista poistetaan: kirjoittamasi teksti ja nimet pyyhitään, ja niiden jakolinkit lakkaavat toimimasta.</string>
+    <string name="account_delete_confirm">Tuomiosaldosi, tilauksesi ja kirjautumistietosi poistetaan. Tuomiosi ja osuutesi jutuista poistetaan: kirjoittamasi teksti ja nimet pyyhitään, ja niiden jakolinkit lakkaavat toimimasta.</string>
+    <string name="account_delete_title">Poistetaanko tilisi?</string>
     <string name="account_delete_yes">Kyllä, poista</string>
     <string name="account_delete_cancel">Älä poista</string>
     <string name="account_delete_limited">Liian monta yritystä. Yritä uudelleen myöhemmin.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">Liian monta yritystä. Odota minuutti ja yritä uudelleen.</string>
     <string name="app_signin_unavailable">Kirjautuminen ei ole juuri nyt käytettävissä. Yritä myöhemmin uudelleen.</string>
     <string name="app_account_delete_title">Poistetaanko tilisi?</string>
-    <string name="app_account_delete_body">Kirjautumistietosi, tuomiosaldosi, tilauksesi ja henkilötietosi poistetaan, ja jakolinkkisi lakkaavat toimimasta. Tuomioiden teksti säilyy tallessa ilman nimeäsi, kuten tietosuojakäytännössä kerrotaan.</string>
     <string name="app_account_delete_confirm">Poista tili</string>
     <string name="app_account_delete_subscription">Tilin poistaminen ei peruuta kuukausisuunnitelmaasi kaupassa. Sinulta veloitetaan edelleen, kunnes peruutat sen siellä.</string>
     <string name="app_account_manage_subscription">Hallitse tilausta</string>

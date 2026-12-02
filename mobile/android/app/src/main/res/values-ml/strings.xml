@@ -229,7 +229,8 @@
     <string name="account_get_premium">കൂടുതൽ വിധികൾ നേടൂ</string>
     <string name="account_sign_out">സൈൻ ഔട്ട്</string>
     <string name="account_delete">അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യൂ</string>
-    <string name="account_delete_confirm">അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യണോ? നിങ്ങളുടെ ക്രെഡിറ്റുകളും പ്ലാനും സൈൻ-ഇൻ വിവരങ്ങളും ഡിലീറ്റ് ആകും. നിങ്ങളുടെ വിധികളും കേസുകളിലെ നിങ്ങളുടെ ഭാഗങ്ങളും നീക്കം ചെയ്യും: നിങ്ങൾ എഴുതിയതും പേരുകളും മായ്ക്കും, അവയുടെ ഷെയർ ലിങ്കുകൾ പ്രവർത്തിക്കാതാകും.</string>
+    <string name="account_delete_confirm">നിങ്ങളുടെ ക്രെഡിറ്റുകളും പ്ലാനും സൈൻ-ഇൻ വിവരങ്ങളും ഡിലീറ്റ് ആകും. നിങ്ങളുടെ വിധികളും കേസുകളിലെ നിങ്ങളുടെ ഭാഗങ്ങളും നീക്കം ചെയ്യും: നിങ്ങൾ എഴുതിയതും പേരുകളും മായ്ക്കും, അവയുടെ ഷെയർ ലിങ്കുകൾ പ്രവർത്തിക്കാതാകും.</string>
+    <string name="account_delete_title">അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യണോ?</string>
     <string name="account_delete_yes">അതെ, ഡിലീറ്റ് ചെയ്യൂ</string>
     <string name="account_delete_cancel">അക്കൗണ്ട് നിലനിർത്തൂ</string>
     <string name="account_delete_limited">ഒരുപാട് തവണ ശ്രമിച്ചു. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.</string>
@@ -887,7 +888,6 @@
     <string name="app_signin_rate_limited">ഒരുപാട് തവണ ശ്രമിച്ചു. ഒരു മിനിറ്റ് കാത്തിരുന്ന് വീണ്ടും ശ്രമിക്കൂ.</string>
     <string name="app_signin_unavailable">സൈൻ ഇൻ ഇപ്പോൾ ലഭ്യമല്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കൂ.</string>
     <string name="app_account_delete_title">അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യണോ?</string>
-    <string name="app_account_delete_body">നിങ്ങളുടെ സൈൻ-ഇൻ വിവരങ്ങളും ക്രെഡിറ്റുകളും പ്ലാനും വ്യക്തിഗത ഡാറ്റയും ഡിലീറ്റ് ചെയ്യും, നിങ്ങളുടെ ഷെയർ ലിങ്കുകൾ പ്രവർത്തിക്കാതാകും. സ്വകാര്യതാ നയത്തിൽ പറഞ്ഞിട്ടുള്ളതുപോലെ, വിധികളുടെ ടെക്സ്റ്റ് നിങ്ങളുടെ പേരില്ലാതെ സൂക്ഷിക്കും.</string>
     <string name="app_account_delete_confirm">അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യൂ</string>
     <string name="app_account_delete_subscription">അക്കൗണ്ട് ഇല്ലാതാക്കിയാലും സ്റ്റോറിലെ നിങ്ങളുടെ പ്രതിമാസ പ്ലാൻ റദ്ദാകില്ല. അവിടെ റദ്ദാക്കുന്നതുവരെ നിങ്ങളിൽ നിന്ന് പണം ഈടാക്കിക്കൊണ്ടിരിക്കും.</string>
     <string name="app_account_manage_subscription">സബ്സ്ക്രിപ്ഷൻ നിയന്ത്രിക്കുക</string>

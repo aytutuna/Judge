@@ -491,7 +491,8 @@ const it: Locale = {
     "account.signOut": "Esci",
     "account.delete": "Elimina account",
     "account.deleteConfirm":
-      "Vuoi eliminare il tuo account? Crediti, piano e dati di accesso vengono cancellati. I tuoi verdetti e le tue versioni nei casi vengono rimossi: quello che hai scritto e i nomi vengono cancellati, e i link di condivisione smettono di funzionare.",
+      "Crediti, piano e dati di accesso vengono cancellati. I tuoi verdetti e le tue versioni nei casi vengono rimossi: quello che hai scritto e i nomi vengono cancellati, e i link di condivisione smettono di funzionare.",
+    "account.deleteTitle": "Vuoi eliminare l'account?",
     "account.deleteYes": "Sì, eliminalo",
     "account.deleteCancel": "Tieni l'account",
 

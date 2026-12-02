@@ -75,8 +75,6 @@ const nb: AppLocale = {
     "app.signin.unavailable":
       "Innlogging er ikke tilgjengelig akkurat nå. Prøv igjen senere.",
     "app.account.deleteTitle": "Vil du slette kontoen din?",
-    "app.account.deleteBody":
-      "Innloggingsopplysningene, kredittene, abonnementet og personopplysningene dine slettes, og delingslenkene dine slutter å virke. Teksten i dommene beholdes uten navnet ditt, slik det står i personvernerklæringen.",
     "app.account.deleteConfirm": "Slett konto",
     "app.account.deleteSubscription":
       "Å slette kontoen avslutter ikke månedsabonnementet ditt i butikken. Du blir fortsatt belastet til du sier det opp der.",

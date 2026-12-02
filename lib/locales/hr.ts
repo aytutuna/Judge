@@ -481,7 +481,8 @@ const hr: Locale = {
     "account.signOut": "Odjavi se",
     "account.delete": "Izbriši račun",
     "account.deleteConfirm":
-      "Želiš izbrisati račun? Brišu se tvoji krediti, plan i podaci za prijavu. Tvoje presude i tvoje strane u slučajevima uklanjaju se: tvoji tekstovi i imena brišu se, a njihove poveznice za dijeljenje prestaju raditi.",
+      "Brišu se tvoji krediti, plan i podaci za prijavu. Tvoje presude i tvoje strane u slučajevima uklanjaju se: tvoji tekstovi i imena brišu se, a njihove poveznice za dijeljenje prestaju raditi.",
+    "account.deleteTitle": "Izbrisati račun?",
     "account.deleteYes": "Da, izbriši",
     "account.deleteCancel": "Zadrži račun",
 

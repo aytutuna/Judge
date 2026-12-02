@@ -232,7 +232,8 @@
     <string name="account_get_premium">Mais vereditos</string>
     <string name="account_sign_out">Sair</string>
     <string name="account_delete">Excluir conta</string>
-    <string name="account_delete_confirm">Excluir sua conta? Seus créditos, seu plano e seus dados de acesso são apagados. Seus vereditos e o seu lado em cada caso são removidos: o que você escreveu e os nomes são apagados, e os links de compartilhamento param de funcionar.</string>
+    <string name="account_delete_confirm">Seus créditos, seu plano e seus dados de acesso são apagados. Seus vereditos e o seu lado em cada caso são removidos: o que você escreveu e os nomes são apagados, e os links de compartilhamento param de funcionar.</string>
+    <string name="account_delete_title">Excluir sua conta?</string>
     <string name="account_delete_yes">Sim, excluir</string>
     <string name="account_delete_cancel">Manter minha conta</string>
     <string name="account_delete_limited">Muitas tentativas. Tente de novo mais tarde.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">Muitas tentativas. Espere um minuto e tente de novo.</string>
     <string name="app_signin_unavailable">O login não está disponível agora. Tente de novo mais tarde.</string>
     <string name="app_account_delete_title">Excluir sua conta?</string>
-    <string name="app_account_delete_body">Suas informações de login, seus créditos, seu plano e seus dados pessoais são apagados, e seus links de compartilhamento param de funcionar. O texto dos vereditos continua guardado sem o seu nome, como explica a Política de Privacidade.</string>
     <string name="app_account_delete_confirm">Excluir conta</string>
     <string name="app_account_delete_subscription">Excluir sua conta não cancela seu plano mensal na loja. A cobrança continua até você cancelar lá.</string>
     <string name="app_account_manage_subscription">Gerenciar assinatura</string>

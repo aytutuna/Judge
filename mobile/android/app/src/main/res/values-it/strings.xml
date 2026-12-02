@@ -232,7 +232,8 @@
     <string name="account_get_premium">Ottieni altri verdetti</string>
     <string name="account_sign_out">Esci</string>
     <string name="account_delete">Elimina account</string>
-    <string name="account_delete_confirm">Vuoi eliminare il tuo account? Crediti, piano e dati di accesso vengono cancellati. I tuoi verdetti e le tue versioni nei casi vengono rimossi: quello che hai scritto e i nomi vengono cancellati, e i link di condivisione smettono di funzionare.</string>
+    <string name="account_delete_confirm">Crediti, piano e dati di accesso vengono cancellati. I tuoi verdetti e le tue versioni nei casi vengono rimossi: quello che hai scritto e i nomi vengono cancellati, e i link di condivisione smettono di funzionare.</string>
+    <string name="account_delete_title">Vuoi eliminare l\'account?</string>
     <string name="account_delete_yes">Sì, eliminalo</string>
     <string name="account_delete_cancel">Tieni l\'account</string>
     <string name="account_delete_limited">Troppi tentativi. Riprova più tardi.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">Troppi tentativi. Aspetta un minuto e riprova.</string>
     <string name="app_signin_unavailable">Al momento l\'accesso non è disponibile. Riprova più tardi.</string>
     <string name="app_account_delete_title">Vuoi eliminare l\'account?</string>
-    <string name="app_account_delete_body">I tuoi dati di accesso, i crediti, il piano e i dati personali verranno cancellati e i tuoi link di condivisione smetteranno di funzionare. Il testo dei verdetti resterà conservato senza il tuo nome, come spiegato nell\'Informativa sulla privacy.</string>
     <string name="app_account_delete_confirm">Elimina account</string>
     <string name="app_account_delete_subscription">Eliminare il tuo account non annulla il tuo piano mensile nello store. Continuerai a ricevere addebiti finché non lo annulli lì.</string>
     <string name="app_account_manage_subscription">Gestisci abbonamento</string>

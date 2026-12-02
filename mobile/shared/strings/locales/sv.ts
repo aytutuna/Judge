@@ -69,8 +69,6 @@ const sv: AppLocale = {
     "app.signin.rateLimited": "För många försök. Vänta en minut och försök igen.",
     "app.signin.unavailable": "Det går inte att logga in just nu. Försök igen senare.",
     "app.account.deleteTitle": "Radera ditt konto?",
-    "app.account.deleteBody":
-      "Dina inloggningsuppgifter, dina krediter, ditt abonnemang och dina personuppgifter raderas, och dina delningslänkar slutar fungera. Texten i dina domar sparas kvar utan ditt namn, som beskrivs i integritetspolicyn.",
     "app.account.deleteConfirm": "Radera konto",
     "app.account.deleteSubscription":
       "Om du raderar kontot avslutas inte din månadsplan i butiken. Du debiteras tills du avslutar den där.",

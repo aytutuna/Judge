@@ -65,8 +65,6 @@ const ja: AppLocale = {
     "app.signin.rateLimited": "試行回数が多すぎます。1分ほど待ってから、もう一度お試しください。",
     "app.signin.unavailable": "いまはログインできません。しばらくしてからもう一度お試しください。",
     "app.account.deleteTitle": "アカウントを削除しますか？",
-    "app.account.deleteBody":
-      "ログイン情報、クレジット、プラン、個人データが削除され、シェア用リンクも使えなくなります。判定の本文は、プライバシーポリシーに記載のとおり、あなたの名前を除いた形で残ります。",
     "app.account.deleteConfirm": "アカウントを削除",
     "app.account.deleteSubscription":
       "アカウントを削除しても、ストアの月額プランは解約されません。ストアで解約するまで、請求は続きます。",

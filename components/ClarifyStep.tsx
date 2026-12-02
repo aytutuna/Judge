@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { langDir } from "@/lib/langs";
 import type { Clarification, ClarifyResponse } from "@/lib/types";
@@ -10,6 +10,18 @@ export type ClarifyQuestion = ClarifyResponse["questions"][number];
 
 /** Longest answer the API accepts (lib/types.ts Clarification). */
 export const MAX_ANSWER = 500;
+
+/** Two lines that grow to five as the answer is typed, as the home box does. */
+function GrowArea(props: React.ComponentProps<"textarea">) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [props.value]);
+  return <textarea ref={ref} {...props} />;
+}
 
 /** The request's `clarifications`: one entry per question, answered or not
  * (the server drops empty answers). `skip` sends every answer empty, so a
@@ -151,7 +163,7 @@ export function ClarifyStep({
                   })}
                 </div>
                 {picks[q.id] === OTHER && (
-                  <textarea
+                  <GrowArea
                     id={`clarify-${q.id}`}
                     className={styles.answer}
                     rows={2}
@@ -173,7 +185,7 @@ export function ClarifyStep({
                   <span className="sr-only">{t(lang, "clarify.answerAria", { n: i + 1 })} </span>
                   {q.text}
                 </label>
-                <textarea
+                <GrowArea
                   id={`clarify-${q.id}`}
                   className={styles.answer}
                   rows={2}

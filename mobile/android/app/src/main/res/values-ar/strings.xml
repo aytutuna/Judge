@@ -241,7 +241,8 @@
     <string name="account_get_premium">المزيد من الأحكام</string>
     <string name="account_sign_out">تسجيل الخروج</string>
     <string name="account_delete">حذف الحساب</string>
-    <string name="account_delete_confirm">هل تريد حذف حسابك؟ سيُحذف رصيدك وخطتك وبيانات تسجيل الدخول. وستُزال أحكامك ورواياتك في القضايا: يُمحى ما كتبته والأسماء، وتتوقف روابط مشاركتها عن العمل.</string>
+    <string name="account_delete_confirm">سيُحذف رصيدك وخطتك وبيانات تسجيل الدخول. وستُزال أحكامك ورواياتك في القضايا: يُمحى ما كتبته والأسماء، وتتوقف روابط مشاركتها عن العمل.</string>
+    <string name="account_delete_title">هل تريد حذف حسابك؟</string>
     <string name="account_delete_yes">نعم، احذفه</string>
     <string name="account_delete_cancel">الإبقاء على حسابي</string>
     <string name="account_delete_limited">محاولات كثيرة جدًا. حاول مجددًا لاحقًا.</string>
@@ -955,7 +956,6 @@
     <string name="app_signin_rate_limited">محاولات كثيرة جدًا. انتظر دقيقة وحاول مجددًا.</string>
     <string name="app_signin_unavailable">تسجيل الدخول غير متاح الآن. حاول لاحقًا.</string>
     <string name="app_account_delete_title">هل تريد حذف حسابك؟</string>
-    <string name="app_account_delete_body">ستُحذف بيانات تسجيل دخولك ورصيدك وخطتك وبياناتك الشخصية، وستتوقف روابط مشاركتك عن العمل. أما نصوص الأحكام فتبقى محفوظة دون اسمك، كما هو موضح في سياسة الخصوصية.</string>
     <string name="app_account_delete_confirm">حذف الحساب</string>
     <string name="app_account_delete_subscription">حذف حسابك لا يلغي خطتك الشهرية في المتجر. ستستمر في دفع الرسوم حتى تلغيها هناك.</string>
     <string name="app_account_manage_subscription">إدارة الاشتراك</string>

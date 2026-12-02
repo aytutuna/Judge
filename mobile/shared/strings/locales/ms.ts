@@ -68,8 +68,6 @@ const ms: AppLocale = {
     "app.signin.rateLimited": "Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.",
     "app.signin.unavailable": "Log masuk tidak tersedia buat masa ini. Cuba lagi nanti.",
     "app.account.deleteTitle": "Padam akaun anda?",
-    "app.account.deleteBody":
-      "Butiran log masuk, kredit, pelan dan data peribadi anda akan dipadam, dan pautan kongsi anda akan berhenti berfungsi. Teks keputusan kekal disimpan tanpa nama anda, seperti yang diterangkan dalam Dasar Privasi.",
     "app.account.deleteConfirm": "Padam akaun",
     "app.account.deleteSubscription":
       "Memadam akaun anda tidak membatalkan pelan bulanan anda di kedai. Anda akan terus dikenakan bayaran sehingga anda membatalkannya di sana.",

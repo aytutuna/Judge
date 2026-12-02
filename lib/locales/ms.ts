@@ -484,7 +484,8 @@ const ms: Locale = {
     "account.signOut": "Log keluar",
     "account.delete": "Padam akaun",
     "account.deleteConfirm":
-      "Padam akaun anda? Kredit, pelan dan butiran log masuk anda akan dipadam. Keputusan anda dan versi anda dalam kes akan dibuang: apa yang anda tulis dan nama-nama akan dihapuskan, dan pautan kongsinya tidak lagi berfungsi.",
+      "Kredit, pelan dan butiran log masuk anda akan dipadam. Keputusan anda dan versi anda dalam kes akan dibuang: apa yang anda tulis dan nama-nama akan dihapuskan, dan pautan kongsinya tidak lagi berfungsi.",
+    "account.deleteTitle": "Padam akaun anda?",
     "account.deleteYes": "Ya, padam",
     "account.deleteCancel": "Kekalkan akaun saya",
 

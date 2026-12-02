@@ -71,8 +71,6 @@ const hr: AppLocale = {
     "app.signin.rateLimited": "Previše pokušaja. Pričekaj minutu pa pokušaj ponovno.",
     "app.signin.unavailable": "Prijava trenutačno nije dostupna. Pokušaj ponovno kasnije.",
     "app.account.deleteTitle": "Izbrisati račun?",
-    "app.account.deleteBody":
-      "Brišu se tvoji podaci za prijavu, krediti, plan i ostali osobni podaci, a tvoje poveznice za dijeljenje prestaju raditi. Tekst presuda ostaje spremljen bez tvog imena, kako je objašnjeno u Pravilima privatnosti.",
     "app.account.deleteConfirm": "Izbriši račun",
     "app.account.deleteSubscription":
       "Brisanjem računa ne otkazuje se tvoj mjesečni plan u trgovini. Naplata će se nastaviti dok ga ondje ne otkažeš.",

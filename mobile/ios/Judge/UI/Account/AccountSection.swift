@@ -187,9 +187,9 @@ private struct DeleteAccountAlert: ViewModifier {
             if account.deleteNeedsSignIn {
                 Text(L10n.errorReauthRequired(lang))
             } else if billing {
-                Text(L10n.appAccountDeleteBody(lang) + "\n\n" + L10n.appAccountDeleteSubscription(lang))
+                Text(L10n.accountDeleteConfirm(lang) + "\n\n" + L10n.appAccountDeleteSubscription(lang))
             } else {
-                Text(L10n.appAccountDeleteBody(lang))
+                Text(L10n.accountDeleteConfirm(lang))
             }
         }
     }

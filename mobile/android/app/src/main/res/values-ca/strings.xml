@@ -232,7 +232,8 @@
     <string name="account_get_premium">Aconsegueix més veredictes</string>
     <string name="account_sign_out">Tanca la sessió</string>
     <string name="account_delete">Elimina el compte</string>
-    <string name="account_delete_confirm">Vols eliminar el compte? S\'esborraran els teus crèdits, el pla i les dades d\'inici de sessió. Els teus veredictes i les teves versions dels casos s\'eliminaran: s\'esborrarà tot el que vas escriure, noms inclosos, i els seus enllaços per compartir deixaran de funcionar.</string>
+    <string name="account_delete_confirm">S\'esborraran els teus crèdits, el pla i les dades d\'inici de sessió. Els teus veredictes i les teves versions dels casos s\'eliminaran: s\'esborrarà tot el que vas escriure, noms inclosos, i els seus enllaços per compartir deixaran de funcionar.</string>
+    <string name="account_delete_title">Vols eliminar el compte?</string>
     <string name="account_delete_yes">Sí, elimina\'l</string>
     <string name="account_delete_cancel">Em quedo el compte</string>
     <string name="account_delete_limited">Massa intents. Torna-ho a provar més tard.</string>
@@ -904,7 +905,6 @@
     <string name="app_signin_rate_limited">Massa intents. Espera un minut i torna-ho a provar.</string>
     <string name="app_signin_unavailable">Ara mateix no es pot iniciar sessió. Torna-ho a provar més tard.</string>
     <string name="app_account_delete_title">Vols eliminar el compte?</string>
-    <string name="app_account_delete_body">S\'esborraran les teves dades d\'inici de sessió, els crèdits, el pla i les dades personals, i els teus enllaços per compartir deixaran de funcionar. El text dels veredictes es conservarà sense el teu nom, tal com s\'explica a la Política de privadesa.</string>
     <string name="app_account_delete_confirm">Elimina el compte</string>
     <string name="app_account_delete_subscription">Eliminar el teu compte no cancel·la el teu pla mensual a la botiga. Se\'t continuarà cobrant fins que el cancel·lis allà.</string>
     <string name="app_account_manage_subscription">Gestiona la subscripció</string>

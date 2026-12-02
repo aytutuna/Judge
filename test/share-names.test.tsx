@@ -144,6 +144,7 @@ describe("review fixes: owner views", () => {
     expect(needsNamesPrompt({ ...owner, namesConfirmed: true }, false)).toBe(false);
     expect(needsNamesPrompt({ ...owner, display: { ...owner.display, a: "Ayşe" } }, false)).toBe(false);
     expect(needsNamesPrompt(undefined, false)).toBe(false);
+    expect(needsNamesPrompt(owner, false, true)).toBe(false);
   });
 
   it("Party B of a case is not sent to a case page they have no link to", async () => {

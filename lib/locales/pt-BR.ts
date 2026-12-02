@@ -479,7 +479,8 @@ const ptBR: Locale = {
     "account.signOut": "Sair",
     "account.delete": "Excluir conta",
     "account.deleteConfirm":
-      "Excluir sua conta? Seus créditos, seu plano e seus dados de acesso são apagados. Seus vereditos e o seu lado em cada caso são removidos: o que você escreveu e os nomes são apagados, e os links de compartilhamento param de funcionar.",
+      "Seus créditos, seu plano e seus dados de acesso são apagados. Seus vereditos e o seu lado em cada caso são removidos: o que você escreveu e os nomes são apagados, e os links de compartilhamento param de funcionar.",
+    "account.deleteTitle": "Excluir sua conta?",
     "account.deleteYes": "Sim, excluir",
     "account.deleteCancel": "Manter minha conta",
 

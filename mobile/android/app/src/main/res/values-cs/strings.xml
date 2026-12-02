@@ -235,7 +235,8 @@
     <string name="account_get_premium">Získat další verdikty</string>
     <string name="account_sign_out">Odhlásit se</string>
     <string name="account_delete">Smazat účet</string>
-    <string name="account_delete_confirm">Smazat účet? Tvoje kredity, plán a přihlašovací údaje se smažou. Tvoje verdikty a tvoje pohledy v případech se odstraní: tvoje texty i jména se vymažou a sdílené odkazy přestanou fungovat.</string>
+    <string name="account_delete_confirm">Tvoje kredity, plán a přihlašovací údaje se smažou. Tvoje verdikty a tvoje pohledy v případech se odstraní: tvoje texty i jména se vymažou a sdílené odkazy přestanou fungovat.</string>
+    <string name="account_delete_title">Smazat účet?</string>
     <string name="account_delete_yes">Ano, smazat</string>
     <string name="account_delete_cancel">Ponechat účet</string>
     <string name="account_delete_limited">Příliš mnoho pokusů. Zkus to znovu později.</string>
@@ -921,7 +922,6 @@
     <string name="app_signin_rate_limited">Příliš mnoho pokusů. Počkej minutu a zkus to znovu.</string>
     <string name="app_signin_unavailable">Přihlášení teď není dostupné. Zkus to později.</string>
     <string name="app_account_delete_title">Smazat účet?</string>
-    <string name="app_account_delete_body">Tvoje přihlašovací údaje, kredity, plán a osobní data se smažou a tvoje sdílené odkazy přestanou fungovat. Texty verdiktů zůstanou uložené bez tvého jména, jak vysvětlují zásady ochrany soukromí.</string>
     <string name="app_account_delete_confirm">Smazat účet</string>
     <string name="app_account_delete_subscription">Smazáním účtu se měsíční plán v obchodě neruší. Platby ti budou dál strhávány, dokud ho tam nezrušíš.</string>
     <string name="app_account_manage_subscription">Spravovat předplatné</string>

@@ -493,7 +493,8 @@ const ca: Locale = {
     "account.signOut": "Tanca la sessió",
     "account.delete": "Elimina el compte",
     "account.deleteConfirm":
-      "Vols eliminar el compte? S'esborraran els teus crèdits, el pla i les dades d'inici de sessió. Els teus veredictes i les teves versions dels casos s'eliminaran: s'esborrarà tot el que vas escriure, noms inclosos, i els seus enllaços per compartir deixaran de funcionar.",
+      "S'esborraran els teus crèdits, el pla i les dades d'inici de sessió. Els teus veredictes i les teves versions dels casos s'eliminaran: s'esborrarà tot el que vas escriure, noms inclosos, i els seus enllaços per compartir deixaran de funcionar.",
+    "account.deleteTitle": "Vols eliminar el compte?",
     "account.deleteYes": "Sí, elimina'l",
     "account.deleteCancel": "Em quedo el compte",
 

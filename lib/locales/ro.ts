@@ -477,7 +477,8 @@ const ro: Locale = {
     "account.signOut": "Deconectează-te",
     "account.delete": "Șterge contul",
     "account.deleteConfirm":
-      "Îți ștergi contul? Creditele, planul și datele de conectare vor fi șterse. Verdictele tale și părțile tale din cazuri vor fi eliminate: ce ai scris și numele se șterg, iar linkurile lor de distribuire nu vor mai funcționa.",
+      "Creditele, planul și datele de conectare vor fi șterse. Verdictele tale și părțile tale din cazuri vor fi eliminate: ce ai scris și numele se șterg, iar linkurile lor de distribuire nu vor mai funcționa.",
+    "account.deleteTitle": "Îți ștergi contul?",
     "account.deleteYes": "Da, șterge-l",
     "account.deleteCancel": "Păstrez contul",
 

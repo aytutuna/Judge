@@ -148,8 +148,8 @@ describe("filterItems", () => {
 describe("the menu's lists", () => {
   it("splits verdicts and links under their headings, Verdicts first", () => {
     const html = listed();
-    const verdicts = html.indexOf(`>${t("en", "nav.verdicts")}</button></h2>`);
-    const links = html.indexOf(`>${t("en", "nav.links")}</button></h2>`);
+    const verdicts = html.indexOf(`>${t("en", "nav.verdicts")}<svg`);
+    const links = html.indexOf(`>${t("en", "nav.links")}<svg`);
     expect(verdicts).toBeGreaterThan(0);
     expect(links).toBeGreaterThan(verdicts);
     expect(html.indexOf('href="/v/today1"')).toBeLessThan(links);
@@ -168,17 +168,17 @@ describe("the menu's lists", () => {
 
   it("hides a section with no items", () => {
     const verdictsOnly = listed({ items: ITEMS.filter((i) => i.kind === "verdict") });
-    expect(verdictsOnly).toContain(`>${t("en", "nav.verdicts")}</button></h2>`);
-    expect(verdictsOnly).not.toContain(`>${t("en", "nav.links")}</button></h2>`);
+    expect(verdictsOnly).toContain(`>${t("en", "nav.verdicts")}<svg`);
+    expect(verdictsOnly).not.toContain(`>${t("en", "nav.links")}<svg`);
     const linksOnly = listed({ items: ITEMS.filter((i) => i.kind === "case") });
-    expect(linksOnly).not.toContain(`>${t("en", "nav.verdicts")}</button></h2>`);
-    expect(linksOnly).toContain(`>${t("en", "nav.links")}</button></h2>`);
+    expect(linksOnly).not.toContain(`>${t("en", "nav.verdicts")}<svg`);
+    expect(linksOnly).toContain(`>${t("en", "nav.links")}<svg`);
   });
 
   it("has a search field at the top, named for screen readers", () => {
     const html = listed();
     expect(html).toMatch(/<input type="search"[^>]*aria-label="Search"/);
-    expect(html.indexOf('type="search"')).toBeLessThan(html.indexOf(`>${t("en", "nav.verdicts")}</button></h2>`));
+    expect(html.indexOf('type="search"')).toBeLessThan(html.indexOf(`>${t("en", "nav.verdicts")}<svg`));
   });
 
   it("links verdicts and cases, each with its state, names put back", () => {
@@ -265,7 +265,7 @@ describe("the menu's lists", () => {
 
   it("speaks Turkish", () => {
     const html = listed({}, { lang: "tr" });
-    expect(html).toContain(`>${t("tr", "nav.links")}</button></h2>`);
+    expect(html).toContain(`>${t("tr", "nav.links")}<svg`);
     expect(html).toContain(t("tr", "history.state.waiting", { name: "Deniz" }));
   });
 });

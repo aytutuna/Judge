@@ -235,7 +235,8 @@
     <string name="account_get_premium">Več razsodb</string>
     <string name="account_sign_out">Odjava</string>
     <string name="account_delete">Izbriši račun</string>
-    <string name="account_delete_confirm">Želiš izbrisati račun? Krediti, naročnina in podatki za prijavo se izbrišejo. Tvoje razsodbe in tvoje plati v sporih se odstranijo: napisano besedilo in imena se izbrišejo, njihove povezave za deljenje pa prenehajo delovati.</string>
+    <string name="account_delete_confirm">Krediti, naročnina in podatki za prijavo se izbrišejo. Tvoje razsodbe in tvoje plati v sporih se odstranijo: napisano besedilo in imena se izbrišejo, njihove povezave za deljenje pa prenehajo delovati.</string>
+    <string name="account_delete_title">Želiš izbrisati račun?</string>
     <string name="account_delete_yes">Da, izbriši</string>
     <string name="account_delete_cancel">Obdrži račun</string>
     <string name="account_delete_limited">Preveč poskusov. Poskusi znova pozneje.</string>
@@ -921,7 +922,6 @@
     <string name="app_signin_rate_limited">Preveč poskusov. Počakaj minuto in poskusi znova.</string>
     <string name="app_signin_unavailable">Prijava trenutno ni na voljo. Poskusi pozneje.</string>
     <string name="app_account_delete_title">Želiš izbrisati račun?</string>
-    <string name="app_account_delete_body">Izbrišejo se tvoji podatki za prijavo, krediti, naročnina in osebni podatki, povezave za deljenje pa prenehajo delovati. Besedilo razsodb ostane shranjeno brez tvojega imena, kot je pojasnjeno v politiki zasebnosti.</string>
     <string name="app_account_delete_confirm">Izbriši račun</string>
     <string name="app_account_delete_subscription">Z izbrisom računa se mesečni paket v trgovini ne prekliče. Obračunavanje se bo nadaljevalo, dokler ga tam ne prekličeš.</string>
     <string name="app_account_manage_subscription">Upravljaj naročnino</string>

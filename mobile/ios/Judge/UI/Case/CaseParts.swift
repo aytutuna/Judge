@@ -417,6 +417,7 @@ struct AppealSheet<Draft: AppealDraft>: View {
 /// The owner's name on the case's share pages and the names switch
 /// (CaseNames in components/case/CaseOwnTools.tsx). PATCH .../display.
 struct CaseNamesCard: View {
+    @Environment(AppModel.self) private var app
     @Bindable var model: CaseModel
     let view: CaseView
     let lang: AppLang
@@ -436,7 +437,7 @@ struct CaseNamesCard: View {
                 .brandText(.slotTitle)
                 .foregroundStyle(Brand.ink)
                 .accessibilityAddTraits(.isHeader)
-            if model.invite == nil {
+            if model.invite == nil, !app.account.underEighteen {
                 Button {
                     Task { await model.setNamesVisible(!view.display.namesVisible) }
                 } label: {
