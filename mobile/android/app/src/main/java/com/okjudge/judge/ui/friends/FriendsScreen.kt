@@ -40,7 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
-import com.okjudge.judge.ui.components.ActionRow
 import com.okjudge.judge.ui.components.ListInset
 import com.okjudge.judge.ui.components.ListSection
 import androidx.compose.foundation.layout.offset
@@ -164,12 +163,12 @@ fun FriendsScreen(
     Column(modifier.fillMaxSize()) {
         TopBar(onBack = actions.onBack, backLabel = s.appClose, title = s.friendsTitle)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (state.load == FriendsLoad.READY && state.joined || state.load == FriendsLoad.HELD || state.load == FriendsLoad.NEED_DOB) ListInset else 20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ListInset),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 24.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 36.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 val notice = state.notice
                 if (notice != null) {
@@ -180,12 +179,12 @@ fun FriendsScreen(
                     FriendsLoad.NEED_DOB -> {
                         ListSection {
                             row { Text(s.friendsNeedDob, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE)) }
-                            row { ActionRow(s.appAgeContinue, actions.onAgeStep, Modifier.testTag(FriendsTags.AGE_STEP)) }
+                            action(s.appAgeContinue, actions.onAgeStep, Modifier.testTag(FriendsTags.AGE_STEP))
                         }
                     }
                     FriendsLoad.HELD -> ListSection {
                         row { Text(s.friendsGateHeld, style = JudgeType.body.copy(color = Palette.ink2), modifier = Modifier.testTag(FriendsTags.GATE)) }
-                        row { ActionRow(s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE), color = Palette.danger, enabled = !state.busy) }
+                        action(s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE), danger = true, enabled = !state.busy)
                     }
                     FriendsLoad.FAILED -> {
                         Text(s.friendsLoadFailed, style = JudgeType.body.copy(color = Palette.danger))
@@ -198,8 +197,8 @@ fun FriendsScreen(
                         val profile = state.home!!.profile!!
                         ListSection {
                             row { Text(FriendText.label(s, profile.username, profile.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink)) }
-                            row { ActionRow(s.friendsProfileEdit, { editing = true }, Modifier.testTag(FriendsTags.EDIT)) }
-                            row { ActionRow(s.friendsAdd, actions.onAdd, Modifier.testTag(FriendsTags.ADD), enabled = !state.busy) }
+                            action(s.friendsProfileEdit, { editing = true }, Modifier.testTag(FriendsTags.EDIT))
+                            action(s.friendsAdd, actions.onAdd, Modifier.testTag(FriendsTags.ADD), enabled = !state.busy)
                         }
                         if (editing) {
                             SheetDialog({ editing = false }) {
@@ -214,12 +213,7 @@ fun FriendsScreen(
                         CasesSection(state.cases, state.busy, actions)
                         FriendList(state, actions, canSend = waitingCases.isNotEmpty(), onUnfriend = { unfriending = it }, onSend = { picking = it })
                         ListSection {
-                            row {
-                                ActionRow(
-                                    s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE),
-                                    color = Palette.danger, enabled = !state.busy,
-                                )
-                            }
+                            action(s.friendsLeave, { ask = Ask.LEAVE }, Modifier.testTag(FriendsTags.LEAVE), danger = true, enabled = !state.busy)
                         }
                         if (state.leaveError) Text(s.friendsLeaveFailed, style = JudgeType.footnote.copy(color = Palette.danger))
                     }
@@ -309,6 +303,12 @@ private fun NoticeLine(notice: FriendNotice, s: Strings, lang: com.okjudge.judge
     }
 }
 
+internal fun waitSeconds(canChangeAt: String?): Double? {
+    val at = try { java.time.Instant.parse(canChangeAt ?: return null) } catch (_: java.time.format.DateTimeParseException) { return null }
+    val seconds = (at.toEpochMilli() - System.currentTimeMillis()) / 1000.0
+    return seconds.takeIf { it > 0 }
+}
+
 @Composable
 private fun ProfileForm(state: FriendsUiState, username: String, name: String, join: Boolean, actions: FriendsActions) {
     val s = LocalStrings.current
@@ -318,6 +318,7 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
     val normal = FriendRules.normalize(user)
     val valid = FriendRules.usernameValid(normal)
     val tooLong = FriendRules.nameLength(shown) > FriendRules.NAME_MAX
+    val wait = remember(state.home) { waitSeconds(state.home?.profile?.canChangeAt) }
     LaunchedEffect(normal) {
         if (normal != username && valid) {
             kotlinx.coroutines.delay(400)
@@ -330,9 +331,10 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
             label = s.friendsUsernameLabel,
             value = user,
             onChange = { user = it },
-            hint = s.friendsUsernameHint,
+            placeholder = s.friendsUsernameLabel,
+            hint = if (wait == null) s.friendsUsernameHint else s.friendsWait(Errors.formatWait(s, wait)),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-            enabled = !state.busy,
+            enabled = !state.busy && wait == null,
             tag = FriendsTags.USERNAME,
         )
         if (normal != username && valid && avail != null) {
@@ -348,11 +350,13 @@ private fun ProfileForm(state: FriendsUiState, username: String, name: String, j
             label = s.friendsNameLabel,
             value = shown,
             onChange = { shown = it },
-            hint = s.friendsNameHint + " " + s.friendsNameNote,
+            placeholder = s.friendsNameLabel,
+            hint = s.friendsNameHint,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             enabled = !state.busy,
             tag = FriendsTags.NAME,
         )
+        Text(s.friendsNameNote, style = JudgeType.footnote)
         if (tooLong) Text(s.friendsNameTooLong(FriendRules.NAME_MAX.toString()), style = JudgeType.footnote.copy(color = Palette.danger))
         state.profileError?.let {
             Text(FriendText.error(s, lang, FriendCall.PROFILE, it), style = JudgeType.footnote.copy(color = Palette.danger), modifier = Modifier.testTag(FriendsTags.PROFILE_ERROR))
@@ -388,7 +392,7 @@ private fun CodeSection(state: FriendsUiState, actions: FriendsActions, onReset:
                 }
             }
         }
-        if (state.code != null || state.codeActive != null) row { ActionRow(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), enabled = !state.busy) }
+        if (state.code != null || state.codeActive != null) action(s.friendsCodeReset, onReset, Modifier.testTag(FriendsTags.RESET), enabled = !state.busy)
     }
 }
 
@@ -412,7 +416,7 @@ private fun RequestsSection(state: FriendsUiState, actions: FriendsActions) {
 @Composable
 private fun IncomingRow(r: IncomingRequest, busy: Boolean, actions: FriendsActions) {
     val s = LocalStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(FriendText.label(s, r.username, r.displayName), style = JudgeType.bodyMedium.copy(color = Palette.ink))
         if (r.via == "code") Text(s.friendsRequestsViaCode, style = JudgeType.footnote)
         PillRow {
@@ -455,7 +459,7 @@ private fun CasesSection(cases: List<FriendCaseRow>, busy: Boolean, actions: Fri
         cases.forEach { c ->
             val date = Errors.formatDate(lang, c.expiresAt)
             row {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(s.friendsCasesFrom(FriendText.label(s, c.from, c.fromDisplayName)), style = JudgeType.bodyMedium.copy(color = Palette.ink))
                     Text(listOfNotNull(s.friendsCasesSides(c.sides), date?.let { s.friendsCasesExpires(it) }).joinToString(" · "), style = JudgeType.footnote)
                     PillRow {

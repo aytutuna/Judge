@@ -3,6 +3,7 @@ package com.okjudge.judge.ui.friends
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.draw.clip
-import com.okjudge.judge.ui.components.ActionRow
+import com.okjudge.judge.ui.components.TextAction
 import com.okjudge.judge.ui.components.FormField
 import com.okjudge.judge.ui.components.OverflowMenu
 import com.okjudge.judge.ui.components.PrimaryButton
@@ -75,8 +76,9 @@ fun AddFriendDialog(
     atFriendCap: Boolean = false,
     onBlock: (FriendFound) -> Unit = {},
     onReport: (FriendFound) -> Unit = {},
+    canAccept: Boolean = true,
 ) {
-    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss, atFriendCap, onBlock, onReport) }
+    SheetDialog(onDismiss) { AddFriendSheet(state, isSelf, onSearch, onLookup, onSend, onAccept, onDismiss, atFriendCap, onBlock, onReport, canAccept) }
 }
 
 /** An exact username, or a friend code behind "Have a code?". */
@@ -92,6 +94,7 @@ fun AddFriendSheet(
     atFriendCap: Boolean = false,
     onBlock: (FriendFound) -> Unit = {},
     onReport: (FriendFound) -> Unit = {},
+    canAccept: Boolean = true,
 ) {
     val s = LocalStrings.current
     val lang = LocalLang.current
@@ -119,7 +122,7 @@ fun AddFriendSheet(
                 },
             )
             if (!byCode) {
-                ActionRow(s.friendsCodeEnter, { byCode = true }, Modifier.testTag(FriendSheetTags.ENTER_CODE))
+                TextAction(s.friendsCodeEnter, { byCode = true }, Modifier.offset(x = (-10).dp).testTag(FriendSheetTags.ENTER_CODE))
             } else {
                 FormField(
                     label = s.friendsCodeEntryLabel,
@@ -140,13 +143,13 @@ fun AddFriendSheet(
                     modifier = Modifier.testTag(FriendSheetTags.ERROR),
                 )
             }
-            state.found?.let { Found(it, state, isSelf(it.username), onSend, onAccept, onBlock, onReport) }
+            state.found?.let { Found(it, state, isSelf(it.username), canAccept, onSend, onAccept, onBlock, onReport) }
         }
     }
 }
 
 @Composable
-private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, onSend: () -> Unit, onAccept: () -> Unit, onBlock: (FriendFound) -> Unit, onReport: (FriendFound) -> Unit) {
+private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, canAccept: Boolean, onSend: () -> Unit, onAccept: () -> Unit, onBlock: (FriendFound) -> Unit, onReport: (FriendFound) -> Unit) {
     val s = LocalStrings.current
     if (self) {
         Text(s.friendsAddSelf, style = JudgeType.body.copy(color = Palette.muted), modifier = Modifier.testTag(FriendSheetTags.SELF))
@@ -181,7 +184,7 @@ private fun Found(found: FriendFound, state: AddFriendUiState, self: Boolean, on
             "sent" -> GhostButton(s.friendsAddSent, null, {}, Modifier.testTag(FriendSheetTags.BADGE), enabled = false)
             "received" -> {
                 Text(s.friendsAddReceived, style = JudgeType.chip.copy(color = Palette.terraInk), modifier = Modifier.testTag(FriendSheetTags.BADGE))
-                PrimaryButton(s.friendsRequestsAccept, !state.sending, onAccept, Modifier.fillMaxWidth().testTag(FriendSheetTags.ACCEPT))
+                if (canAccept) PrimaryButton(s.friendsRequestsAccept, !state.sending, onAccept, Modifier.fillMaxWidth().testTag(FriendSheetTags.ACCEPT))
             }
             else -> PrimaryButton(s.friendsAddButton, !state.sending, onSend, Modifier.fillMaxWidth().testTag(FriendSheetTags.SEND))
         }

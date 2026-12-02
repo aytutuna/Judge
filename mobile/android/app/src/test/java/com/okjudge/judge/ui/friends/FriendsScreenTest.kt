@@ -25,6 +25,8 @@ import com.okjudge.judge.i18n.AppLang
 import com.okjudge.judge.ui.Themed
 import com.okjudge.judge.ui.UiTestSupport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -368,6 +370,27 @@ class FriendsScreenTest {
         }
         compose.onNodeWithText(en.friendsAddFriends).assertExists()
         compose.onNodeWithTag(FriendSheetTags.SEND).assertDoesNotExist()
+    }
+
+    @Test
+    fun addFriendSheet_aReceivedRequestWithoutAMatchingIncomingRequestHidesAccept() {
+        compose.setContent {
+            Themed(AppLang.EN) {
+                AddFriendSheet(AddFriendUiState(found = FriendFound("kim", null, "received")), { false }, {}, {}, {}, {}, {}, canAccept = false)
+            }
+        }
+        compose.onNodeWithText(en.friendsAddReceived).assertExists()
+        compose.onNodeWithTag(FriendSheetTags.ACCEPT).assertDoesNotExist()
+    }
+
+    @Test
+    fun usernameWait_countsDownToCanChangeAt() {
+        val later = java.time.Instant.now().plusSeconds(3 * 24 * 3600).toString()
+        val seconds = waitSeconds(later)!!
+        assertTrue(seconds > 3 * 24 * 3600 - 60 && seconds <= 3 * 24 * 3600)
+        assertNull(waitSeconds(java.time.Instant.now().minusSeconds(5).toString()))
+        assertNull(waitSeconds(null))
+        assertNull(waitSeconds("soon"))
     }
 
     @Test

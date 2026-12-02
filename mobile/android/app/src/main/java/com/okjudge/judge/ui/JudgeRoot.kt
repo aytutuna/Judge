@@ -1144,6 +1144,7 @@ fun JudgeRoot(
                                             onAccept = addVm::accept,
                                             onDismiss = { addVm.reset(); adding = false; vm.refreshed() },
                                             atFriendCap = st.home?.friends.orEmpty().size >= FriendRules.FRIEND_MAX,
+                                            canAccept = addState.found?.let { f -> st.requests.incoming.any { it.username == f.username } } == true,
                                             onBlock = { f -> addVm.reset(); adding = false; blockAsk = BlockAsk(BlockTarget.Username(f.username), f.username) },
                                             onReport = { f -> addVm.reset(); adding = false; reportAsk = ReportAsk(ReportTarget.Username(f.username), f.username) },
                                         )
