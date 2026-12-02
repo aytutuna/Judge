@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { track } from "@/lib/analytics/client";
+import { useViewer } from "@/lib/use-viewer";
 import { t, type Lang } from "@/lib/i18n";
 import { stripLeadingEmoji } from "@/lib/text";
 import { ShareDialog, type OwnerShare } from "./ShareDialog";
@@ -21,9 +22,10 @@ function serverCanShare(): boolean {
  * verdict: not when the names were saved in this page view
  * (`confirmedHere`), saved before on any device (the server remembers it,
  * even when the writer kept the label or switched names off), or the
- * writer's own name is already chosen. Never for public viewers. Pure. */
-export function needsNamesPrompt(owner: OwnerShare | undefined, confirmedHere: boolean): boolean {
-  return Boolean(owner) && !confirmedHere && !owner?.namesConfirmed && owner?.display.a == null;
+ * writer's own name is already chosen. Never for public viewers, nor for a
+ * teen account (names stay off, so there is nothing to ask). Pure. */
+export function needsNamesPrompt(owner: OwnerShare | undefined, confirmedHere: boolean, teen = false): boolean {
+  return Boolean(owner) && !teen && !confirmedHere && !owner?.namesConfirmed && owner?.display.a == null;
 }
 
 /** The row at the top right of a verdict: a filled "Share" (the browser's
@@ -51,7 +53,7 @@ export function ShareButtons({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const pending = useRef<(() => void) | null>(null);
-  const needsNames = needsNamesPrompt(owner, confirmed);
+  const needsNames = needsNamesPrompt(owner, confirmed, useViewer().me?.age?.teen === true);
 
   function withNames(action: () => void) {
     if (!needsNames) return action();
