@@ -194,11 +194,13 @@ const unblock = (user: string | undefined, id: string) =>
   blockHttp.blockDeleteHandler(req("DELETE", `/api/v1/blocks/${id}`, { user }), id);
 
 const sent: { to: string[]; subject: string; text: string }[] = [];
+const pings: { url: string; init: RequestInit }[] = [];
 let mailFails = false;
 
 beforeEach(() => {
   m.scheduled.length = 0;
   sent.length = 0;
+  pings.length = 0;
   mailFails = false;
   vi.stubEnv("CASES_ENABLED", "");
   vi.stubEnv("EVIDENCE_ENABLED", "");
@@ -208,7 +210,11 @@ beforeEach(() => {
   vi.stubEnv("EMAIL_FROM", "Judge <no-reply@okjudge.test>");
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init: RequestInit) => {
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (String(url).startsWith("https://ntfy.sh/")) {
+        pings.push({ url: String(url), init });
+        return new Response("{}", { status: 200 });
+      }
       const b = JSON.parse(String(init.body)) as { to: string[]; subject: string; text: string };
       if (b.to.includes("support@okjudge.com")) {
         if (mailFails) return new Response("no", { status: 500 });
@@ -373,6 +379,27 @@ describe("report: repeats, the daily cap and the email", () => {
     expect(sent[0].text).toContain("Party B says Party A owes him for the ladder");
     expect(sent[0].text).toContain(`Target: ${v}`);
     expect(sent[0].text).toContain("Reason: intimate_image");
+  });
+
+  it("pings ntfy with fixed text for an intimate image report only", async () => {
+    vi.stubEnv("NTFY_TOPIC", "judge-test-topic");
+    const v = await oneSided(uid("w"));
+    await report(uid(), verdictTarget(v), "intimate_image", "a private note");
+    await report(uid(), verdictTarget(v), "spam");
+    await vi.waitFor(() => expect(pings).toHaveLength(1));
+    expect(pings[0].url).toBe("https://ntfy.sh/judge-test-topic");
+    expect(pings[0].init.method).toBe("POST");
+    expect((pings[0].init.headers as Record<string, string>).Priority).toBe("high");
+    expect(pings[0].init.body).toBe("Urgent report waiting in support@okjudge.com");
+    expect(JSON.stringify(pings[0])).not.toContain(v);
+  });
+
+  it("sends no ntfy ping without NTFY_TOPIC", async () => {
+    vi.stubEnv("NTFY_TOPIC", "");
+    const v = await oneSided(uid("w"));
+    await report(uid(), verdictTarget(v), "intimate_image");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(pings).toHaveLength(0);
   });
 
   it("keeps the report when the email fails and sends it again on a repeat", async () => {
