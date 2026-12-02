@@ -76,7 +76,10 @@ class CaseScreensTest {
             state = stateOf(name)
             compose.waitForIdle()
             val v = view(name)
-            if (v.statusRaw == "awaiting_respondent" && !(v.ownerSideMissing && v.respondentAnswered)) {
+            if (v.statusRaw == "awaiting_respondent" && v.ownerSideMissing && v.role == "owner") {
+                compose.onNodeWithText(en.caseWriteTitle).assertExists()
+                compose.onNodeWithTag(CaseTags.STATUS).assertDoesNotExist()
+            } else if (v.statusRaw == "awaiting_respondent" && !(v.ownerSideMissing && v.respondentAnswered)) {
                 compose.onNodeWithText(en.appCaseWaitingKicker.uppercase(Locale.US)).assertExists()
             } else if (name == "waiting_to_write_answered") {
                 compose.onNodeWithTag(CaseTags.STATUS).assertDoesNotExist()

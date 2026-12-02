@@ -68,13 +68,14 @@ fun SampleVerdict(
     status: TranslationStatus = TranslationStatus.ORIGINAL,
     summary: Boolean = false,
     showShare: Boolean = true,
+    appeal: Boolean = false,
 ) {
     val selfLang = ContentLang.verdictLang(outcome.result.result)
     val s = UiTestSupport.s(lang)
     val view = sampleView(outcome, lang, status).personalized(outcome.nameMap, selfLang)
     val sides = outcome.result.result.sideCount
     val parties = PartyNames.partyNames(outcome.nameMap, selfLang, s, sides)
-    val actions = CardActions(onShare = {}, onCopy = {}, copied = false)
+    val actions = CardActions(onShare = {}, onCopy = {}, copied = false, onAddContext = if (appeal) ({}) else null)
     val restored = PartyNames.restoredNames(outcome.nameMap, selfLang, sides)
     if (summary) {
         RulingSummary(view, parties, actions, onDetails = {}, reducedMotion = true, modifier = modifier, restoredNames = restored, showShare = showShare)

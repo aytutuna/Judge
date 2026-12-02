@@ -576,7 +576,9 @@ class SocialScreensTest {
         val calls = mutableListOf<String>()
         val actions = CaseActions(onReportSide = { calls += "report:$it" }, onBlockSide = { calls += "block:$it" })
         compose.setContent { Themed(AppLang.EN) { CaseScreen(caseState("judged"), true, actions, true) } }
+        compose.onNodeWithTag(CaseTags.sideMenu("b")).performClick()
         compose.onNodeWithTag(CaseTags.reportSide("b")).performClick()
+        compose.onNodeWithTag(CaseTags.sideMenu("b")).performClick()
         compose.onNodeWithTag(CaseTags.blockSide("b")).performClick()
         assertEquals(listOf("report:b", "block:b"), calls)
         // The viewer is side a: no links on their own text.
@@ -595,8 +597,9 @@ class SocialScreensTest {
     fun case_theRulingCanBeReported() {
         val calls = mutableListOf<String>()
         val state = caseState("judged")
-        compose.setContent { Themed(AppLang.EN) { CaseScreen(state, true, CaseActions(onReportVerdict = { calls += it }), true) } }
-        compose.onAllNodesWithTag(ReportTags.LINK)[0].performClick()
+        compose.setContent { Themed(AppLang.EN) { CaseScreen(state, true, CaseActions(onBack = {}, onReportVerdict = { calls += it }), true) } }
+        compose.onNodeWithTag(ReportTags.MORE).performClick()
+        compose.onNodeWithTag(ReportTags.LINK).performClick()
         assertEquals(listOf(state.view!!.current!!.id), calls)
     }
 

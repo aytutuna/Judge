@@ -137,7 +137,41 @@ class ScreenshotsTest {
     fun judging_waiting() = capture("judging_waiting_en") {
         Themed(AppLang.EN) {
             JudgingScreen(
-                done = false, result = null, startedAt = System.currentTimeMillis() - 4_000, reducedMotion = true, onFinished = {}, onCancel = {},
+                done = false, result = null, startedAt = System.currentTimeMillis(), reducedMotion = true, onFinished = {}, onCancel = {},
+                sides = listOf(VerdictFlow.Side(mine = true, name = "", text = UiTestSupport.s(AppLang.EN).exampleHotdogText)),
+            )
+        }
+    }
+
+    private fun shotJudging(lang: AppLang, dark: Boolean = false) = capture("judging_${lang.tag}" + if (dark) "_dark" else "") {
+        Themed(lang, dark = dark) {
+            JudgingScreen(
+                done = false, result = null, startedAt = System.currentTimeMillis(), reducedMotion = true, onFinished = {}, onCancel = {},
+                sides = listOf(VerdictFlow.Side(mine = true, name = "", text = UiTestSupport.s(lang).exampleHotdogText)),
+            )
+        }
+    }
+
+    @Test
+    fun judging_tr() = shotJudging(AppLang.TR)
+
+    @Test
+    fun judging_ar() = shotJudging(AppLang.AR)
+
+    @Test
+    fun judging_hi() = shotJudging(AppLang.HI)
+
+    @Test
+    fun judging_ja() = shotJudging(AppLang.JA)
+
+    @Test
+    fun judging_en_dark() = shotJudging(AppLang.EN, dark = true)
+
+    @Test
+    fun judging_twoSides() = capture("judging_two_sides_en") {
+        Themed(AppLang.EN) {
+            JudgingScreen(
+                done = false, result = null, startedAt = System.currentTimeMillis(), reducedMotion = true, onFinished = {}, onCancel = {},
                 sides = listOf(
                     VerdictFlow.Side(mine = true, name = "Alex", text = "A hot dog is its own thing. Nobody orders a sandwich and expects one."),
                     VerdictFlow.Side(mine = false, name = "Sam", text = "It's a filling inside sliced bread. That's a sandwich, end of story."),
@@ -151,7 +185,20 @@ class ScreenshotsTest {
         Themed(AppLang.EN) {
             CompositionLocalProvider(LocalGamify provides false) {
                 JudgingScreen(
-                    done = false, result = null, startedAt = System.currentTimeMillis() - 4_000, reducedMotion = true, onFinished = {}, onCancel = {},
+                    done = false, result = null, startedAt = System.currentTimeMillis(), reducedMotion = true, onFinished = {}, onCancel = {},
+                    sides = listOf(VerdictFlow.Side(mine = true, name = "", text = UiTestSupport.s(AppLang.EN).exampleHotdogText)),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun judging_waiting_gamifyOff_tr() = capture("judging_plain_tr") {
+        Themed(AppLang.TR) {
+            CompositionLocalProvider(LocalGamify provides false) {
+                JudgingScreen(
+                    done = false, result = null, startedAt = System.currentTimeMillis(), reducedMotion = true, onFinished = {}, onCancel = {},
+                    sides = listOf(VerdictFlow.Side(mine = true, name = "", text = UiTestSupport.s(AppLang.TR).exampleHotdogText)),
                 )
             }
         }
@@ -196,8 +243,30 @@ class ScreenshotsTest {
 
     @Test
     fun verdicts_en() {
-        for (name in Fixtures.sampleNames) renderVerdict("verdict_${name}_en", name, AppLang.EN)
+        for (name in Fixtures.sampleNames + listOf("three_win_c", "four_win_d_separate_accounts", "three_too_close", "four_win_a")) renderVerdict("verdict_${name}_en", name, AppLang.EN)
     }
+
+    @Test
+    fun verdicts_tr() {
+        for (name in Fixtures.sampleNames + listOf("three_win_c", "four_win_d_separate_accounts", "three_too_close", "four_win_a")) {
+            if (name != "win_a_self" && name != "overturned_tr") renderVerdict("verdict_${name}_tr", name, AppLang.TR)
+        }
+    }
+
+    @Test
+    fun verdictThread_en() = renderVerdict("verdict_thread_en", "win_a_self", AppLang.EN)
+
+    @Test
+    fun verdictThread_tr() = renderVerdict("verdict_thread_tr", "win_a_self", AppLang.TR)
+
+    @Test
+    fun verdictThread_ar() = renderVerdict("verdict_thread_ar", "win_a_self", AppLang.AR)
+
+    @Test
+    fun verdictThread_hi() = renderVerdict("verdict_thread_hi", "win_a_self", AppLang.HI)
+
+    @Test
+    fun verdictThread_ja() = renderVerdict("verdict_thread_ja", "win_a_self", AppLang.JA)
 
     @Test
     fun verdict_win_a_self_tr() = renderVerdict("verdict_win_a_self_tr", "win_a_self", AppLang.TR)
@@ -217,10 +286,10 @@ class ScreenshotsTest {
         val content: @Composable () -> Unit = {
             Themed(lang) {
                 Column(Modifier.fillMaxSize()) {
-                    TopBar(onBack = {}, backText = UiTestSupport.s(lang).appVerdictBack, trailing = {
-                        com.okjudge.judge.ui.verdict.ShareActions(com.okjudge.judge.ui.verdict.CardActions(onShare = {}, onCopy = {}, copied = false))
+                    TopBar(onBack = {}, title = "", trailing = {
+                        com.okjudge.judge.ui.verdict.VerdictBarActions(com.okjudge.judge.ui.verdict.CardActions(onShare = {}, onCopy = {}, copied = false, onAddContext = {}), onReport = {})
                     })
-                    SampleVerdict(outcome, lang, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), status, showShare = false)
+                    SampleVerdict(outcome, lang, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), status, summary = true, showShare = false, appeal = true)
                 }
             }
         }
@@ -232,7 +301,7 @@ class ScreenshotsTest {
         }
         if (!verdictStarted) {
             verdictStarted = true
-            RuntimeEnvironment.setQualifiers("+w393dp-h2900dp")
+            RuntimeEnvironment.setQualifiers("+w393dp-h852dp")
             compose.mainClock.autoAdvance = false
             compose.setContent { current.value?.invoke() }
         }
@@ -249,13 +318,13 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun verdict_threeSides_summary_en() = manyShot("verdict_three_win_c_en", "three_win_c", summary = true)
+    fun verdict_threeSides_summary_en() = manyShot("verdict_three_win_c_plain_en", "three_win_c", summary = true)
 
     @Test
     fun verdict_threeSides_summary_en_dark() = manyShot("verdict_three_win_c_en_dark", "three_win_c", summary = true, dark = true)
 
     @Test
-    fun verdict_fourSides_summary_en() = manyShot("verdict_four_win_d_en", "four_win_d_separate_accounts", summary = true)
+    fun verdict_fourSides_summary_en() = manyShot("verdict_four_win_d_plain_en", "four_win_d_separate_accounts", summary = true)
 
     @Test
     fun verdict_threeSides_tooClose_en() = manyShot("verdict_three_too_close_en", "three_too_close", summary = true)
@@ -745,7 +814,7 @@ class ScreenshotsTest {
     @Test
     fun judging_premium_en() = capture("judging_premium_en") {
         Themed(AppLang.EN) {
-            JudgingScreen(done = false, result = null, startedAt = System.currentTimeMillis() - 8_000, reducedMotion = true, onFinished = {}, onCancel = {}, premium = true)
+            JudgingScreen(done = false, result = null, startedAt = System.currentTimeMillis() - 8_000, reducedMotion = true, onFinished = {}, onCancel = {})
         }
     }
 
@@ -882,13 +951,17 @@ class ScreenshotsTest {
             com.okjudge.judge.core.model.CaseView.serializer(),
             Fixtures.verdicts["cases"]!!.jsonObject["views"]!!.jsonObject[name].toString(),
         )
-        val base = com.okjudge.judge.ui.cases.CaseViewModel.preview(v)
-        return if (v.statusRaw == "judging") base.copy(overlay = com.okjudge.judge.ui.cases.CaseOverlay(false)) else base
+        return com.okjudge.judge.ui.cases.CaseViewModel.preview(v)
     }
 
-    private fun shotCase(file: String, name: String, lang: AppLang = AppLang.EN, tall: Boolean = true) = capture(file, tall = tall) {
+    private fun shotCase(file: String, name: String, lang: AppLang = AppLang.EN, tall: Boolean = false) = capture(file, tall = tall) {
         Themed(lang) {
-            com.okjudge.judge.ui.cases.CaseScreen(caseState(name), evidenceOn = true, actions = com.okjudge.judge.ui.cases.CaseActions(onBack = {}), reducedMotion = true)
+            com.okjudge.judge.ui.cases.CaseScreen(
+                caseState(name), evidenceOn = true, reducedMotion = true,
+                actions = com.okjudge.judge.ui.cases.CaseActions(
+                    onBack = {}, onSendToFriend = {}, onShareVerdict = { _, _ -> }, onCopyVerdict = {}, onReportVerdict = {},
+                ),
+            )
         }
     }
 
@@ -902,6 +975,21 @@ class ScreenshotsTest {
     fun case_judged_en() = shotCase("case_judged_en", "judged")
 
     @Test
+    fun case_awaiting_tr() = shotCase("case_awaiting_tr", "waiting_for_respondent", AppLang.TR)
+
+    @Test
+    fun case_judging_tr() = shotCase("case_judging_tr", "judging", AppLang.TR)
+
+    @Test
+    fun case_failed_tr() = shotCase("case_failed_tr", "failed", AppLang.TR)
+
+    @Test
+    fun case_expired_tr() = shotCase("case_expired_tr", "expired", AppLang.TR)
+
+    @Test
+    fun case_removed_tr() = shotCase("case_removed_tr", "removed", AppLang.TR)
+
+    @Test
     fun case_failed_en() = shotCase("case_failed_en", "failed")
 
     @Test
@@ -913,10 +1001,10 @@ class ScreenshotsTest {
     @Test
     fun case_judged_tr() = shotCase("case_judged_tr", "judged_tr", AppLang.TR)
 
-    private fun shotWrite(file: String, fixture: String, text: String = "") =
-        capture(file, tall = true) {
-            val state = caseState(fixture).copy(sideText = text)
-            Themed(AppLang.EN) {
+    private fun shotWrite(file: String, fixture: String, lang: AppLang = AppLang.EN) =
+        capture(file) {
+            val state = caseState(fixture)
+            Themed(lang) {
                 com.okjudge.judge.ui.cases.CaseScreen(state, evidenceOn = true, actions = com.okjudge.judge.ui.cases.CaseActions(onBack = {}), reducedMotion = true)
             }
         }
@@ -925,11 +1013,25 @@ class ScreenshotsTest {
     fun case_write_en() = shotWrite("case_write_en", "waiting_to_write")
 
     @Test
-    fun case_write_answered_en() = shotWrite(
-        "case_write_answered_en",
-        "waiting_to_write_answered",
-        "Sam says a hot dog is a sandwich. I say a sandwich needs two slices of bread.",
-    )
+    fun case_write_answered_en() = shotWrite("case_write_answered_en", "waiting_to_write_answered")
+
+    @Test
+    fun case_write_tr() = shotWrite("case_write_tr", "waiting_to_write", AppLang.TR)
+
+    @Test
+    fun case_write_answered_tr() = shotWrite("case_write_answered_tr", "waiting_to_write_answered", AppLang.TR)
+
+    @Test
+    fun case_oneSided_en() = shotCase("case_one-sided_en", "judged_one_sided")
+
+    @Test
+    fun case_oneSided_tr() = shotCase("case_one-sided_tr", "judged_one_sided", AppLang.TR)
+
+    @Test
+    fun case_appeal_en() = shotCase("case_appeal_en", "appeal_overturned")
+
+    @Test
+    fun case_appeal_tr() = shotCase("case_appeal_tr", "appeal_overturned", AppLang.TR)
 
     @Test
     fun case_write_respondentWaiting_en() = shotWrite(
@@ -994,6 +1096,26 @@ class ScreenshotsTest {
                 ),
                 {}, {}, {},
             )
+        }
+    }
+
+    @Test
+    fun home_modeBoth_en() = capture("mode_both_en") {
+        Themed(AppLang.EN) {
+            Column(Modifier.fillMaxSize()) {
+                PageBar(null, {}, {}, FocusRequester())
+                HomeScreen(premiumHome(AppLang.EN, "credits7").copy(argument = UiTestSupport.s(AppLang.EN).exampleHotdogText), {}, {}, {})
+            }
+        }
+    }
+
+    @Test
+    fun home_modeBoth_tr() = capture("mode_both_tr") {
+        Themed(AppLang.TR) {
+            Column(Modifier.fillMaxSize()) {
+                PageBar(null, {}, {}, FocusRequester())
+                HomeScreen(premiumHome(AppLang.TR, "credits7").copy(argument = UiTestSupport.s(AppLang.TR).exampleHotdogText), {}, {}, {})
+            }
         }
     }
 

@@ -527,14 +527,20 @@ class PremiumScreensTest {
 
     @Test
     fun judging_helperFollowsTheCaseTier() {
-        var premium by mutableStateOf(false)
+        val view = com.okjudge.judge.core.model.CaseView.serializer().let {
+            WireJson.json.decodeFromString(it, Fixtures.verdicts["cases"]!!.jsonObject["views"]!!.jsonObject["judging"].toString())
+        }
+        var tier by mutableStateOf("free")
         compose.setContent {
             Themed(AppLang.EN) {
-                JudgingScreen(done = false, result = null, startedAt = 0, reducedMotion = true, onFinished = {}, onCancel = {}, premium = premium)
+                com.okjudge.judge.ui.cases.CaseScreen(
+                    com.okjudge.judge.ui.cases.CaseViewModel.preview(view.copy(tier = tier)),
+                    evidenceOn = false, actions = com.okjudge.judge.ui.cases.CaseActions(), reducedMotion = true,
+                )
             }
         }
         compose.onNodeWithText(en.thinkingHelper).assertExists()
-        premium = true
+        tier = "premium"
         compose.waitForIdle()
         compose.onNodeWithText(en.thinkingHelper).assertDoesNotExist()
     }
@@ -543,7 +549,7 @@ class PremiumScreensTest {
     fun judging_logTicksOffWhatCameBefore() {
         compose.setContent {
             Themed(AppLang.EN) {
-                JudgingScreen(done = false, result = null, startedAt = 0, reducedMotion = true, onFinished = {}, onCancel = {}, premium = true)
+                JudgingScreen(done = false, result = null, startedAt = 0, reducedMotion = true, onFinished = {}, onCancel = {})
             }
         }
         // Long past the last wait, so every line of the story is in the log.
