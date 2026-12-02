@@ -227,11 +227,12 @@ private fun StatusLine(status: EvidenceStatus, modifier: Modifier) {
         EvidenceStatus.READING -> Palette.muted
         else -> Palette.danger
     }
+    val mark = Palette.paper
     Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         when (status) {
             EvidenceStatus.READING -> CircularProgressIndicator(Modifier.size(12.dp), color = Palette.muted, strokeWidth = 1.5.dp)
-            EvidenceStatus.OK -> TintedIcon(rememberIcon(color) { JudgeIcons.checkCircle(it, Palette.paper) }, 14)
-            else -> TintedIcon(rememberIcon(color) { JudgeIcons.alertCircle(it, Palette.paper) }, 14)
+            EvidenceStatus.OK -> TintedIcon(rememberIcon(color) { JudgeIcons.checkCircle(it, mark) }, 14)
+            else -> TintedIcon(rememberIcon(color) { JudgeIcons.alertCircle(it, mark) }, 14)
         }
         Text(statusText(status), style = JudgeType.slotText.copy(color = color, fontWeight = FontWeight.Medium))
     }
