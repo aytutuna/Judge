@@ -7,9 +7,8 @@
  * message per alert name every 15 minutes.
  */
 
-import { runInBackground } from "./background";
 import { ntfySender } from "./ntfy";
-import { workerEnv } from "./worker-env";
+import { keepAlive, workerEnv } from "./worker-env";
 
 const EVERY_MS = 60_000;
 const NTFY_EVERY_MS = 15 * 60_000;
@@ -32,10 +31,10 @@ function alertNtfy(name: string, detail: string | undefined, now: number): void 
   const send = ntfySender();
   if (!send || now - (lastNtfy.get(name) ?? -Infinity) < NTFY_EVERY_MS) return;
   lastNtfy.set(name, now);
-  runInBackground("alert", () =>
+  keepAlive(
     send(`Judge alert: ${name}`, detail ? phoneText(detail) : name, "high").catch((e) => {
       lastNtfy.delete(name);
-      throw e;
+      console.error("[alert] ntfy send failed:", e instanceof Error ? e.message : String(e));
     }),
   );
 }
