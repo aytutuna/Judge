@@ -7,6 +7,7 @@
  */
 
 import { entitlementWriteBatch } from "@/lib/entitlements";
+import { alertSentry } from "@/lib/alert";
 import { signal } from "@/lib/signals";
 import { pushEnabled } from "@/lib/features";
 import { sendApns, apnsConfigured, SEND_TIMEOUT_MS } from "./apns";
@@ -226,7 +227,9 @@ async function drainOnce(deps: DrainDeps): Promise<DrainStats> {
           stats.returned += 1;
           if (!alerted.has(platform)) {
             alerted.add(platform);
-            console.error(`[alert:push] ${platform} provider refused the push credentials (${r.reason})`);
+            const why = `${platform} provider refused the push credentials (${r.reason})`;
+            console.error(`[alert:push] ${why}`);
+            alertSentry("alert", "push", why);
           }
           await entitlementWriteBatch([giveBack(c.id, iso(clock() + AUTH_BACKOFF_MS), true)]);
           return;
@@ -234,7 +237,11 @@ async function drainOnce(deps: DrainDeps): Promise<DrainStats> {
         case "fail": {
           stats.failed += 1;
           signal("push_failed", `${tag} reason=${r.reason}`);
-          if (r.alert) console.error(`[alert:push] ${platform} request refused (${r.reason})`);
+          if (r.alert) {
+            const why = `${platform} request refused (${r.reason})`;
+            console.error(`[alert:push] ${why}`);
+            alertSentry("alert", "push", why);
+          }
           await entitlementWriteBatch([done(c.id, "failed", r.reason.slice(0, 40), at)]);
           return;
         }
