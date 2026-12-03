@@ -21,7 +21,7 @@
     ]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter", "JobRunner"] }],
-  "triggers": { "crons": ["*/5 * * * *", "17 3 * * *", "22 3 * * *", "27 3 * * *", "32 3 * * *", "30 5 * * *"] },
+  "triggers": { "crons": [] },
   // Judging runs for minutes inside a request made by a JobRunner; CPU time
   // only counts while code runs, not while it waits for the AI service.
   "limits": { "cpu_ms": 300000 },
