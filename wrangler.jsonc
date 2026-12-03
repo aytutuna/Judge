@@ -21,7 +21,11 @@
     ]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter", "JobRunner"] }],
-  "triggers": { "crons": [] },
+  "triggers": { "crons": ["*/5 * * * *", "17 3 * * *", "22 3 * * *", "27 3 * * *", "32 3 * * *", "30 5 * * *"] },
+  "routes": [
+    { "pattern": "okjudge.com/*", "zone_name": "okjudge.com" },
+    { "pattern": "www.okjudge.com/*", "zone_name": "okjudge.com" }
+  ],
   // Judging runs for minutes inside a request made by a JobRunner; CPU time
   // only counts while code runs, not while it waits for the AI service.
   "limits": { "cpu_ms": 300000 },
@@ -43,7 +47,7 @@
     "REVIEW_ACCOUNT_EMAIL": "review@okjudge.com",
     "PURCHASES_ENABLED": "1",
     "ALLOW_SANDBOX_PURCHASES": "1",
-    "PUSH_ENABLED": "0",
+    "PUSH_ENABLED": "1",
     "STRIPE_TAX_ENABLED": "0",
     "STRIPE_PRICE_KEY_PREFIX": "judge",
     "STRIPE_TEST_GRANTS": "0",
