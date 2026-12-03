@@ -22,7 +22,7 @@ describe("wrangler.jsonc", () => {
   it("lists the flags main reads, so a deploy keeps them", () => {
     const c = config();
     for (const v of [c.vars, c.env?.staging?.vars]) {
-      for (const k of ["PUSH_ENABLED", "STRIPE_TAX_ENABLED", "STRIPE_PRICE_KEY_PREFIX", "STRIPE_TEST_GRANTS"]) {
+      for (const k of ["PUSH_ENABLED", "STRIPE_TAX_ENABLED", "STRIPE_MANAGED_PAYMENTS", "STRIPE_PRICE_KEY_PREFIX", "STRIPE_TEST_GRANTS"]) {
         expect(v?.[k], k).toBeDefined();
       }
     }

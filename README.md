@@ -211,6 +211,7 @@ after sign-in.
 | `STRIPE_PRICE_KEY_PREFIX` | `judge` | Prefix of the Price lookup keys, see *Web payments* |
 | `STRIPE_TEST_GRANTS` | *(empty)* | `1` = a test-mode key may sell and grant (staging only); with a `sk_test_` key and this unset, web checkout is off |
 | `STRIPE_TAX_ENABLED` | *(empty)* | `1` = checkout sends `automatic_tax` (Stripe Tax must be set up) |
+| `STRIPE_MANAGED_PAYMENTS` | *(empty)* | `1` = checkout uses Stripe Managed Payments (Stripe handles tax; `STRIPE_TAX_ENABLED` is ignored) |
 | `ANALYTICS_ENABLED` | `1` | `0` = `GET /api/v1/config` reports `features.analytics: false`, so the apps stop sending usage events, and `POST /api/v1/events` stores nothing (it also stores nothing for an account under 18). The sign-in device check (`many_accounts_per_device`) is a separate anti-abuse feature and keeps running with the switch off |
 | `ALLOW_SANDBOX_PURCHASES` | *(empty)* | `1` = also apply RevenueCat events with `environment: SANDBOX` (TestFlight, Play test tracks, App Review). They count like real ones, with `environment = 'sandbox'` on their ledger rows. On until App Review approves the app, then unset |
 
@@ -836,7 +837,10 @@ ledger). `ALLOW_SANDBOX_PURCHASES` is for the stores only.
    /api/v1/billing/portal` opens it. A failed renewal ends access at the
    paid period's end (no grace); a full refund takes a pack's unused credits
    back to 0 and ends a plan whose latest invoice it was.
-4. `STRIPE_TAX_ENABLED=1` once Stripe Tax is set up.
+4. `STRIPE_TAX_ENABLED=1` once Stripe Tax is set up. Or, with Stripe Managed
+   Payments set up (Settings > Managed Payments; the products need a tax code
+   it lists as eligible), set `STRIPE_MANAGED_PAYMENTS=1`; `STRIPE_TAX_ENABLED`
+   is then ignored.
 
 Deleting an account deletes its Stripe customer first, which cancels a web
 plan at once. Deletion never waits on Stripe: if the customer cannot be
