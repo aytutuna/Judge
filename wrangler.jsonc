@@ -12,7 +12,7 @@
   "minify": true,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "judge" }],
-  "d1_databases": [{ "binding": "DB", "database_name": "judge", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "judge", "database_id": "b91308e5-decb-4d8c-8737-0d0501f3fc21", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "judge-backups", "jurisdiction": "eu" }],
   "durable_objects": {
     "bindings": [
