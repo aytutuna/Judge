@@ -21,6 +21,7 @@ final class HomeSidesUITests: UITestCase {
         let card = liftedCard
         XCTAssertTrue(wait(card))
         XCTAssertTrue(wait(keyboard))
+        XCTAssertTrue(waitForStill(card))
         return card
     }
 
@@ -112,6 +113,9 @@ final class HomeSidesUITests: UITestCase {
                 XCTAssertTrue(waitForFocus(app.textViews[theirs]))
                 if !typed {
                     app.typeText("kept text")
+                    // The simulator drops the keyboard after the first typing and raises it again; the box rides along.
+                    XCTAssertTrue(waitForKeyboardSettled())
+                    XCTAssertTrue(waitForStill(card))
                     typed = true
                 }
                 let from = point(on: card, start)
