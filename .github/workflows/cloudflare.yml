@@ -42,8 +42,8 @@ jobs:
 
       - name: Bundle fits (dry run, nothing is deployed)
         run: |
-          npx wrangler deploy --dry-run -e staging --outdir .wrangler/bundle
-          size=$(stat -c %s .wrangler/bundle/worker.js)
+          node scripts/cf-deploy.mjs -e staging --dry-run
+          size=$(stat -c %s .wrangler/utf8/worker.js)
           echo "worker.js is $size bytes"
           test "$size" -lt $((60 * 1024 * 1024))
 
