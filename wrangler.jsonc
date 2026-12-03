@@ -60,6 +60,8 @@
 
   "env": {
     "staging": {
+      // Empty so the production routes aren't inherited.
+      "routes": [],
       "name": "judge-staging",
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "judge-staging" }],
       "d1_databases": [{ "binding": "DB", "database_name": "judge-staging", "database_id": "23d84374-59d3-427a-88e3-809ab6ff16d1", "migrations_dir": "migrations" }],
@@ -102,6 +104,8 @@
     // Only for scripts/cf-smoke.mjs on this machine: local workerd cannot place
     // Durable Objects in a jurisdiction. Never deployed.
     "smoke": {
+      // Empty so the production routes aren't inherited.
+      "routes": [],
       "name": "judge-smoke",
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "judge-smoke" }],
       "d1_databases": [{ "binding": "DB", "database_name": "judge-smoke", "migrations_dir": "migrations" }],
