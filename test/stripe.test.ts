@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.stubEnv("ALLOW_SANDBOX_PURCHASES", "1");
   vi.stubEnv("STRIPE_TEST_GRANTS", "1");
   vi.stubEnv("STRIPE_TAX_ENABLED", "");
+  vi.stubEnv("STRIPE_MANAGED_PAYMENTS", "");
   vi.stubEnv("CLOUDFLARE_PROXY", "1");
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -727,6 +728,7 @@ describe("checkout and portal routes", () => {
     expect(session.form.get("customer_email")).toBeNull();
     expect(session.form.get("customer_creation")).toBeNull();
     expect(session.form.get("automatic_tax[enabled]")).toBeNull();
+    expect(session.form.get("managed_payments[enabled]")).toBeNull();
     expect(session.headers.get("authorization")).toBe("Bearer sk_live_dummy");
     const monthly = stripe.calls.filter((c) => c.path === "/v1/checkout/sessions")[1];
     expect(monthly.form.get("mode")).toBe("subscription");
@@ -809,6 +811,31 @@ describe("checkout and portal routes", () => {
     const session = stripe.calls.find((c) => c.path === "/v1/checkout/sessions")!;
     expect(session.form.get("automatic_tax[enabled]")).toBe("true");
     expect(session.form.get("billing_address_collection")).toBe("required");
+  });
+
+  it("sends managed_payments on a pack session too", async () => {
+    vi.stubEnv("STRIPE_TAX_ENABLED", "1");
+    vi.stubEnv("STRIPE_MANAGED_PAYMENTS", "1");
+    const { token } = await newUser();
+    const stripe = fakeStripe({ ...prices(), "POST /v1/checkout/sessions": { url: "https://checkout.stripe.test/c/6" } });
+    await checkoutReq(token, { product: "pack_1" });
+    const session = stripe.calls.find((c) => c.path === "/v1/checkout/sessions")!;
+    expect(session.form.get("mode")).toBe("payment");
+    expect(session.form.get("managed_payments[enabled]")).toBe("true");
+    expect(session.form.get("automatic_tax[enabled]")).toBeNull();
+  });
+
+  it("sends managed_payments and no tax parameters with STRIPE_MANAGED_PAYMENTS=1", async () => {
+    vi.stubEnv("STRIPE_TAX_ENABLED", "1");
+    vi.stubEnv("STRIPE_MANAGED_PAYMENTS", "1");
+    const { token } = await newUser();
+    const stripe = fakeStripe({ ...prices(), "POST /v1/checkout/sessions": { url: "https://checkout.stripe.test/c/5" } });
+    await checkoutReq(token, { product: "monthly" });
+    const session = stripe.calls.find((c) => c.path === "/v1/checkout/sessions")!;
+    expect(session.form.get("managed_payments[enabled]")).toBe("true");
+    expect(session.form.get("automatic_tax[enabled]")).toBeNull();
+    expect(session.form.get("billing_address_collection")).toBeNull();
+    expect(session.form.get("customer_update[address]")).toBeNull();
   });
 
   it("answers 503 when the price is not in Stripe, and 409 for a second plan", async () => {

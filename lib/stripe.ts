@@ -40,6 +40,11 @@ export function stripeTaxEnabled(env: Env = process.env): boolean {
   return env.STRIPE_TAX_ENABLED?.trim() === "1";
 }
 
+/** Stripe Managed Payments (Stripe is the seller of record and handles tax): STRIPE_MANAGED_PAYMENTS=1. */
+export function stripeManagedPayments(env: Env = process.env): boolean {
+  return env.STRIPE_MANAGED_PAYMENTS?.trim() === "1";
+}
+
 export type TaxMode = "inclusive" | "exclusive";
 
 // Where prices include tax by custom: the EU, the UK and Australia.

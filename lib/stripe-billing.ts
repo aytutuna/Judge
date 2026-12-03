@@ -15,6 +15,7 @@ import {
   stripeKeyIsTest,
   stripeRequest,
   stripeSecretKey,
+  stripeManagedPayments,
   stripeTaxEnabled,
   StripeError,
   taxModeFor,
@@ -171,7 +172,9 @@ export async function createCheckoutUrl(g: {
   const price = await priceId(g.product, g.country);
   if (!price) return null;
   const subscription = STORE_PRODUCTS[g.product].kind === "subscription";
-  const tax = stripeTaxEnabled();
+  const managed = stripeManagedPayments();
+  // Managed Payments collects the address and works out tax itself.
+  const tax = !managed && stripeTaxEnabled();
   const meta = { user_id: g.userId, product_id: g.product };
   const origin = returnOrigin();
   const open = (customer: string) =>
@@ -182,6 +185,7 @@ export async function createCheckoutUrl(g: {
       metadata: meta,
       ...(subscription ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
       customer,
+      ...(managed ? { managed_payments: { enabled: true } } : {}),
       ...(tax
         ? { customer_update: { address: "auto", name: "auto" }, automatic_tax: { enabled: true }, billing_address_collection: "required" }
         : {}),
