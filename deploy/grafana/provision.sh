@@ -79,11 +79,10 @@ find_datasources() {
   log "Data sources"
   list=$(grafana "$GRAFANA_URL/api/datasources")
   PROM_UID=$(jq -r 'first(.[] | select(.type == "prometheus" and (.name | endswith("-prom")))) | .uid' <<<"$list")
-  LOKI_UID=$(jq -r 'first(.[] | select(.type == "loki" and (.name | endswith("-logs")))) | .uid' <<<"$list")
-  [[ -n $PROM_UID && -n $LOKI_UID ]] ||
-    die "Could not find the stack's grafanacloud-...-prom and -logs data sources."
-  export PROM_UID LOKI_UID
-  info "Prometheus $PROM_UID, Loki $LOKI_UID"
+  [[ -n $PROM_UID ]] ||
+    die "Could not find the stack's grafanacloud-...-prom data source."
+  export PROM_UID
+  info "Prometheus $PROM_UID"
 }
 
 make_folder() {
