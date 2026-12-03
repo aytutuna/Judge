@@ -27,6 +27,6 @@ describe("wrangler.jsonc", () => {
       }
     }
     expect(c.vars?.STRIPE_TEST_GRANTS).toBe("0");
-    expect(c.vars?.PUSH_ENABLED).toBe("0");
+    expect(c.vars?.PUSH_ENABLED).toBe("1");
   });
 });
