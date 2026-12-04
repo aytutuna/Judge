@@ -55,11 +55,11 @@ export function ParentStepBody({
   onSignOut,
 }: ParentStepProps) {
   const leave = (
-    <div className={styles.row}>
-      <button type="button" className={`${styles.btn} ${styles.secondary}`} onClick={onSignOut}>
+    <div className={styles.ageLinks}>
+      <button type="button" className={styles.textBtn} onClick={onSignOut}>
         {t(lang, "nav.signOut")}
       </button>
-      <Link href="/settings/account" className={styles.link}>
+      <Link href="/settings/account" className={`${styles.textBtn} ${styles.dangerText}`}>
         {t(lang, "account.delete")}
       </Link>
     </div>
@@ -103,25 +103,27 @@ export function ParentStepBody({
           </p>
         ) : null}
         {deleteLine("age.parentDelete") ? <p className={styles.dialogText}>{deleteLine("age.parentDelete")}</p> : null}
-        {problem}
-        {turnstile}
-        <div className={styles.row}>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.primary}`}
-            disabled={busy || !canSend || view.resendsLeft === 0 || waitUntil !== null}
-            onClick={onResend}
-          >
-            {t(lang, "age.parentResend")}
-          </button>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.secondary}`}
-            disabled={busy || view.changesLeft === 0}
-            onClick={() => onEdit(true)}
-          >
-            {t(lang, "age.parentChange")}
-          </button>
+        <div className={styles.parentStack}>
+          {problem}
+          {turnstile}
+          <div className={styles.row}>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.primary}`}
+              disabled={busy || !canSend || view.resendsLeft === 0 || waitUntil !== null}
+              onClick={onResend}
+            >
+              {t(lang, "age.parentResend")}
+            </button>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.secondary}`}
+              disabled={busy || view.changesLeft === 0}
+              onClick={() => onEdit(true)}
+            >
+              {t(lang, "age.parentChange")}
+            </button>
+          </div>
         </div>
         {leave}
       </>
@@ -139,34 +141,36 @@ export function ParentStepBody({
         {t(lang, status === "revoked" ? "age.parentRevokedTitle" : "age.parentTitle")}
       </h2>
       <p className={styles.dialogText}>{status === "revoked" ? deleteLine("age.parentRevoked") : t(lang, "age.parentLead")}</p>
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="parent-email">
-          {t(lang, "age.parentEmail")}
-        </label>
-        <input
-          id="parent-email"
-          type="email"
-          className={styles.input}
-          required
-          autoFocus
-          autoComplete="off"
-          maxLength={254}
-          value={email}
-          onChange={(e) => onEmail(e.target.value)}
-        />
-      </div>
-      {status === "pending" && deleteLine("age.parentDelete") ? <p className={styles.dialogText}>{deleteLine("age.parentDelete")}</p> : null}
-      {problem}
-      {turnstile}
-      <div className={styles.row}>
-        <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={!email || busy || !canSend}>
-          {t(lang, "age.parentSend")}
-        </button>
-        {editing ? (
-          <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={busy} onClick={() => onEdit(false)}>
-            {t(lang, "age.parentCancel")}
+      <div className={styles.parentStack}>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="parent-email">
+            {t(lang, "age.parentEmail")}
+          </label>
+          <input
+            id="parent-email"
+            type="email"
+            className={styles.input}
+            required
+            autoFocus
+            autoComplete="off"
+            maxLength={254}
+            value={email}
+            onChange={(e) => onEmail(e.target.value)}
+          />
+        </div>
+        {status === "pending" && deleteLine("age.parentDelete") ? <p className={styles.dialogText}>{deleteLine("age.parentDelete")}</p> : null}
+        {problem}
+        {turnstile}
+        <div className={styles.row}>
+          <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={!email || busy || !canSend}>
+            {t(lang, "age.parentSend")}
           </button>
-        ) : null}
+          {editing ? (
+            <button type="button" className={`${styles.btn} ${styles.secondary}`} disabled={busy} onClick={() => onEdit(false)}>
+              {t(lang, "age.parentCancel")}
+            </button>
+          ) : null}
+        </div>
       </div>
       {leave}
     </form>
