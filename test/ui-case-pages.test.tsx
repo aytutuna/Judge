@@ -211,8 +211,7 @@ describe("owner case page", () => {
     const [first] = OWNER.judged.verdicts;
     const arabic = { ...OWNER.judged, verdicts: [{ ...first, result: { ...first.result, lang: "ar" as const } }] };
     const html = owner(arabic);
-    expect(html).toContain('<span lang="ar" dir="auto">');
-    expect(html).not.toContain('lang="ar" dir="rtl"');
+    expect(html).toContain('<span lang="ar" dir="rtl">');
     expect(html).toContain(t("en", "twoSided.badge"));
     expect(html).not.toContain(t("ar", "twoSided.badge"));
     expect(html).toContain(t("en", "appeal.title"));

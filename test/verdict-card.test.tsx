@@ -61,8 +61,8 @@ describe("VerdictView", () => {
 
   it("tags verdict text that is not translated yet with its own language", () => {
     const out = html(<VerdictView result={base} shareId="abc123" lang="ar" />);
-    expect(out).toContain('lang="en" dir="auto">Nobody orders');
-    expect(out).not.toContain('lang="ar" dir="auto">Nobody orders');
+    expect(out).toContain('lang="en" dir="ltr">Nobody orders');
+    expect(out).not.toContain('lang="ar" dir="rtl">Nobody orders');
   });
 
   it("renders no live region without a share id", () => {
@@ -74,7 +74,7 @@ describe("VerdictView", () => {
     const out = html(<VerdictView result={base} lang="en" />);
     // The ruling line is decorative; the heading says the ruling to screen readers.
     expect(out).toMatch(/aria-hidden="true">Party B is right<\/span>/);
-    expect(out).toMatch(/<h2[^>]*><span class="sr-only">Party B is right\. <\/span><span lang="en" dir="auto">Nobody orders/);
+    expect(out).toMatch(/<h2[^>]*><span class="sr-only">Party B is right\. <\/span><span lang="en" dir="ltr">Nobody orders/);
     // Confidence is the judges' agreement, not the stored 1-5 score; the dots come first.
     expect(out).toMatch(/<p[^>]*aria-hidden="true">(<i [^>]*><\/i>){3}<\/p>Confidence 2 of 3</);
     expect(out).not.toContain("of 5");
@@ -102,8 +102,8 @@ describe("VerdictView", () => {
   it("sets the bedrock side by side and names the losing side's best point", () => {
     const out = html(<VerdictView result={base} lang="en" />);
     expect(out).toContain(">What each side stands on</h3>");
-    expect(out).toMatch(/data-party="a"><span[^>]*>Party A<\/span><p><span lang="en" dir="auto">Structure defines the category\.<\/span><\/p>/);
-    expect(out).toMatch(/data-party="b"><span[^>]*>Party B<\/span><p><span lang="en" dir="auto">Usage defines the category\.<\/span><\/p>/);
+    expect(out).toMatch(/data-party="a"><span[^>]*>Party A<\/span><p><span lang="en" dir="ltr">Structure defines the category\.<\/span><\/p>/);
+    expect(out).toMatch(/data-party="b"><span[^>]*>Party B<\/span><p><span lang="en" dir="ltr">Usage defines the category\.<\/span><\/p>/);
     expect(out).toContain("Party A&#x27;s best point");
     expect(out).toContain(">A · definition</span>");
     expect(out).toContain(">B · fact</span>");
@@ -227,7 +227,7 @@ describe("VerdictView", () => {
 
   it("keeps the verdict text's own language on the text and the labels in the app language", () => {
     const out = html(<VerdictView result={base} lang="en" chromeLang="ar" />);
-    expect(out).toContain('<span lang="en" dir="auto">Nobody orders');
+    expect(out).toContain('<span lang="en" dir="ltr">Nobody orders');
     expect(out).toContain(">" + stripLeadingEmoji(t("ar", "cruxShort")) + "<");
   });
 
