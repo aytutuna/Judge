@@ -194,7 +194,7 @@ export function OwnerPanel({
     }
   }
 
-  // The text itself is the thread's first turn; only what came with it is here.
+  // The text itself sits in the verdict details; only what came with it is here.
   const original = mine.originalStatus === "stored" ? mine.original : null;
   const extras = original?.clarifications?.length || original?.evidence?.length ? original : null;
 

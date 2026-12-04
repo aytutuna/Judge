@@ -15,7 +15,6 @@ import { LangPicker } from "./LangPicker";
 import { OwnerPanel, useMine } from "./OwnerTools";
 import { RemovedVerdict } from "./RemovedVerdict";
 import { buildOwnerShare } from "./ShareDialog";
-import { NextSteps } from "./shell/NextSteps";
 import { Thread } from "./thread/Thread";
 import { useVerdictAppeal, withRoundNames, type ShownVerdict } from "./VerdictAppeal";
 import { VerdictView } from "./VerdictView";
@@ -80,10 +79,10 @@ export function SharedVerdict({
   const ownView = mine && !mine.removed && mine.result ? mine : null;
   const wanted = picked ?? startLang(result, initialLang, fresh, ownView?.case?.party ?? (ownView ? "a" : null));
   const lang = useLocaleLang(wanted);
-  const label = t(lang, "translate.toggle");
+  const label = t(initialLang, "translate.toggle");
   const appeal = useVerdictAppeal({
     id,
-    lang,
+    lang: ownView ? initialLang : lang,
     token: token ?? null,
     enabled: Boolean(ownView && !ownView.case),
     initial: [{ id, result, createdAt }, ...rounds],
@@ -129,8 +128,12 @@ export function SharedVerdict({
   }
 
   const ownText = ownView?.originalStatus === "stored" ? (ownView.original?.text ?? null) : null;
-  // After a two-sided verdict the case party's own side moves into the details, next to the others.
-  const written: WrittenSides | null = ownView?.case && ownView.otherSides?.length ? { own: ownText, others: ownView.otherSides } : null;
+  // The writer's own side moves into the details, next to the others.
+  const unreadable = ownView?.originalStatus === "unreadable";
+  const written: WrittenSides | null =
+    ownView && (ownText || ownView.otherSides?.length || unreadable)
+      ? { own: ownText, others: ownView.otherSides ?? [], unreadable }
+      : null;
   const selfParty = (ownView?.case?.party.toUpperCase() ?? "A") as SelfParty;
   // The writer's own display name, as the share page shows it (names on).
   const selfDisplayName = shownDisplay?.namesVisible ? (shownDisplay[selfParty.toLowerCase() as PartyId] ?? null) : null;
@@ -149,15 +152,16 @@ export function SharedVerdict({
         <h1 className={kickerClassName}>{t(initialLang, "shared.ownKicker")}</h1>
         <Thread
           lang={initialLang}
-          argument={ownText}
-          unwritten={written !== null && ownText !== null}
-          missing={ownView.originalStatus === "unreadable" ? "owner.unreadable" : "owner.notStored"}
+          argument={null}
+          unwritten
+          plain
           verdict={
-            <div lang={lang} dir={langDir(lang)} className="flex flex-col gap-4 min-w-0">
+            <div lang={initialLang} dir={langDir(initialLang)} className="flex flex-col gap-4 min-w-0">
               {langRow}
               <VerdictView
                 result={current.result}
                 lang={lang}
+                chromeLang={initialLang}
                 shareId={id}
                 verdictId={roundId}
                 nameMap={withRoundNames(ownView.nameMap, appeal.names)}
@@ -173,10 +177,10 @@ export function SharedVerdict({
             </div>
           }
           followUp={
-            <div lang={lang} dir={langDir(lang)} className="flex flex-col gap-6 min-w-0">
+            <div lang={initialLang} dir={langDir(initialLang)} className="flex flex-col gap-6 min-w-0">
               {appeal.panel}
               <VerdictHistory
-                lang={lang}
+                lang={initialLang}
                 verdicts={appeal.verdicts}
                 linked={false}
                 names={withRoundNames(ownView.nameMap, appeal.names) ?? []}
@@ -184,7 +188,7 @@ export function SharedVerdict({
                 viewerIsSelfParty={false}
               />
               <OwnerPanel
-                lang={lang}
+                lang={initialLang}
                 mine={ownView}
                 token={token ?? null}
                 owner={owner}
@@ -194,7 +198,6 @@ export function SharedVerdict({
             </div>
           }
         />
-        <NextSteps lang={initialLang} />
       </>
     );
   }
@@ -205,11 +208,12 @@ export function SharedVerdict({
         <h1 className={kickerClassName}>{t(initialLang, "shared.subtitleHidden")}</h1>
       )}
       <div className={cardClassName}>
-        <div lang={lang} dir={langDir(lang)} className="flex flex-col gap-4 min-w-0">
+        <div lang={initialLang} dir={langDir(initialLang)} className="flex flex-col gap-4 min-w-0">
           {langRow}
           <VerdictView
             result={current.result}
             lang={lang}
+            chromeLang={initialLang}
             shareId={id}
             verdictId={roundId}
             nameMap={publicNames ?? undefined}
