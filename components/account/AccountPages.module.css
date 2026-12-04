@@ -957,3 +957,86 @@ button.option:disabled {
   align-self: start;
   font-size: 18px;
 }
+
+/* The age and parent steps are a screen of their own, as on the iPhone. */
+.ageScreen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 72px max(var(--gutter), calc((100vw - 640px) / 2)) 48px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--ivory);
+  box-shadow: none;
+}
+.ageScreen:not([open]) {
+  display: none;
+}
+.ageScreen form {
+  display: flex;
+  flex-direction: column;
+}
+.ageScreen .dialogTitle {
+  margin: 0 0 12px;
+  font-size: 40px;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+.ageScreen .dialogText {
+  margin: 0 0 24px;
+  font-size: 17px;
+}
+.ageCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.ageScreen .ageCard .dialogText {
+  margin: 0;
+}
+.ageScreen .ageCard .input {
+  margin-bottom: 0;
+}
+.ageScreen .ageCard .error {
+  margin: 0;
+}
+.ageCard .textBtn {
+  align-self: center;
+}
+.parentStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ageLinks .btn {
+  align-self: stretch;
+}
+.ageLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+.ageLinks .textBtn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  font-size: 17px;
+}
+.dangerText {
+  color: var(--danger);
+}
+.ageScreen .dialogTitle:focus,
+.ageScreen .dialogText:focus {
+  outline: none;
+}

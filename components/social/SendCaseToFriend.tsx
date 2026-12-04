@@ -68,11 +68,11 @@ export function SendCaseToFriend({ lang, friend, show }: { lang: Lang; friend: F
         {rows && rows.length > 0 ? (
           <ul className={styles.list}>
             {rows.map((row) => (
-              <li key={row.id} className={styles.item}>
+              <li key={row.id} className={`${styles.item} ${styles.sendItem}`}>
                 <span className={styles.who}>{fromRow(row).title ?? t(lang, "shell.untitled")}</span>
                 <button
                   type="button"
-                  className={`${account.btn} ${account.primary} ${styles.small}`}
+                  className={`${account.btn} ${account.secondary} ${styles.small}`}
                   disabled={busy !== null}
                   onClick={() => void send(row)}
                 >

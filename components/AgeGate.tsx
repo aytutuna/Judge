@@ -83,11 +83,17 @@ export function AgeDialogBody({
   onChange,
   onSignOut,
 }: AgeDialogProps) {
-  const signOut = (
-    <button type="button" className={`${styles.btn} ${styles.secondary} ${styles.pill}`} onClick={onSignOut}>
-      {t(lang, "nav.signOut")}
-    </button>
+  const leaveWith = (primary: boolean) => (
+    <div className={styles.ageLinks}>
+      <button type="button" className={primary ? `${styles.btn} ${styles.primary}` : styles.textBtn} onClick={onSignOut}>
+        {t(lang, "nav.signOut")}
+      </button>
+      <Link href="/settings/account" className={`${styles.textBtn} ${styles.dangerText}`}>
+        {t(lang, "account.delete")}
+      </Link>
+    </div>
   );
+  const leave = leaveWith(false);
   const countries = useMemo(() => countryOptions(lang), [lang]);
   const asked = places && onPlaces ? placesAsked(dob, places.country) : { where: false, quebec: false };
   const unanswered = (asked.where && !places?.country) || (asked.quebec && places?.quebec === null);
@@ -109,12 +115,7 @@ export function AgeDialogBody({
             {after}
           </p>
         ) : null}
-        <div className={styles.row}>
-          {signOut}
-          <Link href="/settings/account" className={styles.link}>
-            {t(lang, "account.delete")}
-          </Link>
-        </div>
+        {leaveWith(true)}
       </>
     );
   }
@@ -124,22 +125,23 @@ export function AgeDialogBody({
         <h2 id="age-title" className={styles.dialogTitle}>
           {t(lang, "age.title")}
         </h2>
-        <p className={styles.dialogText} tabIndex={-1} ref={focusEl}>
-          {t(lang, "age.confirmDate", { date: longDate(lang, dob) })}
-        </p>
-        {failed ? (
-          <p className={styles.error} role="alert">
-            {t(lang, "age.failed")}
+        <div className={styles.ageCard}>
+          <p className={styles.dialogText} tabIndex={-1} ref={focusEl}>
+            {t(lang, "age.confirmDate", { date: longDate(lang, dob) })}
           </p>
-        ) : null}
-        <div className={styles.row}>
+          {failed ? (
+            <p className={styles.error} role="alert">
+              {t(lang, "age.failed")}
+            </p>
+          ) : null}
           <button type="button" className={`${styles.btn} ${styles.primary}`} disabled={saving} onClick={onSubmit}>
             {t(lang, "age.confirmYes")}
           </button>
-          <button type="button" className={`${styles.btn} ${styles.secondary} ${styles.pill}`} disabled={saving} onClick={onChange}>
+          <button type="button" className={styles.textBtn} disabled={saving} onClick={onChange}>
             {t(lang, "age.change")}
           </button>
         </div>
+        {leave}
       </>
     );
   }
@@ -154,67 +156,67 @@ export function AgeDialogBody({
         {t(lang, "age.title")}
       </h2>
       <p className={styles.dialogText}>{t(lang, "age.lead")}</p>
-      <div className={styles.field}>
-        <input
-          type="date"
-          className={styles.input}
-          aria-labelledby="age-title"
-          required
-          autoFocus
-          min="1900-01-01"
-          max={max}
-          value={dob}
-          onChange={(e) => onDob(e.target.value)}
-        />
-      </div>
-      {asked.where && places && onPlaces ? (
-        <>
-          <p className={styles.dialogText}>{t(lang, "age.whereWhy")}</p>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="age-country">
-              {t(lang, "age.where")}
-            </label>
-            <select
-              id="age-country"
-              className={styles.input}
-              required
-              value={places.country}
-              onChange={(e) => onPlaces({ ...places, country: e.target.value })}
-            >
-              <option value="" />
-              {countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </>
-      ) : null}
-      {asked.quebec && places && onPlaces ? (
-        <fieldset className={styles.field} style={{ border: 0, padding: 0, margin: "0 0 16px" }}>
-          <legend className={styles.label}>{t(lang, "age.quebec")}</legend>
-          <div className={styles.row}>
-            {([true, false] as const).map((answer) => (
-              <label key={String(answer)} className={styles.check} style={{ margin: 0 }}>
-                <input type="radio" name="age-quebec" checked={places.quebec === answer} onChange={() => onPlaces({ ...places, quebec: answer })} />
-                {t(lang, answer ? "age.yes" : "age.no")}
+      <div className={styles.ageCard}>
+        <div className={styles.field}>
+          <input
+            type="date"
+            className={styles.input}
+            aria-labelledby="age-title"
+            required
+            autoFocus
+            min="1900-01-01"
+            max={max}
+            value={dob}
+            onChange={(e) => onDob(e.target.value)}
+          />
+        </div>
+        {asked.where && places && onPlaces ? (
+          <>
+            <p className={styles.dialogText}>{t(lang, "age.whereWhy")}</p>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="age-country">
+                {t(lang, "age.where")}
               </label>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-      {failed ? (
-        <p className={styles.error} role="alert">
-          {t(lang, "age.failed")}
-        </p>
-      ) : null}
-      <div className={styles.row}>
+              <select
+                id="age-country"
+                className={styles.input}
+                required
+                value={places.country}
+                onChange={(e) => onPlaces({ ...places, country: e.target.value })}
+              >
+                <option value="" />
+                {countries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        ) : null}
+        {asked.quebec && places && onPlaces ? (
+          <fieldset className={styles.field} style={{ border: 0, padding: 0, margin: "0 0 16px" }}>
+            <legend className={styles.label}>{t(lang, "age.quebec")}</legend>
+            <div className={styles.row}>
+              {([true, false] as const).map((answer) => (
+                <label key={String(answer)} className={styles.check} style={{ margin: 0 }}>
+                  <input type="radio" name="age-quebec" checked={places.quebec === answer} onChange={() => onPlaces({ ...places, quebec: answer })} />
+                  {t(lang, answer ? "age.yes" : "age.no")}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+        {failed ? (
+          <p className={styles.error} role="alert">
+            {t(lang, "age.failed")}
+          </p>
+        ) : null}
         <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={!dob || saving || unanswered}>
           {t(lang, "age.continue")}
         </button>
-        {signOut}
       </div>
+      {leave}
     </form>
   );
 }
@@ -308,7 +310,7 @@ export function AgeGate({ lang }: { lang: Lang }) {
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={`${styles.dialog} ${styles.ageScreen}`}
       aria-labelledby="age-title"
       onCancel={(e) => e.preventDefault()}
       onClose={() => {

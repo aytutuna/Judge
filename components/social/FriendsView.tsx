@@ -47,7 +47,7 @@ export function FriendsView({ focus }: { focus?: "requests" | "cases" }) {
   return (
     <PageShell lang={lang} title={t(lang, "friends.title")}>
       <Gate lang={lang} next={focus ? `/friends/${focus}` : "/friends"}>
-        <Friends lang={lang} focus={focus} />
+        <Friends key={focus ?? "all"} lang={lang} focus={focus} />
       </Gate>
     </PageShell>
   );
@@ -59,6 +59,9 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
   const [problem, setProblem] = useState<Key | null>(null);
   const [message, show] = useToast();
   const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const editBtn = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const [removing, setRemoving] = useState<Friend | null>(null);
   const removeRef = useRef<HTMLDialogElement>(null);
   const leaveRef = useRef<HTMLDialogElement>(null);
@@ -94,6 +97,11 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reloads once the date is given
     if (needsDob === false && problem === "friends.needDob") void load();
   }, [needsDob, problem, load]);
+
+  useEffect(() => {
+    if (wasEditing.current && !editing) editBtn.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (problem && !data) {
     return (
@@ -142,7 +150,6 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
         open={(invite) => router.push(`/r/${encodeURIComponent(invite)}`)}
       />
     ),
-    add: <AddSection key="add" lang={lang} data={data} reload={load} show={show} />,
     code: <CodeSection key="code" lang={lang} show={show} />,
     list: (
       <section key="list" className={account.group}>
@@ -174,7 +181,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
       </section>
     ),
   };
-  const order = focus === "cases" ? ["cases", "requests", "add", "list", "code"] : focus === "requests" ? ["requests", "cases", "add", "list", "code"] : ["requests", "cases", "add", "code", "list"];
+  const order = focus === "cases" ? ["cases", "requests", "list", "code"] : focus === "requests" ? ["requests", "cases", "list", "code"] : ["code", "requests", "cases", "list"];
 
   async function remove() {
     if (!removing) return;
@@ -190,6 +197,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
     if (!r.ok) return setLeaveFailed(true);
     leaveRef.current?.close();
     setEditing(false);
+    setAdding(false);
     void load();
   }
 
@@ -200,10 +208,8 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
           {t(lang, problem)}
         </p>
       ) : null}
-      <section className={`${account.card} ${account.flat}`}>
-        <p className={styles.who}>
-          {whoText(lang, profile)}
-        </p>
+      <section className={`${account.card} ${account.flat} ${styles.noGap}`}>
+        <p className={`${styles.who} ${styles.whoRow}`}>{whoText(lang, profile)}</p>
         {editing ? (
           <ProfileForm
             lang={lang}
@@ -216,24 +222,40 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
             submit="friends.save"
           />
         ) : (
-          <div className={account.row}>
-            <button type="button" className={`${account.btn} ${account.secondary} ${styles.small}`} onClick={() => setEditing(true)}>
-              {t(lang, "friends.profileEdit")}
-            </button>
+          <>
             <button
+              ref={editBtn}
               type="button"
-              className={`${account.btn} ${account.danger} ${styles.small}`}
+              className={`${account.textBtn} ${styles.rowBtn}`}
               onClick={() => {
-                setLeaveFailed(false);
-                leaveRef.current?.showModal();
+                setAdding(false);
+                setEditing(true);
               }}
             >
-              {t(lang, "friends.leave")}
+              {t(lang, "friends.profileEdit")}
             </button>
-          </div>
+            <button type="button" className={`${account.textBtn} ${styles.rowBtn}`} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+              {t(lang, "friends.add")}
+            </button>
+          </>
         )}
       </section>
+      {adding && !editing ? <AddSection lang={lang} data={data} reload={load} show={show} /> : null}
       {order.map((k) => sections[k])}
+      {editing ? null : (
+        <section className={`${account.card} ${account.flat} ${styles.noGap}`}>
+          <button
+            type="button"
+            className={`${account.textBtn} ${account.dangerText} ${styles.rowBtn}`}
+            onClick={() => {
+              setLeaveFailed(false);
+              leaveRef.current?.showModal();
+            }}
+          >
+            {t(lang, "friends.leave")}
+          </button>
+        </section>
+      )}
 
       <dialog ref={removeRef} className={account.dialog} aria-labelledby="unfriend-title" onClose={() => setRemoving(null)}>
         <h2 id="unfriend-title" className={account.dialogTitle}>
@@ -334,7 +356,7 @@ function ProfileForm({
         void save();
       }}
     >
-      <label className={account.label} htmlFor="friends-username">
+      <label className={styles.eyebrow} htmlFor="friends-username">
         {t(lang, "friends.usernameLabel")}
       </label>
       <input
@@ -353,7 +375,7 @@ function ProfileForm({
       <span className={account.small}>
         {free && free === username ? t(lang, "friends.available", { username: free }) : t(lang, "friends.usernameHint")}
       </span>
-      <label className={account.label} htmlFor="friends-name">
+      <label className={styles.eyebrow} htmlFor="friends-name">
         {t(lang, "friends.nameLabel")}
       </label>
       <input
@@ -455,7 +477,7 @@ function RequestsSection({ lang, data, reload, show }: Shared & { data: Data }) 
         {data.incoming.length > 0 ? (
           <ul className={styles.list}>
             {data.incoming.map((q) => (
-              <li key={q.id} className={styles.item}>
+              <li key={q.id} className={`${styles.item} ${styles.stack}`}>
                 <span className={styles.who}>
                   {whoText(lang, q)}
                   {q.via === "code" ? <span className={styles.sub}>{t(lang, "friends.requests.via.code")}</span> : null}
@@ -463,7 +485,7 @@ function RequestsSection({ lang, data, reload, show }: Shared & { data: Data }) 
                 <span className={styles.actions}>
                   <button
                     type="button"
-                    className={`${account.btn} ${account.primary} ${styles.small}`}
+                    className={`${account.btn} ${account.secondary} ${styles.small}`}
                     onClick={() => void act("POST", `${base}${encodeURIComponent(q.id)}/accept`, "friends.requests.accepted")}
                   >
                     {t(lang, "friends.requests.accept")}
@@ -486,7 +508,7 @@ function RequestsSection({ lang, data, reload, show }: Shared & { data: Data }) 
         ) : null}
         {data.outgoing.length > 0 ? (
           <>
-            <h3 className={account.label}>{t(lang, "friends.requests.sentTitle")}</h3>
+            <h3 className={styles.eyebrow}>{t(lang, "friends.requests.sentTitle")}</h3>
             <ul className={styles.list}>
               {data.outgoing.map((q) => (
                 <li key={q.id} className={styles.item}>
@@ -535,7 +557,7 @@ function CasesSection({
         ) : (
           <ul className={styles.list}>
             {cases.map((c) => (
-              <li key={c.id} className={styles.item}>
+              <li key={c.id} className={`${styles.item} ${styles.stack}`}>
                 <span className={styles.who}>
                   {t(lang, "friends.cases.from", { username: whoText(lang, { username: c.from, displayName: c.fromDisplayName }) })}
                   <span className={styles.sub}>
@@ -543,7 +565,7 @@ function CasesSection({
                   </span>
                 </span>
                 <span className={styles.actions}>
-                  <button type="button" className={`${account.btn} ${account.primary} ${styles.small}`} onClick={() => void openCase(c)}>
+                  <button type="button" className={`${account.btn} ${account.secondary} ${styles.small}`} onClick={() => void openCase(c)}>
                     {t(lang, "friends.cases.open")}
                   </button>
                   <button type="button" className={`${account.btn} ${account.secondary} ${styles.small}`} onClick={() => void decline(c)}>
@@ -654,8 +676,7 @@ function AddSection({ lang, data, reload, show }: Shared & { data: Data }) {
   );
 
   return (
-    <section className={account.group}>
-      <h2 className={account.groupTitle}>{t(lang, "friends.add")}</h2>
+    <section className={account.group} aria-label={t(lang, "friends.add")}>
       <div className={`${account.card} ${account.flat}`}>
         <form
           onSubmit={(e) => {
@@ -669,6 +690,7 @@ function AddSection({ lang, data, reload, show }: Shared & { data: Data }) {
           <div className={styles.searchRow}>
             <input
               id="friends-search"
+              autoFocus
               className={account.input}
               value={q}
               maxLength={21}

@@ -236,10 +236,18 @@ const specs: Spec[] = [
   { name: "billing", path: "/billing", me: "subscriber", api: [billing("active")] },
   { name: "billing-cancelling", path: "/billing", me: "subscriber", api: [billing("cancelling")] },
   { name: "usage", path: "/usage", me: "subscriber", config: PURCHASES, api: [billing("active")] },
-  { name: "friends", path: "/friends", me: "credits7", api: friendsApi(), dark: true, fullPage: true },
-  { name: "friends-join", path: "/friends", me: "credits7", api: friendsApi(false) },
+  { name: "friends", langs: ["en", "tr", "ar"], path: "/friends", me: "credits7", api: friendsApi(), dark: true, fullPage: true },
+  {
+    name: "friend-link",
+    path: "/f/SAM7KQ4M2XD",
+    me: "signed_out",
+    langs: ["en", "tr", "ar"],
+    api: [on("POST", "/api/v1/friend-link/preview", ok({ username: "sam_w", displayName: "Sam" }))],
+  },
+  { name: "friends-join", langs: ["en", "tr", "ar"], path: "/friends", me: "credits7", api: friendsApi(false) },
   {
     name: "notifications",
+    langs: ["en", "tr", "ar"],
     path: "/settings/notifications",
     me: "credits7",
     dark: true,
@@ -265,6 +273,7 @@ const specs: Spec[] = [
   },
   {
     name: "blocked",
+    langs: ["en", "tr", "ar"],
     path: "/settings/blocked",
     me: "credits7",
     api: [
@@ -319,9 +328,10 @@ specs.push(
   { name: "case-write", path: "/c/case0000001", me: "credits7", api: (lang) => [caseApi("waiting_to_write", lang)] },
   { name: "case-write-answered", path: "/c/case0000001", me: "credits7", api: (lang) => [caseApi("waiting_to_write_answered", lang)] },
   { name: "menu", path: "/", me: "credits7", settleMs: 1200, drive: (page, job) => menuButton(page, job).click() },
-  { name: "age-date", path: "/", me: ageMe({ needsDob: true }), dark: true, api: [on("GET", "/api/v1/auth/age-hint", ok({}))] },
+  { name: "age-date", langs: ["en", "tr", "ar"], path: "/", me: ageMe({ needsDob: true }), dark: true, api: [on("GET", "/api/v1/auth/age-hint", ok({}))] },
   {
     name: "age-confirm",
+    langs: ["en", "tr", "ar"],
     path: "/",
     me: ageMe({ needsDob: true }),
     dark: true,
@@ -334,7 +344,7 @@ specs.push(
       void job;
     },
   },
-  { name: "age-blocked", path: "/", me: ageMe({ blocked: true }), dark: true },
+  { name: "age-blocked", langs: ["en", "tr", "ar"], path: "/", me: ageMe({ blocked: true }), dark: true },
   {
     name: "delete-alert",
     path: "/settings/account",
@@ -353,10 +363,12 @@ specs.push(
   { name: "settings-teen", path: "/settings", me: { ...SAM_ONE_CREDIT, age: { confirmed: true, blocked: false, teen: true, needsDob: false } }, dark: true },
   {
     name: "friends-add",
+    langs: ["en", "tr", "ar"],
     path: "/friends",
     me: "credits7",
     api: friendsApi(),
     drive: async (page, job) => {
+      await press(page, job, "friends.add");
       await page.getByPlaceholder(t(job.lang, "friends.searchPlaceholder")).fill("mira_c");
       await press(page, job, "friends.search");
       await page.getByText("Mira").first().scrollIntoViewIfNeeded();
@@ -364,6 +376,7 @@ specs.push(
   },
   {
     name: "friends-send",
+    langs: ["en", "tr", "ar"],
     path: "/c/case0000001",
     me: "credits7",
     api: (lang) => [...friendsApi(), caseApi("waiting_for_respondent", lang)],
@@ -371,6 +384,7 @@ specs.push(
   },
   {
     name: "report",
+    langs: ["en", "tr", "ar"],
     path: `/v/${fixtures.verdictResponses.win_a_self.id}`,
     me: "credits7",
     drive: async (page, job) => {
