@@ -1,6 +1,7 @@
 import { t, type Lang } from "@/lib/i18n";
 import type { Dispute, DisputedFact, PartyId, VerdictResult } from "@/lib/types";
 import type { SideNames } from "../verdict/ManySides";
+import { Txt } from "../verdict/Txt";
 import styles from "./case.module.css";
 
 /** Display caps (the server normalizes the same; a second guard for stored
@@ -55,7 +56,7 @@ function DecisiveGlyph() {
 }
 
 /** "What would change this verdict": short, a card of its own in the details. */
-export function WouldChangeBlock({ items, lang }: { items: readonly string[]; lang: Lang }) {
+export function WouldChangeBlock({ items, lang, textLang }: { items: readonly string[]; lang: Lang; textLang?: Lang }) {
   const list = items.filter((s) => s.trim()).slice(0, MAX_WOULD_CHANGE);
   if (list.length === 0) return null;
   return (
@@ -63,7 +64,9 @@ export function WouldChangeBlock({ items, lang }: { items: readonly string[]; la
       <h3 className={`${styles.tsTitle} ${styles.tsTitleGap}`}>{t(lang, "twoSided.wouldChange")}</h3>
       <ul>
         {list.map((s, i) => (
-          <li key={i}>{s}</li>
+          <li key={i}>
+            <Txt lang={textLang}>{s}</Txt>
+          </li>
         ))}
       </ul>
     </section>
@@ -76,10 +79,12 @@ export function WouldChangeBlock({ items, lang }: { items: readonly string[]; la
 export function TwoSidedFacts({
   result,
   lang,
+  textLang,
   parties,
 }: {
   result: VerdictResult;
   lang: Lang;
+  textLang?: Lang;
   parties: PartyLabels;
 }) {
   const agreed = (result.agreed_facts ?? []).filter((s) => s.trim()).slice(0, MAX_AGREED);
@@ -103,7 +108,9 @@ export function TwoSidedFacts({
                   <i />
                   <i />
                 </span>
-                <span>{fact}</span>
+                <span>
+                  <Txt lang={textLang}>{fact}</Txt>
+                </span>
               </li>
             ))}
           </ul>
@@ -128,14 +135,18 @@ export function TwoSidedFacts({
                     {disputeFinding(lang, d, parties.sides as SideNames)}
                   </span>
                 </div>
-                <p className={styles.disputeFact}>{d.fact}</p>
+                <p className={styles.disputeFact}>
+                  <Txt lang={textLang}>{d.fact}</Txt>
+                </p>
                 <dl className={styles.claims}>
                   {d.positions
                     .filter((p) => parties.sides?.[p.party])
                     .map((p) => (
                       <div key={p.party} className={`${styles.claimRow} ${CLAIM_CLASS[p.party]}`}>
                         <dt>{parties.sides?.[p.party].name}</dt>
-                        <dd>{p.says}</dd>
+                        <dd>
+                          <Txt lang={textLang}>{p.says}</Txt>
+                        </dd>
                       </div>
                     ))}
                 </dl>
@@ -163,15 +174,21 @@ export function TwoSidedFacts({
                     {findingText(lang, d, parties)}
                   </span>
                 </div>
-                <p className={styles.disputeFact}>{d.fact}</p>
+                <p className={styles.disputeFact}>
+                  <Txt lang={textLang}>{d.fact}</Txt>
+                </p>
                 <dl className={styles.claims}>
                   <div className={`${styles.claimRow} ${styles.claimA}`}>
                     <dt>{parties.nameA}</dt>
-                    <dd>{d.party_a}</dd>
+                    <dd>
+                      <Txt lang={textLang}>{d.party_a}</Txt>
+                    </dd>
                   </div>
                   <div className={`${styles.claimRow} ${styles.claimB}`}>
                     <dt>{parties.nameB}</dt>
-                    <dd>{d.party_b}</dd>
+                    <dd>
+                      <Txt lang={textLang}>{d.party_b}</Txt>
+                    </dd>
                   </div>
                 </dl>
               </li>

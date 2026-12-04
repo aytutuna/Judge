@@ -4,10 +4,11 @@ import { Fragment, useId, useState, type ReactNode } from "react";
 import type { CruxTrial, PartyId, VerdictResult } from "@/lib/types";
 import { KIND_KEY, t, type Key, type Lang } from "@/lib/i18n";
 import { cruxStyle } from "@/lib/crux-style";
-import { localizeLabelsAuto, partyLabel } from "@/lib/names";
+import { localizeLabelsAuto, partyLabel, textLang as detectLang } from "@/lib/names";
 import { stripLeadingEmoji } from "@/lib/text";
 import { leanTally } from "@/lib/verdict-display";
 import { FactCheckList } from "../FactCheckList";
+import { Txt } from "./Txt";
 import { isMany } from "./ManySides";
 import { TwoSidedFacts, WouldChangeBlock, evidenceNote, type PartyLabels } from "../case/TwoSidedBlocks";
 import styles from "./verdict.module.css";
@@ -145,7 +146,7 @@ function Detail({ title, children }: { title?: string; children: ReactNode }) {
 
 /** What the people in the argument wrote, for the writer or a party only:
  * their own words with names, and each other side as the judges read it. */
-export type WrittenSides = { own: string | null; others: { party: PartyId; text: string }[] };
+export type WrittenSides = { own: string | null; others: { party: PartyId; text: string }[]; unreadable?: boolean };
 
 /**
  * Under the card: rows that open the details (what the ruling turns on, how
@@ -158,12 +159,15 @@ export function VerdictDetails({
   result,
   parties,
   lang,
+  textLang,
   loading = false,
   written = null,
 }: {
   result: VerdictResult;
   parties: PartyLabels;
   lang: Lang;
+  /** The language the verdict text is in, when it differs from the labels. */
+  textLang?: Lang;
   loading?: boolean;
   written?: WrittenSides | null;
 }) {
@@ -187,7 +191,7 @@ export function VerdictDetails({
     Boolean(result.agreed_facts?.length || result.disputed_facts?.length || (manySides && result.disputes?.length));
   const evidenceLine = evidenceNote(result, lang);
   const bestTitle = bestPointTitle(lang, result, parties);
-  const writtenTitle = written && (written.own || written.others.length) ? t(lang, written.others.length ? "written.each" : "written.you") : null;
+  const writtenTitle = written && (written.own || written.others.length || written.unreadable) ? t(lang, written.others.length ? "written.each" : "written.you") : null;
   const rows = [
     writtenTitle,
     result.crux ? stripLeadingEmoji(t(lang, "cruxShort")) : null,
@@ -241,7 +245,7 @@ export function VerdictDetails({
                 />
                 {leanIsSelf ? t(lang, "lean.titleSelf") : t(lang, "lean.title", { name: leanName })}
               </p>
-              <p className={styles.noteText}>{lean.reason}</p>
+              <p className={styles.noteText}><Txt lang={textLang}>{lean.reason}</Txt></p>
               {result.runs.length >= 2 && !lean.unanimous ? (
                 <p className={styles.noteText}>{t(lang, "lean.majority", leanTally(lean, result.runs.length))}</p>
               ) : null}
@@ -255,16 +259,21 @@ export function VerdictDetails({
 
         {written && writtenTitle ? (
           <Detail title={writtenTitle}>
+            {written.unreadable ? <p className={styles.noteText}>{t(lang, "owner.unreadable")}</p> : null}
             {written.own ? (
               <>
                 {written.others.length ? <h4 className={styles.sectionTitle}>{t(lang, "written.yours")}</h4> : null}
-                <p className={styles.writtenText}>{written.own}</p>
+                <p className={styles.writtenText}>
+                  <Txt lang={detectLang(written.own)}>{written.own}</Txt>
+                </p>
               </>
             ) : null}
             {written.others.map((o) => (
               <Fragment key={o.party}>
                 <h4 className={styles.sectionTitle}>{partyLabel(lang, o.party)}</h4>
-                <p className={styles.writtenText}>{localizeLabelsAuto(o.text, result.parties?.length ?? 2)}</p>
+                <p className={styles.writtenText}>
+                  <Txt lang={detectLang(o.text)}>{localizeLabelsAuto(o.text, result.parties?.length ?? 2)}</Txt>
+                </p>
               </Fragment>
             ))}
           </Detail>
@@ -272,7 +281,9 @@ export function VerdictDetails({
 
         {result.crux ? (
           <Detail title={stripLeadingEmoji(t(lang, "cruxShort"))}>
-            <p className={`${styles.cruxText} ${face}`}>{result.crux}</p>
+            <p className={`${styles.cruxText} ${face}`}>
+              <Txt lang={textLang}>{result.crux}</Txt>
+            </p>
           </Detail>
         ) : null}
 
@@ -284,7 +295,7 @@ export function VerdictDetails({
                 .map((s) => (
                   <div key={s.party} className={styles.tile} data-party={s.party}>
                     <span className={styles.tileName}>{sideNames[s.party].name}</span>
-                    <p>{s.bedrock}</p>
+                    <p><Txt lang={textLang}>{s.bedrock}</Txt></p>
                   </div>
                 ))}
             </div>
@@ -296,7 +307,7 @@ export function VerdictDetails({
                     <span className={styles.claimTag} data-party={s.party}>
                       {s.party.toUpperCase()} · {t(lang, KIND_KEY[c.kind])}
                     </span>
-                    <span>{c.claim}</span>
+                    <Txt lang={textLang}>{c.claim}</Txt>
                   </li>
                 )),
               )}
@@ -308,11 +319,11 @@ export function VerdictDetails({
               <div className={styles.tiles}>
                 <div className={styles.tile} data-party="a">
                   <span className={styles.tileName}>{nameA}</span>
-                  <p>{map.bedrock_a}</p>
+                  <p><Txt lang={textLang}>{map.bedrock_a}</Txt></p>
                 </div>
                 <div className={styles.tile} data-party="b">
                   <span className={styles.tileName}>{nameB}</span>
-                  <p>{map.bedrock_b}</p>
+                  <p><Txt lang={textLang}>{map.bedrock_b}</Txt></p>
                 </div>
               </div>
             ) : null}
@@ -324,7 +335,7 @@ export function VerdictDetails({
                     <span className={party === "a" ? styles.claimTag : `${styles.claimTag} ${styles.claimTagB}`}>
                       {party.toUpperCase()} · {t(lang, KIND_KEY[c.kind])}
                     </span>
-                    <span>{c.claim}</span>
+                    <Txt lang={textLang}>{c.claim}</Txt>
                   </li>
                 )),
               )}
@@ -334,7 +345,7 @@ export function VerdictDetails({
 
         {result.losing_side_best_point ? (
           <Detail title={bestTitle}>
-            <p className={styles.bestText}>{result.losing_side_best_point}</p>
+            <p className={styles.bestText}><Txt lang={textLang}>{result.losing_side_best_point}</Txt></p>
           </Detail>
         ) : null}
 
@@ -355,18 +366,18 @@ export function VerdictDetails({
                       />
                     </svg>
                   </span>
-                  <span>{f}</span>
+                  <Txt lang={textLang}>{f}</Txt>
                 </li>
               ))}
             </ul>
           </Detail>
         ) : null}
 
-        {hasTwoSidedFacts ? <TwoSidedFacts result={result} lang={lang} parties={parties} /> : null}
+        {hasTwoSidedFacts ? <TwoSidedFacts result={result} lang={lang} textLang={textLang} parties={parties} /> : null}
         {result.fact_check ? (
-          <FactCheckList factCheck={result.fact_check} lang={lang} disputeType={result.dispute_type} />
+          <FactCheckList factCheck={result.fact_check} lang={lang} textLang={textLang} disputeType={result.dispute_type} />
         ) : null}
-        {result.would_change?.length ? <WouldChangeBlock items={result.would_change} lang={lang} /> : null}
+        {result.would_change?.length ? <WouldChangeBlock items={result.would_change} lang={lang} textLang={textLang} /> : null}
 
         {result.runs.length > 0 ? (
           <p className={styles.footnote}>

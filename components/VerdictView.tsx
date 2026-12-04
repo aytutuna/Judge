@@ -31,20 +31,20 @@ const viewed = new Set<string>();
 
 /** "Translated from Turkish". A source with no sentence of its own reads
  * "German → English", which needs no grammar in any language. */
-function translatedFrom(lang: Lang, source: Lang): string {
+function translatedFrom(lang: Lang, source: Lang, target: Lang): string {
   if (source === "en" || source === "tr") return t(lang, source === "tr" ? "translate.from.tr" : "translate.from.en");
-  return `${languageName(lang, source)} ${langDir(lang) === "rtl" ? "←" : "→"} ${languageName(lang, lang)}`;
+  return `${languageName(lang, source)} ${langDir(lang) === "rtl" ? "←" : "→"} ${languageName(lang, target)}`;
 }
 
 /** Small status pill above a verdict whose text is (being) translated.
  * Polite live region, so a screen reader hears "Translating…" and then the
  * outcome without losing its place. */
-function TranslationNote({ view, lang }: { view: TranslationView; lang: Lang }) {
+function TranslationNote({ view, lang, target }: { view: TranslationView; lang: Lang; target: Lang }) {
   const text =
     view.status === "loading"
       ? t(lang, "translate.loading")
       : view.status === "translated"
-        ? translatedFrom(lang, view.source)
+        ? translatedFrom(lang, view.source, target)
         : view.status === "error"
           ? t(lang, "translate.failed")
           : "";
@@ -66,8 +66,8 @@ function TranslationNote({ view, lang }: { view: TranslationView; lang: Lang }) 
  * nothing and the store wins. With a `shareId`, the verdict TEXT follows
  * `lang` too: a verdict written in the other language is fetched translated
  * and swapped in, with the original kept for switching back.
- * `onAddContext` puts "Add context & appeal" beside Share (the writer's
- * verdict); `fresh` rings the card in sage for a moment when it has just
+ * `onAddContext` puts "Add context & appeal" full width under the detail
+ * rows and hides Copy link (the writer's verdict); `fresh` rings the card in sage for a moment when it has just
  * replaced the form.
  * `verdictId` is the shown result's own id when the page is another
  * verdict's (a round of added context shown on its first verdict's page):
@@ -98,6 +98,7 @@ export function VerdictView({
   nameMap,
   shareId,
   lang: langProp,
+  chromeLang,
   onAddContext,
   verdictId,
   fresh = false,
@@ -113,6 +114,9 @@ export function VerdictView({
   nameMap?: NameMapping[];
   shareId?: string;
   lang?: Lang;
+  /** The language of the labels around the verdict when it differs from the
+   * language its text is shown in (the writer reads the text as judged). */
+  chromeLang?: Lang;
   onAddContext?: () => void;
   verdictId?: string;
   fresh?: boolean;
@@ -128,7 +132,8 @@ export function VerdictView({
 }) {
   const storeLang = useLang();
   const opts = useMemo(() => ({ noSelf: publicNames }), [publicNames]);
-  const lang = langProp ?? storeLang;
+  const textLang = langProp ?? storeLang;
+  const lang = chromeLang ?? textLang;
   useEffect(() => {
     if (!shareId || viewed.has(shareId)) return;
     viewed.add(shareId);
@@ -137,7 +142,7 @@ export function VerdictView({
   // Narrator detection follows the language the argument was judged in;
   // only the labels follow the display language.
   const selfLang = verdictLang(original);
-  const view = useVerdictTranslation(verdictId ?? shareId, original, lang);
+  const view = useVerdictTranslation(verdictId ?? shareId, original, textLang);
   const shown = useMemo(() => {
     const s = consistentSelfMap(view.result, nameMap, selfLang, selfParty, opts);
     // "You" can't be restored everywhere: use the viewer's own display name
@@ -171,6 +176,7 @@ export function VerdictView({
     [shown.nameMap, selfLang, selfParty, opts],
   );
   const loading = view.status === "loading";
+  const shownLang = view.status === "translated" ? textLang : view.source;
   const labelId = useId();
   const parties = { nameA, nameB, aIsSelf, bIsSelf, sides: sideNames };
   const you = selfParty.toLowerCase() as PartyId;
@@ -195,6 +201,7 @@ export function VerdictView({
             lang={lang}
             byName={sideNames?.[result.appeal.by].name ?? (result.appeal.by === "a" ? nameA : nameB)}
             bySelf={sideNames?.[result.appeal.by].self ?? (result.appeal.by === "a" ? aIsSelf : bIsSelf)}
+            textLang={shownLang}
             focus={focusAppeal}
           />
         </div>
@@ -206,9 +213,10 @@ export function VerdictView({
         aIsSelf={aIsSelf}
         bIsSelf={bIsSelf}
         lang={lang}
+        textLang={shownLang}
         labelId={labelId}
         restoredNames={restoredNames}
-        top={shareId ? <TranslationNote view={view} lang={lang} /> : null}
+        top={shareId ? <TranslationNote view={view} lang={lang} target={textLang} /> : null}
         you={selfParty === "B" ? "b" : "a"}
         sideNames={sideNames}
         viewer={publicNames ? null : you}
@@ -217,7 +225,7 @@ export function VerdictView({
         animate
         live
       />
-      <VerdictDetails result={result} parties={parties} lang={lang} loading={loading} written={written} />
+      <VerdictDetails result={result} parties={parties} lang={lang} textLang={shownLang} loading={loading} written={written} />
       {onAddContext ? (
         <button type="button" onClick={onAddContext} className={styles.appeal}>
           {t(lang, "card.appeal")}

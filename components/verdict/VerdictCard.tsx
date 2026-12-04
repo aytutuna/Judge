@@ -9,6 +9,7 @@ import { BalanceFallback } from "../scene/BalanceFallback";
 import { VerdictScale } from "./VerdictScale";
 import { OtherLines, SideList, isMany, type SideNames } from "./ManySides";
 import { VoteDots, voteOf } from "./VoteDots";
+import { Txt } from "./Txt";
 import { WhyBlock } from "./WhyBlock";
 import styles from "./verdict.module.css";
 
@@ -97,6 +98,7 @@ export function VerdictCard({
   aIsSelf,
   bIsSelf,
   lang,
+  textLang = lang,
   labelId,
   restoredNames = [],
   top,
@@ -115,6 +117,8 @@ export function VerdictCard({
   aIsSelf: boolean;
   bIsSelf: boolean;
   lang: Lang;
+  /** The language the verdict text is in, when it differs from the labels. */
+  textLang?: Lang;
   labelId?: string;
   /** Every real name restored into the text (other people included), so a
    * conditional opening with one keeps its capital. Never the narrator. */
@@ -177,23 +181,25 @@ export function VerdictCard({
           {headline ? (
             <>
               <span className="sr-only">{label}. </span>
-              {hyphenRuns(headline).map((r, i) =>
-                r.keep ? (
-                  <span key={i} className={styles.nobreak}>
-                    {r.text}
-                  </span>
-                ) : (
-                  r.text
-                ),
-              )}
+              <Txt lang={textLang}>
+                {hyphenRuns(headline).map((r, i) =>
+                  r.keep ? (
+                    <span key={i} className={styles.nobreak}>
+                      {r.text}
+                    </span>
+                  ) : (
+                    r.text
+                  ),
+                )}
+              </Txt>
             </>
           ) : (
             label
           )}
         </Heading>
 
-        {!refused && result.why ? <WhyBlock title={t(lang, "why")} text={result.why} /> : null}
-        {many && sideNames && !refused ? <OtherLines result={many} names={sideNames} /> : null}
+        {!refused && result.why ? <WhyBlock title={t(lang, "why")} text={result.why} textLang={textLang} /> : null}
+        {many && sideNames && !refused ? <OtherLines result={many} names={sideNames} textLang={textLang} /> : null}
 
         {result.verdict === "split" && result.split_points?.length ? (
           <div className={styles.branches}>
@@ -208,7 +214,7 @@ export function VerdictCard({
                   <span className={styles.branchLead}>
                     {t(lang, isSelf ? "splitWinSelf" : "splitWin", { name })}
                   </span>{" "}
-                  {p.point}
+                  <Txt lang={textLang}>{p.point}</Txt>
                 </div>
               );
             })}
@@ -219,13 +225,15 @@ export function VerdictCard({
           <div className={styles.branches}>
             {result.conditional.map((c, i) => (
               <div key={i} className={`${styles.branch} ${styles.branchIf}`}>
-                <span className={styles.branchLead}>
-                  {t(lang, "ifPrefix")}
-                  {UNSPACED.includes(lang) ? "" : " "}
-                  {conditionalClause(c.if_value, lang, keepCase)}
-                </span>
-                <span aria-hidden> {langDir(lang) === "rtl" ? "←" : "→"} </span>
-                {c.then}
+                <Txt lang={textLang}>
+                  <span className={styles.branchLead}>
+                    {t(textLang, "ifPrefix")}
+                    {UNSPACED.includes(textLang) ? "" : " "}
+                    {conditionalClause(c.if_value, textLang, keepCase)}
+                  </span>
+                  <span aria-hidden> {langDir(textLang) === "rtl" ? "←" : "→"} </span>
+                  {c.then}
+                </Txt>
               </div>
             ))}
           </div>
