@@ -160,7 +160,7 @@ export function SharedVerdict({
               {langRow}
               <VerdictView
                 result={current.result}
-                lang={lang}
+                lang={wanted}
                 chromeLang={initialLang}
                 shareId={id}
                 verdictId={roundId}
@@ -212,7 +212,7 @@ export function SharedVerdict({
           {langRow}
           <VerdictView
             result={current.result}
-            lang={lang}
+            lang={wanted}
             chromeLang={initialLang}
             shareId={id}
             verdictId={roundId}
