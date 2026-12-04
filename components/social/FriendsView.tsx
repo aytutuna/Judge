@@ -47,7 +47,7 @@ export function FriendsView({ focus }: { focus?: "requests" | "cases" }) {
   return (
     <PageShell lang={lang} title={t(lang, "friends.title")}>
       <Gate lang={lang} next={focus ? `/friends/${focus}` : "/friends"}>
-        <Friends lang={lang} focus={focus} />
+        <Friends key={focus ?? "all"} lang={lang} focus={focus} />
       </Gate>
     </PageShell>
   );
@@ -60,6 +60,8 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
   const [message, show] = useToast();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const editBtn = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const [removing, setRemoving] = useState<Friend | null>(null);
   const removeRef = useRef<HTMLDialogElement>(null);
   const leaveRef = useRef<HTMLDialogElement>(null);
@@ -95,6 +97,11 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reloads once the date is given
     if (needsDob === false && problem === "friends.needDob") void load();
   }, [needsDob, problem, load]);
+
+  useEffect(() => {
+    if (wasEditing.current && !editing) editBtn.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (problem && !data) {
     return (
@@ -190,6 +197,7 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
     if (!r.ok) return setLeaveFailed(true);
     leaveRef.current?.close();
     setEditing(false);
+    setAdding(false);
     void load();
   }
 
@@ -215,7 +223,15 @@ function Friends({ lang, focus }: { lang: Lang; focus?: "requests" | "cases" }) 
           />
         ) : (
           <>
-            <button type="button" className={`${account.textBtn} ${styles.rowBtn}`} onClick={() => setEditing(true)}>
+            <button
+              ref={editBtn}
+              type="button"
+              className={`${account.textBtn} ${styles.rowBtn}`}
+              onClick={() => {
+                setAdding(false);
+                setEditing(true);
+              }}
+            >
               {t(lang, "friends.profileEdit")}
             </button>
             <button type="button" className={`${account.textBtn} ${styles.rowBtn}`} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
