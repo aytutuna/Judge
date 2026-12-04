@@ -145,7 +145,13 @@ const verdictApi = (poll: "judging" | "ready"): Handler[] => [
 
 /** Every fixture verdict as its writer sees it (the iPhone opens them from its own history). */
 const samples = Object.values({ ...fixtures.verdictResponses, ...fixtures.manySidedResponses });
+const winASelfId = fixtures.verdictResponses.win_a_self.id;
 const ownerApi: Handler[] = [
+  (m, p) => {
+    const hit = m === "GET" ? /^\/api\/v1\/verdicts\/([^/]+)$/.exec(p) : null;
+    const sample = hit && samples.find((x) => x.id === hit[1]);
+    return sample ? ok({ id: sample.id, appeals: [], owner: { appeal: { allowed: true, blockedBy: null } } }) : undefined;
+  },
   (m, p) => {
     const hit = m === "GET" ? /^\/api\/v1\/verdicts\/([^/]+)\/mine$/.exec(p) : null;
     const sample = hit && samples.find((x) => x.id === hit[1]);
@@ -155,8 +161,8 @@ const ownerApi: Handler[] = [
       kind: "premium",
       createdAt: "2026-10-20T09:00:00.000Z",
       result: sample.result,
-      original: null,
-      originalStatus: "not_stored",
+      original: sample.id === winASelfId ? { text: t("en", "example.hotdog.text") } : null,
+      originalStatus: sample.id === winASelfId ? "stored" : "not_stored",
       nameMap: sample.name_map ?? [],
       display: { namesVisible: true, a: null, b: null, others: {} },
       suggested: { a: null },
@@ -173,7 +179,7 @@ const ownerApi: Handler[] = [
 const winASelf = fixtures.verdictResponses.win_a_self;
 const threadApi: Handler[] = [
   on("POST", "/api/v1/verdict", ok({ ...(fixtures.premiumVerdictResponse.accepted as object), id: winASelf.id, poll: `/api/v1/verdicts/${winASelf.id}`, name_map: winASelf.name_map }, 202)),
-  on("GET", `/api/v1/verdicts/${winASelf.id}`, ok({ ...polls.ready as object, id: winASelf.id, result: winASelf.result })),
+  on("GET", `/api/v1/verdicts/${winASelf.id}`, ok({ ...polls.ready as object, id: winASelf.id, result: winASelf.result, appeals: [], owner: { appeal: { allowed: true, blockedBy: null } } })),
   ...ownerApi,
 ];
 
@@ -287,7 +293,8 @@ const turkishQuestions = {
 };
 
 for (const [key, sample] of Object.entries({ ...fixtures.verdictResponses, ...fixtures.manySidedResponses })) {
-  specs.push({ name: `verdict_${key}`, path: `/v/${sample.id}`, me: "credits7", api: ownerApi });
+  const rtl = ["win_a_self", "split", "four_win_a"].includes(key);
+  specs.push({ name: `verdict_${key}`, path: `/v/${sample.id}`, me: "credits7", api: ownerApi, ...(rtl ? { langs: ["en", "tr", "ar"] as Lang[], dark: key === "win_a_self" } : {}) });
 }
 
 specs.push(
@@ -385,7 +392,8 @@ const CASES: [string, string][] = [
   ["removed", "removed"],
 ];
 for (const [name, view] of CASES) {
-  specs.push({ name: `case_${name}`, path: `/c/${fixtures.cases.views[view].id}`, me: "credits7", api: (lang) => [caseApi(view, lang)] });
+  const rtl = ["judged", "awaiting", "one-sided", "appeal"].includes(name);
+  specs.push({ name: `case_${name}`, path: `/c/${fixtures.cases.views[view].id}`, me: "credits7", api: (lang) => [caseApi(view, lang)], ...(rtl ? { langs: ["en", "tr", "ar"] as Lang[], dark: name === "judged" } : {}) });
 }
 
 /** The Turkish shots take the `_tr` view when the fixtures have one. */

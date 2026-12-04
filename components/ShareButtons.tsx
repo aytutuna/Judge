@@ -28,10 +28,10 @@ export function needsNamesPrompt(owner: OwnerShare | undefined, confirmedHere: b
   return Boolean(owner) && !teen && !confirmedHere && !owner?.namesConfirmed && owner?.display.a == null;
 }
 
-/** The row at the top right of a verdict: a filled "Share" (the browser's
- * share sheet, a plain copy where it has none) and, for everyone but the
- * verdict's writer (who has the appeal button below the verdict), an outlined
- * "Copy link". The native share only appears after hydration so server and
+/** The row at the top right of a verdict: for everyone but the verdict's
+ * writer (who has the appeal button below the verdict) an outlined "Copy
+ * link", then a filled "Share" (the browser's share sheet, a plain copy
+ * where it has none). The native share only appears after hydration so server and
  * client markup agree. For the writer (`owner`), the first share or copy
  * opens the names dialog first (how they appear, the others' names, names on
  * or off), then goes on with the share; public viewers get the buttons alone. */
@@ -129,16 +129,6 @@ export function ShareButtons({
 
   return (
     <div className={styles.actions}>
-      <button
-        type="button"
-        onClick={() => withNames(() => void (nativeShare ? share() : copyLink()))}
-        className={styles.btn}
-      >
-        {copied && sharePastes ? checkIcon : shareIcon}
-        <span aria-live={sharePastes ? "polite" : undefined}>
-          {stripLeadingEmoji(t(lang, copied && sharePastes ? "copied" : "share"))}
-        </span>
-      </button>
       {writer ? null : (
         <button
           type="button"
@@ -149,6 +139,16 @@ export function ShareButtons({
           <span aria-live="polite">{stripLeadingEmoji(copied ? t(lang, "copied") : t(lang, "copyLink"))}</span>
         </button>
       )}
+      <button
+        type="button"
+        onClick={() => withNames(() => void (nativeShare ? share() : copyLink()))}
+        className={styles.btn}
+      >
+        {copied && sharePastes ? checkIcon : shareIcon}
+        <span aria-live={sharePastes ? "polite" : undefined}>
+          {stripLeadingEmoji(t(lang, copied && sharePastes ? "copied" : "share"))}
+        </span>
+      </button>
       {owner ? (
         <ShareDialog
           open={dialogOpen}

@@ -30,6 +30,13 @@
   letter-spacing: -0.025em;
   overflow-wrap: break-word;
 }
+.h1[data-serif] {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0;
+}
 .h1:focus {
   outline: none;
 }
@@ -90,11 +97,11 @@
   animation: pulse 1.8s var(--ease) infinite;
 }
 .status[data-status="judging"] .statusDot {
-  background: var(--terra-ink);
+  background: var(--sage-ink);
   animation: pulse 1.1s var(--ease) infinite;
 }
 .status[data-status="judged"] .statusDot {
-  background: var(--sage-ink);
+  background: var(--ink);
 }
 .status[data-status="failed"] .statusDot {
   background: var(--danger);
@@ -224,6 +231,7 @@
 }
 .countBox .textarea {
   padding-bottom: 56px;
+  resize: none;
 }
 .boxFoot {
   position: absolute;
@@ -279,13 +287,9 @@
   gap: 12px;
 }
 .account {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   min-width: 0;
-  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 14px;
   background: var(--paper);
 }
 .accountA {
@@ -303,11 +307,42 @@
 .accountHead {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
   margin: 0;
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.accountHead::-webkit-details-marker {
+  display: none;
+}
+.accountChev {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--dur-1);
+}
+.account[open] .accountChev {
+  transform: rotate(90deg);
+}
+.accountBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 14px;
+}
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .accountText {
   margin: 0;
@@ -755,13 +790,12 @@
   border-radius: 18px;
   border: 1px solid var(--line-2);
   background: var(--paper);
-  box-shadow: var(--shadow-1);
 }
 .outcomeTop {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 .outcomeChip {
   display: inline-flex;
@@ -770,9 +804,10 @@
   min-height: 28px;
   padding: 4px 12px;
   border-radius: var(--radius-chip);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .outcomeChip[data-outcome="upheld"] {
   background: var(--ivory-2);
@@ -792,13 +827,13 @@
   height: 12px;
 }
 .outcomeBy {
-  color: var(--ink-2);
-  font-size: 13.5px;
+  color: var(--ink);
+  font-size: 15px;
   font-weight: 600;
 }
 .outcomeText {
   margin: 0;
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: 15px;
   line-height: 1.5;
 }
