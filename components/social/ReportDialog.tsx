@@ -106,7 +106,7 @@ export function ReportButton({
               ))}
             </fieldset>
             <div className={account.field}>
-              <label className={account.label} htmlFor={`${id}-note`}>
+              <label className={styles.eyebrow} htmlFor={`${id}-note`}>
                 {t(lang, "report.noteLabel")}
               </label>
               <textarea
@@ -124,7 +124,7 @@ export function ReportButton({
                 {t(lang, error)}
               </p>
             ) : null}
-            <div className={account.row}>
+            <div className={styles.actionCol}>
               <button
                 type="button"
                 className={`${account.btn} ${account.primary}`}
@@ -133,7 +133,7 @@ export function ReportButton({
               >
                 {t(lang, state === "sending" ? "report.sending" : "report.submit")}
               </button>
-              <button type="button" className={`${account.btn} ${account.secondary}`} onClick={() => ref.current?.close()}>
+              <button type="button" className={account.textBtn} onClick={() => ref.current?.close()}>
                 {t(lang, "case.cancel")}
               </button>
             </div>

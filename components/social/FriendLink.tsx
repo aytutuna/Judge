@@ -51,7 +51,7 @@ function Preview({ code }: { code: string }) {
   }, [code]);
 
   return (
-    <section className={account.card}>
+    <section className={`${account.card} ${account.flat}`}>
       {error ? (
         <p className={account.error} role="alert">
           {t(lang, error)}
@@ -103,7 +103,7 @@ function Lookup({ code }: { code: string }) {
   }
 
   return (
-    <section className={account.card}>
+    <section className={`${account.card} ${account.flat}`}>
       {error ? (
         <p className={account.error} role="alert">
           {error}

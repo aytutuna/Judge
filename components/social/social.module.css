@@ -21,7 +21,8 @@
   margin: 0;
   accent-color: var(--ink);
 }
-.note {
+.note.note {
+  border-radius: 20px;
   min-height: 84px;
   resize: vertical;
 }
@@ -61,13 +62,13 @@
   flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 400;
 }
 .sub {
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 400;
 }
 .actions {
   display: flex;
@@ -94,10 +95,9 @@
   flex: none;
 }
 .codeText {
-  font-family: var(--font-display);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
 }
 .plain {
   margin: 0;
@@ -155,4 +155,57 @@
   align-items: center;
   gap: 4px 14px;
   margin-top: 4px;
+}
+
+.stack {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.rowBtn.rowBtn {
+  align-self: stretch;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+  font-weight: 400;
+  text-align: start;
+}
+.rowBtn.rowBtn:last-child {
+  border-bottom: 0;
+}
+.noGap {
+  gap: 0;
+}
+.whoRow {
+  font-weight: 500;
+  justify-content: center;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+.actionCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.actionCol > button:last-child {
+  align-self: center;
+}
+.eyebrow {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.sendItem {
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+}
+.sendItem:first-child {
+  border-top: 1px solid var(--line-2);
 }

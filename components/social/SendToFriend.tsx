@@ -74,7 +74,7 @@ export function SendToFriend({ lang, caseId }: { lang: Lang; caseId: string }) {
             {friends.map((f) => {
               const done = sent.find((s) => s.friend.toLowerCase() === f.username.toLowerCase());
               return (
-                <li key={f.id} className={styles.item}>
+                <li key={f.id} className={`${styles.item} ${styles.sendItem}`}>
                   <span className={styles.who}>
                     {whoText(lang, f)}
                     {done ? <span className={styles.sub}>{t(lang, "friends.send.alreadySent", { username: f.username })}</span> : null}
@@ -91,7 +91,7 @@ export function SendToFriend({ lang, caseId }: { lang: Lang; caseId: string }) {
                   ) : (
                     <button
                       type="button"
-                      className={`${account.btn} ${account.primary} ${styles.small}`}
+                      className={`${account.btn} ${account.secondary} ${styles.small}`}
                       disabled={busy !== null}
                       onClick={() => void send(f)}
                     >
