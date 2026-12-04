@@ -1,8 +1,9 @@
 import type { CaseAppealView, CaseEvidenceView, CaseSideView, PartyLetter } from "@/lib/case-types";
 import { t, type Key, type Lang } from "@/lib/i18n";
-import { localizeLabelsAuto, partyLabel } from "@/lib/names";
+import { localizeLabelsAuto, partyLabel, textLang } from "@/lib/names";
 import { BlockButton } from "../social/BlockButton";
 import { ReportButton } from "../social/ReportDialog";
+import { Txt } from "../verdict/Txt";
 import styles from "./case.module.css";
 
 function Evidence({ items, lang }: { items: readonly CaseEvidenceView[]; lang: Lang }) {
@@ -15,6 +16,14 @@ function Evidence({ items, lang }: { items: readonly CaseEvidenceView[]; lang: L
         </details>
       ))}
     </>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg viewBox="0 0 16 16" className={styles.accountChev} aria-hidden>
+      <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -73,47 +82,54 @@ export function AccountsRead({
   const added = appeals.filter((a) => a.status !== "failed" && a.text.trim());
   return (
     <section className={styles.stack} aria-labelledby="accounts-title">
-      <h2 id="accounts-title" className={styles.h2}>
+      <h2 id="accounts-title" className={styles.eyebrow}>
         {title}
       </h2>
       <div className={`${styles.accounts} ${ordered.length > 1 ? styles.accountsTwo : ""}`}>
         {ordered.map((side) => (
-          <article
-            key={side.party}
-            className={`${styles.account} ${ACCOUNT_CLASS[side.party]}`}
-          >
-            <h3 className={styles.accountHead}>
+          <details key={side.party} className={`${styles.account} ${ACCOUNT_CLASS[side.party]}`}>
+            <summary className={styles.accountHead}>
               {side.party === yourParty
                 ? t(lang, "case.accountYou", { label: label(side.party) })
                 : t(lang, ACCOUNT_KEY[side.party])}
-            </h3>
-            {side.removed ? (
-              <p className={styles.note}>{t(lang, "case.sideRemoved")}</p>
-            ) : (
-              <>
-                <p className={styles.accountText}>{localizeLabelsAuto(side.text)}</p>
-                <Evidence items={side.evidence} lang={lang} />
-              </>
-            )}
-            {caseId && yourParty && side.party !== yourParty && !side.removed ? (
-              <div className={styles.sideActions}>
-                <ReportButton lang={lang} target={{ type: "side", case: caseId, party: side.party }} />
-                <BlockButton lang={lang} target={{ case: caseId, party: side.party }} label={label(side.party)} />
-              </div>
-            ) : null}
-          </article>
+              <Chevron />
+            </summary>
+            <div className={styles.accountBody}>
+              {side.removed ? (
+                <p className={styles.note}>{t(lang, "case.sideRemoved")}</p>
+              ) : (
+                <>
+                  <p className={styles.accountText}>
+                    <Txt lang={textLang(side.text)}>{localizeLabelsAuto(side.text)}</Txt>
+                  </p>
+                  <Evidence items={side.evidence} lang={lang} />
+                </>
+              )}
+              {caseId && yourParty && side.party !== yourParty && !side.removed ? (
+                <div className={styles.sideActions}>
+                  <ReportButton lang={lang} target={{ type: "side", case: caseId, party: side.party }} />
+                  <BlockButton lang={lang} target={{ case: caseId, party: side.party }} label={label(side.party)} />
+                </div>
+              ) : null}
+            </div>
+          </details>
         ))}
       </div>
       {added.map((a) => (
-        <article key={a.id} className={`${styles.account} ${ACCOUNT_CLASS[a.party]}`}>
-          <h3 className={styles.accountHead}>
+        <details key={a.id} className={`${styles.account} ${ACCOUNT_CLASS[a.party]}`}>
+          <summary className={styles.accountHead}>
             {a.party === yourParty
               ? t(lang, "case.contextYou", { label: label(a.party) })
               : t(lang, CONTEXT_KEY[a.party])}
-          </h3>
-          <p className={styles.accountText}>{localizeLabelsAuto(a.text)}</p>
-          <Evidence items={a.evidence} lang={lang} />
-        </article>
+            <Chevron />
+          </summary>
+          <div className={styles.accountBody}>
+            <p className={styles.accountText}>
+              <Txt lang={textLang(a.text)}>{localizeLabelsAuto(a.text)}</Txt>
+            </p>
+            <Evidence items={a.evidence} lang={lang} />
+          </div>
+        </details>
       ))}
     </section>
   );

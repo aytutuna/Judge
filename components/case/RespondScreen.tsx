@@ -30,7 +30,7 @@ import { Turnstile, TURNSTILE_SITE_KEY } from "../Turnstile";
 import { VerdictView } from "../VerdictView";
 import account from "../account/AccountPages.module.css";
 import { AccountsRead } from "./AccountsRead";
-import { AppealSection, useAppealDraft, useAppealFinished, type AppealDraft } from "./AppealForm";
+import { AppealSection, appealOffered, focusAppealForm, useAppealDraft, useAppealFinished, type AppealDraft } from "./AppealForm";
 import { CaseShell, useJudgingOverlay } from "./CaseScreen";
 import { CaseNames, CaseOriginals, useCaseOriginals } from "./CaseOwnTools";
 import { openConfirm } from "../account/AccountView";
@@ -526,6 +526,7 @@ export function RespondPanel({
           selfParty={selfParty}
           viewerIsSelfParty={isParty}
           focusAppeal={focusAppeal}
+          onAddContext={isParty && appealOffered(view) ? focusAppealForm : undefined}
         />
       ) : null}
       {isParty ? (

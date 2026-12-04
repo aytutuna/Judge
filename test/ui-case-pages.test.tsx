@@ -207,12 +207,14 @@ describe("owner case page", () => {
     expect(html).toContain(t("en", "appeal.submit"));
   });
 
-  it("judged: the verdict keeps its own language and direction under an app in another language", () => {
+  it("judged: the verdict text keeps its own direction and the labels follow the app", () => {
     const [first] = OWNER.judged.verdicts;
     const arabic = { ...OWNER.judged, verdicts: [{ ...first, result: { ...first.result, lang: "ar" as const } }] };
     const html = owner(arabic);
-    expect(html).toContain('lang="ar" dir="rtl"');
-    expect(html).toContain(t("ar", "twoSided.badge"));
+    expect(html).toContain('<span lang="ar" dir="auto">');
+    expect(html).not.toContain('lang="ar" dir="rtl"');
+    expect(html).toContain(t("en", "twoSided.badge"));
+    expect(html).not.toContain(t("ar", "twoSided.badge"));
     expect(html).toContain(t("en", "appeal.title"));
   });
 
@@ -266,8 +268,8 @@ describe("owner case page", () => {
     expect(html).toContain("Party A (you)");
     expect(html).toContain("Your account (Party A)");
     const tr = owner(OWNER.judged, { names: [], lang: "tr" });
-    // The verdict is English, so its labels stay English; the accounts below follow the app.
-    expect(tr).toContain("Party A (you)");
+    // The verdict is English but the labels around it follow the app.
+    expect(tr).toContain("Taraf A (sen)");
     expect(tr).toContain("Senin anlatımın (Taraf A)");
   });
 

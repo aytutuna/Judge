@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CasePanel, ownSideText } from "../components/case/CaseScreen";
+import { CasePanel } from "../components/case/CaseScreen";
 import type { AppealDraft } from "../components/case/AppealForm";
 import { Balance } from "../components/home/Balance";
 import { NextSteps } from "../components/shell/NextSteps";
@@ -103,32 +103,32 @@ describe("case page as a thread", () => {
       />,
     );
 
-  it("waiting: the owner's side, then who is where, then New argument", () => {
+  it("waiting: who is where, with no argument bubble and no judges chip", () => {
     const html = panel();
-    expect(order(html)).toEqual(["argument", "judges", "invite"]);
-    expect(html.indexOf("Deniz&#x27;s turn")).toBeLessThan(html.indexOf(t("en", "case.invite.share")));
-    expect(html).toContain(`href="/">`);
-    expect(html).toContain(t("en", "shell.new"));
+    expect(order(html)).toEqual(["judges", "invite"]);
+    expect(html).not.toContain(t("en", "thread.judges"));
+    expect(html).toContain(t("en", "case.invite.share"));
+    expect(html).not.toContain(t("en", "shell.new"));
   });
 
-  it("prefers the side as written once it is loaded", () => {
-    expect(panel({ ownText: "Deniz never paid." })).toContain("Deniz never paid.");
-  });
-
-  it("judged: the verdict, then the appeal, with Add context in the next steps", () => {
+  it("judged: the verdict, then the appeal, with Add context under the verdict", () => {
     const html = panel({ view: OWNER.judged });
-    expect(order(html)).toEqual(["argument", "judges", "verdict", "followUp"]);
-    expect(html.split(t("en", "appeal.title")).length - 1).toBeGreaterThanOrEqual(2);
+    expect(order(html)).toEqual(["judges", "verdict", "followUp"]);
+    expect(html.split(t("en", "appeal.title")).length - 1).toBeGreaterThanOrEqual(1);
+    expect(html).toContain(esc(t("en", "card.appeal")));
+    expect(html).not.toContain(t("en", "shell.new"));
   });
 
-  it("restores every name but the narrator's in the owner's side", () => {
-    const side = OWNER.awaiting.sides[0].text;
-    expect(ownSideText(side, OWNER_NAMES)).toBe(
-      "Party A: It was Deniz's turn to pay the electricity bill this month. Deniz says they paid, but I never saw it.",
-    );
-    expect(ownSideText("Taraf A, Taraf B'ye söyledi.", [{ original: "Deniz", replacement: "Party B" }])).toBe(
-      "Taraf A, Deniz'e söyledi.",
-    );
+  it("judged and blocked by credits: the appeal button is still offered, with no Copy link", () => {
+    const html = panel({ view: { ...OWNER.judged, appeal: { allowed: false, blockedBy: "no_credits" } } });
+    expect(html).toContain(esc(t("en", "card.appeal")));
+    expect(html).not.toContain("Copy link");
+  });
+
+  it("keeps the owner's side in a collapsed row, names unrestored", () => {
+    const html = panel();
+    expect(html).toContain(esc(t("en", "case.yourSide")));
+    expect(html).toContain("<details");
   });
 });
 

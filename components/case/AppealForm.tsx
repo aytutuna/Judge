@@ -172,7 +172,13 @@ export function focusAppealForm() {
   const field = section?.querySelector("textarea") ?? null;
   if (!section) return;
   (field ?? section).scrollIntoView({ block: "center" });
-  if (field) field.focus({ preventScroll: true });
+  (field ?? section).focus({ preventScroll: true });
+}
+
+/** The writer's Add context button shows whenever the appeal area is a form, an upsell or a block. */
+export function appealOffered(view: AppealSubject): boolean {
+  const kind = appealArea(view).kind;
+  return kind === "form" || kind === "upsell" || kind === "blocked";
 }
 
 const BLOCK_KEY = {
@@ -216,7 +222,7 @@ export function AppealSection({
   }
   if (area.kind === "upsell" || area.kind === "blocked") {
     return (
-      <section className={account.card} aria-labelledby="appeal-title">
+      <section className={account.card} aria-labelledby="appeal-title" tabIndex={-1}>
         <h2 id="appeal-title" className={styles.h2}>
           <PremiumSpark className={styles.spark} /> {t(lang, "appeal.title")}
         </h2>
