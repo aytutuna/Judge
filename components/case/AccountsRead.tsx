@@ -1,6 +1,6 @@
 import type { CaseAppealView, CaseEvidenceView, CaseSideView, PartyLetter } from "@/lib/case-types";
 import { t, type Key, type Lang } from "@/lib/i18n";
-import { localizeLabelsAuto, partyLabel, textLang } from "@/lib/names";
+import { localizeLabelsAuto, partyLabel } from "@/lib/names";
 import { BlockButton } from "../social/BlockButton";
 import { ReportButton } from "../social/ReportDialog";
 import { Txt } from "../verdict/Txt";
@@ -100,7 +100,7 @@ export function AccountsRead({
               ) : (
                 <>
                   <p className={styles.accountText}>
-                    <Txt lang={textLang(side.text)}>{localizeLabelsAuto(side.text)}</Txt>
+                    <Txt>{localizeLabelsAuto(side.text)}</Txt>
                   </p>
                   <Evidence items={side.evidence} lang={lang} />
                 </>
@@ -125,7 +125,7 @@ export function AccountsRead({
           </summary>
           <div className={styles.accountBody}>
             <p className={styles.accountText}>
-              <Txt lang={textLang(a.text)}>{localizeLabelsAuto(a.text)}</Txt>
+              <Txt>{localizeLabelsAuto(a.text)}</Txt>
             </p>
             <Evidence items={a.evidence} lang={lang} />
           </div>

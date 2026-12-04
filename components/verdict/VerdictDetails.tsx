@@ -4,7 +4,7 @@ import { Fragment, useId, useState, type ReactNode } from "react";
 import type { CruxTrial, PartyId, VerdictResult } from "@/lib/types";
 import { KIND_KEY, t, type Key, type Lang } from "@/lib/i18n";
 import { cruxStyle } from "@/lib/crux-style";
-import { localizeLabelsAuto, partyLabel, textLang as detectLang } from "@/lib/names";
+import { localizeLabelsAuto, partyLabel } from "@/lib/names";
 import { stripLeadingEmoji } from "@/lib/text";
 import { leanTally } from "@/lib/verdict-display";
 import { FactCheckList } from "../FactCheckList";
@@ -85,7 +85,7 @@ function Chevron() {
  * confidence-laundering this app forbids. Doubt shows the objection first,
  * then the referee's reason when there is one.
  * The dictionary's leading emoji is swapped for a drawn icon. */
-function CruxTrialNote({ trial, mixed, lang }: { trial: CruxTrial; mixed: boolean; lang: Lang }) {
+function CruxTrialNote({ trial, mixed, lang, textLang }: { trial: CruxTrial; mixed: boolean; lang: Lang; textLang?: Lang }) {
   if (trial.outcome === "survived") {
     return (
       <div className={styles.noteBlock}>
@@ -96,11 +96,11 @@ function CruxTrialNote({ trial, mixed, lang }: { trial: CruxTrial; mixed: boolea
           <details className={styles.disclosure}>
             <summary>{t(lang, "trial.whatWasTested")}</summary>
             <p>
-              {t(lang, "trial.attackPrefix")} {trial.attack}
+              {t(lang, "trial.attackPrefix")} <Txt lang={textLang}>{trial.attack}</Txt>
             </p>
             {trial.reasoning ? (
               <p>
-                {t(lang, "trial.refereePrefix")} {trial.reasoning}
+                {t(lang, "trial.refereePrefix")} <Txt lang={textLang}>{trial.reasoning}</Txt>
               </p>
             ) : null}
           </details>
@@ -122,12 +122,12 @@ function CruxTrialNote({ trial, mixed, lang }: { trial: CruxTrial; mixed: boolea
       </p>
       {trial.attack.trim() ? (
         <p className={styles.noteText}>
-          {t(lang, "trial.attackPrefix")} {trial.attack}
+          {t(lang, "trial.attackPrefix")} <Txt lang={textLang}>{trial.attack}</Txt>
         </p>
       ) : null}
       {reasoning ? (
         <p className={styles.noteText}>
-          {t(lang, "trial.refereePrefix")} {reasoning}
+          {t(lang, "trial.refereePrefix")} <Txt lang={textLang}>{reasoning}</Txt>
         </p>
       ) : null}
       {mixed && !minor ? <p className={styles.noteText}>{t(lang, "trial.mixedNote")}</p> : null}
@@ -253,7 +253,7 @@ export function VerdictDetails({
           ) : lean === null ? (
             <p className={styles.noteText}>{t(lang, "lean.tie")}</p>
           ) : null}
-          {result.crux_trial ? <CruxTrialNote trial={result.crux_trial} mixed={result.dispute_type === "mixed"} lang={lang} /> : null}
+          {result.crux_trial ? <CruxTrialNote trial={result.crux_trial} mixed={result.dispute_type === "mixed"} lang={lang} textLang={textLang} /> : null}
           {result.demo ? <p className={styles.noteText}>{stripLeadingEmoji(t(lang, "demoNote"))}</p> : null}
         </Detail>
 
@@ -264,7 +264,7 @@ export function VerdictDetails({
               <>
                 {written.others.length ? <h4 className={styles.sectionTitle}>{t(lang, "written.yours")}</h4> : null}
                 <p className={styles.writtenText}>
-                  <Txt lang={detectLang(written.own)}>{written.own}</Txt>
+                  <Txt>{written.own}</Txt>
                 </p>
               </>
             ) : null}
@@ -272,7 +272,7 @@ export function VerdictDetails({
               <Fragment key={o.party}>
                 <h4 className={styles.sectionTitle}>{partyLabel(lang, o.party)}</h4>
                 <p className={styles.writtenText}>
-                  <Txt lang={detectLang(o.text)}>{localizeLabelsAuto(o.text, result.parties?.length ?? 2)}</Txt>
+                  <Txt>{localizeLabelsAuto(o.text, result.parties?.length ?? 2)}</Txt>
                 </p>
               </Fragment>
             ))}
