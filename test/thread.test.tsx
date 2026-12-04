@@ -128,7 +128,12 @@ describe("case page as a thread", () => {
   it("keeps the owner's side in a collapsed row, names unrestored", () => {
     const html = panel();
     expect(html).toContain(esc(t("en", "case.yourSide")));
-    expect(html).toContain("<details");
+    const row = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+    expect(row).toContain(esc(t("en", "case.accountYou", { label: "Party A" })));
+    expect(row).toContain("<span dir=\"auto\">");
+    expect(row).toContain("Party B");
+    expect(row).not.toContain("Deniz");
+    expect(row).not.toMatch(/<details[^>]*\sopen/);
   });
 });
 
