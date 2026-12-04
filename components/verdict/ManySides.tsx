@@ -1,4 +1,6 @@
 import type { PartyId, VerdictResult } from "@/lib/types";
+import type { Lang } from "@/lib/i18n";
+import { Txt } from "./Txt";
 import { VoteDots, votesOf } from "./VoteDots";
 import styles from "./verdict.module.css";
 
@@ -35,14 +37,14 @@ export function SideList({ result, names }: { result: VerdictResult & { parties:
 }
 
 /** One short line for each side that did not win, on where it fell short. */
-export function OtherLines({ result, names }: { result: VerdictResult; names: SideNames }) {
+export function OtherLines({ result, names, textLang }: { result: VerdictResult; names: SideNames; textLang?: Lang }) {
   const lines = (result.others ?? []).filter((o) => o.line.trim() && names[o.party]);
   if (lines.length === 0) return null;
   return (
     <ul className={styles.others}>
       {lines.map((o) => (
         <li key={o.party} className={styles.other} data-party={o.party}>
-          {o.line}
+          <Txt lang={textLang}>{o.line}</Txt>
         </li>
       ))}
     </ul>

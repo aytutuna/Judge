@@ -20,7 +20,7 @@ import { verdictLang } from "@/lib/content-lang";
 import { apiErrorMessage, t, tWithDate, type Key, type Lang } from "@/lib/i18n";
 import { langDir } from "@/lib/langs";
 import { useLang } from "@/lib/lang";
-import { localizeLabels, partyLabel, resolveParties, restoreNames, textLang } from "@/lib/names";
+import { partyLabel } from "@/lib/names";
 import type { NameMapping } from "@/lib/types";
 import { shareLink } from "@/lib/share-link";
 import { useCase } from "@/lib/use-case";
@@ -33,7 +33,6 @@ import { SiteHeader, SkipLink } from "../SiteChrome";
 import { Toast, useToast } from "../Toast";
 import { AppShell, useBlurOnTapOutside } from "../shell/AppShell";
 import { updateHistoryCase } from "../shell/useHistory";
-import { NextSteps } from "../shell/NextSteps";
 import { Thread } from "../thread/Thread";
 import { VerdictView } from "../VerdictView";
 import { openConfirm } from "../account/AccountView";
@@ -41,7 +40,7 @@ import account from "../account/AccountPages.module.css";
 import { AccountsRead } from "./AccountsRead";
 import {
   AppealSection,
-  appealArea,
+  appealOffered,
   focusAppealForm,
   useAppealDraft,
   useAppealFinished,
@@ -93,6 +92,7 @@ export function CaseShell({
   lead,
   status,
   many = false,
+  serif = false,
   you,
   bare = false,
   children,
@@ -104,6 +104,7 @@ export function CaseShell({
   lead?: string | null;
   status?: CaseStatus | null;
   many?: boolean;
+  serif?: boolean;
   you?: PartyLetter;
   bare?: boolean;
   children: ReactNode;
@@ -115,7 +116,7 @@ export function CaseShell({
       <div className={`wrap ${styles.column}`}>
         <header className={styles.intro}>
           {kicker ? <p className="kicker">{kicker}</p> : null}
-          <h1 ref={headingRef} tabIndex={-1} className={styles.h1}>
+          <h1 ref={headingRef} tabIndex={-1} className={styles.h1} data-serif={serif ? "" : undefined}>
             {title}
           </h1>
           {status ? <StatusChip lang={lang} status={status} many={many} /> : null}
@@ -227,19 +228,7 @@ export type CasePanelProps = {
   ownTools?: ReactNode;
   /** The owner just removed the case. */
   removedNow?: boolean;
-  /** The owner's side as they wrote it, once this browser has read it. */
-  ownText?: string | null;
 };
-
-/** The owner's side as the judges read it, with every name but the
- * narrator's put back ("you" would read oddly in a first-person account):
- * shown until the original text is loaded, or when it is not kept. */
-export function ownSideText(text: string, names: NameMapping[]): string {
-  const lang = textLang(text);
-  const parties = resolveParties(names, lang, "A");
-  for (const [letter, party] of parties) if (party.self) parties.delete(letter);
-  return restoreNames(localizeLabels(text, lang), parties, lang);
-}
 
 /** One polite region for the whole list: it reads "<name or side>: <state>"
  * only for the sides whose state just changed. */
@@ -288,7 +277,6 @@ export function CasePanel({
   focusAppeal = false,
   ownTools = null,
   removedNow = false,
-  ownText = null,
 }: CasePanelProps) {
   const judgeRef = useRef<HTMLDialogElement>(null);
   const judgeCancelRef = useRef<HTMLButtonElement>(null);
@@ -314,8 +302,6 @@ export function CasePanel({
     </p>
   ) : null;
 
-  const own = view.sides.find((side) => side.party === view.yourParty);
-  const argument = ownText ?? (own && !own.removed ? ownSideText(own.text, names) : null);
   const judged = !overlay && view.status === "judged" && current !== null;
 
   const judgeAnswered = view.canJudgeAnswered === true;
@@ -326,6 +312,9 @@ export function CasePanel({
   if (!overlay && view.status === "awaiting_respondent") {
     invite = (
       <div className={styles.stack}>
+        {view.ownerSideMissing && write ? (
+          <WriteSide lang={lang} draft={write} answered={view.respondentAnswered} evidenceOn={evidenceOn} />
+        ) : null}
         {view.live ? (
           <section className={`${account.card} ${styles.inviteList}`}>
             {view.live.map((side) => {
@@ -352,11 +341,10 @@ export function CasePanel({
           </section>
         ) : null}
         {view.inviteUrl ? (
-          <div className={styles.row}>
+          <>
             <button type="button" className={`${account.btn} ${account.primary}`} onClick={onShare}>
               {t(lang, "case.invite.share")}
             </button>
-            <SendToFriend lang={lang} caseId={view.id} />
             {view.canRotate === false ? null : (
               <button
                 type="button"
@@ -367,14 +355,12 @@ export function CasePanel({
                 {t(lang, "case.invite.reset")}
               </button>
             )}
-          </div>
+            <SendToFriend lang={lang} caseId={view.id} />
+          </>
         ) : null}
         <p className={resetDone ? styles.calm : "sr-only"} role="status">
           {resetDone ? t(lang, "case.invite.resetDone") : ""}
         </p>
-        {view.ownerSideMissing && write ? (
-          <WriteSide lang={lang} draft={write} answered={view.respondentAnswered} evidenceOn={evidenceOn} />
-        ) : null}
         {error}
         {view.canJudgeNow ? (
           <button
@@ -440,8 +426,8 @@ export function CasePanel({
       </p>
       <Thread
         lang={lang}
-        argument={argument}
-        unwritten={!own}
+        argument={null}
+        unwritten
         status={judgingNote}
         judging={
           overlay ? (
@@ -455,7 +441,7 @@ export function CasePanel({
           ) : null
         }
         invite={invite}
-        plain={invite !== null && !judgingNote && !notice}
+        plain
         notice={
           removedBanner || notice ? (
             <div className={styles.stack}>
@@ -468,12 +454,14 @@ export function CasePanel({
           judged ? (
             <div className={styles.stack}>
               {view.mode === "one_sided" ? <p className={styles.note}>{t(lang, "case.oneSided")}</p> : null}
-              <div lang={verdictText} dir={langDir(verdictText)} className="min-w-0">
+              <div className="min-w-0">
                 <VerdictView
                   result={current.result}
                   nameMap={names}
                   shareId={view.removed ? undefined : current.id}
                   lang={verdictText}
+                  chromeLang={lang}
+                  onAddContext={appealOffered(view) ? focusAppealForm : undefined}
                   fresh={fresh}
                   selfParty="A"
                   viewerIsSelfParty
@@ -499,6 +487,7 @@ export function CasePanel({
                 linked={!view.removed}
                 names={names}
                 selfParty="A"
+                asJudged
               />
             </>
           ) : null
@@ -569,13 +558,6 @@ export function CasePanel({
           onYes={onRemove}
         />
       ) : null}
-      <NextSteps lang={lang}>
-        {judged && appeal && appealArea(view).kind === "form" ? (
-          <button type="button" onClick={focusAppealForm}>
-            {t(lang, "appeal.title")}
-          </button>
-        ) : null}
-      </NextSteps>
     </>
   );
 }
@@ -741,12 +723,16 @@ export function CaseScreen({ id }: { id: string }) {
     );
   }
 
+  const many = (view.parties?.length ?? 2) > 2;
+  const writing = view.status === "awaiting_respondent" && view.ownerSideMissing === true;
+  const waiting = view.status === "awaiting_respondent" && !ownerOwes(view) && !writing;
   return (
     <CaseShell
       lang={lang}
-      title={title}
-      status={ownerOwes(view) ? null : view.status}
-      many={(view.parties?.length ?? 2) > 2}
+      title={writing ? t(lang, "case.write.title") : waiting ? t(lang, many ? "shell.case.waiting" : "case.status.awaiting") : title}
+      serif={waiting}
+      status={ownerOwes(view) || waiting || writing ? null : view.status}
+      many={many}
       you={view.yourParty}
     >
       <CasePanel
@@ -769,7 +755,6 @@ export function CaseScreen({ id }: { id: string }) {
         evidenceOn={viewer.config?.features?.evidence === true}
         focusAppeal={appealFinished}
         removedNow={removedNow}
-        ownText={view.removed ? null : (originals?.side.original?.text ?? null)}
         ownTools={
           <>
             <CaseOriginals lang={lang} data={view.removed ? null : originals} />

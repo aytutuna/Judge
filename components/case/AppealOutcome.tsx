@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { t, type Key, type Lang } from "@/lib/i18n";
 import type { AppealInfo, AppealOutcome } from "@/lib/types";
+import { Txt } from "../verdict/Txt";
 import styles from "./case.module.css";
 
 const OUTCOME_KEY = {
@@ -49,12 +50,14 @@ export function AppealOutcomeBanner({
   lang,
   byName,
   bySelf,
+  textLang,
   focus = false,
 }: {
   appeal: AppealInfo;
   lang: Lang;
   byName: string;
   bySelf: boolean;
+  textLang?: Lang;
   focus?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -77,7 +80,7 @@ export function AppealOutcomeBanner({
           {bySelf ? t(lang, "appeal.bySelf") : t(lang, "appeal.by", { name: byName })}
         </span>
       </div>
-      <p className={styles.outcomeText}>{appeal.summary.trim() || t(lang, GENERIC_KEY[appeal.outcome])}</p>
+      <p className={styles.outcomeText}>{appeal.summary.trim() ? <Txt lang={textLang}>{appeal.summary}</Txt> : t(lang, GENERIC_KEY[appeal.outcome])}</p>
     </section>
   );
 }

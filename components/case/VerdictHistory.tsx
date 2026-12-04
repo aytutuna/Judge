@@ -3,6 +3,7 @@
 import { formatDate, t, type Lang } from "@/lib/i18n";
 import type { SelfParty } from "@/lib/names";
 import type { NameMapping, VerdictResult } from "@/lib/types";
+import { verdictLang } from "@/lib/content-lang";
 import { VerdictView } from "../VerdictView";
 import styles from "./case.module.css";
 
@@ -16,6 +17,7 @@ export function VerdictHistory({
   names,
   selfParty,
   viewerIsSelfParty = true,
+  asJudged = false,
 }: {
   lang: Lang;
   verdicts: readonly { id: string; result: VerdictResult; createdAt: string }[];
@@ -23,6 +25,8 @@ export function VerdictHistory({
   names: NameMapping[];
   selfParty: SelfParty;
   viewerIsSelfParty?: boolean;
+  /** Show each round's text as judged, like the current one, with the labels in `lang`. */
+  asJudged?: boolean;
 }) {
   const earlier = verdicts.slice(0, -1).reverse();
   if (earlier.length === 0) return null;
@@ -42,7 +46,8 @@ export function VerdictHistory({
               result={v.result}
               nameMap={names}
               shareId={linked ? v.id : undefined}
-              lang={lang}
+              lang={asJudged ? verdictLang(v.result) : lang}
+              chromeLang={lang}
               selfParty={selfParty}
               viewerIsSelfParty={viewerIsSelfParty}
             />

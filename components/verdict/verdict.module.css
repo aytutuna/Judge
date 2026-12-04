@@ -353,9 +353,6 @@
   color: var(--muted);
   transition: transform var(--dur-1);
 }
-.chev:dir(rtl) {
-  transform: scaleX(-1);
-}
 .row[aria-expanded="true"] .chev {
   transform: rotate(90deg);
 }
@@ -761,9 +758,9 @@
   gap: 10px;
   min-width: 0;
   padding: 8px 12px 8px 8px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line-2);
   border-radius: 16px;
-  background: var(--ivory-2);
+  background: var(--paper);
 }
 .sideRow[data-party="b"] {
   --side-ink: var(--party-b-ink);
@@ -796,8 +793,11 @@
   font-size: 12px;
   font-weight: 700;
 }
+.sideRow .votes {
+  margin-inline-start: auto;
+}
 .sideName {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -829,6 +829,7 @@
   --side-ink: var(--party-a-ink);
   --side-tint: var(--party-a-tint);
   padding: 10px 14px;
+  border-inline-start: 3px solid var(--side-ink);
   border-radius: 16px;
   background: var(--side-tint);
   color: var(--ink);

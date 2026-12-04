@@ -9,6 +9,7 @@ import { BalanceFallback } from "../scene/BalanceFallback";
 import { VerdictScale } from "./VerdictScale";
 import { OtherLines, SideList, isMany, type SideNames } from "./ManySides";
 import { VoteDots, voteOf } from "./VoteDots";
+import { Txt } from "./Txt";
 import { WhyBlock } from "./WhyBlock";
 import styles from "./verdict.module.css";
 
@@ -97,6 +98,7 @@ export function VerdictCard({
   aIsSelf,
   bIsSelf,
   lang,
+  textLang = lang,
   labelId,
   restoredNames = [],
   top,
@@ -115,6 +117,8 @@ export function VerdictCard({
   aIsSelf: boolean;
   bIsSelf: boolean;
   lang: Lang;
+  /** The language the verdict text is in, when it differs from the labels. */
+  textLang?: Lang;
   labelId?: string;
   /** Every real name restored into the text (other people included), so a
    * conditional opening with one keeps its capital. Never the narrator. */
@@ -136,7 +140,19 @@ export function VerdictCard({
   const share = leanShare(result);
   const refused = Boolean(result.model_refused);
   // The stored too-close headline is English; show the label in the reader's language.
-  const headline = !refused && (many ? result.winner === null : result.verdict === "too_close") ? t(lang, "verdict.tooClose") : result.headline;
+  const tooClose = !refused && (many ? result.winner === null : result.verdict === "too_close");
+  const headline = tooClose ? t(lang, "verdict.tooClose") : result.headline;
+  const ruling = headline
+    ? hyphenRuns(headline).map((r, i) =>
+        r.keep ? (
+          <span key={i} className={styles.nobreak}>
+            {r.text}
+          </span>
+        ) : (
+          r.text
+        ),
+      )
+    : null;
   const win = many ? undefined : result.verdict === "side_a" ? "a" : result.verdict === "side_b" ? "b" : undefined;
   const tone = many ? (outcomeFor(result, viewer) ?? undefined) : undefined;
   // Real names that may open a conditional clause; never the "Sen"/"You" label.
@@ -177,23 +193,15 @@ export function VerdictCard({
           {headline ? (
             <>
               <span className="sr-only">{label}. </span>
-              {hyphenRuns(headline).map((r, i) =>
-                r.keep ? (
-                  <span key={i} className={styles.nobreak}>
-                    {r.text}
-                  </span>
-                ) : (
-                  r.text
-                ),
-              )}
+              {tooClose ? ruling : <Txt lang={textLang}>{ruling}</Txt>}
             </>
           ) : (
             label
           )}
         </Heading>
 
-        {!refused && result.why ? <WhyBlock title={t(lang, "why")} text={result.why} /> : null}
-        {many && sideNames && !refused ? <OtherLines result={many} names={sideNames} /> : null}
+        {!refused && result.why ? <WhyBlock title={t(lang, "why")} text={result.why} textLang={textLang} /> : null}
+        {many && sideNames && !refused ? <OtherLines result={many} names={sideNames} textLang={textLang} /> : null}
 
         {result.verdict === "split" && result.split_points?.length ? (
           <div className={styles.branches}>
@@ -208,7 +216,7 @@ export function VerdictCard({
                   <span className={styles.branchLead}>
                     {t(lang, isSelf ? "splitWinSelf" : "splitWin", { name })}
                   </span>{" "}
-                  {p.point}
+                  <Txt lang={textLang}>{p.point}</Txt>
                 </div>
               );
             })}
@@ -219,13 +227,15 @@ export function VerdictCard({
           <div className={styles.branches}>
             {result.conditional.map((c, i) => (
               <div key={i} className={`${styles.branch} ${styles.branchIf}`}>
-                <span className={styles.branchLead}>
-                  {t(lang, "ifPrefix")}
-                  {UNSPACED.includes(lang) ? "" : " "}
-                  {conditionalClause(c.if_value, lang, keepCase)}
-                </span>
-                <span aria-hidden> {langDir(lang) === "rtl" ? "←" : "→"} </span>
-                {c.then}
+                <Txt lang={textLang}>
+                  <span className={styles.branchLead}>
+                    {t(textLang, "ifPrefix")}
+                    {UNSPACED.includes(textLang) ? "" : " "}
+                    {conditionalClause(c.if_value, textLang, keepCase)}
+                  </span>
+                  <span aria-hidden> {langDir(textLang) === "rtl" ? "←" : "→"} </span>
+                  {c.then}
+                </Txt>
               </div>
             ))}
           </div>

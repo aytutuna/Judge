@@ -1,6 +1,7 @@
 import { t, type Key, type Lang } from "@/lib/i18n";
 import type { DisputeType, FactCheck, FactSource, FactStatus } from "@/lib/types";
 import styles from "./FactCheckList.module.css";
+import { Txt } from "./verdict/Txt";
 import vstyles from "./verdict/verdict.module.css";
 
 const STATUS_KEY = {
@@ -79,10 +80,12 @@ export function noneKey(disputeType: DisputeType | undefined): Key {
 export function FactCheckList({
   factCheck,
   lang,
+  textLang,
   disputeType,
 }: {
   factCheck: FactCheck;
   lang: Lang;
+  textLang?: Lang;
   disputeType?: DisputeType;
 }) {
   const claims = factCheck.status === "checked" ? factCheck.claims : [];
@@ -105,8 +108,8 @@ export function FactCheckList({
                     <StatusGlyph status={c.status} />
                     {t(lang, STATUS_KEY[c.status])}
                   </span>
-                  <p className={styles.claimText}>{c.claim}</p>
-                  {c.summary ? <p className={styles.summary}>{c.summary}</p> : null}
+                  <p className={styles.claimText}><Txt lang={textLang}>{c.claim}</Txt></p>
+                  {c.summary ? <p className={styles.summary}><Txt lang={textLang}>{c.summary}</Txt></p> : null}
                   {sources.length > 0 ? (
                     <div className={styles.sources}>
                       <span className={styles.sourcesLabel}>{t(lang, "factcheck.sources")}</span>
