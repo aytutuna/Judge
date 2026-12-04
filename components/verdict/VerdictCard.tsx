@@ -140,7 +140,19 @@ export function VerdictCard({
   const share = leanShare(result);
   const refused = Boolean(result.model_refused);
   // The stored too-close headline is English; show the label in the reader's language.
-  const headline = !refused && (many ? result.winner === null : result.verdict === "too_close") ? t(lang, "verdict.tooClose") : result.headline;
+  const tooClose = !refused && (many ? result.winner === null : result.verdict === "too_close");
+  const headline = tooClose ? t(lang, "verdict.tooClose") : result.headline;
+  const ruling = headline
+    ? hyphenRuns(headline).map((r, i) =>
+        r.keep ? (
+          <span key={i} className={styles.nobreak}>
+            {r.text}
+          </span>
+        ) : (
+          r.text
+        ),
+      )
+    : null;
   const win = many ? undefined : result.verdict === "side_a" ? "a" : result.verdict === "side_b" ? "b" : undefined;
   const tone = many ? (outcomeFor(result, viewer) ?? undefined) : undefined;
   // Real names that may open a conditional clause; never the "Sen"/"You" label.
@@ -181,17 +193,7 @@ export function VerdictCard({
           {headline ? (
             <>
               <span className="sr-only">{label}. </span>
-              <Txt lang={textLang}>
-                {hyphenRuns(headline).map((r, i) =>
-                  r.keep ? (
-                    <span key={i} className={styles.nobreak}>
-                      {r.text}
-                    </span>
-                  ) : (
-                    r.text
-                  ),
-                )}
-              </Txt>
+              {tooClose ? ruling : <Txt lang={textLang}>{ruling}</Txt>}
             </>
           ) : (
             label
