@@ -387,7 +387,7 @@ const ro: Locale = {
     "account.exportFailed": "Nu ți-am putut pregăti datele acum. Încerci din nou?",
     "deletePage.title": "Șterge contul tău Judge",
     "deletePage.lead":
-      "Judge este o aplicație de Aytu Tuna. Poți șterge singur contul și datele lui oricând, în aplicație sau pe site.",
+      "Judge este o aplicație de Alazy Inc.. Poți șterge singur contul și datele lui oricând, în aplicație sau pe site.",
     "deletePage.appTitle": "În aplicație",
     "deletePage.app": "Deschide Judge, mergi la Cont, atinge Șterge contul și confirmă.",
     "deletePage.webTitle": "Pe site",

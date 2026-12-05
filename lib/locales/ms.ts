@@ -393,7 +393,7 @@ const ms: Locale = {
     "account.exportFailed": "Data anda tidak dapat disediakan sekarang. Cuba lagi?",
     "deletePage.title": "Padam akaun Judge anda",
     "deletePage.lead":
-      "Judge ialah aplikasi oleh Aytu Tuna. Anda boleh memadam akaun dan datanya sendiri pada bila-bila masa, dalam aplikasi atau di laman web.",
+      "Judge ialah aplikasi oleh Alazy Inc.. Anda boleh memadam akaun dan datanya sendiri pada bila-bila masa, dalam aplikasi atau di laman web.",
     "deletePage.appTitle": "Dalam aplikasi",
     "deletePage.app": "Buka Judge, pergi ke Akaun, ketik Padam akaun dan sahkan.",
     "deletePage.webTitle": "Di laman web",

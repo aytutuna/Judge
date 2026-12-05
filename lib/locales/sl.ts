@@ -383,7 +383,7 @@ const sl: Locale = {
     "account.exportFailed": "Podatkov zdaj ni bilo mogoče pripraviti. Poskusiš znova?",
     "deletePage.title": "Izbriši svoj račun Judge",
     "deletePage.lead":
-      "Judge je aplikacija avtorja Aytu Tuna. Račun in njegove podatke lahko kadar koli izbrišeš sam, v aplikaciji ali na spletu.",
+      "Judge je aplikacija podjetja Alazy Inc.. Račun in njegove podatke lahko kadar koli izbrišeš sam, v aplikaciji ali na spletu.",
     "deletePage.appTitle": "V aplikaciji",
     "deletePage.app": "Odpri Judge, pojdi na Račun, tapni Izbriši račun in potrdi.",
     "deletePage.webTitle": "Na spletu",

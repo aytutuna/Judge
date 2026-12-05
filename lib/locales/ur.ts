@@ -390,7 +390,7 @@ const ur: Locale = {
     "account.exportFailed": "ابھی آپ کا ڈیٹا تیار نہیں ہو سکا۔ دوبارہ کوشش کریں گے؟",
     "deletePage.title": "اپنا Judge اکاؤنٹ حذف کریں",
     "deletePage.lead":
-      "Judge، Aytu Tuna کی ایپ ہے۔ آپ ایپ یا ویب سائٹ پر کسی بھی وقت خود اکاؤنٹ اور اس کا ڈیٹا حذف کر سکتے ہیں۔",
+      "Judge، Alazy Inc. کی ایپ ہے۔ آپ ایپ یا ویب سائٹ پر کسی بھی وقت خود اکاؤنٹ اور اس کا ڈیٹا حذف کر سکتے ہیں۔",
     "deletePage.appTitle": "ایپ میں",
     "deletePage.app": "Judge کھولیں، اکاؤنٹ میں جائیں، اکاؤنٹ حذف کریں پر ٹیپ کریں اور تصدیق کریں۔",
     "deletePage.webTitle": "ویب سائٹ پر",

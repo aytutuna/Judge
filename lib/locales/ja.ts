@@ -386,7 +386,7 @@ const ja: Locale = {
     "account.exportFailed": "今はデータを準備できませんでした。もう一度お試しください。",
     "deletePage.title": "Judgeのアカウントを削除する",
     "deletePage.lead":
-      "JudgeはAytu Tunaのアプリです。アプリでもウェブサイトでも、いつでもご自身でアカウントとそのデータを削除できます。",
+      "JudgeはAlazy Inc.のアプリです。アプリでもウェブサイトでも、いつでもご自身でアカウントとそのデータを削除できます。",
     "deletePage.appTitle": "アプリで",
     "deletePage.app": "Judgeを開き、アカウントでアカウントを削除をタップして確定します。",
     "deletePage.webTitle": "ウェブサイトで",

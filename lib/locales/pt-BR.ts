@@ -383,7 +383,7 @@ const ptBR: Locale = {
     "account.exportFailed": "Não deu para preparar seus dados agora. Tenta de novo?",
     "deletePage.title": "Excluir sua conta do Judge",
     "deletePage.lead":
-      "O Judge é um app de Aytu Tuna. Você mesmo pode excluir sua conta e os dados dela quando quiser, no app ou no site.",
+      "O Judge é um app de Alazy Inc.. Você mesmo pode excluir sua conta e os dados dela quando quiser, no app ou no site.",
     "deletePage.appTitle": "No app",
     "deletePage.app": "Abra o Judge, vá em Conta, toque em Excluir conta e confirme.",
     "deletePage.webTitle": "No site",

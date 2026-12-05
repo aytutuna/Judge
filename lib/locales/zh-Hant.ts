@@ -371,7 +371,7 @@ const zhHant: Locale = {
     "account.exportBusy": "正在準備你的檔案…",
     "account.exportFailed": "暫時無法準備你的資料。再試一次？",
     "deletePage.title": "刪除你的 Judge 帳號",
-    "deletePage.lead": "Judge 是 Aytu Tuna 的應用程式。你可以隨時自行刪除帳號及其資料，在應用程式或網站上都行。",
+    "deletePage.lead": "Judge 是 Alazy Inc. 的應用程式。你可以隨時自行刪除帳號及其資料，在應用程式或網站上都行。",
     "deletePage.appTitle": "在應用程式中",
     "deletePage.app": "開啟 Judge，進入帳號，點選刪除帳號並確認。",
     "deletePage.webTitle": "在網站上",

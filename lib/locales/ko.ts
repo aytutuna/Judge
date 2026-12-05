@@ -381,7 +381,7 @@ const ko: Locale = {
     "account.exportFailed": "지금은 데이터를 준비하지 못했어요. 다시 시도해 주시겠어요?",
     "deletePage.title": "Judge 계정 삭제하기",
     "deletePage.lead":
-      "Judge는 Aytu Tuna가 만든 앱이에요. 앱이나 웹사이트에서 언제든 직접 계정과 데이터를 삭제할 수 있어요.",
+      "Judge는 Alazy Inc.에서 만든 앱이에요. 앱이나 웹사이트에서 언제든 직접 계정과 데이터를 삭제할 수 있어요.",
     "deletePage.appTitle": "앱에서",
     "deletePage.app": "Judge를 열고 계정으로 가서 계정 삭제를 누른 뒤 확인해요.",
     "deletePage.webTitle": "웹사이트에서",

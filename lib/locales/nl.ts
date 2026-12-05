@@ -385,7 +385,7 @@ const nl: Locale = {
     "account.exportFailed": "We konden je gegevens nu niet klaarmaken. Wil je het nog eens proberen?",
     "deletePage.title": "Je Judge-account verwijderen",
     "deletePage.lead":
-      "Judge is een app van Aytu Tuna. Je kunt je account en de gegevens ervan altijd zelf verwijderen, in de app of op de website.",
+      "Judge is een app van Alazy Inc.. Je kunt je account en de gegevens ervan altijd zelf verwijderen, in de app of op de website.",
     "deletePage.appTitle": "In de app",
     "deletePage.app": "Open Judge, ga naar Account, tik op Account verwijderen en bevestig.",
     "deletePage.webTitle": "Op de website",

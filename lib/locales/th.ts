@@ -375,7 +375,7 @@ const th: Locale = {
     "account.exportBusy": "กำลังเตรียมไฟล์ของคุณ…",
     "account.exportFailed": "ตอนนี้เตรียมข้อมูลของคุณไม่ได้ ลองอีกครั้งไหม",
     "deletePage.title": "ลบบัญชี Judge ของคุณ",
-    "deletePage.lead": "Judge เป็นแอปของ Aytu Tuna คุณลบบัญชีและข้อมูลในบัญชีได้เองทุกเมื่อ ทั้งในแอปและบนเว็บไซต์",
+    "deletePage.lead": "Judge เป็นแอปของ Alazy Inc. คุณลบบัญชีและข้อมูลในบัญชีได้เองทุกเมื่อ ทั้งในแอปและบนเว็บไซต์",
     "deletePage.appTitle": "ในแอป",
     "deletePage.app": "เปิด Judge ไปที่บัญชี แตะลบบัญชี แล้วยืนยัน",
     "deletePage.webTitle": "บนเว็บไซต์",

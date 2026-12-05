@@ -388,7 +388,7 @@ const ptPT: Locale = {
     "account.exportFailed": "Não foi possível preparar os teus dados agora. Queres tentar de novo?",
     "deletePage.title": "Apagar a tua conta do Judge",
     "deletePage.lead":
-      "O Judge é uma app de Aytu Tuna. Podes apagar tu próprio a conta e os respetivos dados quando quiseres, na app ou no site.",
+      "O Judge é uma app de Alazy Inc.. Podes apagar tu próprio a conta e os respetivos dados quando quiseres, na app ou no site.",
     "deletePage.appTitle": "Na app",
     "deletePage.app": "Abre o Judge, vai a Conta, toca em Apagar conta e confirma.",
     "deletePage.webTitle": "No site",

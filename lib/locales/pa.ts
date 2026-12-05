@@ -374,7 +374,7 @@ const pa: Locale = {
     "account.exportBusy": "ਤੁਹਾਡੀ ਫ਼ਾਈਲ ਤਿਆਰ ਹੋ ਰਹੀ ਹੈ…",
     "account.exportFailed": "ਹੁਣ ਤੁਹਾਡਾ ਡੇਟਾ ਤਿਆਰ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋਗੇ?",
     "deletePage.title": "ਆਪਣਾ Judge ਖਾਤਾ ਮਿਟਾਓ",
-    "deletePage.lead": "Judge, Aytu Tuna ਦੀ ਐਪ ਹੈ। ਤੁਸੀਂ ਐਪ ਜਾਂ ਵੈੱਬਸਾਈਟ ਵਿੱਚ ਕਦੇ ਵੀ ਆਪ ਖਾਤਾ ਅਤੇ ਉਸ ਦਾ ਡੇਟਾ ਮਿਟਾ ਸਕਦੇ ਹੋ।",
+    "deletePage.lead": "Judge, Alazy Inc. ਦੀ ਐਪ ਹੈ। ਤੁਸੀਂ ਐਪ ਜਾਂ ਵੈੱਬਸਾਈਟ ਵਿੱਚ ਕਦੇ ਵੀ ਆਪ ਖਾਤਾ ਅਤੇ ਉਸ ਦਾ ਡੇਟਾ ਮਿਟਾ ਸਕਦੇ ਹੋ।",
     "deletePage.appTitle": "ਐਪ ਵਿੱਚ",
     "deletePage.app": "Judge ਖੋਲ੍ਹੋ, ਖਾਤੇ ਵਿੱਚ ਜਾਓ, ਖਾਤਾ ਮਿਟਾਓ ਉੱਤੇ ਟੈਪ ਕਰੋ ਅਤੇ ਪੁਸ਼ਟੀ ਕਰੋ।",
     "deletePage.webTitle": "ਵੈੱਬਸਾਈਟ ਉੱਤੇ",

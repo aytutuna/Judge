@@ -381,7 +381,7 @@ const ar: Locale = {
     "account.exportFailed": "تعذّر تجهيز بياناتك الآن. هل تحاول مرة أخرى؟",
     "deletePage.title": "حذف حسابك في Judge",
     "deletePage.lead":
-      "Judge تطبيق من تطوير Aytu Tuna. يمكنك حذف حسابك وبياناته بنفسك في أي وقت، من التطبيق أو من الموقع.",
+      "Judge تطبيق من شركة Alazy Inc.. يمكنك حذف حسابك وبياناته بنفسك في أي وقت، من التطبيق أو من الموقع.",
     "deletePage.appTitle": "في التطبيق",
     "deletePage.app": "افتح Judge، وانتقل إلى الحساب، ثم اضغط حذف الحساب وأكّد.",
     "deletePage.webTitle": "على الموقع",

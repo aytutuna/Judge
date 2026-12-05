@@ -390,7 +390,7 @@ const pl: Locale = {
     "account.exportFailed": "Nie udało się teraz przygotować twoich danych. Spróbujesz jeszcze raz?",
     "deletePage.title": "Usuń swoje konto w Judge",
     "deletePage.lead":
-      "Judge to aplikacja Aytu Tuna. Konto i jego dane możesz w każdej chwili usunąć sam, w aplikacji lub na stronie.",
+      "Judge to aplikacja Alazy Inc.. Konto i jego dane możesz w każdej chwili usunąć sam, w aplikacji lub na stronie.",
     "deletePage.appTitle": "W aplikacji",
     "deletePage.app": "Otwórz Judge, przejdź do Konta, kliknij Usuń konto i potwierdź.",
     "deletePage.webTitle": "Na stronie",

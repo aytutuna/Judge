@@ -392,7 +392,7 @@ const vi: Locale = {
     "account.exportFailed": "Hiện chưa chuẩn bị được dữ liệu của bạn. Bạn thử lại nhé?",
     "deletePage.title": "Xóa tài khoản Judge của bạn",
     "deletePage.lead":
-      "Judge là ứng dụng của Aytu Tuna. Bạn có thể tự xóa tài khoản và dữ liệu của nó bất cứ lúc nào, trong ứng dụng hoặc trên trang web.",
+      "Judge là ứng dụng của Alazy Inc.. Bạn có thể tự xóa tài khoản và dữ liệu của nó bất cứ lúc nào, trong ứng dụng hoặc trên trang web.",
     "deletePage.appTitle": "Trong ứng dụng",
     "deletePage.app": "Mở Judge, vào Tài khoản, chạm Xóa tài khoản và xác nhận.",
     "deletePage.webTitle": "Trên trang web",

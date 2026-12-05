@@ -367,7 +367,7 @@ const en = {
     "We couldn't prepare your data just now. Mind trying again?",
   "deletePage.title": "Delete your Judge account",
   "deletePage.lead":
-    "Judge is an app by Aytu Tuna. You can delete your account and its data yourself, any time, in the app or on the website.",
+    "Judge is an app by Alazy Inc.. You can delete your account and its data yourself, any time, in the app or on the website.",
   "deletePage.appTitle": "In the app",
   "deletePage.app":
     "Open Judge, go to Account, tap Delete account and confirm.",

@@ -385,7 +385,7 @@ const sv: Locale = {
     "account.exportFailed": "Vi kunde inte förbereda dina data just nu. Vill du försöka igen?",
     "deletePage.title": "Radera ditt Judge-konto",
     "deletePage.lead":
-      "Judge är en app från Aytu Tuna. Du kan när som helst radera kontot och dess data själv, i appen eller på webbplatsen.",
+      "Judge är en app från Alazy Inc.. Du kan när som helst radera kontot och dess data själv, i appen eller på webbplatsen.",
     "deletePage.appTitle": "I appen",
     "deletePage.app": "Öppna Judge, gå till Konto, tryck på Radera konto och bekräfta.",
     "deletePage.webTitle": "På webbplatsen",

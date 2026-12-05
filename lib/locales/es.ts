@@ -387,7 +387,7 @@ const es: Locale = {
     "account.exportFailed": "No pudimos preparar tus datos ahora mismo. ¿Lo intentas otra vez?",
     "deletePage.title": "Eliminar tu cuenta de Judge",
     "deletePage.lead":
-      "Judge es una app de Aytu Tuna. Puedes eliminar tu cuenta y sus datos tú mismo, cuando quieras, en la app o en el sitio web.",
+      "Judge es una app de Alazy Inc.. Puedes eliminar tu cuenta y sus datos tú mismo, cuando quieras, en la app o en el sitio web.",
     "deletePage.appTitle": "En la app",
     "deletePage.app": "Abre Judge, ve a Cuenta, toca Eliminar cuenta y confirma.",
     "deletePage.webTitle": "En el sitio web",

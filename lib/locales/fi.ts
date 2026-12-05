@@ -392,7 +392,7 @@ const fi: Locale = {
     "account.exportFailed": "Tietojasi ei voitu valmistella juuri nyt. Yritätkö uudelleen?",
     "deletePage.title": "Poista Judge-tilisi",
     "deletePage.lead":
-      "Judge on Aytu Tunan sovellus. Voit poistaa tilisi ja sen tiedot itse milloin tahansa sovelluksessa tai verkkosivulla.",
+      "Judge on Alazy Inc.:n sovellus. Voit poistaa tilisi ja sen tiedot itse milloin tahansa sovelluksessa tai verkkosivulla.",
     "deletePage.appTitle": "Sovelluksessa",
     "deletePage.app": "Avaa Judge, siirry kohtaan Tili, napauta Poista tili ja vahvista.",
     "deletePage.webTitle": "Verkkosivulla",

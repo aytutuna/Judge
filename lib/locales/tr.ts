@@ -389,7 +389,7 @@ const tr: Locale = {
     "account.exportFailed": "Verilerini şu an hazırlayamadık. Bir daha dener misin?",
     "deletePage.title": "Judge hesabını sil",
     "deletePage.lead":
-      "Judge, Aytu Tuna'nın uygulamasıdır. Hesabını ve içindeki verileri istediğin zaman uygulamadan ya da web sitesinden kendin silebilirsin.",
+      "Judge, Alazy Inc.'in uygulamasıdır. Hesabını ve içindeki verileri istediğin zaman uygulamadan ya da web sitesinden kendin silebilirsin.",
     "deletePage.appTitle": "Uygulamada",
     "deletePage.app": "Judge'ı aç, Hesap'a git, Hesabı sil'e dokun ve onayla.",
     "deletePage.webTitle": "Web sitesinde",

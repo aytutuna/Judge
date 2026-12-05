@@ -371,7 +371,7 @@ const zhHans: Locale = {
     "account.exportBusy": "正在准备你的文件…",
     "account.exportFailed": "暂时无法准备你的数据。再试一次？",
     "deletePage.title": "删除你的 Judge 账号",
-    "deletePage.lead": "Judge 是 Aytu Tuna 的应用。你可以随时自行删除账号及其数据，在应用或网站上都行。",
+    "deletePage.lead": "Judge 是 Alazy Inc. 的应用。你可以随时自行删除账号及其数据，在应用或网站上都行。",
     "deletePage.appTitle": "在应用中",
     "deletePage.app": "打开 Judge，进入账号，点按删除账号并确认。",
     "deletePage.webTitle": "在网站上",

@@ -374,7 +374,7 @@ const gu: Locale = {
     "account.exportBusy": "તમારી ફાઇલ તૈયાર થઈ રહી છે…",
     "account.exportFailed": "હમણાં તમારો ડેટા તૈયાર થઈ શક્યો નહીં. ફરી પ્રયાસ કરશો?",
     "deletePage.title": "તમારું Judge એકાઉન્ટ ડિલીટ કરો",
-    "deletePage.lead": "Judge એ Aytu Tuna ની એપ છે. તમે એપમાં કે વેબસાઇટ પર ગમે ત્યારે જાતે એકાઉન્ટ અને તેનો ડેટા ડિલીટ કરી શકો છો.",
+    "deletePage.lead": "Judge એ Alazy Inc. ની એપ છે. તમે એપમાં કે વેબસાઇટ પર ગમે ત્યારે જાતે એકાઉન્ટ અને તેનો ડેટા ડિલીટ કરી શકો છો.",
     "deletePage.appTitle": "એપમાં",
     "deletePage.app": "Judge ખોલો, એકાઉન્ટમાં જાઓ, એકાઉન્ટ ડિલીટ કરો પર ટૅપ કરો અને પુષ્ટિ કરો.",
     "deletePage.webTitle": "વેબસાઇટ પર",

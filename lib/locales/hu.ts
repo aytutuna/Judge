@@ -390,7 +390,7 @@ const hu: Locale = {
     "account.exportFailed": "Most nem tudtuk előkészíteni az adataidat. Megpróbálod újra?",
     "deletePage.title": "A Judge-fiókod törlése",
     "deletePage.lead":
-      "A Judge Aytu Tuna alkalmazása. A fiókodat és az adatait bármikor magad is törölheted, az alkalmazásban vagy a weboldalon.",
+      "A Judge Alazy Inc. alkalmazása. A fiókodat és az adatait bármikor magad is törölheted, az alkalmazásban vagy a weboldalon.",
     "deletePage.appTitle": "Az alkalmazásban",
     "deletePage.app": "Nyisd meg a Judge-ot, menj a Fiókhoz, koppints a Fiók törlése gombra, és erősítsd meg.",
     "deletePage.webTitle": "A weboldalon",

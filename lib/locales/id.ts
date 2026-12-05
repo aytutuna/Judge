@@ -391,7 +391,7 @@ const id: Locale = {
     "account.exportFailed": "Datamu belum bisa disiapkan sekarang. Coba lagi?",
     "deletePage.title": "Hapus akun Judge-mu",
     "deletePage.lead":
-      "Judge adalah aplikasi dari Aytu Tuna. Kamu bisa menghapus akun dan datanya sendiri kapan saja, di aplikasi atau di situs web.",
+      "Judge adalah aplikasi dari Alazy Inc.. Kamu bisa menghapus akun dan datanya sendiri kapan saja, di aplikasi atau di situs web.",
     "deletePage.appTitle": "Di aplikasi",
     "deletePage.app": "Buka Judge, masuk ke Akun, ketuk Hapus akun, lalu konfirmasi.",
     "deletePage.webTitle": "Di situs web",
