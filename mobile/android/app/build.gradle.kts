@@ -56,8 +56,8 @@ android {
         applicationId = "com.okjudge.judge"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 7
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", judgeProp("googleServerClientId", googleWebClientId))
         // Public RevenueCat SDK key for Google Play (goog_...). Empty: no store purchases.
