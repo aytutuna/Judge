@@ -346,9 +346,10 @@ final class TextHelperTests: XCTestCase {
         XCTAssertNil(home.caseName, "a hidden example name must not go out on a link")
 
         home.fillExample(lang: .en)
-        home.caseName = "Ada"
+        // No example uses this name; one is called Ada, which made this fail now and then.
+        home.caseName = "Wilhelmina"
         home.removeTheirSide()
-        XCTAssertEqual(home.caseName, "Ada")
+        XCTAssertEqual(home.caseName, "Wilhelmina")
     }
 
     @MainActor
